@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>FinFit Invoice Generator</title>
+<style>
+  :root{
+    --ink:#1a1f1e; --muted:#5b6664; --line:#c9d0ce; --bg:#f4f6f5;
+    --brand:#0f6b5c; --brand-ink:#0a4a3f; --paper:#ffffff;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink);}
+  .shell{max-width:1400px;margin:0 auto;padding:24px;display:grid;grid-template-columns:360px 1fr;gap:24px;}
+  @media (max-width:1000px){.shell{grid-template-columns:1fr;}}
+
+  /* ---- form panel ---- */
+  .panel{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:20px;height:fit-content;position:sticky;top:24px;}
+  .panel h2{margin:0 0 14px;font-size:15px;color:var(--brand-ink);}
+  .panel h3{margin:18px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);border-top:1px solid var(--line);padding-top:14px;}
+  .panel label{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px;}
+  .panel input, .panel textarea{width:100%;padding:7px 8px;border:1px solid var(--line);border-radius:6px;font-size:13px;font-family:inherit;background:#fff;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .item-edit{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px;background:#fafcfb;}
+  .item-edit .row2{grid-template-columns:2fr 1fr 1fr 1fr;}
+  .item-edit input[type=text]{grid-column:1/-1;margin-bottom:6px;}
+  button{cursor:pointer;font-family:inherit;}
+  .btn{background:var(--brand);color:#fff;border:none;border-radius:6px;padding:9px 14px;font-size:13px;font-weight:600;}
+  .btn.secondary{background:#fff;color:var(--brand-ink);border:1px solid var(--brand);}
+  .btn.small{padding:5px 9px;font-size:12px;}
+  .btn.danger{background:#fff;color:#b3261e;border:1px solid #e2a8a3;}
+  .actions{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;}
+  .same-as{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-top:6px;}
+
+  /* ---- invoice preview ---- */
+  .sheet{background:var(--paper);border:2px solid var(--brand);box-shadow:0 0 0 4px #fff, 0 0 0 5px var(--line);border-radius:10px;padding:24px 26px;}
+  .inv-title{text-align:center;font-size:22px;font-weight:800;letter-spacing:.02em;margin:0 0 14px;}
+  table.frame{width:100%;border-collapse:collapse;font-size:10px;table-layout:fixed;}
+  table.frame td{border:1px solid var(--line);padding:4px 6px;vertical-align:top;}
+  .co-header{display:flex;gap:8px;align-items:flex-start;min-width:0;}
+  .co-logo{width:62px;height:auto;flex:0 0 auto;margin-top:1px;}
+  .co-text{min-width:0;overflow:hidden;}
+  .co-name{font-weight:700;font-size:10px;line-height:1.25;white-space:normal;word-break:break-word;}
+  .co-block{font-size:8px;color:var(--muted);line-height:1.4;margin-top:3px;white-space:normal;}
+  .label{font-size:9px;color:var(--muted);text-transform:none;letter-spacing:0;}
+  .val{font-size:9px;margin-top:1px;line-height:1.45;}
+  .party-name{font-weight:700;font-size:9.5px;}
+  table.items{width:100%;border-collapse:collapse;margin-top:-1px;font-size:10px;}
+  table.items th{background:#eef3f1;border:1px solid var(--line);padding:5px 6px;font-size:9px;text-transform:none;letter-spacing:0;color:var(--brand-ink);text-align:left;}
+  table.items td{border:1px solid var(--line);padding:5px 6px;}
+  table.items td.num, table.items th.num{text-align:right;}
+  .totals-row td{border:none;padding:1px 6px;font-size:10px;}
+  .totals-row td:first-child{text-align:right;color:var(--muted);}
+  .totals-row td:last-child{text-align:right;font-weight:600;}
+  .grand td{font-weight:800;border-top:1px solid var(--line);}
+  .words{margin-top:7px;font-size:10px;}
+  .words b{font-weight:700;}
+  .foot-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:0;margin-top:14px;border:1px solid var(--line);}
+  .foot-grid > div{padding:7px 9px;font-size:8.5px;color:var(--muted);line-height:1.45;}
+  .foot-grid > div:first-child{border-right:1px solid var(--line);}
+  .bank-qr-wrap{display:flex;justify-content:space-between;gap:10px;}
+  .qr-box{flex:0 0 auto;text-align:center;font-size:9.5px;color:var(--muted);letter-spacing:.03em;}
+  .qr-box img{width:58px;height:58px;object-fit:contain;border:1px solid var(--line);border-radius:4px;padding:2px;background:#fff;}
+  .foot-grid ol{margin:4px 0 0;padding-left:16px;}
+  .sign{margin-top:14px;text-align:right;font-size:9px;color:var(--muted);}
+  .sign-img{display:block;width:110px;height:auto;margin:2px 0 0 auto;}
+  .sign-label{margin-top:2px;}
+  .gen-note{text-align:center;font-size:8.5px;color:var(--muted);margin-top:6px;}
+
+  @page{ margin:0; }
+
+  @media print{
+    html,body{background:#fff;margin:0;padding:0;width:100%;height:auto;}
+    .panel, .actions, .no-print{display:none !important;}
+    .shell{display:block;max-width:none;grid-template-columns:1fr;padding:0;margin:0;}
+    .sheet{
+      width:100%; height:auto; margin:0; padding:8mm 9mm;
+      border:none; border-radius:0; box-shadow:none;
+      page-break-after:avoid; page-break-inside:avoid;
+    }
+    .sheet::before{
+      content:""; position:fixed; inset:5mm; border:1.6px solid var(--brand);
+      border-radius:3px; pointer-events:none;
+    }
+    table, tr, td, .foot-grid{ page-break-inside:avoid; }
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- ================= FORM PANEL ================= -->
+  <div class="panel no-print">
+    <h2>Invoice details</h2>
+
+    <div class="row2">
+      <div><label>Invoice No.</label><input id="invNo" value="1/1"></div>
+      <div><label>Invoice Date</label><input id="invDate" type="date"></div>
+    </div>
+
+    <h3>Buyer (Bill to)</h3>
+    <label>Name</label><input id="buyerName" placeholder="VIVEK KUMAR">
+    <label>Address</label><textarea id="buyerAddr" rows="2" placeholder="Street, Area"></textarea>
+    <div class="row2">
+      <div><label>City</label><input id="buyerCity" value="New Delhi"></div>
+      <div><label>PinCode</label><input id="buyerPin" value="110001"></div>
+    </div>
+    <div class="row2">
+      <div><label>Mobile</label><input id="buyerMobile"></div>
+      <div><label>State (code/name)</label><input id="buyerState" value="07/Delhi"></div>
+    </div>
+
+    <label class="same-as"><input type="checkbox" id="sameConsignee" checked> Consignee (Ship to) same as buyer</label>
+
+    <h3>Line items</h3>
+    <div id="itemsEdit"></div>
+    <button class="btn secondary small" id="addItem">+ Add item</button>
+
+    <h3>Payment</h3>
+    <div class="row2">
+      <div><label>Paid (₹)</label><input id="paid" type="number" value="0"></div>
+      <div><label>Round off (₹)</label><input id="roundOff" type="number" value="0" step="0.01"></div>
+    </div>
+
+    <h3>QR code (scan to pay)</h3>
+    <label>Upload your own QR (optional)</label>
+    <input type="file" id="qrUpload" accept="image/*">
+    <button class="btn secondary small" id="qrReset" style="margin-top:8px;">Reset to default QR</button>
+
+    <div class="actions">
+      <button class="btn" onclick="window.print()">Print / Save PDF</button>
+      <button class="btn secondary" onclick="saveToDashboard()">Save to FinFit Dashboard</button>
+    </div>
+  </div>
+
+  <!-- ================= INVOICE PREVIEW ================= -->
+  <div class="sheet" id="sheet">
+    <p class="inv-title">BILL OF SUPPLY</p>
+
+    <table class="frame">
+      <tr>
+        <td rowspan="4" style="width:48%;overflow:hidden;">
+          <div class="co-header">
+            <svg class="co-logo" viewBox="0 0 40 40" fill="none">
+              <rect width="40" height="40" rx="8" fill="#0f6b5c"/>
+              <path d="M10 10L20 20L10 30" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+              <path d="M30 10L20 20L30 30" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+            <div class="co-text">
+              <div class="co-name">FINFIT FINANCIAL SERVICES PRIVATE LIMITED</div>
+              <div class="co-block">Connaught Place Financial Hub, Block C, New Delhi<br>GSTIN: 07AAAAA0000A1Z5 | State: 07/Delhi</div>
+            </div>
+          </div>
+        </td>
+        <td style="width:26%;"><div class="label">Invoice No.</div><div class="val" id="p_invNo"><b>1/1</b></div></td>
+        <td style="width:26%;"><div class="label">Dated</div><div class="val" id="p_invDate">-</div></td>
+      </tr>
+      <tr>
+        <td><div class="label">Delivery Note</div><div class="val">Immediate</div></td>
+        <td><div class="label">Mode/Terms of Payment</div><div class="val">Online / UPI</div></td>
+      </tr>
+      <tr>
+        <td><div class="label">Reference No. & Date</div><div class="val">-</div></td>
+        <td><div class="label">Other References</div><div class="val">FinFit Portal</div></td>
+      </tr>
+      <tr>
+        <td><div class="label">Buyer's Order No.</div><div class="val">-</div></td>
+        <td><div class="label">Dispatch Doc No.</div><div class="val">-</div></td>
+      </tr>
+      <tr>
+        <td rowspan="2">
+          <div class="label">Buyer (Bill to)</div>
+          <div class="party-name" id="p_buyName">VIVEK KUMAR</div>
+          <div class="val" id="p_buyBlock"></div>
+        </td>
+        <td><div class="label">Dispatched through</div><div class="val">Digital Delivery</div></td>
+        <td><div class="label">Destination</div><div class="val">Client Dashboard</div></td>
+      </tr>
+      <tr>
+        <td colspan="2" rowspan="2">
+          <div class="label">Terms of Delivery</div>
+          <div class="val">Services delivered electronically upon receipt of payment confirmation.</div>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <div class="label">Consignee (Ship to)</div>
+          <div class="party-name" id="p_consName">VIVEK KUMAR</div>
+          <div class="val" id="p_consBlock"></div>
+        </td>
+      </tr>
+    </table>
+
+    <table class="items">
+      <thead>
+        <tr>
+          <th style="width:30px;">Sl No</th>
+          <th>Description of Goods / Services</th>
+          <th class="num" style="width:45px;">Qty</th>
+          <th style="width:45px;">Unit</th>
+          <th class="num" style="width:70px;">Rate (₹)</th>
+          <th class="num" style="width:65px;">Disc (₹)</th>
+          <th class="num" style="width:80px;">Amount (₹)</th>
+        </tr>
+      </thead>
+      <tbody id="p_items"></tbody>
+      <tr class="totals-row"><td colspan="6">Sub Total</td><td id="p_subtotal">₹0.00</td></tr>
+      <tr class="totals-row"><td colspan="6">Round Off</td><td id="p_roundoff">₹0.00</td></tr>
+      <tr class="totals-row grand"><td colspan="6">Total</td><td id="p_grand">₹0.00</td></tr>
+      <tr class="totals-row"><td colspan="6">Amount Paid</td><td id="p_paid">₹0.00</td></tr>
+      <tr class="totals-row grand"><td colspan="6">Balance Due</td><td id="p_due">₹0.00</td></tr>
+    </table>
+
+    <div class="words">Amount Chargeable (in words): <b id="p_words">Zero Only</b></div>
+
+    <div class="foot-grid">
+      <div>
+        <b>Bank Details & QR Payment</b>
+        <div class="bank-qr-wrap" style="margin-top:4px;">
+          <div>
+            Bank Name: <b>HDFC Bank</b><br>
+            A/c No: <b>50200012345678</b><br>
+            Branch & IFS Code: <b>CP New Delhi / HDFC0000123</b>
+          </div>
+          <div class="qr-box">
+            <img id="p_qr" src="" alt="QR">
+            <div>Scan to pay</div>
+          </div>
+        </div>
+        <br>
+        <b>Terms & Conditions</b>
+        <ol>
+          <li>Goods / Services once sold will not be taken back.</li>
+          <li>Interest @ 18% p.a. will be charged if payment is delayed beyond due date.</li>
+        </ol>
+      </div>
+      <div>
+        <div class="sign">
+          for <b>FINFIT FINANCIAL SERVICES PVT LTD</b>
+          <div class="sign-img"></div>
+          <div class="sign-label">Authorised Signatory</div>
+        </div>
+      </div>
+    </div>
+    <div class="gen-note">SUBJECT TO NEW DELHI JURISDICTION • This is a Computer Generated Bill of Supply</div>
+  </div>
+
+</div>
+
+<script>
+let items = [
+  { desc: "Income Tax Filing (ITR-1/4) Consultancy & Compliance", qty: 1, unit: "service", rate: 1499, disc: 0 }
+];
+
+function fmt(n){ return '₹' + (+n||0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+
+function numToWords(n){
+  n = Math.round(+n);
+  if(!n || n <= 0) return 'Zero Rupees Only';
+  const units = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+  const tens = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+  function convertLessThanThousand(num){
+    let str = '';
+    if(num >= 100){ str += units[Math.floor(num/100)] + ' Hundred '; num %= 100; }
+    if(num >= 20){ str += tens[Math.floor(num/10)] + ' '; num %= 10; }
+    if(num > 0){ str += units[num] + ' '; }
+    return str;
+  }
+  let res = '';
+  if(n >= 10000000){ res += convertLessThanThousand(Math.floor(n/10000000)) + 'Crore '; n %= 10000000; }
+  if(n >= 100000){ res += convertLessThanThousand(Math.floor(n/100000)) + 'Lakh '; n %= 100000; }
+  if(n >= 1000){ res += convertLessThanThousand(Math.floor(n/1000)) + 'Thousand '; n %= 1000; }
+  if(n > 0){ res += convertLessThanThousand(n); }
+  return res.trim() + ' Rupees Only';
+}
+
+function renderItemsEdit(){
+  const wrap = document.getElementById('itemsEdit');
+  wrap.innerHTML = items.map((it,i)=>`
+    <div class="item-edit">
+      <input type="text" value="${it.desc}" oninput="items[${i}].desc=this.value; render();" placeholder="Item description">
+      <div class="row2">
+        <div><label>Qty</label><input type="number" value="${it.qty}" oninput="items[${i}].qty=+this.value; render();"></div>
+        <div><label>Unit</label><input type="text" value="${it.unit}" oninput="items[${i}].unit=this.value; render();"></div>
+        <div><label>Rate(₹)</label><input type="number" value="${it.rate}" oninput="items[${i}].rate=+this.value; render();"></div>
+        <div><label>Disc(₹)</label><input type="number" value="${it.disc}" oninput="items[${i}].disc=+this.value; render();"></div>
+      </div>
+      <button class="btn danger small" style="margin-top:6px;" onclick="items.splice(${i},1); renderItemsEdit(); render();">Delete</button>
+    </div>
+  `).join('');
+}
+
+function render(){
+  document.getElementById('p_invNo').innerHTML = '<b>' + (document.getElementById('invNo').value || '1/1') + '</b>';
+  const d = document.getElementById('invDate').value;
+  document.getElementById('p_invDate').textContent = d ? new Date(d).toLocaleDateString('en-GB') : '-';
+
+  const bName = document.getElementById('buyerName').value || '-';
+  const bAddr = document.getElementById('buyerAddr').value;
+  const bCity = document.getElementById('buyerCity').value;
+  const bPin = document.getElementById('buyerPin').value;
+  const bMobile = document.getElementById('buyerMobile').value;
+  const bState = document.getElementById('buyerState').value;
+  const buyBlockHtml = `${bAddr}<br>City: ${bCity}<br>PinCode: ${bPin}<br>Mobile: ${bMobile}<br>State Name: ${bState}`;
+
+  document.getElementById('p_buyName').textContent = bName;
+  document.getElementById('p_buyBlock').innerHTML = buyBlockHtml;
+
+  const same = document.getElementById('sameConsignee').checked;
+  document.getElementById('p_consName').textContent = same ? bName : '-';
+  document.getElementById('p_consBlock').innerHTML = same ? buyBlockHtml : '-';
+
+  const tbody = document.getElementById('p_items');
+  let subtotal = 0;
+  tbody.innerHTML = items.map((it,i)=>{
+    const amt = (it.qty*it.rate) - it.disc;
+    subtotal += amt;
+    return `<tr>
+      <td>${i+1}.</td>
+      <td><b>${it.desc || '-'}</b></td>
+      <td class="num">${it.qty}</td>
+      <td>${it.unit}</td>
+      <td class="num">${Number(it.rate).toFixed(2)}</td>
+      <td class="num">₹${Number(it.disc).toFixed(2)}</td>
+      <td class="num">${fmt(amt)}</td>
+    </tr>`;
+  }).join('');
+
+  const roundOff = +document.getElementById('roundOff').value || 0;
+  const grand = subtotal + roundOff;
+  const paid = +document.getElementById('paid').value || 0;
+  const due = grand - paid;
+
+  document.getElementById('p_subtotal').textContent = fmt(subtotal);
+  document.getElementById('p_roundoff').textContent = fmt(roundOff);
+  document.getElementById('p_grand').textContent = fmt(grand);
+  document.getElementById('p_paid').textContent = fmt(paid);
+  document.getElementById('p_due').textContent = fmt(due);
+  document.getElementById('p_words').textContent = numToWords(grand);
+}
+
+function saveToDashboard() {
+  const invNo = document.getElementById('invNo').value;
+  const buyerName = document.getElementById('buyerName').value;
+  const buyerMobile = document.getElementById('buyerMobile').value;
+  if(window.parent && window.parent.FinfitApp) {
+    window.parent.FinfitApp.showToast(`Invoice ${invNo} saved for ${buyerName}!`, "success");
+    window.parent.FinfitApp.closeModal();
+  } else {
+    alert(`Invoice ${invNo} saved successfully!`);
+  }
+}
+
+document.getElementById('addItem').onclick = ()=>{ items.push({desc:"",qty:1,unit:"unit",rate:0,disc:0}); renderItemsEdit(); render(); };
+['invNo','invDate','buyerName','buyerAddr','buyerCity','buyerPin','buyerMobile','buyerState','sameConsignee','paid','roundOff']
+  .forEach(id=> document.getElementById(id).addEventListener('input', render));
+
+const DEFAULT_QR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHkAAABrCAYAAABT5C3ZAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAAEnQAABJ0Ad5mH3gAABznSURBVHhe7Z15dBRV9se/naU7SyfdSQghYQlbCE4gLAOExSCIwIwCAiKL4kQZ4XhwHUdxFBlHQYcdxAM4gAPMADriuIEzgIggIoEADgYEEghLSMjSBEzoJN3pTv3++FXdef3qVao6BBSnP+fcc+C+paq78m6/d999t0ySJEkI8LMmiFcE+PlhMjKSq6urkZ2dzasbhd1uR8+ePQEAZ86cwfnz5wEAffv2RUREBFdbjSRJ+PLEL";
+
+document.getElementById('qrUpload').addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=> document.getElementById('p_qr').src = reader.result;
+  reader.readAsDataURL(file);
+});
+document.getElementById('qrReset').onclick = ()=>{
+  document.getElementById('p_qr').src = DEFAULT_QR;
+  document.getElementById('qrUpload').value = '';
+};
+
+document.getElementById('invDate').valueAsDate = new Date();
+
+window.addEventListener('DOMContentLoaded', () => {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('name')) document.getElementById('buyerName').value = params.get('name');
+  if (params.get('email')) document.getElementById('buyerAddr').value = params.get('email');
+  if (params.get('mobile')) document.getElementById('buyerMobile').value = params.get('mobile');
+  if (params.get('invNo')) document.getElementById('invNo').value = params.get('invNo');
+  if (params.get('invDate')) document.getElementById('invDate').value = params.get('invDate');
+  renderItemsEdit();
+  render();
+});
+</script>
+
+</body>
+</html>

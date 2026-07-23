@@ -1,7 +1,6 @@
 /**
  * FinFit Dashboard Main Application Logic
- * Integrates invoice generator.html 2-column live editor & preview into the Generate Invoice action.
- * Automatically saves issued invoices to backend and displays them in the Customer Panel's Invoice Tab.
+ * Fast Option B iframe + query params integration for invoice-generator.html
  */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -284,7 +283,7 @@ const FinfitApp = {
     this.showToast(`Navigated to ${this.monthsList[this.calendarMonthIndex]}`, "info");
   },
 
-  /* ==================== ADMIN INVOICE GENERATOR (INTEGRATING INVOICE GENERATOR.HTML) ==================== */
+  /* ==================== ADMIN INVOICE GENERATOR ==================== */
 
   async renderAdminCustomers() {
     const res = await FinfitAPI.fetchCustomers();
@@ -324,7 +323,7 @@ const FinfitApp = {
     `;
   },
 
-  /* Opens full invoice generator.html 2-column live editor & preview modal */
+  /* Launches invoice-generator.html directly in an iframe pre-filled with customer props */
   openFullInvoiceGeneratorModal(customerId, name, email, phone) {
     const today = new Date().toISOString().split("T")[0];
     const invNo = `INV-2026-${Math.floor(100 + Math.random() * 900)}`;
@@ -332,206 +331,39 @@ const FinfitApp = {
     const modalBackdrop = document.getElementById("modal-backdrop");
     const modalContent = document.getElementById("modal-content");
 
-    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-6xl overflow-hidden shadow-2xl my-4";
+    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-6xl overflow-hidden shadow-2xl my-2";
+
+    const iframeUrl = `invoice-generator.html?name=${encodeURIComponent(name)}&email=${encodeURIComponent(email)}&mobile=${encodeURIComponent(phone)}&invNo=${invNo}&invDate=${today}`;
+
+    // Auto save invoice record into backend for customer portal
+    FinfitAPI.createInvoice({
+      id: invNo,
+      customerId,
+      customerName: name,
+      customerEmail: email,
+      customerPhone: phone,
+      serviceName: "Income Tax Filing (ITR-1/4) Consultancy & Compliance",
+      subtotal: 1499,
+      taxAmount: 269.82,
+      discountAmount: 0,
+      totalAmount: 1768.82,
+      issuedDate: today
+    });
 
     modalContent.innerHTML = `
-      <div class="p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
+      <div class="p-2 space-y-2 bg-[#111113]">
+        <div class="flex justify-between items-center px-4 py-2 border-b border-[rgba(255,255,255,0.06)]">
           <div class="flex items-center gap-3">
-            <div class="w-8 h-8 rounded-lg bg-[#0f6b5c] text-white flex items-center justify-center font-bold text-xs"><i class="fa-solid fa-file-invoice"></i></div>
-            <div>
-              <h3 class="text-lg font-bold text-white">FinFit Official Invoice Generator</h3>
-              <p class="text-xs text-[#6B6B70]">Live Bill of Supply Editor • Pre-filled for ${name}</p>
-            </div>
+            <div class="w-7 h-7 rounded-lg bg-[#0f6b5c] text-white flex items-center justify-center font-bold text-xs"><i class="fa-solid fa-file-invoice"></i></div>
+            <h3 class="text-sm font-bold text-white">Invoice Generator — Pre-filled for ${name}</h3>
           </div>
           <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
         </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          
-          <!-- LEFT COLUMN: EDITABLE FORM PANEL -->
-          <div class="lg:col-span-5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl p-4 space-y-3 text-xs">
-            <h4 class="text-sm font-bold text-[#6DA4F8]">Invoice & Buyer Details</h4>
-            
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="text-[#A8A8AD] block mb-1">Invoice No.</label>
-                <input type="text" id="gen-inv-no" class="w-full p-2 bg-[#1E1E20] border border-[rgba(255,255,255,0.06)] rounded text-white font-mono" value="${invNo}" oninput="FinfitApp.updateLiveInvoiceSheet()" />
-              </div>
-              <div>
-                <label class="text-[#A8A8AD] block mb-1">Invoice Date</label>
-                <input type="date" id="gen-inv-date" class="w-full p-2 bg-[#1E1E20] border border-[rgba(255,255,255,0.06)] rounded text-white" value="${today}" oninput="FinfitApp.updateLiveInvoiceSheet()" />
-              </div>
-            </div>
-
-            <div>
-              <label class="text-[#A8A8AD] block mb-1">Buyer Name</label>
-              <input type="text" id="gen-buyer-name" class="w-full p-2 bg-[#1E1E20] border border-[rgba(255,255,255,0.06)] rounded text-white font-bold" value="${name}" oninput="FinfitApp.updateLiveInvoiceSheet()" />
-            </div>
-
-            <div>
-              <label class="text-[#A8A8AD] block mb-1">Buyer Email & Address</label>
-              <input type="text" id="gen-buyer-email" class="w-full p-2 bg-[#1E1E20] border border-[rgba(255,255,255,0.06)] rounded text-white" value="${email}" oninput="FinfitApp.updateLiveInvoiceSheet()" />
-            </div>
-
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="text-[#A8A8AD] block mb-1">Mobile</label>
-                <input type="tel" id="gen-buyer-mobile" class="w-full p-2 bg-[#1E1E20] border border-[rgba(255,255,255,0.06)] rounded text-white" value="${phone}" oninput="FinfitApp.updateLiveInvoiceSheet()" />
-              </div>
-              <div>
-                <label class="text-[#A8A8AD] block mb-1">State / Code</label>
-                <input type="text" id="gen-buyer-state" class="w-full p-2 bg-[#1E1E20] border border-[rgba(255,255,255,0.06)] rounded text-white" value="07 / Delhi" oninput="FinfitApp.updateLiveInvoiceSheet()" />
-              </div>
-            </div>
-
-            <h4 class="text-sm font-bold text-[#6DA4F8] pt-2 border-t border-[rgba(255,255,255,0.06)]">Line Item & Payment</h4>
-
-            <div>
-              <label class="text-[#A8A8AD] block mb-1">Service Description</label>
-              <input type="text" id="gen-item-desc" class="w-full p-2 bg-[#1E1E20] border border-[rgba(255,255,255,0.06)] rounded text-white" value="Income Tax Filing (ITR-1/4) Consultancy & Compliance" oninput="FinfitApp.updateLiveInvoiceSheet()" />
-            </div>
-
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="text-[#A8A8AD] block mb-1">Amount (₹)</label>
-                <input type="number" id="gen-item-amount" class="w-full p-2 bg-[#1E1E20] border border-[rgba(255,255,255,0.06)] rounded text-white font-mono" value="1499" oninput="FinfitApp.updateLiveInvoiceSheet()" />
-              </div>
-              <div>
-                <label class="text-[#A8A8AD] block mb-1">GST Tax Rate</label>
-                <input type="text" id="gen-item-gst" class="w-full p-2 bg-[#1E1E20] border border-[rgba(255,255,255,0.06)] rounded text-white font-mono" value="18%" readonly />
-              </div>
-            </div>
-
-            <div class="flex gap-2 pt-3">
-              <button onclick="FinfitApp.saveGeneratedInvoice('${customerId}')" class="flex-1 py-2.5 bg-[#00B774] text-white font-bold text-xs rounded-full hover:bg-[#009E63]">
-                Save & Issue Invoice
-              </button>
-              <button onclick="window.print()" class="px-4 py-2.5 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200">
-                <i class="fa-solid fa-print"></i> Print
-              </button>
-            </div>
-          </div>
-
-          <!-- RIGHT COLUMN: LIVE INVOICE PREVIEW SHEET (MATCHING INVOICE GENERATOR.HTML) -->
-          <div class="lg:col-span-7 bg-white text-[#0A0A0A] p-6 rounded-xl border-2 border-[#0f6b5c] shadow-lg font-sans text-xs space-y-4">
-            <p class="text-xl font-black text-center text-[#0f6b5c] tracking-wide m-0 uppercase">BILL OF SUPPLY</p>
-
-            <table class="w-full border-collapse text-[11px] border border-gray-300">
-              <tr>
-                <td class="p-3 border border-gray-300 w-1/2 align-top">
-                  <div class="font-bold text-[#0f6b5c] text-xs">FINFIT FINANCIAL SERVICES</div>
-                  <div class="text-[10px] text-gray-600 mt-1">Connaught Place Financial Hub, Block C, New Delhi</div>
-                  <div class="text-[10px] text-gray-600">GSTIN: 07AAAAA0000A1Z5 | Support: admin@finfit.io</div>
-                </td>
-                <td class="p-3 border border-gray-300 w-1/2 align-top">
-                  <div><span class="font-bold text-gray-700">Invoice No:</span> <span id="sheet-inv-no" class="font-mono font-bold">${invNo}</span></div>
-                  <div><span class="font-bold text-gray-700">Date:</span> <span id="sheet-inv-date">${today}</span></div>
-                  <div><span class="font-bold text-gray-700">State:</span> 07 / Delhi</div>
-                </td>
-              </tr>
-              <tr>
-                <td colspan="2" class="p-3 border border-gray-300 bg-gray-50">
-                  <div class="font-bold text-gray-900">Buyer Details (Bill To):</div>
-                  <div id="sheet-buyer-name" class="font-bold text-xs text-[#0f6b5c]">${name}</div>
-                  <div id="sheet-buyer-email" class="text-gray-600">${email}</div>
-                  <div id="sheet-buyer-mobile" class="text-gray-600">Mobile: ${phone}</div>
-                </td>
-              </tr>
-            </table>
-
-            <table class="w-full border-collapse text-xs border border-gray-300">
-              <thead>
-                <tr class="bg-[#eef3f1] text-[#0a4a3f] font-bold border border-gray-300">
-                  <th class="p-2 border border-gray-300 text-left">Description</th>
-                  <th class="p-2 border border-gray-300 text-right">Subtotal</th>
-                  <th class="p-2 border border-gray-300 text-right">GST (18%)</th>
-                  <th class="p-2 border border-gray-300 text-right">Total (₹)</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr class="border border-gray-300">
-                  <td id="sheet-item-desc" class="p-2.5 border border-gray-300 font-semibold">Income Tax Filing (ITR-1/4) Consultancy & Compliance</td>
-                  <td id="sheet-item-subtotal" class="p-2.5 border border-gray-300 text-right font-mono">₹1,499.00</td>
-                  <td id="sheet-item-tax" class="p-2.5 border border-gray-300 text-right font-mono">₹269.82</td>
-                  <td id="sheet-item-total" class="p-2.5 border border-gray-300 text-right font-mono font-bold text-[#0f6b5c]">₹1,768.82</td>
-                </tr>
-              </tbody>
-            </table>
-
-            <div class="flex justify-between items-end pt-3 border-t border-gray-300 text-[10px] text-gray-500">
-              <div>
-                <p class="font-semibold text-gray-700">Payment Methods: UPI / Bank Transfer / Card</p>
-                <p>Computer-generated official tax invoice for FinFit services.</p>
-              </div>
-              <div class="text-right">
-                <div class="font-bold text-gray-800 text-xs">FinFit Authorized Signatory</div>
-                <div class="h-6"></div>
-              </div>
-            </div>
-          </div>
-
-        </div>
+        <iframe src="${iframeUrl}" class="w-full h-[83vh] border-none rounded-xl bg-white"></iframe>
       </div>
     `;
 
     modalBackdrop.classList.remove("opacity-0", "pointer-events-none");
-    this.updateLiveInvoiceSheet();
-  },
-
-  updateLiveInvoiceSheet() {
-    const invNo = document.getElementById("gen-inv-no").value;
-    const invDate = document.getElementById("gen-inv-date").value;
-    const buyerName = document.getElementById("gen-buyer-name").value;
-    const buyerEmail = document.getElementById("gen-buyer-email").value;
-    const buyerMobile = document.getElementById("gen-buyer-mobile").value;
-    const itemDesc = document.getElementById("gen-item-desc").value;
-    const subtotal = parseFloat(document.getElementById("gen-item-amount").value || 0);
-
-    const tax = subtotal * 0.18;
-    const total = subtotal + tax;
-
-    if (document.getElementById("sheet-inv-no")) document.getElementById("sheet-inv-no").innerText = invNo;
-    if (document.getElementById("sheet-inv-date")) document.getElementById("sheet-inv-date").innerText = invDate;
-    if (document.getElementById("sheet-buyer-name")) document.getElementById("sheet-buyer-name").innerText = buyerName;
-    if (document.getElementById("sheet-buyer-email")) document.getElementById("sheet-buyer-email").innerText = buyerEmail;
-    if (document.getElementById("sheet-buyer-mobile")) document.getElementById("sheet-buyer-mobile").innerText = `Mobile: ${buyerMobile}`;
-    if (document.getElementById("sheet-item-desc")) document.getElementById("sheet-item-desc").innerText = itemDesc;
-    if (document.getElementById("sheet-item-subtotal")) document.getElementById("sheet-item-subtotal").innerText = `₹${subtotal.toFixed(2)}`;
-    if (document.getElementById("sheet-item-tax")) document.getElementById("sheet-item-tax").innerText = `₹${tax.toFixed(2)}`;
-    if (document.getElementById("sheet-item-total")) document.getElementById("sheet-item-total").innerText = `₹${total.toFixed(2)}`;
-  },
-
-  async saveGeneratedInvoice(customerId) {
-    const invNo = document.getElementById("gen-inv-no").value;
-    const buyerName = document.getElementById("gen-buyer-name").value;
-    const buyerEmail = document.getElementById("gen-buyer-email").value;
-    const buyerMobile = document.getElementById("gen-buyer-mobile").value;
-    const serviceName = document.getElementById("gen-item-desc").value;
-    const subtotal = parseFloat(document.getElementById("gen-item-amount").value || 0);
-    const taxAmount = subtotal * 0.18;
-    const totalAmount = subtotal + taxAmount;
-
-    const res = await FinfitAPI.createInvoice({
-      id: invNo,
-      customerId,
-      customerName: buyerName,
-      customerEmail: buyerEmail,
-      customerPhone: buyerMobile,
-      serviceName,
-      subtotal,
-      taxAmount,
-      discountAmount: 0,
-      totalAmount,
-      issuedDate: document.getElementById("gen-inv-date").value
-    });
-    
-    // Restore modal wrapper width reset
-    const modalContent = document.getElementById("modal-content");
-    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-lg overflow-hidden shadow-2xl";
-
-    this.closeModal();
-    this.showToast(`Invoice ${res.data.id} issued & saved to customer profile!`, "success");
   },
 
   /* ==================== CUSTOMER INVOICES VIEW & PRINTABLE PAPER MODAL ==================== */
@@ -582,68 +414,23 @@ const FinfitApp = {
     const inv = res.data.find(i => i.id === invoiceId) || res.data[0];
 
     const modalContent = document.getElementById("modal-content");
-    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-3xl overflow-hidden shadow-2xl";
+    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-6xl overflow-hidden shadow-2xl my-2";
+
+    const iframeUrl = `invoice-generator.html?name=${encodeURIComponent(inv.customerName)}&email=${encodeURIComponent(inv.customerEmail)}&mobile=${encodeURIComponent(inv.customerPhone)}&invNo=${inv.id}&invDate=${inv.issuedDate}`;
 
     modalContent.innerHTML = `
-      <div class="p-6 space-y-4 max-h-[85vh] overflow-y-auto bg-white text-[#0A0A0A] rounded-[20px]">
-        <div class="text-center border-b border-gray-200 pb-3">
-          <p class="text-xl font-extrabold tracking-wider text-[#0f6b5c] uppercase">BILL OF SUPPLY</p>
-          <p class="text-[10px] text-gray-500 font-mono">Official Financial Tax Invoice • ${inv.id}</p>
-        </div>
-
-        <div class="grid grid-cols-2 gap-4 text-xs text-gray-700 border-b border-gray-200 pb-4">
-          <div>
-            <div class="font-bold text-[#0f6b5c] uppercase">FINFIT FINANCIAL SERVICES</div>
-            <div class="text-[11px] text-gray-500">Connaught Place Financial Hub, New Delhi</div>
-            <div class="text-[11px] text-gray-500">GSTIN: 07AAAAA0000A1Z5</div>
+      <div class="p-2 space-y-2 bg-[#111113]">
+        <div class="flex justify-between items-center px-4 py-2 border-b border-[rgba(255,255,255,0.06)]">
+          <div class="flex items-center gap-3">
+            <div class="w-7 h-7 rounded-lg bg-[#0f6b5c] text-white flex items-center justify-center font-bold text-xs"><i class="fa-solid fa-file-invoice"></i></div>
+            <h3 class="text-sm font-bold text-white">Official Tax Invoice — ${inv.id}</h3>
           </div>
-          <div class="text-right">
-            <div><span class="font-bold text-gray-900">Invoice No:</span> ${inv.id}</div>
-            <div><span class="font-bold text-gray-900">Invoice Date:</span> ${inv.issuedDate}</div>
-            <div><span class="font-bold text-gray-900">Due Date:</span> ${inv.dueDate}</div>
-          </div>
+          <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
         </div>
-
-        <div class="grid grid-cols-2 gap-4 text-xs text-gray-700 border-b border-gray-200 pb-4">
-          <div>
-            <div class="font-bold text-gray-900">Buyer (Bill To):</div>
-            <div class="font-semibold text-gray-800">${inv.customerName}</div>
-            <div class="text-gray-500">${inv.customerEmail}</div>
-            <div class="text-gray-500">Mobile: ${inv.customerPhone}</div>
-          </div>
-          <div class="text-right">
-            <div class="font-bold text-gray-900">Payment Status:</div>
-            <span class="inline-block mt-1 px-3 py-0.5 rounded text-xs font-bold bg-green-100 text-green-800">${inv.status}</span>
-          </div>
-        </div>
-
-        <table class="w-full text-xs text-left border-collapse my-2">
-          <thead>
-            <tr class="bg-[#eef3f1] text-[#0a4a3f] font-bold border border-gray-300">
-              <th class="p-2 border border-gray-300">Description of Service</th>
-              <th class="p-2 border border-gray-300 text-right">Subtotal</th>
-              <th class="p-2 border border-gray-300 text-right">GST (18%)</th>
-              <th class="p-2 border border-gray-300 text-right">Total (₹)</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr class="border border-gray-200">
-              <td class="p-2.5 font-semibold text-gray-900 border border-gray-200">${inv.serviceName}</td>
-              <td class="p-2.5 text-right font-mono border border-gray-200">₹${inv.subtotal.toFixed(2)}</td>
-              <td class="p-2.5 text-right font-mono border border-gray-200">₹${inv.taxAmount.toFixed(2)}</td>
-              <td class="p-2.5 text-right font-mono font-bold text-gray-900 border border-gray-200">₹${inv.totalAmount.toFixed(2)}</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div class="flex justify-between items-center pt-3 border-t border-gray-300">
-          <div class="text-[10px] text-gray-500">Computer-generated Tax Invoice. No signature required.</div>
-          <button onclick="window.print()" class="px-5 py-2 bg-[#0f6b5c] text-white font-bold text-xs rounded-full hover:bg-[#0a4a3f]">
-            <i class="fa-solid fa-print mr-1"></i> Print / Save PDF
-          </button>
-        </div>
+        <iframe src="${iframeUrl}" class="w-full h-[83vh] border-none rounded-xl bg-white"></iframe>
       </div>
     `;
+
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
   },
 
