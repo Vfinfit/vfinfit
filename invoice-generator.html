@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>FinFit Invoice Generator</title>
+<title> </title>
 <style>
   :root{
     --ink:#1a1f1e; --muted:#5b6664; --line:#c9d0ce; --bg:#f4f6f5;
@@ -66,6 +66,7 @@
   .sign-label{margin-top:2px;}
   .gen-note{text-align:center;font-size:8.5px;color:var(--muted);margin-top:6px;}
 
+  /* margin:0 removes Chrome's auto header/footer (date, title, URL, page no.) */
   @page{ margin:0; }
 
   @media print{
@@ -102,12 +103,12 @@
     <label>Name</label><input id="buyerName" placeholder="VIVEK KUMAR">
     <label>Address</label><textarea id="buyerAddr" rows="2" placeholder="Street, Area"></textarea>
     <div class="row2">
-      <div><label>City</label><input id="buyerCity" value="New Delhi"></div>
-      <div><label>PinCode</label><input id="buyerPin" value="110001"></div>
+      <div><label>City</label><input id="buyerCity"></div>
+      <div><label>PinCode</label><input id="buyerPin"></div>
     </div>
     <div class="row2">
       <div><label>Mobile</label><input id="buyerMobile"></div>
-      <div><label>State (code/name)</label><input id="buyerState" value="07/Delhi"></div>
+      <div><label>State (code/name)</label><input id="buyerState" placeholder="10/Bihar"></div>
     </div>
 
     <label class="same-as"><input type="checkbox" id="sameConsignee" checked> Consignee (Ship to) same as buyer</label>
@@ -129,7 +130,6 @@
 
     <div class="actions">
       <button class="btn" onclick="window.print()">Print / Save PDF</button>
-      <button class="btn secondary" onclick="saveToDashboard()">Save to FinFit Dashboard</button>
     </div>
   </div>
 
@@ -301,7 +301,7 @@ function render(){
   const bPin = document.getElementById('buyerPin').value;
   const bMobile = document.getElementById('buyerMobile').value;
   const bState = document.getElementById('buyerState').value;
-  const buyBlockHtml = `${bAddr}<br>City: ${bCity}<br>PinCode: ${bPin}<br>Mobile: ${bMobile}<br>State Name: ${bState}`;
+  const buyBlockHtml = `${bAddr}<br>City: ${bCity}<br>PinCode: ${bPin}<br>Mobile: ${bState}`;
 
   document.getElementById('p_buyName').textContent = bName;
   document.getElementById('p_buyBlock').innerHTML = buyBlockHtml;
@@ -339,18 +339,6 @@ function render(){
   document.getElementById('p_words').textContent = numToWords(grand);
 }
 
-function saveToDashboard() {
-  const invNo = document.getElementById('invNo').value;
-  const buyerName = document.getElementById('buyerName').value;
-  const buyerMobile = document.getElementById('buyerMobile').value;
-  if(window.parent && window.parent.FinfitApp) {
-    window.parent.FinfitApp.showToast(`Invoice ${invNo} saved for ${buyerName}!`, "success");
-    window.parent.FinfitApp.closeModal();
-  } else {
-    alert(`Invoice ${invNo} saved successfully!`);
-  }
-}
-
 document.getElementById('addItem').onclick = ()=>{ items.push({desc:"",qty:1,unit:"unit",rate:0,disc:0}); renderItemsEdit(); render(); };
 ['invNo','invDate','buyerName','buyerAddr','buyerCity','buyerPin','buyerMobile','buyerState','sameConsignee','paid','roundOff']
   .forEach(id=> document.getElementById(id).addEventListener('input', render));
@@ -370,17 +358,14 @@ document.getElementById('qrReset').onclick = ()=>{
 };
 
 document.getElementById('invDate').valueAsDate = new Date();
+renderItemsEdit();
+render();
 
-window.addEventListener('DOMContentLoaded', () => {
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('name')) document.getElementById('buyerName').value = params.get('name');
-  if (params.get('email')) document.getElementById('buyerAddr').value = params.get('email');
-  if (params.get('mobile')) document.getElementById('buyerMobile').value = params.get('mobile');
-  if (params.get('invNo')) document.getElementById('invNo').value = params.get('invNo');
-  if (params.get('invDate')) document.getElementById('invDate').value = params.get('invDate');
-  renderItemsEdit();
-  render();
-});
+const urlParams = new URLSearchParams(window.location.search);
+if (urlParams.get('name')) document.getElementById('buyerName').value = urlParams.get('name');
+if (urlParams.get('email')) document.getElementById('buyerAddr').value = urlParams.get('email');
+if (urlParams.get('mobile')) document.getElementById('buyerMobile').value = urlParams.get('mobile');
+render();
 </script>
 
 </body>
