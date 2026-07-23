@@ -440,20 +440,45 @@ const FinfitApp = {
     const inv = res.data.find(i => i.id === invoiceId) || res.data[0];
 
     const modalContent = document.getElementById("modal-content");
-    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-6xl overflow-hidden shadow-2xl my-2";
+    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-4xl overflow-hidden shadow-2xl my-2";
 
     const iframeUrl = `invoice-generator.html?name=${encodeURIComponent(inv.customerName)}&email=${encodeURIComponent(inv.customerEmail)}&mobile=${encodeURIComponent(inv.customerPhone)}&invNo=${inv.id}&invDate=${inv.issuedDate}`;
 
+    const iframeId = "client-invoice-viewer-" + Date.now();
+
     modalContent.innerHTML = `
-      <div class="relative w-full h-[90vh] bg-[#111113]">
-        <button onclick="FinfitApp.closeModal()" class="absolute top-3 right-4 z-50 text-[#6B6B70] hover:text-white text-2xl font-bold">×</button>
+      <div class="relative w-full h-[90vh] bg-white">
+        <div class="absolute top-3 right-4 z-50 flex items-center gap-2">
+          <button onclick="document.getElementById('${iframeId}').contentWindow.print()" class="px-3 py-1.5 bg-[#0f6b5c] text-white text-xs font-bold rounded-lg hover:bg-[#0a4a3f] transition shadow-md flex items-center gap-1">
+            <i class="fa-solid fa-print text-xs"></i> Print / Save PDF
+          </button>
+          <button onclick="FinfitApp.closeModal()" class="w-8 h-8 rounded-full bg-[#111113] text-[#6B6B70] hover:text-white flex items-center justify-center text-lg font-bold">×</button>
+        </div>
         <iframe
+          id="${iframeId}"
           src="${iframeUrl}"
-          style="width: 100%; height: 90vh; border: none;"
-          title="Invoice Generator"
+          style="width: 100%; height: 90vh; border: none; background: #f4f6f5;"
+          title="Invoice View"
         ></iframe>
       </div>
     `;
+
+    /* After iframe loads, inject CSS to hide the left editing panel and show only the invoice sheet (read-only view) */
+    const iframe = document.getElementById(iframeId);
+    iframe.addEventListener("load", () => {
+      try {
+        const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
+        const style = iframeDoc.createElement("style");
+        style.textContent = `
+          .panel, .no-print, .actions { display: none !important; }
+          .shell { display: block !important; max-width: 900px !important; margin: 0 auto !important; grid-template-columns: 1fr !important; padding: 20px !important; }
+          .sheet { margin: 0 auto; }
+        `;
+        iframeDoc.head.appendChild(style);
+      } catch(e) {
+        /* cross-origin fallback: do nothing, iframe shows as-is */
+      }
+    });
 
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
   },
