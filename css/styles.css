@@ -1,11 +1,11 @@
 /* ==========================================================================
-   FINFIT NEO-DARK FINTECH DESIGN SYSTEM & COMPONENT STYLES (COMPONENTS.md & DESIGN.md)
+   FINFIT NEO-DARK FINTECH DESIGN SYSTEM (FULL SCREEN VIEWPORT EDITION)
    ========================================================================== */
 
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Sora:wght@400;500;600;700;800&display=swap');
 
 :root {
-  --bg-page: #171717;
+  --bg-page: #080808;
   --bg-frame: #080808;
   --bg-app: #0A0A0A;
   --surface-1: #111113;
@@ -38,12 +38,11 @@
   --danger: #DE4645;
   --data-yellow: #E2B621;
   --data-purple: #A78BFA;
-  --data-grey: #4A4A4F;
 
-  --r-frame: 30px;
-  --r-card: 20px;
-  --r-tile: 14px;
-  --r-cell: 10px;
+  --r-frame: 0px;
+  --r-card: 16px;
+  --r-tile: 12px;
+  --r-cell: 8px;
   --r-full: 999px;
 
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -62,32 +61,29 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* Full-Screen Page Body Reset */
 body {
   background-color: var(--bg-page);
   color: var(--text-primary);
   min-height: 100vh;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 40px 20px;
-  background-image:
-    repeating-linear-gradient(45deg, rgba(255,255,255,.025) 0 1px, transparent 1px 60px),
-    repeating-linear-gradient(-45deg, rgba(255,255,255,.025) 0 1px, transparent 1px 60px);
 }
 
 .tabular-nums { font-variant-numeric: tabular-nums; }
 
-/* App Frame Chassis */
+/* Full Viewport App Frame Chassis (design.md & Full Screen Spec) */
 .app-frame {
-  width: 100%;
-  max-width: 1280px;
+  width: 100vw;
+  height: 100vh;
+  max-width: 100%;
   background-color: var(--bg-frame);
-  border-radius: var(--r-frame);
-  border: 1px solid var(--border-card);
-  box-shadow: 0 40px 80px rgba(0, 0, 0, 0.6), inset 0 1px 0 var(--frame-highlight);
+  border-radius: 0;
+  border: none;
   display: flex;
   overflow: hidden;
-  min-height: 880px;
   position: relative;
 }
 
@@ -116,7 +112,7 @@ body {
 .nav-stack {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
   align-items: center;
 }
 
@@ -147,12 +143,13 @@ body {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  height: 100vh;
 }
 
 /* 76px Header Bar */
 .header-bar {
   height: 76px;
-  padding: 0 24px;
+  padding: 0 32px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -170,11 +167,11 @@ body {
 .header-controls {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
 }
 
 .search-pill {
-  width: 230px;
+  width: 260px;
   height: 44px;
   border-radius: var(--r-full);
   background-color: var(--surface-2);
@@ -202,14 +199,14 @@ body {
   border: 1px solid var(--border-card);
   display: flex;
   align-items: center;
-  padding: 6px 14px 6px 6px;
+  padding: 6px 16px 6px 6px;
   gap: 10px;
   cursor: pointer;
 }
 
 .user-avatar {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background: linear-gradient(135deg, #3B82F6, #8B5CF6);
   display: flex;
@@ -245,27 +242,28 @@ body {
   box-shadow: 0 0 0 2px var(--surface-2);
 }
 
-/* Grid Layouts */
+/* Grid Layouts - Dynamically Expanding to Fill Screen */
 .content-grid {
-  padding: 20px;
+  padding: 28px 32px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 24px;
   overflow-y: auto;
+  flex: 1;
 }
 
 .grid-row-1 {
   display: grid;
-  grid-template-columns: 1fr 340px;
-  gap: 20px;
-  height: 430px;
+  grid-template-columns: 1fr 360px;
+  gap: 24px;
+  min-height: 420px;
 }
 
 .grid-row-2 {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
-  gap: 20px;
-  height: 390px;
+  gap: 24px;
+  min-height: 380px;
 }
 
 /* Card Base */
@@ -273,7 +271,7 @@ body {
   background-color: var(--surface-1);
   border: 1px solid var(--border-card);
   border-radius: var(--r-card);
-  padding: 22px 24px;
+  padding: 24px;
   display: flex;
   flex-direction: column;
   position: relative;
@@ -374,8 +372,8 @@ body {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  padding: 20px 10px 0 10px;
-  gap: 14px;
+  padding: 24px 12px 0 12px;
+  gap: 16px;
 }
 
 .bar-col {
@@ -389,7 +387,7 @@ body {
 
 .bar-wrapper {
   width: 100%;
-  max-width: 44px;
+  max-width: 48px;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -550,7 +548,7 @@ body {
 
 .list-row {
   display: grid;
-  grid-template-columns: 76px 92px 1fr auto;
+  grid-template-columns: 80px 100px 1fr auto;
   align-items: center;
   padding: 12px 0;
   border-bottom: 1px solid var(--border-subtle);
@@ -558,7 +556,7 @@ body {
 
 .status-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; margin-right: 6px; }
 
-/* Sub-Tabbed Bar (COMPONENTS.md §4.3) */
+/* Sub-Tabbed Bar */
 .subtab-bar {
   display: flex;
   gap: 8px;
@@ -568,7 +566,7 @@ body {
 }
 
 .subtab-btn {
-  padding: 8px 16px;
+  padding: 8px 18px;
   border-radius: var(--r-full);
   font-size: 12.5px;
   font-weight: 500;
@@ -604,7 +602,7 @@ body {
 
 .cmd-dialog {
   width: 100%;
-  max-width: 600px;
+  max-width: 640px;
   background: var(--surface-1);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-card);
@@ -613,8 +611,8 @@ body {
 
 .toast-container {
   position: fixed;
-  bottom: 24px;
-  right: 24px;
+  bottom: 28px;
+  right: 28px;
   z-index: 1000;
   display: flex;
   flex-direction: column;
@@ -625,10 +623,10 @@ body {
   background: var(--surface-2);
   border: 1px solid var(--border-card);
   border-radius: var(--r-tile);
-  padding: 12px 18px;
+  padding: 14px 20px;
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: 13.5px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
