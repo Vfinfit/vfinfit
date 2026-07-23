@@ -1,0 +1,4251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Mr Finfit - Complete Financial & Tax Solutions</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <!-- Supabase JS Client library -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --navy: #0F2B52;
+      --blue: #1E56A0;
+      --green: #7CB342;
+      --green-light: #C5E1A5;
+      --amber: #E8A33D;
+      --red: #D64545;
+      
+      --bg: #F8FAFC;
+      --card: #FFFFFF;
+      --text: #0F172A;
+      --muted: #64748B;
+      --line: #E2E8F0;
+      
+      --font-display: 'Sora', -apple-system, sans-serif;
+      --font-body: 'Inter', -apple-system, sans-serif;
+      --font-mono: 'IBM Plex Mono', monospace;
+      
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --shadow: 0 4px 6px -1px rgba(15, 43, 82, 0.05), 0 2px 4px -1px rgba(15, 43, 82, 0.03);
+      --shadow-lg: 0 10px 25px -5px rgba(15, 43, 82, 0.08), 0 8px 10px -6px rgba(15, 43, 82, 0.05);
+      --shadow-glow: 0 0 20px rgba(30, 86, 160, 0.15);
+      
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0B1224;
+        --card: #151F32;
+        --text: #F1F5F9;
+        --muted: #94A3B8;
+        --line: #243249;
+        --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.2);
+        --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
+        --shadow-lg: 0 10px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+        --shadow-glow: 0 0 25px rgba(30, 86, 160, 0.25);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: var(--font-body);
+      color: var(--text);
+      background-color: var(--bg);
+      overflow-x: hidden;
+      line-height: 1.5;
+    }
+
+    /* Scroll Reveal Animation Classes */
+    .reveal {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .reveal.active {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ---------- Common Components ---------- */
+    .btn {
+      padding: 10px 20px;
+      border-radius: 12px;
+      border: none;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      font-family: var(--font-body);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    
+    .btn:active {
+      transform: scale(0.96);
+      opacity: 0.95;
+    }
+
+    .btn-primary {
+      background: var(--navy);
+      color: #FFFFFF;
+    }
+    .btn-primary:hover {
+      background: var(--blue);
+      box-shadow: 0 4px 12px rgba(30, 86, 160, 0.2);
+    }
+    
+    .btn-accent {
+      background: var(--green);
+      color: #FFFFFF;
+    }
+    .btn-accent:hover {
+      background: #689F38;
+      box-shadow: 0 4px 12px rgba(124, 179, 66, 0.2);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--line);
+      color: var(--text);
+    }
+    .btn-ghost:hover {
+      background: rgba(30, 86, 160, 0.05);
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+
+    .btn-danger {
+      background: var(--red);
+      color: #FFFFFF;
+    }
+    .btn-danger:hover {
+      opacity: 0.9;
+    }
+
+    /* ---------- LANDING HUB VIEWS ---------- */
+    .view-section {
+      width: 100%;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header / Navbar */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(248, 250, 252, 0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--line);
+      padding: 14px 24px;
+      transition: background 0.3s;
+    }
+    @media (prefers-color-scheme: dark) {
+      .site-header {
+        background: rgba(11, 18, 36, 0.85);
+      }
+    }
+
+    .nav-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand-logo {
+      display: flex;
+      align-items: baseline;
+      gap: 2px;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 24px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .brand-logo .logo-mr {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+      margin-right: 4px;
+      align-self: flex-start;
+    }
+    .brand-logo .logo-fin { color: var(--navy); }
+    .brand-logo .logo-fit { color: var(--green); }
+    @media (prefers-color-scheme: dark) {
+      .brand-logo .logo-fin { color: #FFFFFF; }
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .nav-link {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      text-decoration: none;
+      transition: color 0.2s;
+      cursor: pointer;
+    }
+    .nav-link:hover {
+      color: var(--blue);
+    }
+
+    /* Hero Section */
+    .hero-sec {
+      padding: 80px 24px 60px 24px;
+      background: radial-gradient(circle at 10% 20%, rgba(30, 86, 160, 0.05), transparent 45%),
+                  radial-gradient(circle at 90% 80%, rgba(124, 179, 66, 0.06), transparent 45%);
+      position: relative;
+    }
+
+    .hero-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 48px;
+      align-items: center;
+    }
+
+    .hero-left h1 {
+      font-family: var(--font-display);
+      font-size: 42px;
+      font-weight: 800;
+      color: var(--navy);
+      line-height: 1.2;
+      margin-bottom: 16px;
+      letter-spacing: -0.02em;
+    }
+    @media (prefers-color-scheme: dark) {
+      .hero-left h1 { color: #FFFFFF; }
+    }
+
+    .hero-left p {
+      font-size: 18px;
+      color: var(--muted);
+      margin-bottom: 30px;
+      max-width: 600px;
+      font-weight: 400;
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 40px;
+      flex-wrap: wrap;
+    }
+
+    .hero-badges-row {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .hero-badge-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+    @media (prefers-color-scheme: dark) {
+      .hero-badge-item { color: #F1F5F9; }
+    }
+    .hero-badge-item svg {
+      color: var(--green);
+    }
+
+    .hero-right {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* Corporate Chart Graphic SVG Mock */
+    .chart-graphic {
+      width: 100%;
+      max-width: 380px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      padding: 24px;
+      box-shadow: var(--shadow-lg);
+      transform: rotate(1deg);
+      transition: transform 0.3s;
+    }
+    .chart-graphic:hover {
+      transform: rotate(0deg) scale(1.02);
+    }
+
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .chart-title {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .chart-val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 18px;
+      color: var(--green);
+    }
+
+    /* Icon Ticker Section */
+    .banner-strip {
+      background: var(--navy);
+      color: #FFFFFF;
+      padding: 20px 0;
+      overflow: hidden;
+      position: relative;
+      border-bottom: 4px solid var(--green);
+    }
+    .banner-strip-inner {
+      display: flex;
+      width: max-content;
+      animation: ticker 35s linear infinite;
+      gap: 60px;
+      padding: 0 30px;
+    }
+    .strip-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+    }
+    .strip-item svg {
+      color: var(--green);
+      flex-shrink: 0;
+    }
+
+    @keyframes ticker {
+      0% { transform: translate3d(0, 0, 0); }
+      100% { transform: translate3d(-50%, 0, 0); }
+    }
+
+    /* Corporate/Value Props Section */
+    .value-sec {
+      padding: 70px 24px;
+      max-width: 1200px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .sec-header {
+      text-align: center;
+      margin-bottom: 50px;
+    }
+    .sec-tag {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      font-weight: 800;
+      color: var(--green);
+      margin-bottom: 8px;
+      display: block;
+    }
+    .sec-title {
+      font-family: var(--font-display);
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+    @media (prefers-color-scheme: dark) {
+      .sec-title { color: #FFFFFF; }
+    }
+    .sec-sub {
+      font-size: 15px;
+      color: var(--muted);
+      margin-top: 6px;
+      max-width: 600px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .props-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+    }
+
+    .prop-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .prop-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-lg);
+      border-color: var(--blue);
+    }
+
+    .prop-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: rgba(30, 86, 160, 0.08);
+      color: var(--blue);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+    .prop-card.prop-green .prop-icon {
+      background: rgba(124, 179, 66, 0.08);
+      color: var(--green);
+    }
+    .prop-card.prop-amber .prop-icon {
+      background: rgba(232, 163, 61, 0.08);
+      color: var(--amber);
+    }
+    .prop-card.prop-red .prop-icon {
+      background: rgba(214, 69, 69, 0.08);
+      color: var(--red);
+    }
+
+    .prop-title {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+    .prop-desc {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* Services Section */
+    .services-sec {
+      padding: 70px 24px;
+      background: rgba(30, 86, 160, 0.02);
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      width: 100%;
+    }
+
+    .services-container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .category-tabs {
+      display: flex;
+      justify-content: center;
+      background: var(--line);
+      padding: 4px;
+      border-radius: 16px;
+      max-width: 680px;
+      margin: 0 auto 36px auto;
+      gap: 4px;
+    }
+    .category-tab {
+      flex: 1;
+      padding: 12px;
+      text-align: center;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+      border-radius: 12px;
+      transition: all 0.2s;
+      white-space: nowrap;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .category-tab.active {
+      color: var(--navy);
+      background: var(--card);
+      box-shadow: var(--shadow-sm);
+    }
+    @media (prefers-color-scheme: dark) {
+      .category-tab.active {
+        color: #FFFFFF;
+      }
+    }
+
+    .services-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+    .service-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 240px;
+    }
+    .service-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lg);
+      border-color: var(--green);
+    }
+
+    .service-card-top {
+      margin-bottom: 20px;
+    }
+
+    .service-badge {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 6px;
+      display: inline-block;
+      margin-bottom: 12px;
+    }
+    .service-badge.indiv { background: rgba(30, 86, 160, 0.08); color: var(--blue); }
+    .service-badge.msme { background: rgba(124, 179, 66, 0.08); color: var(--green); }
+    .service-badge.value { background: rgba(232, 163, 61, 0.08); color: var(--amber); }
+
+    .service-name {
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.35;
+      margin-bottom: 8px;
+    }
+    .service-desc {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .service-card-bottom {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .apply-card-btn {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--blue);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: gap 0.2s;
+    }
+    .apply-card-btn:hover {
+      gap: 10px;
+      color: var(--green);
+    }
+
+    /* ---------- Income Tax Estimator Section ---------- */
+    .tax-sec {
+      padding: 70px 24px;
+      background: linear-gradient(180deg, transparent, rgba(124,179,66,0.02), transparent);
+      width: 100%;
+    }
+    .tax-container {
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+    .tax-calculator-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      box-shadow: var(--shadow-lg);
+      padding: 36px;
+      display: grid;
+      grid-template-columns: 1fr 1.1fr;
+      gap: 36px;
+      margin-top: 20px;
+    }
+    @media (max-width: 768px) {
+      .tax-calculator-card {
+        grid-template-columns: 1fr;
+        padding: 24px;
+      }
+    }
+    .tax-inputs {
+      border-right: 1px solid var(--line);
+      padding-right: 36px;
+    }
+    @media (max-width: 768px) {
+      .tax-inputs {
+        border-right: none;
+        padding-right: 0;
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 24px;
+      }
+    }
+    .tax-inputs .form-group input[type=number] {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--navy);
+      background: var(--bg);
+      border-radius: 12px;
+      padding: 10px 14px;
+      border: 1px solid var(--line);
+      width: 100%;
+      margin-bottom: 8px;
+    }
+    @media (prefers-color-scheme: dark) {
+      .tax-inputs .form-group input[type=number] { color: #FFF; }
+    }
+    .tax-inputs .form-group input[type=range] {
+      width: 100%;
+      height: 6px;
+      background: var(--line);
+      border-radius: 3px;
+      outline: none;
+      -webkit-appearance: none;
+      margin-bottom: 20px;
+    }
+    .tax-inputs .form-group input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+      cursor: pointer;
+    }
+    .tax-results {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .regime-box {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 16px 20px;
+      background: rgba(15, 43, 82, 0.01);
+      position: relative;
+    }
+    .regime-box.new-regime {
+      border-color: var(--green);
+      background: rgba(124, 179, 66, 0.02);
+    }
+    .regime-badge {
+      position: absolute;
+      top: -10px;
+      right: 20px;
+      background: var(--green);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .regime-header {
+      margin-bottom: 12px;
+    }
+    .regime-title {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+    @media (prefers-color-scheme: dark) {
+      .regime-title { color: #FFF; }
+    }
+    .result-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .result-val {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--text);
+    }
+    .result-total-box {
+      display: flex;
+      justify-content: space-between;
+      border-top: 1px dashed var(--line);
+      padding-top: 10px;
+      margin-top: 10px;
+    }
+    .total-label {
+      font-weight: 700;
+      color: var(--text);
+    }
+    .total-val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--blue);
+    }
+    .new-regime .total-val {
+      color: var(--green);
+    }
+    .tax-savings-banner {
+      background: rgba(124, 179, 66, 0.1);
+      color: #558B2F;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 13.5px;
+      text-align: center;
+      font-weight: 600;
+    }
+
+    /* Application Section */
+    .apply-sec {
+      padding: 80px 24px;
+      max-width: 900px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .apply-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      padding: 40px 48px;
+      box-shadow: var(--shadow-lg);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .apply-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 6px;
+      background: linear-gradient(90deg, var(--blue), var(--green));
+    }
+
+    .form-title {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 24px;
+      color: var(--navy);
+      margin-bottom: 6px;
+      text-align: center;
+    }
+    @media (prefers-color-scheme: dark) {
+      .form-title { color: #FFFFFF; }
+    }
+    .form-sub {
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 30px;
+      text-align: center;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+    .form-group.full-width {
+      grid-column: span 2;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .form-group input[type=text],
+    .form-group input[type=email],
+    .form-group select,
+    .form-group textarea {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      font-family: var(--font-body);
+      font-size: 14px;
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+      transition: all 0.2s;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus,
+    .form-group textarea:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(30, 86, 160, 0.1);
+      background: var(--card);
+    }
+
+    .form-group textarea {
+      resize: vertical;
+      min-height: 80px;
+    }
+
+    /* Document Drop Zone */
+    .dropzone {
+      border: 2px dashed var(--line);
+      border-radius: 14px;
+      padding: 24px 16px;
+      text-align: center;
+      background: var(--bg);
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--green);
+      background: rgba(124, 179, 66, 0.03);
+    }
+    .dropzone svg {
+      color: var(--muted);
+    }
+    .dropzone.dragover svg {
+      color: var(--green);
+    }
+    .dropzone span {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .file-input {
+      display: none;
+    }
+
+    .files-list {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .file-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      background: rgba(30, 86, 160, 0.05);
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+    .file-item .file-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 70%;
+    }
+    .file-item .file-remove {
+      color: var(--red);
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      background: none;
+      padding: 2px 6px;
+    }
+
+    /* Success Submission View */
+    .success-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 40px 0;
+    }
+
+    .success-icon-wrap {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: rgba(124, 179, 66, 0.1);
+      color: var(--green);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 24px;
+      animation: pop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    @keyframes pop {
+      0% { transform: scale(0.6); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .success-title {
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--navy);
+      margin-bottom: 12px;
+    }
+    @media (prefers-color-scheme: dark) {
+      .success-title { color: #FFFFFF; }
+    }
+
+    .success-msg {
+      font-size: 15px;
+      color: var(--muted);
+      margin-bottom: 30px;
+      max-width: 480px;
+      line-height: 1.6;
+    }
+
+    /* Footer */
+    .site-footer {
+      background: #0F172A;
+      color: #94A3B8;
+      padding: 60px 24px 30px 24px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 13.5px;
+    }
+    .footer-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 40px;
+      margin-bottom: 40px;
+    }
+    .footer-left {
+      max-width: 420px;
+    }
+    .footer-left .brand-logo .logo-fin {
+      color: #FFFFFF;
+    }
+    .footer-desc {
+      margin-top: 14px;
+      line-height: 1.6;
+    }
+    .footer-right h4 {
+      color: #FFFFFF;
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 16px;
+    }
+    .footer-details {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .footer-detail-item {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      line-height: 1.5;
+    }
+    .footer-detail-item svg {
+      color: var(--green);
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .footer-bottom {
+      max-width: 1200px;
+      margin: 0 auto;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    /* ---------- TEAM PORTAL VIEWS ---------- */
+    .team-container {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+      background: var(--bg);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* iOS Status Bar */
+    .status-bar {
+      height: 38px;
+      padding: 0 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.1px;
+      background: transparent;
+      z-index: 10;
+      user-select: none;
+      flex-shrink: 0;
+      padding-top: var(--safe-top);
+    }
+    .status-bar-icons {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+    .battery-icon {
+      width: 20px;
+      height: 10px;
+      border: 1px solid currentColor;
+      border-radius: 3px;
+      position: relative;
+      padding: 1px;
+    }
+    .battery-fill {
+      height: 100%;
+      width: 80%;
+      background-color: currentColor;
+      border-radius: 1px;
+    }
+    .battery-tip {
+      width: 1.5px;
+      height: 4px;
+      background-color: currentColor;
+      position: absolute;
+      right: -3px;
+      top: 2px;
+      border-radius: 0 1px 1px 0;
+    }
+
+    /* Content Area (Mobile View) */
+    .app-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 16px;
+      padding-bottom: calc(76px + var(--safe-bottom));
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Mobile Bottom Nav */
+    .bottom-nav {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: calc(56px + var(--safe-bottom));
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      padding-bottom: var(--safe-bottom);
+      z-index: 40;
+    }
+    @media (prefers-color-scheme: dark) {
+      .bottom-nav {
+        background: rgba(21, 31, 50, 0.85);
+      }
+    }
+
+    .bottom-nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 10px;
+      font-weight: 500;
+      text-decoration: none;
+      flex: 1;
+      height: 100%;
+      gap: 3px;
+      transition: color 0.15s ease;
+    }
+    .bottom-nav-item.active {
+      color: var(--blue);
+    }
+    .bottom-nav-item svg {
+      opacity: 0.8;
+      transition: transform 0.15s ease;
+    }
+    .bottom-nav-item.active svg {
+      opacity: 1;
+      transform: scale(1.05);
+    }
+
+    /* Desktop Team Workspace Layout */
+    .team-sidebar {
+      display: none;
+    }
+
+    @media (min-width: 992px) {
+      .team-container {
+        flex-direction: row;
+      }
+      .status-bar {
+        display: none;
+      }
+      .bottom-nav {
+        display: none;
+      }
+      .app-content {
+        padding: 32px;
+        padding-bottom: 32px;
+        overflow-y: auto;
+      }
+      .team-sidebar {
+        display: flex;
+        width: 250px;
+        background: var(--navy);
+        color: #FFFFFF;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 28px 20px;
+        flex-shrink: 0;
+        border-right: 1px solid rgba(255, 255, 255, 0.05);
+      }
+      .sidebar-brand .brand-logo .logo-fin {
+        color: #FFFFFF;
+      }
+      .sidebar-tag {
+        color: rgba(255, 255, 255, 0.45);
+        font-size: 12px;
+        margin-top: 2px;
+        margin-bottom: 32px;
+        font-weight: 500;
+        padding-left: 2px;
+      }
+      .sidebar-nav {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .sidebar-nav-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 11px 14px;
+        border-radius: 10px;
+        color: rgba(255, 255, 255, 0.7);
+        font-weight: 600;
+        font-size: 13.5px;
+        cursor: pointer;
+        transition: all 0.2s;
+        text-decoration: none;
+      }
+      .sidebar-nav-item svg {
+        opacity: 0.8;
+      }
+      .sidebar-nav-item:hover {
+        background: rgba(255, 255, 255, 0.06);
+        color: #FFFFFF;
+      }
+      .sidebar-nav-item.active {
+        background: var(--green);
+        color: #FFFFFF;
+      }
+      .sidebar-nav-item.active svg {
+        opacity: 1;
+      }
+      .sidebar-footer {
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+        padding-top: 20px;
+        margin-top: 20px;
+      }
+      .sidebar-user {
+        font-weight: 700;
+        font-size: 14px;
+        color: #FFFFFF;
+        margin-bottom: 2px;
+      }
+      .sidebar-role {
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.5);
+        margin-bottom: 12px;
+      }
+      .sidebar-exit {
+        font-size: 12.5px;
+        color: var(--red);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 700;
+        text-decoration: none;
+      }
+      .sidebar-exit:hover {
+        text-decoration: underline;
+      }
+    }
+
+    /* Login Page Inside Dashboard Portal */
+    .login-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+      background: radial-gradient(circle at 10% 20%, rgba(30, 86, 160, 0.03), transparent 45%),
+                  radial-gradient(circle at 90% 80%, rgba(124, 179, 66, 0.04), transparent 45%);
+    }
+
+    .login-header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .login-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      padding: 32px;
+      box-shadow: var(--shadow-lg);
+      width: 100%;
+      max-width: 400px;
+    }
+
+    .login-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      font-weight: 700;
+      margin: 16px 0 8px;
+    }
+
+    .role-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 200px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .role-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--card);
+      cursor: pointer;
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      transition: all 0.15s ease;
+    }
+    .role-btn:hover {
+      border-color: var(--blue);
+      background: rgba(30, 86, 160, 0.03);
+    }
+    .role-btn:active {
+      background: var(--line);
+      transform: scale(0.98);
+    }
+
+    .role-btn .arrow {
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .role-btn.ceo {
+      border-color: var(--navy);
+      background: linear-gradient(90deg, rgba(30, 86, 160, 0.06), transparent);
+    }
+
+    .add-emp-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .add-emp-row input {
+      flex: 1;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 13px;
+      outline: none;
+    }
+    .add-emp-row input:focus {
+      border-color: var(--blue);
+    }
+
+    .add-emp-row button {
+      padding: 10px 14px;
+      border: none;
+      border-radius: 10px;
+      background: var(--navy);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    /* ---------- Headers & General UI (Workspace) ---------- */
+    .page-head {
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+    
+    .page-head-left {
+      flex: 1;
+    }
+
+    .page-title {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 26px;
+      color: var(--navy);
+      margin: 0;
+    }
+    @media (prefers-color-scheme: dark) {
+      .page-title {
+        color: #fff;
+      }
+    }
+
+    .page-sub {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 2px;
+      font-weight: 500;
+    }
+
+    /* Dashboard view widgets */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 768px) {
+      .stat-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+      }
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-sm);
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      background: var(--navy);
+    }
+    .stat-card.warn::before { background: var(--amber); }
+    .stat-card.danger::before { background: var(--red); }
+    .stat-card.good::before { background: var(--green); }
+
+    .stat-num {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 28px;
+      line-height: 1.1;
+      color: var(--text);
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-top: 6px;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 20px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .panel-title {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 15px;
+      margin-bottom: 16px;
+      color: var(--navy);
+    }
+    @media (prefers-color-scheme: dark) {
+      .panel-title { color: #fff; }
+    }
+
+    .workload-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .workload-row:last-child {
+      border-bottom: none;
+    }
+    .wl-name {
+      width: 140px;
+      font-weight: 600;
+      font-size: 13.5px;
+      flex-shrink: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .wl-bar-track {
+      flex: 1;
+      height: 8px;
+      background: var(--bg);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .wl-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--blue), var(--green));
+      border-radius: 4px;
+    }
+    .wl-count {
+      width: 80px;
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    /* Needs Attention List */
+    .attention-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    
+    .attention-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .attention-card:hover {
+      background: var(--line);
+    }
+
+    .ac-left {
+      flex: 1;
+      padding-right: 12px;
+      min-width: 0;
+    }
+    .ac-title {
+      font-weight: 700;
+      font-size: 13.5px;
+      margin-bottom: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ac-meta {
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      gap: 8px;
+    }
+    .ac-due.overdue-text {
+      color: var(--red);
+      font-weight: 700;
+    }
+
+    /* ---------- Segmented Control (Kanban Tab Swapper) ---------- */
+    .segmented-control {
+      display: flex;
+      background: var(--line);
+      padding: 2px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+      position: relative;
+      user-select: none;
+    }
+    .segment {
+      flex: 1;
+      text-align: center;
+      padding: 8px 0;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+      z-index: 2;
+      border-radius: 10px;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .segment.active {
+      color: var(--navy);
+      background: var(--card);
+      box-shadow: var(--shadow-sm);
+    }
+    @media (prefers-color-scheme: dark) {
+      .segment.active {
+        color: #fff;
+      }
+    }
+
+    /* ---------- Kanban Board View ---------- */
+    .board-mobile {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+    .col-title-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding: 0 4px;
+    }
+    .col-lbl {
+      font-weight: 800;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .col-qty {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--line);
+      padding: 2px 8px;
+      border-radius: 10px;
+    }
+
+    .cards-container {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Kanban grid (Desktop view override) */
+    .board-desktop-grid {
+      display: none;
+    }
+
+    @media (min-width: 992px) {
+      .board-mobile {
+        display: none;
+      }
+      .board-desktop-grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 14px;
+        align-items: start;
+      }
+      .kanban-column {
+        background: rgba(30, 86, 160, 0.02);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 12px;
+        min-height: 500px;
+      }
+      .kanban-column-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 14px;
+        padding: 0 4px;
+      }
+      .kanban-column-title {
+        font-weight: 700;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+      }
+      .kanban-column-count {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--muted);
+        background: var(--line);
+        padding: 1px 7px;
+        border-radius: 10px;
+        font-weight: 600;
+      }
+    }
+
+    .task-card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--blue);
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      margin-bottom: 10px;
+    }
+    .task-card:hover {
+      transform: translateY(-1px);
+      box-shadow: var(--shadow);
+      border-color: var(--blue);
+    }
+    .task-card:active {
+      transform: scale(0.99);
+      background: var(--line);
+    }
+
+    .task-card.p-high { border-left-color: var(--red); }
+    .task-card.p-medium { border-left-color: var(--amber); }
+    .task-card.p-low { border-left-color: var(--green); }
+    .task-card.overdue { background: #FFF5F5; border-color: #FED7D7; }
+    @media (prefers-color-scheme: dark) {
+      .task-card.overdue { background: #2A1A1A; border-color: #5C2D2D; }
+    }
+
+    .tc-title {
+      font-weight: 700;
+      font-size: 13.5px;
+      margin-bottom: 6px;
+      color: var(--text);
+      line-height: 1.35;
+    }
+    .tc-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      color: var(--muted);
+      font-weight: 500;
+      margin-bottom: 8px;
+    }
+    .tc-service {
+      background: rgba(30, 86, 160, 0.08);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+      color: var(--blue);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100px;
+    }
+    .tc-due { font-family: var(--font-mono); }
+    .tc-due.overdue-text { color: var(--red); font-weight: 700; }
+
+    .tc-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+      border-top: 1px solid var(--line);
+      padding-top: 8px;
+    }
+    .tc-assignee {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .avatar {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--navy);
+      color: #fff;
+      font-size: 9px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .tc-progress-track {
+      width: 50px;
+      height: 4px;
+      background: var(--line);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .tc-progress-fill {
+      height: 100%;
+      background: var(--green);
+    }
+
+    /* ---------- Filters ---------- */
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .search-wrap {
+      flex: 1;
+      position: relative;
+    }
+    .search-wrap svg {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .search-input {
+      width: 100%;
+      padding: 10px 12px 10px 34px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      font-family: var(--font-body);
+      font-size: 13px;
+      background: var(--card);
+      color: var(--text);
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--blue); }
+
+    select {
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      font-family: var(--font-body);
+      font-size: 13px;
+      background: var(--card);
+      color: var(--text);
+      outline: none;
+      cursor: pointer;
+    }
+
+    /* Tasks list style (Desktop View) */
+    .desktop-table-container {
+      display: none;
+    }
+    @media (min-width: 992px) {
+      .desktop-table-container {
+        display: block;
+        width: 100%;
+        overflow-x: auto;
+      }
+      .mobile-cards-list {
+        display: none;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+      }
+      th {
+        text-align: left;
+        padding: 12px;
+        color: var(--muted);
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        border-bottom: 2px solid var(--line);
+        font-weight: 700;
+      }
+      td {
+        padding: 14px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      tr:hover td {
+        background: rgba(30, 86, 160, 0.02);
+      }
+    }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-block;
+      text-transform: capitalize;
+    }
+    .badge.todo { background: var(--line); color: var(--navy); }
+    .badge.in_progress { background: #FEF3C7; color: #D97706; }
+    .badge.review { background: #DBEAFE; color: #2563EB; }
+    .badge.done { background: #D1FAE5; color: #059669; }
+    .badge.blocked { background: #FEE2E2; color: #DC2626; }
+
+    /* ---------- Team Page ---------- */
+    .team-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .team-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--card);
+    }
+    .team-row-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .team-name {
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .team-tasks {
+      color: var(--muted);
+      font-size: 11px;
+      margin-top: 1px;
+      font-weight: 500;
+    }
+    .icon-btn {
+      background: transparent;
+      border: none;
+      color: var(--red);
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 4px 8px;
+    }
+    .icon-btn:hover {
+      text-decoration: underline;
+    }
+
+    /* Supabase connection alert styles */
+    .status-alert {
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 20px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .status-alert.success {
+      background: rgba(124, 179, 66, 0.1);
+      color: var(--green);
+      border: 1px solid rgba(124, 179, 66, 0.2);
+    }
+    .status-alert.error {
+      background: rgba(214, 69, 69, 0.1);
+      color: var(--red);
+      border: 1px solid rgba(214, 69, 69, 0.2);
+    }
+    .status-alert.warning {
+      background: rgba(232, 163, 61, 0.1);
+      color: var(--amber);
+      border: 1px solid rgba(232, 163, 61, 0.2);
+    }
+
+    /* Preformatted Code Block */
+    .sql-code-block {
+      background: #1E293B;
+      color: #F8FAFC;
+      padding: 16px;
+      border-radius: 12px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.5;
+      margin-top: 10px;
+      margin-bottom: 12px;
+      position: relative;
+    }
+    .copy-sql-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .copy-sql-btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    /* ---------- iOS Bottom Sheet Modals ---------- */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.4);
+      display: flex;
+      align-items: flex-end;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease-out;
+    }
+    .overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .bottom-sheet {
+      background: var(--card);
+      border-radius: 24px 24px 0 0;
+      padding: 20px 24px 30px 24px;
+      width: 100%;
+      max-height: 85%;
+      overflow-y: auto;
+      transform: translateY(100%);
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 -8px 24px rgba(15, 43, 82, 0.15);
+      position: relative;
+    }
+    .overlay.active .bottom-sheet {
+      transform: translateY(0);
+    }
+    
+    /* Support center sheet on desktop views */
+    @media (min-width: 768px) {
+      .overlay {
+        align-items: center;
+        justify-content: center;
+      }
+      .bottom-sheet {
+        border-radius: 20px;
+        width: 100%;
+        max-width: 540px;
+        max-height: 90vh;
+        transform: scale(0.9);
+        transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .overlay.active .bottom-sheet {
+        transform: scale(1);
+      }
+      .sheet-handle {
+        display: none;
+      }
+    }
+
+    .sheet-handle {
+      width: 36px;
+      height: 5px;
+      background: var(--line);
+      border-radius: 3px;
+      margin: 0 auto 16px auto;
+    }
+    .close-x {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 18px;
+      background: var(--line);
+      border: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+    }
+
+    .modal-title {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 18px;
+      color: var(--navy);
+      margin-bottom: 16px;
+      padding-right: 24px;
+      line-height: 1.35;
+    }
+    @media (prefers-color-scheme: dark) {
+      .modal-title { color: #fff; }
+    }
+
+    .field {
+      margin-bottom: 16px;
+    }
+    .field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .field input[type=text], 
+    .field input[type=date], 
+    .field textarea, 
+    .field select {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      font-family: var(--font-body);
+      font-size: 13.5px;
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+    }
+    .field input:focus, .field textarea:focus, .field select:focus {
+      border-color: var(--blue);
+    }
+    .field textarea {
+      resize: vertical;
+      min-height: 60px;
+    }
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 20px;
+    }
+    .modal-actions button {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+    }
+
+    /* Comments & Range Slider */
+    .comment {
+      background: var(--bg);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+    .comment-meta {
+      font-size: 10px;
+      color: var(--muted);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+    .comment-text {
+      font-size: 12.5px;
+      line-height: 1.4;
+    }
+    .range-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .range-row input[type=range] {
+      flex: 1;
+      height: 6px;
+      background: var(--line);
+      border-radius: 3px;
+      outline: none;
+      -webkit-appearance: none;
+    }
+    .range-row input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+      cursor: pointer;
+    }
+    .range-val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      width: 44px;
+      text-align: right;
+      color: var(--blue);
+      font-size: 13.5px;
+    }
+
+    .loading-msg {
+      padding: 100px 20px;
+      text-align: center;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 14px;
+    }
+
+    /* Scrollbar cleanup */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.1);
+      border-radius: 3px;
+    }
+    @media (prefers-color-scheme: dark) {
+      ::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.1);
+      }
+    }
+
+    /* ---------- Responsive Layout Adjustments ---------- */
+    @media (max-width: 991px) {
+      .hero-container {
+        grid-template-columns: 1fr;
+        gap: 32px;
+        text-align: center;
+      }
+      .hero-left h1 {
+        font-size: 34px;
+      }
+      .hero-left p {
+        margin-left: auto;
+        margin-right: auto;
+        font-size: 16px;
+      }
+      .hero-actions {
+        justify-content: center;
+      }
+      .hero-badges-row {
+        justify-content: center;
+      }
+      .props-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .services-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .apply-card {
+        padding: 24px;
+      }
+      .footer-container {
+        grid-template-columns: 1fr;
+        gap: 30px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .props-grid {
+        grid-template-columns: 1fr;
+      }
+      .services-grid {
+        grid-template-columns: 1fr;
+      }
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+      .form-group.full-width {
+        grid-column: span 1;
+      }
+      .nav-links {
+        gap: 16px;
+      }
+      .nav-link.hide-mobile {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== CUSTOMER HUB ==================== -->
+  <div id="landing-hub" class="view-section">
+    <!-- Navbar -->
+    <header class="site-header reveal">
+      <div class="nav-container">
+        <a class="brand-logo" onclick="event.preventDefault(); window.scrollTo(0,0);">
+          <span class="logo-mr">MR</span><span class="logo-fin">Fin</span><span class="logo-fit">fit</span>
+        </a>
+        <nav class="nav-links">
+          <a class="nav-link hide-mobile" href="#services-section">Services</a>
+          <a class="nav-link hide-mobile" href="#tax-estimator-section">Tax Calculator</a>
+          <a class="nav-link" href="#apply-section">Apply Now</a>
+          <a class="nav-link hide-mobile" href="#contact-section">Contact</a>
+          <button class="btn btn-ghost" style="padding: 6px 14px; font-size: 12.5px;" id="portal-toggle-btn">Team Portal</button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Hero -->
+    <section class="hero-sec reveal">
+      <div class="hero-container">
+        <div class="hero-left">
+          <h1>Complete Financial & Tax Solutions Under One Roof</h1>
+          <p>We handle your finance, compliance, and taxes, so you can focus 100% on growing your business. Fast, expert, and affordable consultancy.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#services-section">Explore Services</a>
+            <a class="btn btn-accent" href="#apply-section">Apply Now</a>
+          </div>
+          <div class="hero-badges-row">
+            <div class="hero-badge-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              Fast Turnaround
+            </div>
+            <div class="hero-badge-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              Expert Accountants
+            </div>
+            <div class="hero-badge-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              Affordable Plans
+            </div>
+          </div>
+        </div>
+        <div class="hero-right">
+          <!-- Corporate Visual Widget -->
+          <div class="chart-graphic">
+            <div class="chart-header">
+              <span class="chart-title">Tax Efficiency Index</span>
+              <span class="chart-val">+92.4%</span>
+            </div>
+            <svg viewBox="0 0 100 50" style="width: 100%; height: auto; display: block; overflow: visible;">
+              <defs>
+                <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="var(--blue)" stop-opacity="0.8"/>
+                  <stop offset="100%" stop-color="var(--green)" stop-opacity="0.9"/>
+                </linearGradient>
+              </defs>
+              <!-- Chart Lines -->
+              <path d="M 0,45 Q 20,38 40,25 T 80,10 T 100,5" fill="none" stroke="url(#grad)" stroke-width="4.5" stroke-linecap="round"/>
+              <circle cx="40" cy="25" r="4.5" fill="var(--blue)" stroke="#FFFFFF" stroke-width="1.5"/>
+              <circle cx="80" cy="10" r="4.5" fill="var(--green)" stroke="#FFFFFF" stroke-width="1.5"/>
+              <circle cx="100" cy="5" r="4.5" fill="var(--green)" stroke="#FFFFFF" stroke-width="1.5"/>
+            </svg>
+            <div style="display:flex; justify-content:space-between; margin-top:16px; font-size:11px; color:var(--muted); font-weight:600;">
+              <span>Q1 compliance</span>
+              <span>Audits Complete</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Strip Slider -->
+    <div class="banner-strip reveal">
+      <div class="banner-strip-inner">
+        <div class="strip-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>Income Tax Return (ITR)</div>
+        <div class="strip-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>Tax Planing & Savings</div>
+        <div class="strip-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>PAN Card Services</div>
+        <div class="strip-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>Aadhaar PAN Linking</div>
+        <div class="strip-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>TDS Refund Assistance</div>
+        <div class="strip-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>GST Registration & Returns</div>
+        <div class="strip-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>Company/LLP/OPC Registration</div>
+        <div class="strip-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>Digital Signature (DSC)</div>
+        <div class="strip-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>Trademark Registration</div>
+        
+        <!-- Duplicated for Infinite Loop -->
+        <div class="strip-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>Income Tax Return (ITR)</div>
+        <div class="strip-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>Tax Planing & Savings</div>
+        <div class="strip-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>PAN Card Services</div>
+        <div class="strip-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>Aadhaar PAN Linking</div>
+        <div class="strip-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>TDS Refund Assistance</div>
+        <div class="strip-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>GST Registration & Returns</div>
+        <div class="strip-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>Company/LLP/OPC Registration</div>
+        <div class="strip-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>Digital Signature (DSC)</div>
+        <div class="strip-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>Trademark Registration</div>
+      </div>
+    </div>
+
+    <!-- Value Props Section -->
+    <section class="value-sec reveal">
+      <div class="sec-header">
+        <span class="sec-tag">Why Mr Finfit</span>
+        <h2 class="sec-title">Premium Standards, Practical Pricing</h2>
+        <p class="sec-sub">We combine state-of-the-art technology with qualified CA, CS, and tax professionals to provide top-tier financial guidance.</p>
+      </div>
+      <div class="props-grid">
+        <div class="prop-card">
+          <div class="prop-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          </div>
+          <h3 class="prop-title">Fast Service</h3>
+          <p class="prop-desc">Quick turnaround on all applications, filing submissions, and documentation. No unnecessary delays.</p>
+        </div>
+        <div class="prop-card prop-green">
+          <div class="prop-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <h3 class="prop-title">Expert Advice</h3>
+          <p class="prop-desc">Certified Tax specialists and experienced Chartered Accountants handling your books and filings.</p>
+        </div>
+        <div class="prop-card prop-amber">
+          <div class="prop-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          </div>
+          <h3 class="prop-title">Affordable Pricing</h3>
+          <p class="prop-desc">Transparent flat pricing. No hidden fees. Highly competitive rates for MSMEs and startups.</p>
+        </div>
+        <div class="prop-card prop-red">
+          <div class="prop-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+          <h3 class="prop-title">Trusted Partner</h3>
+          <p class="prop-desc">Hundreds of businesses and individual taxpayers trust us. Your data security is our highest priority.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Services Section -->
+    <section class="services-sec reveal" id="services-section">
+      <div class="services-container">
+        <div class="sec-header">
+          <span class="sec-tag">Our Services Catalogue</span>
+          <h2 class="sec-title">25+ Professional Services Under One Roof</h2>
+          <p class="sec-sub">Select a category below to explore the financial, accounting, and tax solutions we offer.</p>
+        </div>
+
+        <!-- Category Tabs -->
+        <div class="category-tabs">
+          <div class="category-tab active" data-category="individuals">For Individuals</div>
+          <div class="category-tab" data-category="msmes">For MSMEs & Businesses</div>
+          <div class="category-tab" data-category="valueadded">Value Added / Special</div>
+        </div>
+
+        <!-- Services Grids -->
+        <div class="services-grid" id="services-grid-container">
+          <!-- Dynamic contents loaded via script -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Tax Estimator Section -->
+    <section class="tax-sec reveal" id="tax-estimator-section">
+      <div class="tax-container">
+        <div class="sec-header">
+          <span class="sec-tag">Tax Tools</span>
+          <h2 class="sec-title">Income Tax Estimator (FY 2026-27 / AY 2027-28)</h2>
+          <p class="sec-sub">Compare your tax liability under the New and Old Regimes dynamically based on latest Indian budget parameters.</p>
+        </div>
+        
+        <div class="tax-calculator-card">
+          <div class="tax-inputs">
+            <div class="form-group">
+              <label for="tax-income">Gross Annual Income (₹)</label>
+              <input type="number" id="tax-income" value="800000" min="0" step="50000">
+              <input type="range" id="tax-income-slider" min="200000" max="3000000" step="50000" value="800000">
+            </div>
+            
+            <div class="form-group" id="deductions-wrapper">
+              <label for="tax-deductions">Deductions (₹) <span style="font-size:10px;text-transform:none;color:var(--muted);">(Sec 80C, 80D, HRA etc. - Old Regime Only)</span></label>
+              <input type="number" id="tax-deductions" value="150000" min="0" max="1000000" step="10000">
+              <input type="range" id="tax-deductions-slider" min="0" max="500000" step="10000" value="150000">
+            </div>
+          </div>
+          
+          <div class="tax-results">
+            <!-- New Regime Box -->
+            <div class="regime-box new-regime">
+              <span class="regime-badge" id="new-regime-badge">Recommended</span>
+              <div class="regime-header">
+                <h4 class="regime-title">New Tax Regime</h4>
+              </div>
+              <div class="result-row">
+                <span>Standard Deduction:</span>
+                <span class="result-val">- ₹75,000</span>
+              </div>
+              <div class="result-row">
+                <span>Taxable Income:</span>
+                <span class="result-val" id="new-taxable-income">₹7,25,000</span>
+              </div>
+              <div class="result-total-box">
+                <span class="total-label">Tax Payable:</span>
+                <span class="total-val" id="new-tax-payable">₹23,400</span>
+              </div>
+            </div>
+            
+            <!-- Old Regime Box -->
+            <div class="regime-box old-regime">
+              <span class="regime-badge" id="old-regime-badge" style="display: none;">Recommended</span>
+              <div class="regime-header">
+                <h4 class="regime-title">Old Tax Regime</h4>
+              </div>
+              <div class="result-row">
+                <span>Standard Deduction:</span>
+                <span class="result-val">- ₹50,000</span>
+              </div>
+              <div class="result-row">
+                <span>Other Deductions:</span>
+                <span class="result-val" id="old-deductions-val">- ₹1,50,000</span>
+              </div>
+              <div class="result-row">
+                <span>Taxable Income:</span>
+                <span class="result-val" id="old-taxable-income">₹6,00,000</span>
+              </div>
+              <div class="result-total-box">
+                <span class="total-label">Tax Payable:</span>
+                <span class="total-val" id="old-tax-payable">₹33,800</span>
+              </div>
+            </div>
+            
+            <div class="tax-savings-banner" id="tax-savings-msg">
+              You save <strong>₹10,400</strong> under the New Regime!
+            </div>
+            
+            <div style="text-align: center; margin-top: 10px;">
+              <button class="btn btn-accent" id="tax-cta-btn" style="width: 100%; padding: 12px 16px;">File My ITR With This Calculation</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Apply Section -->
+    <section class="apply-sec reveal" id="apply-section">
+      <div class="apply-card">
+        <div id="apply-form-container">
+          <h3 class="form-title">Apply for Professional Service</h3>
+          <p class="form-sub">Fill out the brief form below and submit. Our consultants will evaluate your case and connect with you immediately.</p>
+          
+          <form id="public-application-form">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="apply-name">Full Name *</label>
+                <input type="text" id="apply-name" name="name" required placeholder="e.g. Ramesh Sharma">
+              </div>
+              <div class="form-group">
+                <label for="apply-phone">Phone Number (India) *</label>
+                <input type="text" id="apply-phone" name="phone" required placeholder="e.g. +91 98765 43210">
+              </div>
+            </div>
+            
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="apply-email">Email Address *</label>
+                <input type="email" id="apply-email" name="email" required placeholder="e.g. ramesh@example.com">
+              </div>
+              <div class="form-group">
+                <label for="apply-service">Select Service *</label>
+                <select id="apply-service" name="service" required>
+                  <!-- Dynamically populated in JavaScript -->
+                </select>
+              </div>
+            </div>
+            
+            <div class="form-group full-width">
+              <label for="apply-message">Requirements / Special Instructions</label>
+              <textarea id="apply-message" name="message" placeholder="Details about your filing, business entity, or financial query..."></textarea>
+            </div>
+
+            <!-- Drag & Drop Uploader -->
+            <div class="form-group full-width">
+              <label>Attach Supporting Documents (Optional)</label>
+              <div class="dropzone" id="file-dropzone">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span>Drag and drop tax logs, PAN, or financial sheets here, or <strong>browse files</strong></span>
+                <input type="file" id="apply-files" class="file-input" multiple>
+              </div>
+              <div class="files-list" id="attached-files-list"></div>
+            </div>
+            
+            <div style="margin-top: 10px; text-align: center;">
+              <button type="submit" class="btn btn-primary" id="apply-submit-btn" style="min-width: 200px; padding: 14px;">Submit Application</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Dynamic Success Confirmation (hidden initially) -->
+        <div id="apply-success-container" class="success-container" style="display: none;">
+          <div class="success-icon-wrap">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          </div>
+          <h4 class="success-title">Application Submitted Successfully!</h4>
+          <p class="success-msg">your application has been submitted to our team and you will be conected under 24hrs</p>
+          <button class="btn btn-ghost" id="success-reset-btn">Submit Another Application</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contact & Footer Info -->
+    <section class="site-footer reveal" id="contact-section">
+      <div class="footer-container">
+        <div class="footer-left">
+          <a class="brand-logo" onclick="event.preventDefault(); window.scrollTo(0,0);">
+            <span class="logo-mr">MR</span><span class="logo-fin">Fin</span><span class="logo-fit">fit</span>
+          </a>
+          <p class="footer-desc">Mr Finfit is a premium corporate financial, accounting, and tax solution provider built to streamline compliance audits and tax planning filings for personal taxpayers and MSMEs.</p>
+        </div>
+        <div class="footer-right">
+          <h4>Office & Contact Details</h4>
+          <div class="footer-details">
+            <div class="footer-detail-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              <span>BHUB - 5th Floor, Block A, Maurya Lok Complex, Patna, Bihar - 800001</span>
+            </div>
+            <div class="footer-detail-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+              <span>+91 8603915886</span>
+            </div>
+            <div class="footer-detail-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+              <span>finfitmr@gmail.com</span>
+            </div>
+            <div class="footer-detail-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              <span>mrfinfit.in</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <div>© 2026 Mr Finfit. All Rights Reserved.</div>
+        <div style="font-size: 11.5px; opacity: 0.7;">FINTFIT.TAXEX TAX SOLUTION (OPC) PRIVATE LIMITED</div>
+      </div>
+    </section>
+  </div>
+
+
+  <!-- ==================== TEAM WORKSPACE ==================== -->
+  <div id="team-portal" class="team-container" style="display: none;">
+    <!-- Status Bar (only shown on mobile screens) -->
+    <div class="status-bar">
+      <div class="status-bar-time" id="mobile-clock">09:41</div>
+      <div class="status-bar-icons">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3c-1.2 0-2.4.4-3.4 1.1L2.1 11.2c-.8.6-.8 1.8-.2 2.5.6.8 1.8.8 2.5.2L12 7.7l7.6 6.2c.7.6 1.9.5 2.5-.2.6-.7.6-1.9-.2-2.5L15.4 4.1C14.4 3.4 13.2 3 12 3z"/></svg>
+        <span style="font-size: 10px; margin-right: 2px;">5G</span>
+        <div class="battery-icon">
+          <div class="battery-fill"></div>
+          <div class="battery-tip"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sidebar Layout for Desktop screens -->
+    <aside class="team-sidebar">
+      <div class="sidebar-top">
+        <a class="brand-logo" id="sidebar-logo">
+          <span class="logo-mr">MR</span><span class="logo-fin">Fin</span><span class="logo-fit">fit</span>
+        </a>
+        <div class="sidebar-tag">Team Workspace</div>
+        <nav class="sidebar-nav" id="desktop-sidebar-nav">
+          <!-- Dynamic sidebar items inserted via script -->
+        </nav>
+      </div>
+      <div class="sidebar-footer">
+        <div class="sidebar-user" id="desktop-username">Founder</div>
+        <div class="sidebar-role" id="desktop-userrole">CEO</div>
+        <a class="sidebar-exit" id="desktop-logout-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          Exit Portal
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Viewport Context -->
+    <div class="app-content" id="app-viewport">
+      <div class="loading-msg">Loading Mr Finfit Workspace...</div>
+    </div>
+
+    <!-- Bottom Nav Bar for Mobile Screens -->
+    <div class="bottom-nav" id="mobile-bottom-nav">
+      <!-- Dynamic mobile items loaded via script -->
+    </div>
+  </div>
+
+  <script>
+  (function(){
+    // Fallback storage setup to support both window.storage and localStorage
+    if (!window.storage) {
+      window.storage = {
+        get: async function(key, isPublic) {
+          const val = localStorage.getItem(key);
+          if (val === null) throw new Error("Key not found");
+          return { value: val };
+        },
+        set: async function(key, value, isPublic) {
+          localStorage.setItem(key, value);
+        }
+      };
+    }
+
+    // Dynamic services list matching IMG_1125.png
+    const INDIVIDUAL_SERVICES = [
+      "Income Tax return (ITR Filling)",
+      "Tax Planing & Savings",
+      "PAN Card Services",
+      "Aadhaar-PAN Linking",
+      "TDS Refund Assistance",
+      "Salary/Freelance Tax Filling",
+      "Capital Gain Calculation",
+      "Income Tax Notice Handling",
+      "Loan File Preparation",
+      "Investment Basic Guidance"
+    ];
+
+    const MSME_SERVICES = [
+      "GST Registration & Returns",
+      "MSME/Udyam Registration",
+      "ROC Compliance & Annual Filling",
+      "Book keeping & Accounting",
+      "Payroll Management",
+      "Partnership Firm Registration",
+      "Import Export Code (IEC)",
+      "Financial Statements (P&L/Balance Sheet)",
+      "Business Tax Planing"
+    ];
+
+    const VALUE_ADDED_SERVICES = [
+      "Startup Consultation",
+      "Project Report (DPR)",
+      "Loan Assistance",
+      "Trademark Registration",
+      "Digital Signature (DSC)",
+      "Business Growth Guidance",
+      "Document Drafting",
+      "Basic Insurance & Investment Support"
+    ];
+
+    const ALL_SERVICES = [...INDIVIDUAL_SERVICES, ...MSME_SERVICES, ...VALUE_ADDED_SERVICES];
+
+    const STATUSES = [
+      {key:'todo', label:'To Do'},
+      {key:'in_progress', label:'In Progress'},
+      {key:'review', label:'Review'},
+      {key:'done', label:'Done'},
+      {key:'blocked', label:'Blocked'},
+    ];
+    
+    const PRIORITIES = ['low','medium','high'];
+    
+    const DEFAULT_EMPLOYEES = [
+      {id:'e1',name:'Employee 1'},
+      {id:'e2',name:'Employee 2'},
+      {id:'e3',name:'Employee 3'},
+      {id:'e4',name:'Employee 4'}
+    ];
+
+    let state = {
+      view: 'landing', // 'landing', 'team'
+      loaded: false,
+      employees: [],
+      tasks: [],
+      currentUser: null, // {id, name, isCeo}
+      page: 'dashboard', // 'dashboard', 'board', 'mytasks', 'tasks', 'team', 'settings'
+      boardFilter: 'all',
+      tableSearch: '',
+      tableStatusFilter: 'all',
+      openTask: null, // task id
+      showNewTask: false,
+      activeBoardColumn: 'todo', // Swipeable columns
+      
+      // Client-facing details
+      selectedCategory: 'individuals',
+      appliedFiles: []
+    };
+
+    // Supabase variables
+    let supabase = null;
+    let supConfig = {
+      url: '',
+      key: '',
+      table: 'new_clients_details_from_website',
+      bucket: 'client_documents'
+    };
+
+    function uid(prefix){ return prefix + '_' + Math.random().toString(36).slice(2,9); }
+
+    // Navigation and Page redirection handlers
+    document.getElementById('portal-toggle-btn').addEventListener('click', () => {
+      if (state.view === 'landing') {
+        state.view = 'team';
+        document.getElementById('landing-hub').style.display = 'none';
+        document.getElementById('team-portal').style.display = 'flex';
+      } else {
+        state.view = 'landing';
+        document.getElementById('team-portal').style.display = 'none';
+        document.getElementById('landing-hub').style.display = 'flex';
+      }
+      render();
+    });
+
+    document.getElementById('sidebar-logo').addEventListener('click', () => {
+      state.view = 'landing';
+      document.getElementById('team-portal').style.display = 'none';
+      document.getElementById('landing-hub').style.display = 'flex';
+      render();
+    });
+
+    // Preselect Service callback helper
+    window.preselectService = function(svcName) {
+      const select = document.getElementById('apply-service');
+      if (select) {
+        select.value = svcName;
+      }
+      const el = document.getElementById('apply-section');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth' });
+      }
+    };
+
+    // Category switch triggers
+    document.querySelectorAll('.category-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.category-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        state.selectedCategory = tab.getAttribute('data-category');
+        renderServicesGrid();
+      });
+    });
+
+    // Populate service elements on landing page
+    function renderServicesGrid() {
+      const grid = document.getElementById('services-grid-container');
+      if (!grid) return;
+
+      let list = [];
+      let badgeClass = '';
+      if (state.selectedCategory === 'individuals') {
+        list = INDIVIDUAL_SERVICES;
+        badgeClass = 'indiv';
+      } else if (state.selectedCategory === 'msmes') {
+        list = MSME_SERVICES;
+        badgeClass = 'msme';
+      } else {
+        list = VALUE_ADDED_SERVICES;
+        badgeClass = 'value';
+      }
+
+      grid.innerHTML = list.map(svc => `
+        <div class="service-card reveal">
+          <div class="service-card-top">
+            <span class="service-badge ${badgeClass}">${state.selectedCategory}</span>
+            <h3 class="service-name">${escapeHtml(svc)}</h3>
+            <p class="service-desc">Professional consultancy, fast processing, and full assistance for ${escapeHtml(svc)}.</p>
+          </div>
+          <div class="service-card-bottom">
+            <button class="apply-card-btn" onclick="preselectService('${escapeHtml(svc)}')">
+              Apply Now
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </button>
+          </div>
+        </div>
+      `).join('');
+      
+      initScrollReveal();
+    }
+
+    function populateServiceSelect() {
+      const select = document.getElementById('apply-service');
+      if (!select) return;
+      select.innerHTML = ALL_SERVICES.map(s => `
+        <option value="${escapeHtml(s)}">${escapeHtml(s)}</option>
+      `).join('');
+    }
+
+    // Drag and Drop files handling
+    const dropzone = document.getElementById('file-dropzone');
+    const fileInput = document.getElementById('apply-files');
+    const attachedList = document.getElementById('attached-files-list');
+
+    if (dropzone && fileInput) {
+      dropzone.addEventListener('click', () => fileInput.click());
+      dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+      });
+      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+      dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+        if (e.dataTransfer.files) {
+          addFiles(e.dataTransfer.files);
+        }
+      });
+      fileInput.addEventListener('change', () => {
+        if (fileInput.files) {
+          addFiles(fileInput.files);
+        }
+      });
+    }
+
+    function addFiles(filesList) {
+      for (let i = 0; i < filesList.length; i++) {
+        state.appliedFiles.push(filesList[i]);
+      }
+      renderAttachedFiles();
+    }
+
+    function renderAttachedFiles() {
+      if (!attachedList) return;
+      attachedList.innerHTML = state.appliedFiles.map((f, index) => `
+        <div class="file-item">
+          <span class="file-name">${escapeHtml(f.name)} (${(f.size/1024).toFixed(1)} KB)</span>
+          <button type="button" class="file-remove" data-index="${index}">✕</button>
+        </div>
+      `).join('');
+
+      // Remove event hooks
+      document.querySelectorAll('.file-remove').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.getAttribute('data-index'), 10);
+          state.appliedFiles.splice(idx, 1);
+          renderAttachedFiles();
+        });
+      });
+    }
+
+    // Client Lead submission handler
+    const publicForm = document.getElementById('public-application-form');
+    if (publicForm) {
+      publicForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const submitBtn = document.getElementById('apply-submit-btn');
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Submitting...';
+
+        const fd = new FormData(publicForm);
+        const name = fd.get('name').trim();
+        const phone = fd.get('phone').trim();
+        const email = fd.get('email').trim();
+        const service = fd.get('service');
+        const message = fd.get('message').trim();
+
+        let fileUrls = [];
+
+        if (supabase) {
+          // Live Supabase Submissions
+          try {
+            for (let file of state.appliedFiles) {
+              const fileName = `uploads/${Date.now()}_${file.name}`;
+              const { data: uploadData, error: uploadErr } = await supabase.storage
+                .from(supConfig.bucket)
+                .upload(fileName, file);
+
+              if (uploadErr) throw uploadErr;
+
+              const { data: urlData } = supabase.storage
+                .from(supConfig.bucket)
+                .getPublicUrl(fileName);
+
+              fileUrls.push(urlData.publicUrl);
+            }
+
+            // Insert details row
+            const { error: insertErr } = await supabase
+              .from(supConfig.table)
+              .insert({
+                name,
+                phone,
+                email,
+                service,
+                message,
+                files: fileUrls
+              });
+
+            if (insertErr) throw insertErr;
+          } catch(err) {
+            console.error("Supabase sync failed, executing offline fallback:", err);
+            saveLocalTaskFallback(name, phone, email, service, message, state.appliedFiles);
+          }
+        } else {
+          // Offline Fallback
+          saveLocalTaskFallback(name, phone, email, service, message, state.appliedFiles);
+        }
+
+        // Show Success banner
+        document.getElementById('apply-form-container').style.display = 'none';
+        document.getElementById('apply-success-container').style.display = 'flex';
+
+        // Clear files
+        state.appliedFiles = [];
+        renderAttachedFiles();
+        publicForm.reset();
+
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit Application';
+      });
+    }
+
+    // Success state reset
+    const resetBtn = document.getElementById('success-reset-btn');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        document.getElementById('apply-success-container').style.display = 'none';
+        document.getElementById('apply-form-container').style.display = 'block';
+      });
+    }
+
+    function saveLocalTaskFallback(name, phone, email, service, message, files) {
+      const fallbackTask = {
+        id: uid('t'),
+        title: `Incoming Application: ${name} (${service})`,
+        description: `Name: ${name}\nPhone: ${phone}\nEmail: ${email}\nService: ${service}\nMessage: ${message}\nFiles Attached Locally: ${files.map(f=>f.name).join(', ') || 'None'}`,
+        clientName: name,
+        service: service,
+        assigneeId: '',
+        priority: 'high',
+        status: 'todo',
+        progress: 0,
+        dueDate: new Date(Date.now() + 24*60*60*1000).toISOString().split('T')[0],
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        comments: [{ id: uid('c'), author: 'System Fallback', text: 'Application submitted online (Saved to Local Storage).', ts: Date.now() }]
+      };
+      state.tasks.unshift(fallbackTask);
+      saveTasks();
+    }
+
+    async function loadSupConfig() {
+      try {
+        const val = await window.storage.get('finfit-supabase-config', true);
+        if (val && val.value) {
+          supConfig = JSON.parse(val.value);
+        }
+      } catch(e) {
+        // Defaults
+      }
+      initSupabase();
+    }
+
+    function initSupabase() {
+      if (supConfig.url && supConfig.key && window.supabase) {
+        try {
+          supabase = window.supabase.createClient(supConfig.url, supConfig.key);
+        } catch(e) {
+          console.error("Failed to initialize Supabase client:", e);
+          supabase = null;
+        }
+      } else {
+        supabase = null;
+      }
+    }
+
+    async function loadData(){
+      await loadSupConfig();
+      
+      // Load session persistence
+      try {
+        const savedUser = await window.storage.get('finfit-current-user', true);
+        if (savedUser && savedUser.value) {
+          state.currentUser = JSON.parse(savedUser.value);
+          state.view = 'team';
+          state.page = state.currentUser.isCeo ? 'dashboard' : 'mytasks';
+          
+          document.getElementById('landing-hub').style.display = 'none';
+          document.getElementById('team-portal').style.display = 'flex';
+        }
+      } catch(e) {
+        // No persistent user found
+      }
+
+      try {
+        const emp = await window.storage.get('finfit-employees', true);
+        state.employees = JSON.parse(emp.value);
+      } catch(e) {
+        state.employees = DEFAULT_EMPLOYEES;
+        await window.storage.set('finfit-employees', JSON.stringify(DEFAULT_EMPLOYEES), true);
+      }
+      try {
+        const t = await window.storage.get('finfit-tasks', true);
+        state.tasks = JSON.parse(t.value);
+      } catch(e) {
+        const sampleTasks = [
+          {
+            id: uid('t'),
+            title: 'GST Registration - Sharma Traders',
+            description: 'Client needs new GST Registration. Attached business logs.\nPhone: +91 9988776655\nEmail: contact@sharmatraders.in',
+            clientName: 'Sharma Traders',
+            service: 'GST Registration & Returns',
+            assigneeId: 'e1',
+            priority: 'high',
+            status: 'todo',
+            progress: 0,
+            dueDate: new Date(Date.now() + 24*60*60*1000).toISOString().split('T')[0],
+            createdAt: Date.now() - 3600000,
+            updatedAt: Date.now() - 3600000,
+            comments: [{ id: uid('c'), author: 'System', text: 'Application submitted online.', ts: Date.now() - 3600000 }]
+          },
+          {
+            id: uid('t'),
+            title: 'ITR Filing - Dr. Anita Roy',
+            description: 'Filing ITR-3 for medical practice earnings.\nPhone: +91 9831204891\nEmail: anita.roy@gmail.com',
+            clientName: 'Dr. Anita Roy',
+            service: 'Income Tax return (ITR Filling)',
+            assigneeId: 'e2',
+            priority: 'medium',
+            status: 'in_progress',
+            progress: 40,
+            dueDate: new Date(Date.now() + 48*60*60*1000).toISOString().split('T')[0],
+            createdAt: Date.now() - 7200000,
+            updatedAt: Date.now() - 5000000,
+            comments: [
+              { id: uid('c'), author: 'System', text: 'Application submitted online.', ts: Date.now() - 7200000 },
+              { id: uid('c'), author: 'Employee 2', text: 'Income statements received. Starting calculations.', ts: Date.now() - 5000000 }
+            ]
+          }
+        ];
+        state.tasks = sampleTasks;
+        await window.storage.set('finfit-tasks', JSON.stringify(sampleTasks), true);
+      }
+      state.loaded = true;
+      renderServicesGrid();
+      populateServiceSelect();
+      initScrollReveal();
+      setupTaxEstimator();
+      render();
+    }
+
+    // Scroll Reveal Intersection Observer
+    function initScrollReveal() {
+      if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver((entries) => {
+          entries.forEach(entry => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('active');
+            }
+          });
+        }, { threshold: 0.05 });
+        
+        document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+      } else {
+        document.querySelectorAll('.reveal').forEach(el => el.classList.add('active'));
+      }
+    }
+
+    // Income Tax Estimator AY 2026-27 Slabs Calculations
+    function setupTaxEstimator() {
+      const incomeInput = document.getElementById('tax-income');
+      const incomeSlider = document.getElementById('tax-income-slider');
+      const deductInput = document.getElementById('tax-deductions');
+      const deductSlider = document.getElementById('tax-deductions-slider');
+      const deductWrapper = document.getElementById('deductions-wrapper');
+
+      incomeInput.addEventListener('input', () => {
+        incomeSlider.value = incomeInput.value;
+        runTaxCalcs();
+      });
+      incomeSlider.addEventListener('input', () => {
+        incomeInput.value = incomeSlider.value;
+        runTaxCalcs();
+      });
+      deductInput.addEventListener('input', () => {
+        deductSlider.value = deductInput.value;
+        runTaxCalcs();
+      });
+      deductSlider.addEventListener('input', () => {
+        deductInput.value = deductSlider.value;
+        runTaxCalcs();
+      });
+
+      document.getElementById('tax-cta-btn').addEventListener('click', () => {
+        const selectEl = document.getElementById('apply-service');
+        selectEl.value = 'Income Tax return (ITR Filling)';
+        
+        const income = parseFloat(incomeInput.value);
+        const newReg = calcNewRegimeTax(income);
+        
+        document.getElementById('apply-message').value = `Hi, I ran the tax calculator and would like to file my ITR under this calculation:\nGross Income: ₹${income.toLocaleString('en-IN')}\nEstimated Tax (New Regime): ₹${Math.round(newReg.tax).toLocaleString('en-IN')}`;
+        
+        const target = document.getElementById('apply-section');
+        target.scrollIntoView({ behavior: 'smooth' });
+      });
+
+      function runTaxCalcs() {
+        const income = parseFloat(incomeInput.value) || 0;
+        const deductions = parseFloat(deductInput.value) || 0;
+
+        const newReg = calcNewRegimeTax(income);
+        document.getElementById('new-taxable-income').textContent = `₹${newReg.taxable.toLocaleString('en-IN')}`;
+        document.getElementById('new-tax-payable').textContent = `₹${Math.round(newReg.tax).toLocaleString('en-IN')}`;
+
+        const oldReg = calcOldRegimeTax(income, deductions);
+        document.getElementById('old-deductions-val').textContent = `- ₹${deductions.toLocaleString('en-IN')}`;
+        document.getElementById('old-taxable-income').textContent = `₹${oldReg.taxable.toLocaleString('en-IN')}`;
+        document.getElementById('old-tax-payable').textContent = `₹${Math.round(oldReg.tax).toLocaleString('en-IN')}`;
+
+        const savings = Math.round(oldReg.tax - newReg.tax);
+        const newBadge = document.getElementById('new-regime-badge');
+        const oldBadge = document.getElementById('old-regime-badge');
+        const savingsBanner = document.getElementById('tax-savings-msg');
+
+        if (savings > 0) {
+          newBadge.style.display = 'block';
+          oldBadge.style.display = 'none';
+          savingsBanner.style.display = 'block';
+          savingsBanner.innerHTML = `You save <strong>₹${savings.toLocaleString('en-IN')}</strong> under the New Regime!`;
+          savingsBanner.style.background = 'rgba(124, 179, 66, 0.1)';
+          savingsBanner.style.color = '#558B2F';
+        } else if (savings < 0) {
+          newBadge.style.display = 'none';
+          oldBadge.style.display = 'block';
+          savingsBanner.style.display = 'block';
+          savingsBanner.innerHTML = `You save <strong>₹${Math.abs(savings).toLocaleString('en-IN')}</strong> under the Old Regime!`;
+          savingsBanner.style.background = 'rgba(30, 86, 160, 0.1)';
+          savingsBanner.style.color = 'var(--blue)';
+        } else {
+          newBadge.style.display = 'block';
+          oldBadge.style.display = 'none';
+          savingsBanner.style.display = 'none';
+        }
+      }
+
+      function calcNewRegimeTax(income) {
+        const stdDeduct = 75000;
+        const taxable = Math.max(0, income - stdDeduct);
+        
+        if (taxable <= 700000) {
+          return { taxable, tax: 0 };
+        }
+        
+        let tax = 0;
+        let remaining = taxable;
+        
+        remaining = Math.max(0, taxable - 300000);
+        
+        const slab2 = Math.min(400000, remaining);
+        tax += slab2 * 0.05;
+        remaining = Math.max(0, remaining - 400000);
+        
+        const slab3 = Math.min(300000, remaining);
+        tax += slab3 * 0.10;
+        remaining = Math.max(0, remaining - 300000);
+        
+        const slab4 = Math.min(200000, remaining);
+        tax += slab4 * 0.15;
+        remaining = Math.max(0, remaining - 200000);
+        
+        const slab5 = Math.min(300000, remaining);
+        tax += slab5 * 0.20;
+        remaining = Math.max(0, remaining - 300000);
+        
+        if (remaining > 0) {
+          tax += remaining * 0.30;
+        }
+        
+        const cess = tax * 0.04;
+        return { taxable, tax: tax + cess };
+      }
+
+      function calcOldRegimeTax(income, deductions) {
+        const stdDeduct = 50000;
+        const taxable = Math.max(0, income - stdDeduct - deductions);
+        
+        if (taxable <= 500000) {
+          return { taxable, tax: 0 };
+        }
+        
+        let tax = 0;
+        
+        if (taxable > 250000) {
+          const slab2 = Math.min(250000, taxable - 250000);
+          tax += slab2 * 0.05;
+        }
+        
+        if (taxable > 500000) {
+          const slab3 = Math.min(500000, taxable - 500000);
+          tax += slab3 * 0.20;
+        }
+        
+        if (taxable > 1000000) {
+          const slab4 = taxable - 1000000;
+          tax += slab4 * 0.30;
+        }
+        
+        const cess = tax * 0.04;
+        return { taxable, tax: tax + cess };
+      }
+
+      runTaxCalcs();
+    }
+
+    async function saveTasks(){
+      try { await window.storage.set('finfit-tasks', JSON.stringify(state.tasks), true); }
+      catch(e) { console.error('save tasks failed', e); }
+    }
+    
+    async function saveEmployees(){
+      try { await window.storage.set('finfit-employees', JSON.stringify(state.employees), true); }
+      catch(e) { console.error('save employees failed', e); }
+    }
+
+    // Helpers
+    function empName(id) {
+      if (!id) return 'Unassigned';
+      const emp = state.employees.find(x => x.id === id);
+      return emp ? emp.name : 'Unassigned';
+    }
+
+    function initials(name) {
+      if (!name) return '?';
+      return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
+    }
+
+    function fmtDate(d) {
+      if (!d) return 'No date';
+      return new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+    }
+
+    function isOverdue(t) {
+      if (!t.dueDate || t.status === 'done') return false;
+      const today = new Date().toISOString().split('T')[0];
+      return t.dueDate < today;
+    }
+
+    // ---------- Workspace Team Portal Logic ----------
+    async function handleAction(action, el){
+      if(action==='login-ceo'){
+        state.currentUser = {id:'ceo', name:'Founder', isCeo:true};
+        state.page='dashboard'; 
+        
+        await window.storage.set('finfit-current-user', JSON.stringify(state.currentUser), true);
+        render(); 
+        return;
+      }
+      if(action==='login-emp'){
+        const id = el.getAttribute('data-id');
+        const emp = state.employees.find(x=>x.id===id);
+        state.currentUser = {id: emp.id, name: emp.name, isCeo:false};
+        state.page='mytasks'; 
+        
+        await window.storage.set('finfit-current-user', JSON.stringify(state.currentUser), true);
+        render(); 
+        return;
+      }
+      if(action==='logout'){ 
+        state.currentUser = null; 
+        state.openTask = null; 
+        
+        await window.storage.set('finfit-current-user', '', true);
+        render(); 
+        return; 
+      }
+      if(action==='nav'){ 
+        state.page = el.getAttribute('data-page'); 
+        state.openTask = null; 
+        render(); 
+        return; 
+      }
+      if(action==='open-task'){ 
+        state.openTask = el.getAttribute('data-id'); 
+        render(); 
+        return; 
+      }
+      if(action==='close-modal'){ 
+        state.openTask = null; 
+        state.showNewTask = false; 
+        render(); 
+        return; 
+      }
+      if(action==='new-task'){ 
+        state.showNewTask = true; 
+        render(); 
+        return; 
+      }
+      if(action==='delete-task'){
+        const id = el.getAttribute('data-id');
+        if(confirm('Delete this task permanently?')){
+          state.tasks = state.tasks.filter(x=>x.id!==id);
+          saveTasks(); state.openTask = null; render();
+        }
+        return;
+      }
+      if(action==='remove-emp'){
+        const id = el.getAttribute('data-id');
+        if(confirm('Remove this team member? Their tasks will stay but show as unassigned.')){
+          state.employees = state.employees.filter(x=>x.id!==id);
+          saveEmployees(); render();
+        }
+        return;
+      }
+      if(action==='add-comment'){
+        const taskId = el.getAttribute('data-id');
+        const input = document.getElementById('comment-input-'+taskId);
+        if(input && input.value.trim()){
+          const task = state.tasks.find(x=>x.id===taskId);
+          task.comments = task.comments || [];
+          task.comments.push({id:uid('c'), author: state.currentUser.name, text: input.value.trim(), ts: Date.now()});
+          task.updatedAt = Date.now();
+          saveTasks(); render();
+        }
+        return;
+      }
+      if(action==='set-board-column'){
+        state.activeBoardColumn = el.getAttribute('data-column');
+        render();
+        return;
+      }
+      if(action==='test-supabase'){
+        testSupabaseConnection();
+        return;
+      }
+    }
+
+    async function testSupabaseConnection() {
+      const alertBox = document.getElementById('supabase-test-alert');
+      if (!alertBox) return;
+
+      alertBox.className = 'status-alert warning';
+      alertBox.innerHTML = '<span>Testing connection...</span>';
+      alertBox.style.display = 'flex';
+      
+      const configForm = document.getElementById('supabase-config-form');
+      const fd = new FormData(configForm);
+      const url = fd.get('url').trim();
+      const key = fd.get('key').trim();
+      const table = fd.get('table').trim();
+
+      if (!url || !key) {
+        alertBox.className = 'status-alert error';
+        alertBox.innerHTML = '<span>Connection Failed: Supabase URL and Anon Key are required.</span>';
+        return;
+      }
+
+      if (!window.supabase) {
+        alertBox.className = 'status-alert error';
+        alertBox.innerHTML = '<span>Connection Failed: Supabase client library is not loaded.</span>';
+        return;
+      }
+
+      try {
+        const testClient = window.supabase.createClient(url, key);
+        const { data, error } = await testClient
+          .from(table)
+          .select('*')
+          .limit(1);
+
+        if (error) {
+          alertBox.className = 'status-alert error';
+          alertBox.innerHTML = `<span>Connected, but table check failed: ${error.message}</span>`;
+        } else {
+          alertBox.className = 'status-alert success';
+          alertBox.innerHTML = '<span>Connection Successful! Project and Database table verified.</span>';
+        }
+      } catch(err) {
+        alertBox.className = 'status-alert error';
+        alertBox.innerHTML = `<span>Network Connection Failed: ${err.message || err}</span>`;
+      }
+    }
+
+    function handleChange(action, el){
+      if(action==='board-filter'){ state.boardFilter = el.value; render(); return; }
+      if(action==='table-status-filter'){ state.tableStatusFilter = el.value; render(); return; }
+      if(action==='task-status'){
+        const task = state.tasks.find(x=>x.id===state.openTask);
+        task.status = el.value;
+        if(el.value==='done') task.progress = 100;
+        task.updatedAt = Date.now();
+        saveTasks(); render(); return;
+      }
+      if(action==='task-progress'){
+        const task = state.tasks.find(x=>x.id===state.openTask);
+        task.progress = parseInt(el.value, 10);
+        if(task.progress===100) task.status = 'done';
+        
+        const valLabel = document.querySelector('.range-val');
+        if(valLabel) valLabel.textContent = task.progress + '%';
+        
+        task.updatedAt = Date.now();
+        saveTasks(); 
+        render();
+        return;
+      }
+    }
+    
+    function handleInput(action, el){
+      if(action==='table-search'){ 
+        state.tableSearch = el.value; 
+        render(true); 
+        return; 
+      }
+    }
+
+    function handleSubmit(action, form){
+      if(action==='new-task-form'){
+        const fd = new FormData(form);
+        const task = {
+          id: uid('t'),
+          title: fd.get('title').trim(),
+          description: (fd.get('description')||'').trim(),
+          clientName: (fd.get('clientName')||'').trim(),
+          service: fd.get('service'),
+          assigneeId: fd.get('assigneeId'),
+          priority: fd.get('priority'),
+          status: 'todo',
+          progress: 0,
+          dueDate: fd.get('dueDate') || null,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+          comments: []
+        };
+        if(!task.title){ return; }
+        state.tasks.unshift(task);
+        saveTasks();
+        state.showNewTask = false;
+        render();
+        return;
+      }
+      if(action==='add-emp-form'){
+        const fd = new FormData(form);
+        const name = (fd.get('name')||'').trim();
+        if(!name) return;
+        state.employees.push({id: uid('e'), name});
+        saveEmployees();
+        form.reset();
+        render();
+        return;
+      }
+      if(action==='supabase-config-form'){
+        const fd = new FormData(form);
+        supConfig.url = fd.get('url').trim();
+        supConfig.key = fd.get('key').trim();
+        supConfig.table = fd.get('table').trim();
+        supConfig.bucket = fd.get('bucket').trim();
+        
+        window.storage.set('finfit-supabase-config', JSON.stringify(supConfig), true)
+          .then(() => {
+            initSupabase();
+            alert('Supabase credentials saved successfully!');
+            render();
+          })
+          .catch(err => {
+            alert('Failed to save settings: ' + err.message);
+          });
+        return;
+      }
+    }
+
+    // ---------- Workspace Render Scripts ----------
+    function render(skipFocusFix){
+      const viewport = document.getElementById('app-viewport');
+      
+      // Clean previous sheets/modals from body
+      const activeOverlay = document.querySelector('.overlay');
+      if (activeOverlay) activeOverlay.remove();
+
+      if(!state.loaded){ 
+        viewport.innerHTML = '<div class="loading-msg">Loading Mr Finfit Workspace...</div>'; 
+        return; 
+      }
+      
+      if(!state.currentUser){ 
+        viewport.innerHTML = renderLogin(); 
+        document.getElementById('mobile-bottom-nav').style.display = 'none';
+        document.getElementById('desktop-sidebar-nav').style.display = 'none';
+        document.getElementById('desktop-logout-btn').style.display = 'none';
+        document.getElementById('desktop-username').textContent = '';
+        document.getElementById('desktop-userrole').textContent = '';
+        return; 
+      }
+
+      document.getElementById('desktop-username').textContent = state.currentUser.name;
+      document.getElementById('desktop-userrole').textContent = state.currentUser.isCeo ? 'Founder / CEO' : 'Team Member';
+      document.getElementById('desktop-logout-btn').style.display = 'flex';
+      
+      const sidebarNav = document.getElementById('desktop-sidebar-nav');
+      sidebarNav.style.display = 'flex';
+      sidebarNav.innerHTML = renderSidebarItems();
+
+      viewport.innerHTML = renderActivePage();
+      
+      const mobileNav = document.getElementById('mobile-bottom-nav');
+      mobileNav.style.display = 'flex';
+      mobileNav.innerHTML = renderBottomNavItems();
+
+      if(state.openTask || state.showNewTask) {
+        let modalHtml = '';
+        if(state.openTask) modalHtml = renderTaskModal();
+        else if(state.showNewTask) modalHtml = renderNewTaskModal();
+        
+        const tempDiv = document.createElement('div');
+        tempDiv.innerHTML = modalHtml;
+        const overlayNode = tempDiv.firstElementChild;
+        document.getElementById('team-portal').appendChild(overlayNode);
+        
+        setTimeout(() => {
+          overlayNode.classList.add('active');
+        }, 10);
+      }
+
+      if(skipFocusFix && document.querySelector('.search-input')) {
+        const input = document.querySelector('.search-input');
+        input.focus();
+        const val = input.value;
+        input.value = '';
+        input.value = val;
+      }
+    }
+
+    function renderLogin(){
+      const empRows = state.employees.map(e => `
+        <button class="role-btn" data-action="login-emp" data-id="${e.id}">
+          <span>${escapeHtml(e.name)}</span><span class="arrow">→</span>
+        </button>`).join('');
+      return `
+      <div class="login-wrap">
+        <div class="login-header">
+          <div class="brand-logo"><span class="logo-mr">MR</span><span class="logo-fin">Fin</span><span class="logo-fit">fit</span></div>
+          <div style="font-size:12px; color:var(--muted); margin-top:4px;">Team Workspace Portal</div>
+        </div>
+        <div class="login-card">
+          <div class="login-label">Founder Access</div>
+          <button class="role-btn ceo" data-action="login-ceo">
+            <span>👑 Founder / CEO</span><span class="arrow">→</span>
+          </button>
+          
+          <div class="login-label">Team Members</div>
+          <div class="role-grid">${empRows || '<div style="color:var(--muted);font-size:13px;text-align:center;padding:12px 0;">No team members added.</div>'}</div>
+          
+          <div class="login-label" style="margin-top:20px;">Register New Staff</div>
+          <form data-submit="add-emp-form" class="add-emp-row">
+            <input type="text" name="name" placeholder="Full name" required>
+            <button type="submit">Add</button>
+          </form>
+        </div>
+      </div>`;
+    }
+
+    function renderSidebarItems() {
+      const isCeo = state.currentUser.isCeo;
+      const navItems = isCeo
+        ? [
+            ['dashboard', 'Dashboard', `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>`],
+            ['board', 'Task Board', `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 3h18v18H3z"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>`],
+            ['tasks', 'All Tasks', `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`],
+            ['team', 'Manage Team', `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`],
+            ['settings', 'Settings', `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`]
+          ]
+        : [
+            ['mytasks', 'My Tasks', `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`],
+            ['board', 'Team Board', `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 3h18v18H3z"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>`]
+          ];
+
+      return navItems.map(([key, label, iconSvg]) => `
+        <a class="sidebar-nav-item ${state.page===key?'active':''}" data-action="nav" data-page="${key}">
+          ${iconSvg}
+          <span>${label}</span>
+        </a>`).join('');
+    }
+
+    function renderBottomNavItems(){
+      const isCeo = state.currentUser.isCeo;
+      const navItems = isCeo
+        ? [
+            ['dashboard', 'Dashboard', `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>`],
+            ['board', 'Board', `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 3h18v18H3z"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>`],
+            ['tasks', 'Tasks', `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`],
+            ['settings', 'Config', `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`]
+          ]
+        : [
+            ['mytasks', 'My Tasks', `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`],
+            ['board', 'Board', `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 3h18v18H3z"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>`]
+          ];
+
+      const userBlock = `
+        <a class="bottom-nav-item" data-action="logout" style="color:var(--red);">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Exit</span>
+        </a>
+      `;
+
+      return navItems.map(([key, label, iconSvg]) => `
+        <a class="bottom-nav-item ${state.page===key?'active':''}" data-action="nav" data-page="${key}">
+          ${iconSvg}
+          <span>${label}</span>
+        </a>`).join('') + userBlock;
+    }
+
+    function renderActivePage(){
+      if(state.page==='dashboard') return renderDashboard();
+      if(state.page==='board') return renderBoard();
+      if(state.page==='mytasks') return renderMyTasks();
+      if(state.page==='tasks') return renderAllTasks();
+      if(state.page==='team') return renderTeam();
+      if(state.page==='settings') return renderSettings();
+      return renderDashboard();
+    }
+
+    function renderDashboard(){
+      const tasks = state.tasks;
+      const overdue = tasks.filter(isOverdue).length;
+      const inProgress = tasks.filter(t=>t.status==='in_progress').length;
+      const weekAgo = Date.now() - 7*24*60*60*1000;
+      const doneThisWeek = tasks.filter(t=>t.status==='done' && t.updatedAt>weekAgo).length;
+      const active = tasks.filter(t=>t.status!=='done').length;
+
+      const wlRows = state.employees.map(e=>{
+        const my = tasks.filter(t=>t.assigneeId===e.id && t.status!=='done');
+        const max = Math.max(1, ...state.employees.map(x=>tasks.filter(t=>t.assigneeId===x.id && t.status!=='done').length));
+        const pct = Math.round((my.length/max)*100);
+        return `<div class="workload-row">
+          <div class="wl-name">${escapeHtml(e.name)}</div>
+          <div class="wl-bar-track"><div class="wl-bar-fill" style="width:${pct}%"></div></div>
+          <div class="wl-count">${my.length} active</div>
+        </div>`;
+      }).join('') || '<div class="empty-state">Add team members to see workload.</div>';
+
+      const needsAttention = tasks.filter(t=>isOverdue(t) || t.status==='blocked');
+
+      return `
+      <div class="page-head">
+        <div class="page-head-left">
+          <div class="page-title">Workspace Dashboard</div>
+          <div class="page-sub">Operational status at a glance</div>
+        </div>
+        <button class="btn btn-primary" data-action="new-task">+ New Task</button>
+      </div>
+      
+      <div class="stat-grid">
+        <div class="stat-card"><div class="stat-num">${active}</div><div class="stat-label">Active</div></div>
+        <div class="stat-card warn"><div class="stat-num">${inProgress}</div><div class="stat-label">In progress</div></div>
+        <div class="stat-card danger"><div class="stat-num">${overdue}</div><div class="stat-label">Overdue</div></div>
+        <div class="stat-card good"><div class="stat-num">${doneThisWeek}</div><div class="stat-label">Done (Wk)</div></div>
+      </div>
+      
+      <div class="panel">
+        <div class="panel-title">Active Workload</div>
+        ${wlRows}
+      </div>
+      
+      <div class="panel">
+        <div class="panel-title">Needs Attention (${needsAttention.length})</div>
+        <div class="attention-list">
+          ${renderMiniList(needsAttention)}
+        </div>
+      </div>`;
+    }
+
+    function renderMiniList(list){
+      if(!list.length) return '<div class="empty-state">All systems clear! 🎉</div>';
+      return list.map(t=>`
+        <div class="attention-card" data-action="open-task" data-id="${t.id}">
+          <div class="ac-left">
+            <div class="ac-title">${escapeHtml(t.title)}</div>
+            <div class="ac-meta">
+              <span>${escapeHtml(empName(t.assigneeId))}</span>
+              <span class="ac-due ${isOverdue(t)?'overdue-text':''}">${fmtDate(t.dueDate)}</span>
+            </div>
+          </div>
+          <div>
+            <span class="badge ${t.status}">${statusLabel(t.status)}</span>
+          </div>
+        </div>`).join('');
+    }
+
+    function statusLabel(key){ 
+      return (STATUSES.find(s=>s.key===key)||{}).label || key; 
+    }
+
+    function renderBoard(){
+      const isCeo = state.currentUser.isCeo;
+      const filterOpts = ['<option value="all">All Members</option>']
+        .concat(state.employees.map(e=>`<option value="${e.id}" ${state.boardFilter===e.id?'selected':''}>${escapeHtml(e.name)}</option>`)).join('');
+      
+      let tasks = state.tasks;
+      if(state.boardFilter!=='all') tasks = tasks.filter(t=>t.assigneeId===state.boardFilter);
+
+      const segmentsHtml = STATUSES.map(s => {
+        const count = tasks.filter(t=>t.status===s.key).length;
+        const active = state.activeBoardColumn === s.key ? 'active' : '';
+        return `<div class="segment ${active}" data-action="set-board-column" data-column="${s.key}">${s.label} (${count})</div>`;
+      }).join('');
+
+      const activeColTasks = tasks.filter(t=>t.status===state.activeBoardColumn);
+      const cardsHtml = activeColTasks.map(taskCard).join('') || `<div class="empty-state">No tasks in ${statusLabel(state.activeBoardColumn)}</div>`;
+
+      const desktopColsHtml = STATUSES.map(s => {
+        const colTasks = tasks.filter(t=>t.status===s.key);
+        return `
+          <div class="kanban-column">
+            <div class="kanban-column-header">
+              <span class="kanban-column-title">${s.label}</span>
+              <span class="kanban-column-count">${colTasks.length}</span>
+            </div>
+            <div class="cards-list">
+              ${colTasks.map(taskCard).join('') || `<div class="empty-state" style="font-size:11px; padding:20px 0;">No tasks</div>`}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+      <div class="page-head">
+        <div class="page-head-left">
+          <div class="page-title">${isCeo?'Task Board':'Team Board'}</div>
+          <div class="page-sub">Overview of incoming filings & applications</div>
+        </div>
+        ${isCeo?'<button class="btn btn-primary" data-action="new-task">+ New Task</button>':''}
+      </div>
+      
+      <div class="filter-bar" style="margin-bottom: 20px;">
+        <select data-change="board-filter" style="width: 100%; max-width: 300px;">${filterOpts}</select>
+      </div>
+
+      <!-- Mobile Layout -->
+      <div class="board-mobile">
+        <div class="segmented-control">
+          ${segmentsHtml}
+        </div>
+        <div class="col-title-bar">
+          <span class="col-lbl">${statusLabel(state.activeBoardColumn)}</span>
+          <span class="col-qty">${activeColTasks.length}</span>
+        </div>
+        <div class="cards-container">
+          ${cardsHtml}
+        </div>
+      </div>
+      
+      <!-- Desktop Layout -->
+      <div class="board-desktop-grid">
+        ${desktopColsHtml}
+      </div>`;
+    }
+
+    function taskCard(t){
+      const od = isOverdue(t);
+      return `
+      <div class="task-card p-${t.priority} ${od?'overdue':''}" data-action="open-task" data-id="${t.id}">
+        <div class="tc-title">${escapeHtml(t.title)}</div>
+        <div class="tc-meta">
+          <span class="tc-service">${escapeHtml(t.service)}</span>
+          <span class="tc-due ${od?'overdue-text':''}">${fmtDate(t.dueDate)}</span>
+        </div>
+        <div class="tc-footer">
+          <div class="tc-assignee"><span class="avatar">${initials(empName(t.assigneeId))}</span>${escapeHtml(empName(t.assigneeId))}</div>
+          <div class="tc-progress-track"><div class="tc-progress-fill" style="width:${t.progress}%"></div></div>
+        </div>
+      </div>`;
+    }
+
+    function renderMyTasks(){
+      const mine = state.tasks.filter(t=>t.assigneeId===state.currentUser.id);
+      
+      const segmentsHtml = STATUSES.map(s => {
+        const count = mine.filter(t=>t.status===s.key).length;
+        const active = state.activeBoardColumn === s.key ? 'active' : '';
+        return `<div class="segment ${active}" data-action="set-board-column" data-column="${s.key}">${s.label} (${count})</div>`;
+      }).join('');
+
+      const colTasks = mine.filter(t=>t.status===state.activeBoardColumn);
+      const cardsHtml = colTasks.map(taskCard).join('') || `<div class="empty-state">No tasks in ${statusLabel(state.activeBoardColumn)}</div>`;
+
+      const desktopColsHtml = STATUSES.map(s => {
+        const colTasks = mine.filter(t=>t.status===s.key);
+        return `
+          <div class="kanban-column">
+            <div class="kanban-column-header">
+              <span class="kanban-column-title">${s.label}</span>
+              <span class="kanban-column-count">${colTasks.length}</span>
+            </div>
+            <div class="cards-list">
+              ${colTasks.map(taskCard).join('') || `<div class="empty-state" style="font-size:11px; padding:20px 0;">No tasks</div>`}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+      <div class="page-head">
+        <div class="page-head-left">
+          <div class="page-title">My Tasks</div>
+          <div class="page-sub">Your personal active requirements</div>
+        </div>
+      </div>
+      
+      <!-- Mobile Layout -->
+      <div class="board-mobile">
+        <div class="segmented-control">
+          ${segmentsHtml}
+        </div>
+        <div class="col-title-bar">
+          <span class="col-lbl">${statusLabel(state.activeBoardColumn)}</span>
+          <span class="col-qty">${colTasks.length}</span>
+        </div>
+        <div class="cards-container">
+          ${cardsHtml}
+        </div>
+      </div>
+      
+      <!-- Desktop Layout -->
+      <div class="board-desktop-grid">
+        ${desktopColsHtml}
+      </div>`;
+    }
+
+    function renderAllTasks(){
+      let tasks = state.tasks.slice().sort((a,b)=>b.createdAt-a.createdAt);
+      if(state.tableStatusFilter!=='all') tasks = tasks.filter(t=>t.status===state.tableStatusFilter);
+      if(state.tableSearch.trim()){
+        const q = state.tableSearch.toLowerCase();
+        tasks = tasks.filter(t=> 
+          t.title.toLowerCase().includes(q) || 
+          (t.clientName||'').toLowerCase().includes(q) || 
+          empName(t.assigneeId).toLowerCase().includes(q)
+        );
+      }
+      
+      const statusOpts = ['<option value="all">All Statuses</option>']
+        .concat(STATUSES.map(s=>`<option value="${s.key}" ${state.tableStatusFilter===s.key?'selected':''}>${s.label}</option>`)).join('');
+
+      const mobileCardsHtml = tasks.map(t=>`
+        <div class="task-card p-${t.priority} ${isOverdue(t)?'overdue':''}" data-action="open-task" data-id="${t.id}">
+          <div class="tc-title">${escapeHtml(t.title)}</div>
+          <div class="tc-meta" style="margin-bottom: 6px;">
+            <span class="tc-service">${escapeHtml(t.service)}</span>
+            <span class="badge ${t.status}">${statusLabel(t.status)}</span>
+          </div>
+          ${t.clientName ? `<div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;font-weight:500;">Client: <strong style="color:var(--text)">${escapeHtml(t.clientName)}</strong></div>` : ''}
+          <div class="tc-footer">
+            <div class="tc-assignee"><span class="avatar">${initials(empName(t.assigneeId))}</span>${escapeHtml(empName(t.assigneeId))}</div>
+            <span style="font-family:var(--font-mono);font-size:11.5px;font-weight:700;color:var(--blue)">${t.progress}%</span>
+          </div>
+        </div>
+      `).join('') || '<div class="empty-state">No matching tasks found.</div>';
+
+      const desktopRowsHtml = tasks.map(t=>`
+        <tr style="cursor:pointer" data-action="open-task" data-id="${t.id}">
+          <td style="font-weight:600">${escapeHtml(t.title)}</td>
+          <td><span class="tc-service">${escapeHtml(t.service)}</span></td>
+          <td>
+            <div class="tc-assignee">
+              <span class="avatar">${initials(empName(t.assigneeId))}</span>
+              <span>${escapeHtml(empName(t.assigneeId))}</span>
+            </div>
+          </td>
+          <td style="text-transform: capitalize; font-weight:600;">${t.priority}</td>
+          <td class="${isOverdue(t)?'overdue-text':''}" style="font-family:var(--font-mono); font-weight:600;">${fmtDate(t.dueDate)}</td>
+          <td><span class="badge ${t.status}">${statusLabel(t.status)}</span></td>
+          <td>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <div class="tc-progress-track" style="width:60px;"><div class="tc-progress-fill" style="width:${t.progress}%"></div></div>
+              <span style="font-family:var(--font-mono); font-size:12px; font-weight:700;">${t.progress}%</span>
+            </div>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="7" class="empty-state" style="text-align:center;">No matching tasks found.</td></tr>';
+
+      return `
+      <div class="page-head">
+        <div class="page-head-left">
+          <div class="page-title">All Tasks / Leads</div>
+          <div class="page-sub">${tasks.length} total active entries</div>
+        </div>
+        <button class="btn btn-primary" data-action="new-task">+ Allocate Task</button>
+      </div>
+      
+      <div class="filter-bar" style="margin-bottom: 20px;">
+        <div class="search-wrap">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input class="search-input" placeholder="Search task, client, or assignee..." data-input="table-search" value="${escapeHtml(state.tableSearch)}">
+        </div>
+        <select data-change="table-status-filter" style="min-width: 140px;">${statusOpts}</select>
+      </div>
+
+      <div class="mobile-cards-list cards-container">
+        ${mobileCardsHtml}
+      </div>
+      
+      <div class="desktop-table-container panel" style="padding:0;">
+        <table>
+          <thead>
+            <tr>
+              <th>Task / Requirement</th>
+              <th>Service</th>
+              <th>Assigned To</th>
+              <th>Priority</th>
+              <th>Due Date</th>
+              <th>Status</th>
+              <th>Progress</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${desktopRowsHtml}
+          </tbody>
+        </table>
+      </div>`;
+    }
+
+    function renderTeam(){
+      const rows = state.employees.map(e=>{
+        const count = state.tasks.filter(t=>t.assigneeId===e.id && t.status!=='done').length;
+        return `
+        <div class="team-row">
+          <div class="team-row-left">
+            <span class="avatar" style="background:var(--blue); width:28px; height:28px; font-size:11px;">${initials(e.name)}</span>
+            <div>
+              <div class="team-name">${escapeHtml(e.name)}</div>
+              <div class="team-tasks">${count} active tasks</div>
+            </div>
+          </div>
+          <button class="icon-btn" data-action="remove-emp" data-id="${e.id}">Remove</button>
+        </div>`;
+      }).join('') || '<div class="empty-state">No team members added yet.</div>';
+
+      return `
+      <div class="page-head">
+        <div class="page-head-left">
+          <div class="page-title">Manage Team</div>
+          <div class="page-sub">Configure advisors & consultants</div>
+        </div>
+      </div>
+      
+      <div class="panel" style="margin-bottom:16px;">
+        <div class="panel-title">Add Team Member</div>
+        <form data-submit="add-emp-form" class="add-emp-row">
+          <input type="text" name="name" placeholder="Full name" required>
+          <button type="submit">Add Member</button>
+        </form>
+      </div>
+      
+      <div class="panel">
+        <div class="panel-title">Active Team (${state.employees.length})</div>
+        <div class="team-list">
+          ${rows}
+        </div>
+      </div>`;
+    }
+
+    function renderSettings() {
+      const sqlText = `-- 1. Create the new clients table
+create table public.new_clients_details_from_website (
+  id uuid default gen_random_uuid() primary key,
+  name text not null,
+  phone text not null,
+  email text not null,
+  service text not null,
+  message text,
+  files text[] default '{}',
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- Enable RLS (Row Level Security)
+alter table public.new_clients_details_from_website enable row level security;
+
+-- Allow anonymous inserts (so customers can apply without logging in)
+create policy "Allow anonymous inserts" 
+on public.new_clients_details_from_website 
+for insert 
+with check (true);
+
+-- Allow authenticated reads (so team members can view leads if synced)
+create policy "Allow authenticated reads" 
+on public.new_clients_details_from_website 
+for select 
+to authenticated 
+using (true);`;
+
+      const connectionStatusHtml = supabase 
+        ? `<div class="status-alert success"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg> Supabase Client Initialized and Connected!</div>`
+        : `<div class="status-alert error"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> Supabase Not Connected. Using offline localStorage fallback.</div>`;
+
+      return `
+      <div class="page-head">
+        <div class="page-head-left">
+          <div class="page-title">Settings & Cloud Config</div>
+          <div class="page-sub">Configure Supabase connection for website details & document storage</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Supabase Credentials</div>
+        ${connectionStatusHtml}
+        
+        <div class="status-alert warning" id="supabase-test-alert" style="display: none;"></div>
+
+        <form data-submit="supabase-config-form" id="supabase-config-form">
+          <div class="field">
+            <label>Supabase Project URL</label>
+            <input type="text" name="url" required placeholder="https://your-project-id.supabase.co" value="${escapeHtml(supConfig.url)}">
+          </div>
+          <div class="field">
+            <label>Supabase Anon Key</label>
+            <input type="text" name="key" required placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." value="${escapeHtml(supConfig.key)}">
+          </div>
+          
+          <div class="field-row">
+            <div class="field">
+              <label>Database Table Name</label>
+              <input type="text" name="table" required placeholder="new_clients_details_from_website" value="${escapeHtml(supConfig.table)}">
+            </div>
+            <div class="field">
+              <label>Storage Bucket Name (Drive)</label>
+              <input type="text" name="bucket" required placeholder="client_documents" value="${escapeHtml(supConfig.bucket)}">
+            </div>
+          </div>
+          
+          <div class="modal-actions" style="flex-direction: row; gap: 12px; margin-top: 10px;">
+            <button type="submit" class="btn btn-primary" style="flex: 1;">Save Credentials</button>
+            <button type="button" class="btn btn-ghost" data-action="test-supabase" style="flex: 1;">Test Connection</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Supabase SQL Database Setup Helper</div>
+        <p style="font-size: 13px; color: var(--muted); margin-bottom: 12px;">Copy the SQL code below and paste it into the <strong>SQL Editor</strong> on your Supabase dashboard to create the matching table schema automatically.</p>
+        
+        <div class="sql-code-block">
+          <button class="copy-sql-btn" onclick="navigator.clipboard.writeText(this.nextElementSibling.textContent); this.textContent='Copied!'; setTimeout(()=>this.textContent='Copy', 1500);">Copy</button>
+          <pre><code>${sqlText}</code></pre>
+        </div>
+
+        <p style="font-size: 13px; color: var(--muted);"><strong>File Uploads (Drive) Setup:</strong> In your Supabase Dashboard, navigate to <strong>Storage</strong>, create a new bucket named <code>${escapeHtml(supConfig.bucket || 'client_documents')}</code>, and verify it is set as <strong>PUBLIC</strong> so clients can submit documents securely.</p>
+      </div>`;
+    }
+
+    function renderNewTaskModal(){
+      const empOpts = state.employees.map(e=>`<option value="${e.id}">${escapeHtml(e.name)}</option>`).join('');
+      const svcOpts = ALL_SERVICES.map(s=>`<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+      return `
+      <div class="overlay" data-action="close-modal">
+        <div class="bottom-sheet" onclick="event.stopPropagation()">
+          <div class="sheet-handle"></div>
+          <button class="close-x" data-action="close-modal">✕</button>
+          <div class="modal-title">Allocate New Task / Lead</div>
+          
+          <form data-submit="new-task-form">
+            <div class="field">
+              <label>Task title</label>
+              <input type="text" name="title" required placeholder="e.g. GST Registration - Sharma Traders">
+            </div>
+            <div class="field">
+              <label>Client name (optional)</label>
+              <input type="text" name="clientName" placeholder="e.g. Sharma Traders">
+            </div>
+            <div class="field">
+              <label>Description / Details</label>
+              <textarea name="description" placeholder="Any details, contact credentials, or requirements..."></textarea>
+            </div>
+            
+            <div class="field-row">
+              <div class="field">
+                <label>Service Type</label>
+                <select name="service">${svcOpts}</select>
+              </div>
+              <div class="field">
+                <label>Assign to</label>
+                <select name="assigneeId">${empOpts || '<option value="">Register team member first</option>'}</select>
+              </div>
+            </div>
+            
+            <div class="field-row">
+              <div class="field">
+                <label>Priority</label>
+                <select name="priority">
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                  <option value="low">Low</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Due date</label>
+                <input type="date" name="dueDate">
+              </div>
+            </div>
+            
+            <div class="modal-actions">
+              <button type="submit" class="btn btn-primary">Allocate Task</button>
+              <button type="button" class="btn btn-ghost" data-action="close-modal">Cancel</button>
+            </div>
+          </form>
+        </div>
+      </div>`;
+    }
+
+    function renderTaskModal(){
+      const t = state.tasks.find(x=>x.id===state.openTask);
+      if(!t) return '';
+      const isCeo = state.currentUser.isCeo;
+      const canEdit = isCeo || t.assigneeId===state.currentUser.id;
+      const statusOpts = STATUSES.map(s=>`<option value="${s.key}" ${t.status===s.key?'selected':''}>${s.label}</option>`).join('');
+      const comments = (t.comments||[]).slice().reverse().map(c=>`
+        <div class="comment">
+          <div class="comment-meta">${escapeHtml(c.author)} · ${new Date(c.ts).toLocaleDateString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</div>
+          <div class="comment-text">${escapeHtml(c.text)}</div>
+        </div>`).join('') || '<div style="color:var(--muted);font-size:12.5px;padding:8px 0;">No updates posted yet.</div>';
+
+      return `
+      <div class="overlay" data-action="close-modal">
+        <div class="bottom-sheet" onclick="event.stopPropagation()">
+          <div class="sheet-handle"></div>
+          <button class="close-x" data-action="close-modal">✕</button>
+          
+          <div class="modal-title">${escapeHtml(t.title)}</div>
+          
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center;">
+            <span class="tc-service">${escapeHtml(t.service)}</span>
+            <span class="badge ${t.status}">${statusLabel(t.status)}</span>
+            <span style="font-size:11.5px;color:var(--muted);">Priority: <strong style="text-transform:capitalize;color:var(--text)">${t.priority}</strong></span>
+          </div>
+          
+          ${t.clientName ? `<div class="field"><label>Client Name</label><div style="font-size:14px; font-weight:600;">${escapeHtml(t.clientName)}</div></div>` : ''}
+          ${t.description ? `<div class="field"><label>Description / Details</label><div style="font-size:13.5px;line-height:1.45;white-space:pre-wrap;">${escapeHtml(t.description)}</div></div>` : ''}
+          
+          <div class="field-row">
+            <div class="field"><label>Assigned To</label><div style="font-size:13.5px; font-weight:600;">${escapeHtml(empName(t.assigneeId))}</div></div>
+            <div class="field"><label>Due date</label><div class="${isOverdue(t)?'overdue-text':''}" style="font-family:var(--font-mono); font-size:13.5px; font-weight:600;">${fmtDate(t.dueDate)}</div></div>
+          </div>
+          
+          ${canEdit ? `
+          <div class="field">
+            <label>Update Status</label>
+            <select data-change="task-status">${statusOpts}</select>
+          </div>
+          <div class="field">
+            <label>Update Progress</label>
+            <div class="range-row">
+              <input type="range" min="0" max="100" step="5" value="${t.progress}" data-change="task-progress">
+              <span class="range-val">${t.progress}%</span>
+            </div>
+          </div>` : `
+          <div class="field">
+            <label>Progress</label>
+            <div class="tc-progress-track" style="width: 100%; height: 8px; margin-top:4px;">
+              <div class="tc-progress-fill" style="width:${t.progress}%"></div>
+            </div>
+          </div>`}
+
+          <div class="field" style="margin-top:20px;">
+            <label>Comments & Status Updates</label>
+            <div style="max-height: 180px; overflow-y: auto; margin-bottom:10px;">
+              ${comments}
+            </div>
+            <div class="add-emp-row">
+              <input type="text" id="comment-input-${t.id}" placeholder="Type comment/update...">
+              <button type="button" data-action="add-comment" data-id="${t.id}">Post</button>
+            </div>
+          </div>
+
+          ${isCeo ? `
+          <div class="modal-actions" style="margin-top: 24px;">
+            <button class="btn btn-danger" data-action="delete-task" data-id="${t.id}">Delete Task Permanently</button>
+          </div>` : ''}
+        </div>
+      </div>`;
+    }
+
+    function escapeHtml(str){
+      if(str===null||str===undefined) return '';
+      return String(str).replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    // Global document event delegate listeners
+    document.addEventListener('click', (e) => {
+      let target = e.target;
+      while (target && target !== document.body) {
+        if (target.hasAttribute('data-action')) {
+          handleAction(target.getAttribute('data-action'), target);
+          return;
+        }
+        target = target.parentNode;
+      }
+    });
+
+    document.addEventListener('change', (e) => {
+      if (e.target.hasAttribute('data-change')) {
+        handleChange(e.target.getAttribute('data-change'), e.target);
+      }
+    });
+
+    document.addEventListener('input', (e) => {
+      if (e.target.hasAttribute('data-input')) {
+        handleInput(e.target.getAttribute('data-input'), e.target);
+      }
+    });
+
+    document.addEventListener('submit', (e) => {
+      if (e.target.hasAttribute('data-submit')) {
+        e.preventDefault();
+        handleSubmit(e.target.getAttribute('data-submit'), e.target);
+      }
+    });
+
+    // Mobile view clock handler
+    function updateClock() {
+      const clockEl = document.getElementById('mobile-clock');
+      if (clockEl) {
+        const now = new Date();
+        let hours = now.getHours();
+        let minutes = now.getMinutes();
+        hours = hours < 10 ? '0' + hours : hours;
+        minutes = minutes < 10 ? '0' + minutes : minutes;
+        clockEl.textContent = `${hours}:${minutes}`;
+      }
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // Initial setup
+    loadData();
+  })();
+  </script>
+</body>
+</html>

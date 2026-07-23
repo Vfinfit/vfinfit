@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FinFit - Modern Financial Services & Kiosk Dashboard</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- FontAwesome 6.4.0 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#3b82f6',
+              600: '#2563eb',
+              900: '#1e3a8a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- GSAP Animation Library & Chart.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Custom Styles (Magic UI + 21st.dev tokens) -->
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="bg-[#090D16] text-slate-100 flex min-h-screen">
+
+  <!-- Background Mesh Glows (Magic UI) -->
+  <div class="mesh-glow glow-top-left"></div>
+  <div class="mesh-glow glow-bottom-right"></div>
+
+  <!-- Sidebar Navigation (21st.dev Standard) -->
+  <aside class="w-64 bg-[#0F172A]/90 backdrop-blur-xl border-r border-white/10 flex flex-col justify-between p-4 z-40">
+    <div class="space-y-6">
+      <!-- App Brand Logo -->
+      <div class="flex items-center gap-3 px-2">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-purple-600 flex items-center justify-center shadow-lg shadow-blue-500/30">
+          <i class="fa-solid fa-chart-line text-white text-xl"></i>
+        </div>
+        <div>
+          <h1 class="font-display font-extrabold text-lg tracking-tight text-white leading-none">FinFit</h1>
+          <span class="text-[10px] text-gray-400 font-mono">FINANCIAL OS</span>
+        </div>
+      </div>
+
+      <!-- Navigation Links Container -->
+      <div id="sidebar-nav" class="space-y-1">
+        <!-- Dynamically rendered per active role -->
+      </div>
+    </div>
+
+    <!-- Active Persona Switcher Footnote -->
+    <div class="p-3 bg-slate-900/80 rounded-xl border border-white/10 space-y-2">
+      <div class="text-[11px] text-gray-400 uppercase font-semibold">Active Persona</div>
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold text-xs font-mono">
+            FF
+          </div>
+          <div>
+            <div id="user-name-el" class="text-xs font-bold text-white leading-tight">Alexander Vance</div>
+            <div id="user-role-badge" class="text-[10px] text-blue-400 font-mono font-bold">ADMIN</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content Wrapper -->
+  <div class="flex-1 flex flex-col min-w-0">
+    
+    <!-- Topbar Header -->
+    <header class="h-16 border-b border-white/10 bg-[#0F172A]/50 backdrop-blur-md px-8 flex items-center justify-between z-30 sticky top-0">
+      <!-- Universal Command Search Trigger -->
+      <button onclick="FinfitAnimations.toggleCommandMenu(true)" class="flex items-center gap-3 px-4 py-2 bg-slate-900/80 hover:bg-slate-800 border border-white/10 rounded-xl text-xs text-gray-400 transition w-72">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <span>Search features or command...</span>
+        <span class="ml-auto font-mono text-[10px] bg-white/10 px-1.5 py-0.5 rounded text-gray-300">Ctrl + K</span>
+      </button>
+
+      <!-- Right Header Actions -->
+      <div class="flex items-center gap-4">
+        <!-- Role Persona Selector -->
+        <div class="flex items-center gap-2 bg-slate-900/80 p-1.5 rounded-xl border border-white/10">
+          <span class="text-xs text-gray-400 font-semibold px-2">Role:</span>
+          <select id="role-selector" class="bg-slate-800 text-white text-xs font-bold rounded-lg px-2.5 py-1 border border-white/10 outline-none cursor-pointer">
+            <option value="ADMIN">👑 Admin Mode</option>
+            <option value="AGENT">🏪 Kiosk Agent Mode</option>
+            <option value="CUSTOMER">👤 Customer Portal</option>
+          </select>
+        </div>
+
+        <!-- Notification Icon -->
+        <button onclick="FinfitApp.showToast('Notifications synced with backend', 'info')" class="w-9 h-9 rounded-xl bg-slate-900/80 border border-white/10 flex items-center justify-center text-gray-400 hover:text-white transition relative">
+          <i class="fa-solid fa-bell text-sm"></i>
+          <span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-blue-500"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Dynamic Workspace Canvas -->
+    <main id="view-container" class="flex-1 p-8 overflow-y-auto">
+      <!-- Dynamic view contents injected by app.js -->
+    </main>
+  </div>
+
+  <!-- Command Palette Modal (Ctrl + K) -->
+  <div id="cmd-palette" class="cmd-backdrop">
+    <div class="cmd-dialog">
+      <div class="cmd-input-wrap">
+        <i class="fa-solid fa-terminal text-blue-400"></i>
+        <input type="text" class="cmd-input" placeholder="Type a command or search workspace..." autofocus />
+        <span class="cmd-shortcut">ESC to close</span>
+      </div>
+      <div id="cmd-list" class="cmd-list">
+        <!-- Injected via app.js -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Universal Modal Dialog -->
+  <div id="modal-backdrop" class="modal-backdrop">
+    <div id="modal-box" class="modal-box">
+      <div id="modal-content"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- App Scripts -->
+  <script src="js/api.js"></script>
+  <script src="js/animations.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
