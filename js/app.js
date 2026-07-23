@@ -1,6 +1,7 @@
 /**
  * FinFit Dashboard Main Application Logic
  * Integrates invoice generator.html 2-column live editor & preview into the Generate Invoice action.
+ * Automatically saves issued invoices to backend and displays them in the Customer Panel's Invoice Tab.
  */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -331,7 +332,6 @@ const FinfitApp = {
     const modalBackdrop = document.getElementById("modal-backdrop");
     const modalContent = document.getElementById("modal-content");
 
-    // Make modal large enough for 2-column invoice generator
     modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-6xl overflow-hidden shadow-2xl my-4";
 
     modalContent.innerHTML = `
@@ -504,12 +504,27 @@ const FinfitApp = {
 
   async saveGeneratedInvoice(customerId) {
     const invNo = document.getElementById("gen-inv-no").value;
+    const buyerName = document.getElementById("gen-buyer-name").value;
+    const buyerEmail = document.getElementById("gen-buyer-email").value;
+    const buyerMobile = document.getElementById("gen-buyer-mobile").value;
     const serviceName = document.getElementById("gen-item-desc").value;
     const subtotal = parseFloat(document.getElementById("gen-item-amount").value || 0);
     const taxAmount = subtotal * 0.18;
     const totalAmount = subtotal + taxAmount;
 
-    const res = await FinfitAPI.createInvoice({ customerId, serviceName, subtotal, taxAmount, discountAmount: 0, totalAmount });
+    const res = await FinfitAPI.createInvoice({
+      id: invNo,
+      customerId,
+      customerName: buyerName,
+      customerEmail: buyerEmail,
+      customerPhone: buyerMobile,
+      serviceName,
+      subtotal,
+      taxAmount,
+      discountAmount: 0,
+      totalAmount,
+      issuedDate: document.getElementById("gen-inv-date").value
+    });
     
     // Restore modal wrapper width reset
     const modalContent = document.getElementById("modal-content");
@@ -522,7 +537,12 @@ const FinfitApp = {
   /* ==================== CUSTOMER INVOICES VIEW & PRINTABLE PAPER MODAL ==================== */
 
   async renderCustomerInvoices() {
-    const res = await FinfitAPI.fetchInvoices("cust_01");
+    const user = FinfitAPI.getCurrentUser();
+    const custRes = await FinfitAPI.fetchCustomers();
+    const customers = custRes.data.items || custRes.data;
+    const matchingCust = customers.find(c => c.email === user.email) || customers[0];
+
+    const res = await FinfitAPI.fetchInvoices(matchingCust.id);
     const invoices = res.data;
 
     const viewContainer = document.getElementById("view-container");

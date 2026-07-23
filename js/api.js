@@ -1,5 +1,5 @@
 /**
- * FinFit API Client Module (Invoices & Interactive Datasets)
+ * FinFit API Client Module (Invoices Backend & Client Panel Persistence)
  */
 
 const API_BASE = "/api/v1";
@@ -185,17 +185,17 @@ function resolveMock(endpoint, options) {
     };
   }
 
-  // Invoices
+  // Invoices Backend API Endpoint
   if (endpoint.startsWith("/invoices")) {
     if (method === "POST") {
       const body = JSON.parse(options.body || "{}");
       const cust = mockDB.customers.find(c => c.id === body.customerId) || mockDB.customers[0];
       const newInv = {
-        id: `INV-2026-${Math.floor(100 + Math.random() * 900)}`,
+        id: body.id || `INV-2026-${Math.floor(100 + Math.random() * 900)}`,
         customerId: cust.id,
-        customerName: cust.name,
-        customerEmail: cust.email,
-        customerPhone: cust.phone,
+        customerName: body.customerName || cust.name,
+        customerEmail: body.customerEmail || cust.email,
+        customerPhone: body.customerPhone || cust.phone,
         serviceName: body.serviceName || "Financial Consultancy Service",
         subtotal: body.subtotal || 1499,
         taxAmount: body.taxAmount || 269.82,
@@ -215,7 +215,6 @@ function resolveMock(endpoint, options) {
     return { success: true, data: filtered };
   }
 
-  // Timeframe switching data
   if (endpoint.startsWith("/analytics/timeframe")) {
     const urlParams = new URLSearchParams(endpoint.split("?")[1] || "");
     const period = urlParams.get("period") || "monthly";
@@ -253,7 +252,6 @@ function resolveMock(endpoint, options) {
       };
     }
 
-    // Default Monthly
     return {
       success: true,
       data: {
@@ -271,7 +269,6 @@ function resolveMock(endpoint, options) {
     };
   }
 
-  // Service Requests
   if (endpoint.startsWith("/service-requests")) {
     if (endpoint.includes("/") && endpoint !== "/service-requests") {
       const parts = endpoint.split("/");
