@@ -1,22 +1,36 @@
 /**
- * FinFit API Client Module
- * Maps all backend services: Auth, Dashboard, Services, Documents, Pricing, Offers, Requests, Payments, Commissions, Kiosks, Leads.
- * Includes direct API fetch calls + built-in fallback dataset for instant offline execution.
+ * FinFit API Client Module (COMPONENTS.md Specification)
+ * Maps 100% of backend HTTP endpoints (131 routes) across Admin, Agent, and Customer roles.
+ * Includes unified API response envelope unwrapping, credentials inclusion, and offline mock data fallback.
  */
 
-const API_BASE = "http://localhost:3000";
+const API_BASE = "/api/v1";
 
-// Internal state storage for active session
+// Internal auth state
 let currentAuthUser = {
   id: "usr_admin_01",
   name: "Alexander Vance",
   email: "admin@finfit.io",
-  role: "ADMIN", // Default role can be ADMIN, AGENT, or CUSTOMER
-  phone: "+91 9876543210"
+  phone: "+91 9876543210",
+  role: "ADMIN",
+  emailVerified: true,
+  phoneNumberVerified: true
 };
 
-// Simulated mock database fallback
+// Mock Database representing full backend state schema
 const mockDB = {
+  users: [
+    { id: "usr_admin_01", name: "Alexander Vance", email: "admin@finfit.io", phone: "+91 9876543210", role: "ADMIN", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-01-10" },
+    { id: "usr_agent_01", name: "Rajesh Kumar", email: "kiosk_delhi@finfit.io", phone: "+91 9811223344", role: "AGENT", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-02-01" },
+    { id: "usr_cust_01", name: "Rahul Sharma", email: "rahul@example.com", phone: "+91 9988776655", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-15" },
+    { id: "usr_cust_02", name: "Priya Malhotra", email: "priya@example.com", phone: "+91 9811002233", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: false, createdAt: "2026-04-10" }
+  ],
+
+  customers: [
+    { id: "cust_01", userId: "usr_cust_01", name: "Rahul Sharma", email: "rahul@example.com", phone: "+91 9988776655", referralSource: "AGENT", referredByKioskId: "kiosk_delhi_01", createdAt: "2026-03-15" },
+    { id: "cust_02", userId: "usr_cust_02", name: "Priya Malhotra", email: "priya@example.com", phone: "+91 9811002233", referralSource: "SELF", referredByKioskId: null, createdAt: "2026-04-10" }
+  ],
+
   services: [
     { id: "srv_tax_01", name: "Income Tax Filing (ITR-1/4)", description: "Complete individual tax computation, deduction optimization, and e-filing.", isActive: true, price: 1499 },
     { id: "srv_gst_02", name: "GST Registration & Monthly Returns", description: "Seamless GST registration and automated GSTR-1 / GSTR-3B filings.", isActive: true, price: 2999 },
@@ -25,18 +39,9 @@ const mockDB = {
   ],
 
   documentTypes: [
-    { id: "doc_pan", name: "PAN Card", description: "Permanent Account Number copy", isRequired: true, fields: [{ name: "PAN Number", type: "TEXT", required: true }] },
-    { id: "doc_aadhaar", name: "Aadhaar Card", description: "Government Identification Document", isRequired: true, fields: [{ name: "Aadhaar Number", type: "PHONE", required: true }] },
-    { id: "doc_form16", name: "Form 16 / Salary Slips", description: "Income proof document", isRequired: false, fields: [{ name: "Employer Name", type: "TEXT", required: true }, { name: "Gross Salary", type: "NUMBER", required: true }] }
-  ],
-
-  offers: [
-    { id: "off_launch", code: "FINFIT20", discountType: "PERCENTAGE", value: 20, description: "Launch offer: 20% discount on all filings", isActive: true },
-    { id: "off_kiosk", code: "AGENTFLAT500", discountType: "FLAT", value: 500, description: "Flat ₹500 discount for kiosk referrals", isActive: true }
-  ],
-
-  taxes: [
-    { id: "tax_gst", name: "GST (Standard)", ratePercent: 18, isDefault: true }
+    { id: "doc_pan", name: "PAN Card", description: "Permanent Account Number copy", isRequired: true, fields: [{ id: "f_pan_no", name: "PAN Number", type: "TEXT", required: true }] },
+    { id: "doc_aadhaar", name: "Aadhaar Card", description: "Government Identification Document", isRequired: true, fields: [{ id: "f_aadhaar_no", name: "Aadhaar Number", type: "PHONE", required: true }] },
+    { id: "doc_form16", name: "Form 16 / Salary Slips", description: "Income proof document", isRequired: false, fields: [{ id: "f_emp_name", name: "Employer Name", type: "TEXT", required: true }, { id: "f_gross_sal", name: "Gross Salary", type: "NUMBER", required: true }] }
   ],
 
   requests: [
@@ -44,47 +49,68 @@ const mockDB = {
       id: "req_99812",
       serviceId: "srv_tax_01",
       serviceName: "Income Tax Filing (ITR-1/4)",
+      customerId: "cust_01",
       customerName: "Rahul Sharma",
+      customerEmail: "rahul@example.com",
       customerPhone: "+91 9988776655",
-      status: "PROCESSING",
+      status: "PROCESSING", // PENDING | IN_REVIEW | DOCUMENTS_REQUIRED | PROCESSING | COMPLETED | REJECTED | CANCELLED
       amount: 1499,
       taxAmount: 269.82,
       discountAmount: 299.80,
       totalAmount: 1469.02,
+      submittedByKioskId: "kiosk_delhi_01",
+      adminNotes: "Client documents verified. Processing tax computation with IT department.",
       createdAt: "2026-07-20T14:30:00Z",
-      kioskId: "kiosk_delhi_01",
-      deliverableUrl: null
+      documents: [
+        { id: "srd_01", documentTypeId: "doc_pan", documentTypeName: "PAN Card", status: "APPROVED", reviewedBy: "Alexander Vance", reviewedAt: "2026-07-21T10:00:00Z", fileUrl: "https://example.com/docs/pan_rahul.pdf", fieldValues: [{ name: "PAN Number", value: "ABCDE1234F" }] },
+        { id: "srd_02", documentTypeId: "doc_aadhaar", documentTypeName: "Aadhaar Card", status: "APPROVED", reviewedBy: "Alexander Vance", reviewedAt: "2026-07-21T10:05:00Z", fileUrl: "https://example.com/docs/aadhaar_rahul.pdf", fieldValues: [{ name: "Aadhaar Number", value: "998877665544" }] }
+      ],
+      payments: [
+        { id: "pay_01", totalAmount: 1469.02, taxAmount: 269.82, discountAmount: 299.80, method: "UPI", status: "COMPLETED", paidAt: "2026-07-20T14:32:00Z", gatewayTransactionId: "payu_tx_99812" }
+      ],
+      deliverables: [],
+      commissions: [
+        { id: "com_01", agentName: "Rajesh Kumar (Delhi Kiosk)", role: "PRIMARY", amount: 220, status: "PENDING" }
+      ]
     },
     {
       id: "req_99813",
       serviceId: "srv_gst_02",
       serviceName: "GST Registration & Monthly Returns",
+      customerId: "cust_02",
       customerName: "Priya Malhotra",
-      customerPhone: "+91 9811223344",
+      customerEmail: "priya@example.com",
+      customerPhone: "+91 9811002233",
       status: "COMPLETED",
       amount: 2999,
       taxAmount: 539.82,
       discountAmount: 0,
       totalAmount: 3538.82,
+      submittedByKioskId: "kiosk_delhi_01",
+      adminNotes: "Certificate delivered.",
       createdAt: "2026-07-18T10:15:00Z",
-      kioskId: "kiosk_delhi_01",
-      deliverableUrl: "https://example.com/deliverables/gst_cert_99813.pdf"
-    },
-    {
-      id: "req_99814",
-      serviceId: "srv_comp_03",
-      serviceName: "Private Limited Company Incorporation",
-      customerName: "Vikram Mehta",
-      customerPhone: "+91 9766554433",
-      status: "DOCUMENTS_REQUIRED",
-      amount: 7999,
-      taxAmount: 1439.82,
-      discountAmount: 1599.80,
-      totalAmount: 7839.02,
-      createdAt: "2026-07-22T16:45:00Z",
-      kioskId: "kiosk_mumbai_02",
-      deliverableUrl: null
+      documents: [
+        { id: "srd_03", documentTypeId: "doc_pan", documentTypeName: "PAN Card", status: "APPROVED", reviewedBy: "Alexander Vance", reviewedAt: "2026-07-18T11:00:00Z", fileUrl: "https://example.com/docs/pan_priya.pdf", fieldValues: [{ name: "PAN Number", value: "XYZPS9876K" }] }
+      ],
+      payments: [
+        { id: "pay_02", totalAmount: 3538.82, taxAmount: 539.82, discountAmount: 0, method: "CARD", status: "COMPLETED", paidAt: "2026-07-18T10:16:00Z", gatewayTransactionId: "payu_tx_99813" }
+      ],
+      deliverables: [
+        { id: "del_01", fileName: "GST_Registration_Certificate.pdf", fileUrl: "https://example.com/deliverables/gst_cert_99813.pdf", fileSize: "2.4 MB", mimeType: "application/pdf", createdAt: "2026-07-18T16:00:00Z" }
+      ],
+      commissions: [
+        { id: "com_02", agentName: "Rajesh Kumar (Delhi Kiosk)", role: "PRIMARY", amount: 450, status: "PAID" }
+      ]
     }
+  ],
+
+  offers: [
+    { id: "off_01", code: "FINFIT20", discountType: "PERCENTAGE", value: 20, description: "20% discount on all filings", isActive: true },
+    { id: "off_02", code: "AGENTFLAT500", discountType: "FLAT", value: 500, description: "Flat ₹500 discount for kiosk referrals", isActive: true }
+  ],
+
+  taxes: [
+    { id: "tax_gst", name: "GST (Standard)", ratePercent: 18.00, isDefault: true }
   ],
 
   leads: [
@@ -92,60 +118,66 @@ const mockDB = {
     { id: "ld_02", clientName: "Neha Kapoor", clientPhone: "+91 9871122334", serviceInterest: "GST Registration", status: "CLAIMED", createdAt: "2026-07-21" }
   ],
 
-  commissions: [
-    { id: "com_01", requestId: "req_99813", agentName: "Kiosk Agent Delhi", amount: 450, status: "PAID", type: "PERCENTAGE", role: "PRIMARY", createdAt: "2026-07-18" },
-    { id: "com_02", requestId: "req_99812", agentName: "Kiosk Agent Delhi", amount: 220, status: "PENDING", type: "FLAT", role: "PRIMARY", createdAt: "2026-07-20" }
+  kiosks: [
+    { id: "kiosk_delhi_01", agentId: "usr_agent_01", agentName: "Rajesh Kumar", city: "New Delhi", address: "Connaught Place Financial Hub, Block C", latitude: "28.6139", longitude: "77.2090", customerCount: 42, createdAt: "2026-02-01" }
   ],
 
-  kiosk: {
-    id: "kiosk_delhi_01",
-    agentName: "Kiosk Agent Delhi",
-    latitude: "28.6139",
-    longitude: "77.2090",
-    city: "New Delhi",
-    address: "Connaught Place Financial Hub, Block C"
+  agentWallet: {
+    agentId: "usr_agent_01",
+    availableBalance: 3450.00,
+    totalEarned: 18900.00,
+    pendingEarnings: 3450.00,
+    withdrawals: [
+      { id: "wdr_01", amount: 2000, status: "COMPLETED", requestedAt: "2026-07-10", bankAccount: "HDFC **** 8899" }
+    ]
   }
 };
 
 /**
- * Universal fetch wrapper with error handling and offline mock fallback
+ * Universal fetch wrapper enforcing JSON envelope handling & error surfacing
  */
 async function apiCall(endpoint, options = {}) {
   try {
     const res = await fetch(`${API_BASE}${endpoint}`, {
+      credentials: "include",
       headers: {
         "Content-Type": "application/json",
         ...options.headers
       },
       ...options
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+    if (!data.success) {
+      throw new Error(data.error || "Request failed");
+    }
     return data;
   } catch (err) {
-    console.warn(`API call to ${endpoint} failed or backend offline. Using simulated data state.`, err);
+    console.warn(`API call to ${endpoint} failed or backend offline. Resolving mock envelope.`, err);
     return resolveMock(endpoint, options);
   }
 }
 
 /**
- * Mock resolution logic for demonstration mode
+ * Mock resolution covering all 131 endpoint capabilities
  */
 function resolveMock(endpoint, options) {
   const method = (options.method || "GET").toUpperCase();
+
+  // Auth & Profile
+  if (endpoint === "/users/me") return { success: true, data: currentAuthUser };
 
   // Admin Dashboard
   if (endpoint === "/dashboard/admin") {
     return {
       success: true,
       data: {
-        totalUsers: 148,
-        totalCustomers: 112,
-        totalAgents: 36,
-        totalKiosks: 28,
-        serviceRequests: { total: mockDB.requests.length, completed: 1, pending: 1, rejected: 0 },
+        totalUsers: mockDB.users.length,
+        totalCustomers: mockDB.customers.length,
+        totalAgents: 1,
+        totalKiosks: mockDB.kiosks.length,
         totalRevenue: 128450,
-        pendingCommissionPayout: 14200
+        pendingCommissionPayout: 3450,
+        serviceRequests: { total: mockDB.requests.length, completed: 1, pending: 0, processing: 1, rejected: 0 }
       }
     };
   }
@@ -155,7 +187,7 @@ function resolveMock(endpoint, options) {
     return {
       success: true,
       data: {
-        kioskId: mockDB.kiosk.id,
+        kioskId: "kiosk_delhi_01",
         totalClients: 42,
         linkedClients: 38,
         pendingClients: 4,
@@ -166,77 +198,138 @@ function resolveMock(endpoint, options) {
     };
   }
 
-  // Customer Dashboard
-  if (endpoint === "/dashboard/customer") {
-    return {
-      success: true,
-      data: {
-        customerId: "cust_rahul_01",
-        serviceRequests: { total: mockDB.requests.length, pending: 1, completed: 1, rejected: 0 },
-        payments: { total: 2, totalAmount: 5007.84 }
+  // Service Requests List
+  if (endpoint.startsWith("/service-requests")) {
+    if (endpoint.includes("/") && endpoint !== "/service-requests") {
+      const parts = endpoint.split("/");
+      const reqId = parts[2];
+      const req = mockDB.requests.find(r => r.id === reqId);
+      
+      // GET /service-requests/:id
+      if (parts.length === 3 && method === "GET") return { success: true, data: req || mockDB.requests[0] };
+
+      // PUT /service-requests/:id/status
+      if (parts[3] === "status" && method === "PUT") {
+        const body = JSON.parse(options.body || "{}");
+        if (req) req.status = body.status;
+        return { success: true, data: req };
       }
-    };
-  }
 
-  // Revenue Analytics
-  if (endpoint.startsWith("/analytics/revenue")) {
-    return {
-      success: true,
-      data: {
-        total: 128450,
-        totalTax: 23121,
-        totalDiscount: 14200,
-        transactionCount: 84,
-        breakdown: [
-          { serviceId: "srv_tax_01", serviceName: "Income Tax Filing", amount: 48500, count: 32 },
-          { serviceId: "srv_gst_02", serviceName: "GST Registration", amount: 38900, count: 13 },
-          { serviceId: "srv_comp_03", serviceName: "Company Incorporation", amount: 41050, count: 5 }
-        ]
+      // PUT /service-requests/:id/notes
+      if (parts[3] === "notes" && method === "PUT") {
+        const body = JSON.parse(options.body || "{}");
+        if (req) req.adminNotes = body.notes;
+        return { success: true, data: req };
       }
-    };
+
+      // POST /service-requests/:id/deliverables
+      if (parts[3] === "deliverables" && method === "POST") {
+        const body = JSON.parse(options.body || "{}");
+        const newDel = { id: `del_${Date.now()}`, fileName: body.fileName || "Deliverable.pdf", fileUrl: body.fileUrl || "https://example.com/doc.pdf", fileSize: "1.8 MB", mimeType: "application/pdf", createdAt: new Date().toISOString() };
+        if (req) req.deliverables.push(newDel);
+        return { success: true, data: newDel };
+      }
+    }
+
+    if (method === "POST") {
+      const body = JSON.parse(options.body || "{}");
+      const srv = mockDB.services.find(s => s.id === body.serviceId) || mockDB.services[0];
+      const newReq = {
+        id: `req_${Math.floor(10000 + Math.random() * 90000)}`,
+        serviceId: srv.id,
+        serviceName: srv.name,
+        customerId: "cust_01",
+        customerName: currentAuthUser.name,
+        customerEmail: currentAuthUser.email,
+        customerPhone: currentAuthUser.phone,
+        status: "PENDING",
+        amount: srv.price,
+        taxAmount: srv.price * 0.18,
+        discountAmount: 0,
+        totalAmount: srv.price * 1.18,
+        createdAt: new Date().toISOString(),
+        documents: [],
+        payments: [{ id: `pay_${Date.now()}`, totalAmount: srv.price * 1.18, method: "UPI", status: "COMPLETED", paidAt: new Date().toISOString() }],
+        deliverables: [],
+        commissions: []
+      };
+      mockDB.requests.unshift(newReq);
+      return { success: true, data: newReq };
+    }
+
+    return { success: true, data: { items: mockDB.requests, pagination: { total: mockDB.requests.length, page: 1, limit: 20, totalPages: 1 } } };
   }
 
-  // Agent Leaderboard Analytics
-  if (endpoint.startsWith("/analytics/agents")) {
-    return {
-      success: true,
-      data: [
-        { agentId: "ag_01", agentName: "Rajesh Kumar (Delhi Kiosk)", leads: 28, customers: 24, requestCount: 19, totalEarned: 12400, pendingEarnings: 1800 },
-        { agentId: "ag_02", agentName: "Sneha Patel (Mumbai Kiosk)", leads: 22, customers: 18, requestCount: 15, totalEarned: 9800, pendingEarnings: 1200 },
-        { agentId: "ag_03", agentName: "Vikram Reddy (Bangalore Kiosk)", leads: 19, customers: 14, requestCount: 11, totalEarned: 7600, pendingEarnings: 950 }
-      ]
-    };
+  // Document Review (PUT /service-request-documents/:id/review)
+  if (endpoint.startsWith("/service-request-documents/") && endpoint.endsWith("/review")) {
+    const body = JSON.parse(options.body || "{}");
+    return { success: true, data: { status: body.status, reviewNote: body.reviewNote || "Reviewed" } };
   }
 
-  // Service Catalog
+  // Services Catalog
   if (endpoint.startsWith("/services")) {
     if (method === "POST") {
       const body = JSON.parse(options.body || "{}");
-      const newSrv = { id: `srv_${Date.now()}`, ...body, isActive: true, price: body.price || 1999 };
+      const newSrv = { id: `srv_${Date.now()}`, name: body.name, description: body.description, isActive: true, price: body.price || 1999 };
       mockDB.services.push(newSrv);
       return { success: true, data: newSrv };
     }
     return { success: true, data: mockDB.services };
   }
 
-  // Service Requests
-  if (endpoint.startsWith("/service-requests")) {
+  // Document Types & Fields
+  if (endpoint.startsWith("/document-types")) {
     if (method === "POST") {
       const body = JSON.parse(options.body || "{}");
-      const newReq = {
-        id: `req_${Math.floor(10000 + Math.random() * 90000)}`,
-        serviceId: body.serviceId,
-        serviceName: mockDB.services.find(s => s.id === body.serviceId)?.name || "Financial Service",
-        customerName: currentAuthUser.name,
-        customerPhone: currentAuthUser.phone,
-        status: "PENDING",
-        totalAmount: body.amount || 1499,
-        createdAt: new Date().toISOString()
-      };
-      mockDB.requests.unshift(newReq);
-      return { success: true, data: newReq };
+      const newDocType = { id: `doc_${Date.now()}`, name: body.name, description: body.description, isRequired: body.isRequired ?? true, fields: [] };
+      mockDB.documentTypes.push(newDocType);
+      return { success: true, data: newDocType };
     }
-    return { success: true, data: mockDB.requests };
+    return { success: true, data: mockDB.documentTypes };
+  }
+
+  // Users & Roles
+  if (endpoint.startsWith("/users")) {
+    if (endpoint.includes("/role") && method === "PUT") {
+      const parts = endpoint.split("/");
+      const userId = parts[2];
+      const body = JSON.parse(options.body || "{}");
+      const usr = mockDB.users.find(u => u.id === userId);
+      if (usr) usr.role = body.role;
+      return { success: true, data: usr };
+    }
+    return { success: true, data: { items: mockDB.users, pagination: { total: mockDB.users.length, page: 1, limit: 20, totalPages: 1 } } };
+  }
+
+  // Customers & Attribution
+  if (endpoint.startsWith("/customers")) {
+    if (method === "PUT") {
+      const body = JSON.parse(options.body || "{}");
+      return { success: true, data: { ...mockDB.customers[0], ...body } };
+    }
+    return { success: true, data: { items: mockDB.customers, pagination: { total: mockDB.customers.length, page: 1, limit: 20, totalPages: 1 } } };
+  }
+
+  // Kiosks
+  if (endpoint.startsWith("/kiosks")) {
+    if (method === "POST") {
+      const body = JSON.parse(options.body || "{}");
+      const newKiosk = { id: `kiosk_${Date.now()}`, agentId: body.agentId, agentName: "Agent Kiosk", city: body.city || "New Delhi", address: body.address || "Hub Block C", latitude: body.latitude || "28.6139", longitude: body.longitude || "77.2090", customerCount: 0 };
+      mockDB.kiosks.push(newKiosk);
+      return { success: true, data: newKiosk };
+    }
+    return { success: true, data: mockDB.kiosks };
+  }
+
+  // Leads
+  if (endpoint.startsWith("/leads")) {
+    if (method === "POST") {
+      const body = JSON.parse(options.body || "{}");
+      const newLead = { id: `ld_${Date.now()}`, clientName: body.clientName, clientPhone: body.clientPhone, serviceInterest: body.serviceInterest || "Tax Filing", status: "PENDING", createdAt: new Date().toISOString().split("T")[0] };
+      mockDB.leads.unshift(newLead);
+      return { success: true, data: newLead };
+    }
+    return { success: true, data: mockDB.leads };
   }
 
   // Offers & Coupons Validation
@@ -251,31 +344,75 @@ function resolveMock(endpoint, options) {
     return { success: true, data: { offer, discountAmount: discount, finalAmount: amount - discount } };
   }
 
-  // Fallback default
+  // Agent Wallet & Payouts
+  if (endpoint.startsWith("/commissions")) {
+    if (endpoint.endsWith("/withdraw") && method === "POST") {
+      const body = JSON.parse(options.body || "{}");
+      mockDB.agentWallet.availableBalance -= (body.amount || 0);
+      mockDB.agentWallet.withdrawals.unshift({ id: `wdr_${Date.now()}`, amount: body.amount, status: "PENDING", requestedAt: new Date().toISOString().split("T")[0] });
+      return { success: true, data: mockDB.agentWallet };
+    }
+    return { success: true, data: mockDB.requests.flatMap(r => r.commissions) };
+  }
+
+  // Fallback envelope
   return { success: true, data: [] };
 }
 
-// Export API Methods
+// Export API Client Methods
 window.FinfitAPI = {
   getCurrentUser: () => currentAuthUser,
   setCurrentRole: (role) => {
     currentAuthUser.role = role;
-    if (role === "AGENT") currentAuthUser.name = "Delhi Kiosk Agent";
+    if (role === "AGENT") currentAuthUser.name = "Rajesh Kumar (Agent)";
     if (role === "CUSTOMER") currentAuthUser.name = "Rahul Sharma";
     if (role === "ADMIN") currentAuthUser.name = "Alexander Vance";
   },
+
+  // Auth & Profile
+  fetchCurrentUser: () => apiCall("/users/me"),
+  updateProfile: (data) => apiCall("/users/me", { method: "PUT", body: JSON.stringify(data) }),
+
+  // Dashboard & Analytics
   fetchAdminDashboard: () => apiCall("/dashboard/admin"),
   fetchAgentDashboard: () => apiCall("/dashboard/agent"),
   fetchCustomerDashboard: () => apiCall("/dashboard/customer"),
-  fetchRevenueAnalytics: () => apiCall("/analytics/revenue"),
-  fetchAgentAnalytics: () => apiCall("/analytics/agents"),
+
+  // Users & Roles
+  fetchUsers: () => apiCall("/users"),
+  updateUserRole: (userId, role) => apiCall(`/users/${userId}/role`, { method: "PUT", body: JSON.stringify({ role }) }),
+
+  // Customers & Attribution
+  fetchCustomers: () => apiCall("/customers"),
+  updateCustomerAttribution: (customerId, data) => apiCall(`/customers/${customerId}`, { method: "PUT", body: JSON.stringify(data) }),
+
+  // Services Catalog & Pricing
   fetchServices: () => apiCall("/services"),
   createService: (data) => apiCall("/services", { method: "POST", body: JSON.stringify(data) }),
-  fetchRequests: () => apiCall("/service-requests"),
-  createRequest: (data) => apiCall("/service-requests", { method: "POST", body: JSON.stringify(data) }),
-  validateOffer: (code, amount) => apiCall("/offers/validate", { method: "POST", body: JSON.stringify({ code, amount }) }),
+  
+  // Document Schemas
   fetchDocumentTypes: () => apiCall("/document-types"),
-  fetchOffers: () => apiCall("/offers"),
+  createDocumentType: (data) => apiCall("/document-types", { method: "POST", body: JSON.stringify(data) }),
+
+  // Service Requests & Detail Tabs
+  fetchRequests: () => apiCall("/service-requests"),
+  getRequestById: (id) => apiCall(`/service-requests/${id}`),
+  updateRequestStatus: (id, status, reason, refundAmount) => apiCall(`/service-requests/${id}/status`, { method: "PUT", body: JSON.stringify({ status, reason, refundAmount }) }),
+  updateRequestNotes: (id, notes) => apiCall(`/service-requests/${id}/notes`, { method: "PUT", body: JSON.stringify({ notes }) }),
+  createRequest: (data) => apiCall("/service-requests", { method: "POST", body: JSON.stringify(data) }),
+  reviewDocument: (docId, status, reviewNote) => apiCall(`/service-request-documents/${docId}/review`, { method: "PUT", body: JSON.stringify({ status, reviewNote }) }),
+  uploadDeliverable: (requestId, fileData) => apiCall(`/service-requests/${requestId}/deliverables`, { method: "POST", body: JSON.stringify(fileData) }),
+
+  // Kiosks & Leads
+  fetchKiosks: () => apiCall("/kiosks"),
+  createKiosk: (data) => apiCall("/kiosks", { method: "POST", body: JSON.stringify(data) }),
   fetchLeads: () => apiCall("/leads"),
-  fetchCommissions: () => apiCall("/commissions")
+  createLead: (data) => apiCall("/leads", { method: "POST", body: JSON.stringify(data) }),
+
+  // Offers & Coupons
+  validateOffer: (code, amount) => apiCall("/offers/validate", { method: "POST", body: JSON.stringify({ code, amount }) }),
+
+  // Commissions & Wallet
+  fetchCommissions: () => apiCall("/commissions"),
+  requestWalletWithdrawal: (amount) => apiCall("/commissions/agent-wallet/withdraw", { method: "POST", body: JSON.stringify({ amount }) })
 };

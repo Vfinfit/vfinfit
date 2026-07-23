@@ -1,12 +1,10 @@
 /* ==========================================================================
-   FINFIT NEO-DARK FINTECH DESIGN SYSTEM (design.md Specification)
-   Style: Dark Glass Analytics / Neo-dark Fintech Dashboard
+   FINFIT NEO-DARK FINTECH DESIGN SYSTEM & COMPONENT STYLES (COMPONENTS.md & DESIGN.md)
    ========================================================================== */
 
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Sora:wght@400;500;600;700;800&display=swap');
 
 :root {
-  /* Surfaces */
   --bg-page: #171717;
   --bg-frame: #080808;
   --bg-app: #0A0A0A;
@@ -15,26 +13,22 @@
   --surface-3: #1E1E20;
   --surface-inverse: #FFFFFF;
 
-  /* Borders */
   --border-card: rgba(255, 255, 255, 0.06);
   --border-subtle: rgba(255, 255, 255, 0.04);
   --border-strong: rgba(255, 255, 255, 0.10);
   --frame-highlight: rgba(255, 255, 255, 0.12);
 
-  /* Text */
   --text-primary: #FFFFFF;
   --text-secondary: #A8A8AD;
   --text-tertiary: #6B6B70;
   --text-quaternary: #37363A;
   --text-on-inverse: #0A0A0A;
 
-  /* Accents */
   --accent-blue: #6DA4F8;
   --accent-blue-strong: #76AAFF;
   --accent-blue-muted: #6495E0;
   --accent-blue-link: #5B93F0;
 
-  /* Semantics */
   --success: #00B774;
   --success-soft: #48C783;
   --success-badge-bg: #69CB96;
@@ -46,27 +40,20 @@
   --data-purple: #A78BFA;
   --data-grey: #4A4A4F;
 
-  /* Radii */
   --r-frame: 30px;
   --r-card: 20px;
   --r-tile: 14px;
   --r-cell: 10px;
   --r-full: 999px;
 
-  /* Fonts */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-display: 'Sora', sans-serif;
   --font-mono: 'IBM Plex Mono', monospace;
 
-  /* Motion */
   --ease: cubic-bezier(.4,0,.2,1);
-  --ease-spring: cubic-bezier(.34,1.4,.64,1);
-  --dur-fast: 140ms;
   --dur-base: 160ms;
-  --dur-slow: 240ms;
 }
 
-/* Base resets */
 * {
   box-sizing: border-box;
   margin: 0;
@@ -83,20 +70,12 @@ body {
   align-items: center;
   justify-content: center;
   padding: 40px 20px;
-
-  /* Faint X-cross texture from design.md §4.4 */
   background-image:
     repeating-linear-gradient(45deg, rgba(255,255,255,.025) 0 1px, transparent 1px 60px),
     repeating-linear-gradient(-45deg, rgba(255,255,255,.025) 0 1px, transparent 1px 60px);
 }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
-/* ==========================================================================
-   LAYOUT SHELL (design.md §5)
-   ========================================================================== */
+.tabular-nums { font-variant-numeric: tabular-nums; }
 
 /* App Frame Chassis */
 .app-frame {
@@ -108,7 +87,7 @@ body {
   box-shadow: 0 40px 80px rgba(0, 0, 0, 0.6), inset 0 1px 0 var(--frame-highlight);
   display: flex;
   overflow: hidden;
-  min-height: 860px;
+  min-height: 880px;
   position: relative;
 }
 
@@ -116,7 +95,7 @@ body {
 .sidebar-rail {
   width: 72px;
   background-color: var(--surface-1);
-  border-r: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -156,21 +135,12 @@ body {
   font-size: 18px;
 }
 
-.nav-item:hover {
-  color: var(--text-secondary);
-}
+.nav-item:hover { color: var(--text-secondary); }
+.nav-item.active { background-color: var(--surface-inverse); color: var(--text-on-inverse); }
 
-/* Active Nav Item - White Squircle (design.md §5.3) */
-.nav-item.active {
-  background-color: var(--surface-inverse);
-  color: var(--text-on-inverse);
-}
+.nav-bottom { margin-top: auto; }
 
-.nav-bottom {
-  margin-top: auto;
-}
-
-/* Main Workspace */
+/* Main Stage Workspace */
 .main-stage {
   flex: 1;
   background-color: var(--bg-app);
@@ -190,7 +160,7 @@ body {
 }
 
 .header-title {
-  font-size: 30px;
+  font-size: 28px;
   font-weight: 500;
   font-family: var(--font-display);
   letter-spacing: -0.02em;
@@ -203,7 +173,6 @@ body {
   gap: 12px;
 }
 
-/* Search Pill */
 .search-pill {
   width: 230px;
   height: 44px;
@@ -226,11 +195,6 @@ body {
   width: 100%;
 }
 
-.search-pill input::placeholder {
-  color: var(--text-tertiary);
-}
-
-/* User Chip */
 .user-chip {
   height: 48px;
   border-radius: var(--r-full);
@@ -256,7 +220,6 @@ body {
   color: #fff;
 }
 
-/* Notification Bell */
 .notification-btn {
   width: 44px;
   height: 44px;
@@ -282,7 +245,7 @@ body {
   box-shadow: 0 0 0 2px var(--surface-2);
 }
 
-/* Grid Layout Rows (design.md §5.2) */
+/* Grid Layouts */
 .content-grid {
   padding: 20px;
   display: flex;
@@ -305,11 +268,7 @@ body {
   height: 390px;
 }
 
-/* ==========================================================================
-   CARDS & COMPONENTS (design.md §6)
-   ========================================================================== */
-
-/* Base Card */
+/* Card Base */
 .card-panel {
   background-color: var(--surface-1);
   border: 1px solid var(--border-card);
@@ -322,9 +281,7 @@ body {
   transition: border-color var(--dur-base) var(--ease);
 }
 
-.card-panel:hover {
-  border-color: var(--border-strong);
-}
+.card-panel:hover { border-color: var(--border-strong); }
 
 .card-header {
   display: flex;
@@ -340,7 +297,6 @@ body {
   color: var(--text-primary);
 }
 
-/* Reusable Hatch Texture Overlay (design.md §10) */
 .hatch {
   background-image: repeating-linear-gradient(
     45deg,
@@ -349,7 +305,7 @@ body {
   );
 }
 
-/* Segmented Control (design.md §6.2) */
+/* Segmented Control */
 .segmented-control {
   background-color: var(--surface-2);
   border: 1px solid var(--border-card);
@@ -357,7 +313,6 @@ body {
   padding: 4px;
   display: inline-flex;
   gap: 2px;
-  position: relative;
 }
 
 .segmented-item {
@@ -370,20 +325,14 @@ body {
   border: none;
   cursor: pointer;
   transition: color var(--dur-base) var(--ease);
-  z-index: 2;
-}
-
-.segmented-item:hover {
-  color: var(--text-secondary);
 }
 
 .segmented-item.active {
   color: var(--text-on-inverse);
   background-color: var(--surface-inverse);
-  box-shadow: var(--elev-1);
 }
 
-/* Hero Metric Block (design.md §6.3) */
+/* Hero Metric Row */
 .hero-metric-row {
   display: flex;
   align-items: baseline;
@@ -417,12 +366,9 @@ body {
   gap: 4px;
 }
 
-.delta-comparison {
-  font-size: 12px;
-  color: var(--text-tertiary);
-}
+.delta-comparison { font-size: 12px; color: var(--text-tertiary); }
 
-/* Bar Chart Components (design.md §6.4) */
+/* Bar Chart */
 .bar-chart-container {
   flex: 1;
   display: flex;
@@ -430,7 +376,6 @@ body {
   justify-content: space-between;
   padding: 20px 10px 0 10px;
   gap: 14px;
-  position: relative;
 }
 
 .bar-col {
@@ -440,7 +385,6 @@ body {
   align-items: center;
   height: 100%;
   justify-content: flex-end;
-  position: relative;
 }
 
 .bar-wrapper {
@@ -452,12 +396,10 @@ body {
   justify-content: flex-end;
 }
 
-/* Inactive Bar with Hatch + Cap Marker */
 .bar-inactive {
   background-color: var(--surface-3);
   border-radius: 6px 6px 0 0;
   width: 100%;
-  position: relative;
 }
 
 .bar-cap-marker {
@@ -471,7 +413,6 @@ body {
   background-color: var(--text-quaternary);
 }
 
-/* Active Blue Bar */
 .bar-active {
   background-color: var(--accent-blue);
   border-radius: 8px;
@@ -503,13 +444,9 @@ body {
   white-space: nowrap;
 }
 
-.bar-label {
-  font-size: 11px;
-  color: var(--text-tertiary);
-  margin-top: 12px;
-}
+.bar-label { font-size: 11px; color: var(--text-tertiary); margin-top: 12px; }
 
-/* Calendar Card Components (design.md §6.5) */
+/* Calendar */
 .calendar-nav {
   display: flex;
   align-items: center;
@@ -517,11 +454,7 @@ body {
   margin-bottom: 16px;
 }
 
-.calendar-month {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text-primary);
-}
+.calendar-month { font-size: 14px; font-weight: 500; color: var(--text-primary); }
 
 .calendar-grid {
   display: grid;
@@ -529,13 +462,7 @@ body {
   gap: 6px;
 }
 
-.weekday-head {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--text-tertiary);
-  text-align: center;
-  margin-bottom: 8px;
-}
+.weekday-head { font-size: 11px; font-weight: 500; color: var(--text-tertiary); text-align: center; margin-bottom: 8px; }
 
 .date-cell {
   height: 34px;
@@ -551,23 +478,9 @@ body {
   position: relative;
 }
 
-.date-cell:hover {
-  background-color: var(--surface-3);
-}
-
-.date-cell.selected {
-  background-color: var(--accent-blue);
-  color: #FFFFFF;
-}
-
+.date-cell.selected { background-color: var(--accent-blue); color: #FFFFFF; }
 .date-cell.selected::after {
-  content: '';
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background-color: #FFFFFF;
-  position: absolute;
-  bottom: 4px;
+  content: ''; width: 4px; height: 4px; border-radius: 50%; background-color: #FFFFFF; position: absolute; bottom: 4px;
 }
 
 .calendar-stat-pill {
@@ -581,27 +494,10 @@ body {
   justify-content: space-between;
 }
 
-/* AI Assistant Card (design.md §6.6) */
-.ai-paragraph {
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: var(--text-secondary);
-  margin-top: 10px;
-}
-
-.ai-stat-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-top: 16px;
-}
-
-.ai-stat-tile {
-  background-color: var(--surface-2);
-  border: 1px solid var(--border-card);
-  border-radius: var(--r-tile);
-  padding: 14px 16px;
-}
+/* AI Assistant Card */
+.ai-paragraph { font-size: 12.5px; line-height: 1.55; color: var(--text-secondary); margin-top: 10px; }
+.ai-stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+.ai-stat-tile { background-color: var(--surface-2); border: 1px solid var(--border-card); border-radius: var(--r-tile); padding: 14px 16px; }
 
 .ai-input-bar {
   height: 44px;
@@ -614,51 +510,14 @@ body {
   margin-top: auto;
   gap: 10px;
 }
+.ai-input-bar input { background: transparent; border: none; outline: none; color: var(--text-primary); font-size: 12.5px; width: 100%; }
 
-.ai-input-bar input {
-  background: transparent;
-  border: none;
-  outline: none;
-  color: var(--text-primary);
-  font-size: 12.5px;
-  width: 100%;
-}
-
-/* Donut & Distribution (design.md §6.7) */
-.donut-layout {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex: 1;
-}
-
-.donut-center-text {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  text-align: center;
-}
-
-.legend-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.legend-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.legend-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
+/* Donut & Meter Strip */
+.donut-layout { display: flex; align-items: center; justify-content: space-between; flex: 1; }
+.donut-center-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; }
+.legend-stack { display: flex; flex-direction: column; gap: 10px; }
+.legend-row { display: flex; items-center; gap: 10px; font-size: 12px; color: var(--text-secondary); }
+.legend-dot { width: 7px; height: 7px; border-radius: 50%; }
 
 .insight-footer {
   background-color: var(--surface-2);
@@ -674,7 +533,6 @@ body {
   gap: 10px;
 }
 
-/* List & Score Meter Strip (design.md §6.8) */
 .meter-strip {
   background-color: var(--surface-2);
   border: 1px solid var(--border-card);
@@ -686,21 +544,9 @@ body {
   margin-bottom: 12px;
 }
 
-.tick-meter {
-  display: flex;
-  gap: 3px;
-  align-items: center;
-}
-
-.tick-bar {
-  width: 2px;
-  height: 12px;
-  background-color: var(--text-quaternary);
-}
-
-.tick-bar.active {
-  background-color: var(--data-yellow);
-}
+.tick-meter { display: flex; gap: 3px; align-items: center; }
+.tick-bar { width: 2px; height: 12px; background-color: var(--text-quaternary); }
+.tick-bar.active { background-color: var(--data-yellow); }
 
 .list-row {
   display: grid;
@@ -708,19 +554,34 @@ body {
   align-items: center;
   padding: 12px 0;
   border-bottom: 1px solid var(--border-subtle);
-  transition: background var(--dur-base) var(--ease);
 }
 
-.list-row:hover {
+.status-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+
+/* Sub-Tabbed Bar (COMPONENTS.md §4.3) */
+.subtab-bar {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+}
+
+.subtab-btn {
+  padding: 8px 16px;
+  border-radius: var(--r-full);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.subtab-btn.active {
+  color: var(--text-primary);
   background-color: var(--surface-2);
-}
-
-.status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  display: inline-block;
-  margin-right: 6px;
+  border-color: var(--border-card);
 }
 
 /* Modals & Command Palette */
@@ -739,10 +600,7 @@ body {
   transition: opacity var(--dur-base) var(--ease);
 }
 
-.cmd-backdrop.active {
-  opacity: 1;
-  pointer-events: auto;
-}
+.cmd-backdrop.active { opacity: 1; pointer-events: auto; }
 
 .cmd-dialog {
   width: 100%;
@@ -751,10 +609,8 @@ body {
   border: 1px solid var(--border-strong);
   border-radius: var(--r-card);
   overflow: hidden;
-  box-shadow: var(--elev-2);
 }
 
-/* Toast Container */
 .toast-container {
   position: fixed;
   bottom: 24px;
@@ -775,5 +631,4 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  box-shadow: var(--elev-2);
 }
