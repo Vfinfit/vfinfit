@@ -1,6 +1,7 @@
 /**
  * FinFit Dashboard Main Application Logic
- * Fast Option B iframe + query params integration for invoice-generator.html
+ * Integrates Option B static invoice-generator.html with "Send to Client" functionality.
+ * ZERO modifications to invoice-generator.html or invoice generator.html.
  */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -308,11 +309,11 @@ const FinfitApp = {
                   <button onclick="FinfitApp.openFullInvoiceGeneratorModal('${c.id}', '${c.name}', '${c.email}', '${c.phone}')" class="px-3.5 py-1.5 bg-[#00B774]/20 text-[#4BB279] hover:bg-[#00B774]/30 rounded-lg text-xs font-bold transition">
                     <i class="fa-solid fa-file-invoice mr-1"></i> Generate Invoice
                   </button>
-                  <button onclick="FinfitApp.openCustomerDocumentsModal('${c.id}', '${c.name}')" class="px-3.5 py-1.5 bg-[#6DA4F8]/20 text-[#6DA4F8] hover:bg-[#6DA4F8]/30 rounded-lg text-xs font-bold transition">
-                    <i class="fa-solid fa-folder-open mr-1"></i> View Docs
+                  <button onclick="FinfitApp.sendInvoiceToClient('${c.id}', '${c.name}', '${c.email}', '${c.phone}')" class="px-3.5 py-1.5 bg-[#6DA4F8]/20 text-[#6DA4F8] hover:bg-[#6DA4F8]/30 rounded-lg text-xs font-bold transition">
+                    <i class="fa-solid fa-paper-plane mr-1"></i> Send to Client
                   </button>
-                  <button onclick="FinfitApp.openAttributionModal('${c.id}')" class="px-3 py-1.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] text-xs text-white rounded-lg">
-                    Attribution
+                  <button onclick="FinfitApp.openCustomerDocumentsModal('${c.id}', '${c.name}')" class="px-3.5 py-1.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] text-xs text-white rounded-lg hover:bg-[#1E1E20] transition">
+                    <i class="fa-solid fa-folder-open mr-1"></i> View Docs
                   </button>
                 </div>
               </div>
@@ -323,7 +324,29 @@ const FinfitApp = {
     `;
   },
 
-  /* Launches invoice-generator.html directly in an iframe pre-filled with customer props */
+  /* Sends invoice to client panel */
+  async sendInvoiceToClient(customerId, name, email, phone) {
+    const today = new Date().toISOString().split("T")[0];
+    const invNo = `INV-2026-${Math.floor(100 + Math.random() * 900)}`;
+
+    const res = await FinfitAPI.createInvoice({
+      id: invNo,
+      customerId,
+      customerName: name,
+      customerEmail: email,
+      customerPhone: phone,
+      serviceName: "Income Tax Filing (ITR-1/4) Consultancy & Compliance",
+      subtotal: 1499,
+      taxAmount: 269.82,
+      discountAmount: 0,
+      totalAmount: 1768.82,
+      issuedDate: today
+    });
+
+    this.showToast(`Invoice ${res.data.id} sent to ${name}! Displayed in Client Panel.`, "success");
+  },
+
+  /* Launches static invoice-generator.html directly in an iframe pre-filled with customer props */
   openFullInvoiceGeneratorModal(customerId, name, email, phone) {
     const today = new Date().toISOString().split("T")[0];
     const invNo = `INV-2026-${Math.floor(100 + Math.random() * 900)}`;
@@ -351,15 +374,18 @@ const FinfitApp = {
     });
 
     modalContent.innerHTML = `
-      <div class="p-2 space-y-2 bg-[#111113]">
-        <div class="flex justify-between items-center px-4 py-2 border-b border-[rgba(255,255,255,0.06)]">
-          <div class="flex items-center gap-3">
-            <div class="w-7 h-7 rounded-lg bg-[#0f6b5c] text-white flex items-center justify-center font-bold text-xs"><i class="fa-solid fa-file-invoice"></i></div>
-            <h3 class="text-sm font-bold text-white">Invoice Generator — Pre-filled for ${name}</h3>
-          </div>
-          <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      <div class="relative w-full h-[90vh] bg-[#111113]">
+        <div class="absolute top-2 right-4 z-50 flex items-center gap-2">
+          <button onclick="FinfitApp.sendInvoiceToClient('${customerId}', '${name}', '${email}', '${phone}'); FinfitApp.closeModal();" class="px-3 py-1.5 bg-[#00B774] text-white text-xs font-bold rounded-lg hover:bg-[#009E63] transition shadow-md flex items-center gap-1">
+            <i class="fa-solid fa-paper-plane text-xs"></i> Send to Client Panel
+          </button>
+          <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white text-2xl font-bold px-2">×</button>
         </div>
-        <iframe src="${iframeUrl}" class="w-full h-[83vh] border-none rounded-xl bg-white"></iframe>
+        <iframe
+          src="${iframeUrl}"
+          style="width: 100%; height: 90vh; border: none;"
+          title="Invoice Generator"
+        ></iframe>
       </div>
     `;
 
@@ -419,15 +445,13 @@ const FinfitApp = {
     const iframeUrl = `invoice-generator.html?name=${encodeURIComponent(inv.customerName)}&email=${encodeURIComponent(inv.customerEmail)}&mobile=${encodeURIComponent(inv.customerPhone)}&invNo=${inv.id}&invDate=${inv.issuedDate}`;
 
     modalContent.innerHTML = `
-      <div class="p-2 space-y-2 bg-[#111113]">
-        <div class="flex justify-between items-center px-4 py-2 border-b border-[rgba(255,255,255,0.06)]">
-          <div class="flex items-center gap-3">
-            <div class="w-7 h-7 rounded-lg bg-[#0f6b5c] text-white flex items-center justify-center font-bold text-xs"><i class="fa-solid fa-file-invoice"></i></div>
-            <h3 class="text-sm font-bold text-white">Official Tax Invoice — ${inv.id}</h3>
-          </div>
-          <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
-        </div>
-        <iframe src="${iframeUrl}" class="w-full h-[83vh] border-none rounded-xl bg-white"></iframe>
+      <div class="relative w-full h-[90vh] bg-[#111113]">
+        <button onclick="FinfitApp.closeModal()" class="absolute top-3 right-4 z-50 text-[#6B6B70] hover:text-white text-2xl font-bold">×</button>
+        <iframe
+          src="${iframeUrl}"
+          style="width: 100%; height: 90vh; border: none;"
+          title="Invoice Generator"
+        ></iframe>
       </div>
     `;
 
