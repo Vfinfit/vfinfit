@@ -1,6 +1,5 @@
 /**
- * FinFit API Client Module (Full Capabilities + Document Management)
- * Maps 100% of backend HTTP endpoints across Admin, Agent, and Customer roles.
+ * FinFit API Client Module (Invoices & Interactive Datasets)
  */
 
 const API_BASE = "/api/v1";
@@ -35,10 +34,42 @@ const mockDB = {
     { id: "srv_audit_04", name: "Financial Audit & Balance Sheet Certification", description: "Certified chartered accountant audit statement and balance sheet verification.", isActive: true, price: 12500 }
   ],
 
+  invoices: [
+    {
+      id: "INV-2026-001",
+      customerId: "cust_01",
+      customerName: "Rahul Sharma",
+      customerEmail: "rahul@example.com",
+      customerPhone: "+91 9988776655",
+      serviceName: "Income Tax Filing (ITR-1/4)",
+      subtotal: 1499,
+      taxAmount: 269.82,
+      discountAmount: 299.80,
+      totalAmount: 1469.02,
+      status: "PAID",
+      issuedDate: "2026-07-20",
+      dueDate: "2026-07-27"
+    },
+    {
+      id: "INV-2026-002",
+      customerId: "cust_02",
+      customerName: "Priya Malhotra",
+      customerEmail: "priya@example.com",
+      customerPhone: "+91 9811002233",
+      serviceName: "GST Registration & Monthly Returns",
+      subtotal: 2999,
+      taxAmount: 539.82,
+      discountAmount: 0,
+      totalAmount: 3538.82,
+      status: "PAID",
+      issuedDate: "2026-07-18",
+      dueDate: "2026-07-25"
+    }
+  ],
+
   documentTypes: [
     { id: "doc_pan", name: "PAN Card", description: "Permanent Account Number copy", isRequired: true, fields: [{ id: "f_pan_no", name: "PAN Number", type: "TEXT", required: true }] },
-    { id: "doc_aadhaar", name: "Aadhaar Card", description: "Government Identification Document", isRequired: true, fields: [{ id: "f_aadhaar_no", name: "Aadhaar Number", type: "PHONE", required: true }] },
-    { id: "doc_form16", name: "Form 16 / Salary Slips", description: "Income proof document", isRequired: false, fields: [{ id: "f_emp_name", name: "Employer Name", type: "TEXT", required: true }, { id: "f_gross_sal", name: "Gross Salary", type: "NUMBER", required: true }] }
+    { id: "doc_aadhaar", name: "Aadhaar Card", description: "Government Identification Document", isRequired: true, fields: [{ id: "f_aadhaar_no", name: "Aadhaar Number", type: "PHONE", required: true }] }
   ],
 
   requests: [
@@ -56,7 +87,7 @@ const mockDB = {
       discountAmount: 299.80,
       totalAmount: 1469.02,
       submittedByKioskId: "kiosk_delhi_01",
-      adminNotes: "Client documents uploaded and verified. Processing tax computation with IT department.",
+      adminNotes: "Client documents verified. Processing tax computation with IT department.",
       createdAt: "2026-07-20T14:30:00Z",
       documents: [
         { id: "srd_01", documentTypeId: "doc_aadhaar", documentTypeName: "Aadhaar Card", displayName: "Aadhaar_Card_Rahul_Sharma.pdf", status: "APPROVED", reviewedBy: "Alexander Vance", reviewedAt: "2026-07-21T10:00:00Z", fileUrl: "https://example.com/docs/aadhaar_rahul.pdf", fieldValues: [{ name: "Aadhaar Number", value: "998877665544" }] },
@@ -68,35 +99,6 @@ const mockDB = {
       deliverables: [],
       commissions: [
         { id: "com_01", agentName: "Rajesh Kumar (Delhi Kiosk)", role: "PRIMARY", amount: 220, status: "PENDING", requestId: "req_99812" }
-      ]
-    },
-    {
-      id: "req_99813",
-      serviceId: "srv_gst_02",
-      serviceName: "GST Registration & Monthly Returns",
-      customerId: "cust_02",
-      customerName: "Priya Malhotra",
-      customerEmail: "priya@example.com",
-      customerPhone: "+91 9811002233",
-      status: "COMPLETED",
-      amount: 2999,
-      taxAmount: 539.82,
-      discountAmount: 0,
-      totalAmount: 3538.82,
-      submittedByKioskId: "kiosk_delhi_01",
-      adminNotes: "GST Certificate delivered to client.",
-      createdAt: "2026-07-18T10:15:00Z",
-      documents: [
-        { id: "srd_03", documentTypeId: "doc_pan", documentTypeName: "PAN Card", displayName: "PAN_Card_Priya_Malhotra.pdf", status: "APPROVED", reviewedBy: "Alexander Vance", reviewedAt: "2026-07-18T11:00:00Z", fileUrl: "https://example.com/docs/pan_priya.pdf", fieldValues: [{ name: "PAN Number", value: "XYZPS9876K" }] }
-      ],
-      payments: [
-        { id: "pay_02", totalAmount: 3538.82, taxAmount: 539.82, discountAmount: 0, method: "CARD", status: "COMPLETED", paidAt: "2026-07-18T10:16:00Z", gatewayTransactionId: "payu_tx_99813" }
-      ],
-      deliverables: [
-        { id: "del_01", fileName: "GST_Registration_Certificate.pdf", fileUrl: "https://example.com/deliverables/gst_cert_99813.pdf", fileSize: "2.4 MB", mimeType: "application/pdf", createdAt: "2026-07-18T16:00:00Z" }
-      ],
-      commissions: [
-        { id: "com_02", agentName: "Rajesh Kumar (Delhi Kiosk)", role: "PRIMARY", amount: 450, status: "PAID", requestId: "req_99813" }
       ]
     }
   ],
@@ -111,8 +113,7 @@ const mockDB = {
   ],
 
   leads: [
-    { id: "ld_01", clientName: "Amit Verma", clientPhone: "+91 9123456780", serviceInterest: "Income Tax Filing", status: "PENDING", createdAt: "2026-07-22" },
-    { id: "ld_02", clientName: "Neha Kapoor", clientPhone: "+91 9871122334", serviceInterest: "GST Registration", status: "CLAIMED", createdAt: "2026-07-21" }
+    { id: "ld_01", clientName: "Amit Verma", clientPhone: "+91 9123456780", serviceInterest: "Income Tax Filing", status: "PENDING", createdAt: "2026-07-22" }
   ],
 
   kiosks: [
@@ -124,9 +125,7 @@ const mockDB = {
     availableBalance: 3450.00,
     totalEarned: 18900.00,
     pendingEarnings: 3450.00,
-    withdrawals: [
-      { id: "wdr_01", amount: 2000, status: "COMPLETED", requestedAt: "2026-07-10", bankAccount: "HDFC **** 8899" }
-    ]
+    withdrawals: []
   }
 };
 
@@ -182,6 +181,92 @@ function resolveMock(endpoint, options) {
         totalServiceRequests: 29,
         pendingEarnings: 3450,
         totalEarnings: 18900
+      }
+    };
+  }
+
+  // Invoices
+  if (endpoint.startsWith("/invoices")) {
+    if (method === "POST") {
+      const body = JSON.parse(options.body || "{}");
+      const cust = mockDB.customers.find(c => c.id === body.customerId) || mockDB.customers[0];
+      const newInv = {
+        id: `INV-2026-${Math.floor(100 + Math.random() * 900)}`,
+        customerId: cust.id,
+        customerName: cust.name,
+        customerEmail: cust.email,
+        customerPhone: cust.phone,
+        serviceName: body.serviceName || "Financial Consultancy Service",
+        subtotal: body.subtotal || 1499,
+        taxAmount: body.taxAmount || 269.82,
+        discountAmount: body.discountAmount || 0,
+        totalAmount: body.totalAmount || 1768.82,
+        status: "UNPAID",
+        issuedDate: new Date().toISOString().split("T")[0],
+        dueDate: new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0]
+      };
+      mockDB.invoices.unshift(newInv);
+      return { success: true, data: newInv };
+    }
+
+    const urlParams = new URLSearchParams(endpoint.split("?")[1] || "");
+    const custId = urlParams.get("customerId");
+    const filtered = custId ? mockDB.invoices.filter(i => i.customerId === custId) : mockDB.invoices;
+    return { success: true, data: filtered };
+  }
+
+  // Timeframe switching data
+  if (endpoint.startsWith("/analytics/timeframe")) {
+    const urlParams = new URLSearchParams(endpoint.split("?")[1] || "");
+    const period = urlParams.get("period") || "monthly";
+
+    if (period === "weekly") {
+      return {
+        success: true,
+        data: {
+          revenue: 34500,
+          periodLabel: "Mon – Sun",
+          bars: [
+            { label: "Mon", height: "55%", value: "4.2k", isCap: true },
+            { label: "Tue", height: "70%", value: "5.8k", isCap: true },
+            { label: "Wed", height: "95%", value: "▲ ₹34.5k", activeVal: "34.5k", isActive: true },
+            { label: "Thu", height: "60%", value: "4.9k", isCap: true },
+            { label: "Fri", height: "80%", value: "6.4k", isCap: true },
+            { label: "Sat", height: "45%", value: "3.1k", isCap: true },
+            { label: "Sun", height: "30%", value: "2.0k", isCap: true }
+          ]
+        }
+      };
+    } else if (period === "yearly") {
+      return {
+        success: true,
+        data: {
+          revenue: 1420500,
+          periodLabel: "2023 – 2026",
+          bars: [
+            { label: "2023", height: "60%", value: "420k", isCap: true },
+            { label: "2024", height: "75%", value: "780k", isCap: true },
+            { label: "2025", height: "85%", value: "980k", isCap: true },
+            { label: "2026", height: "100%", value: "▲ ₹1.42M", activeVal: "1.42M", isActive: true }
+          ]
+        }
+      };
+    }
+
+    // Default Monthly
+    return {
+      success: true,
+      data: {
+        revenue: 128450,
+        periodLabel: "Jan – Jun",
+        bars: [
+          { label: "Jan", height: "65%", value: "18k", isCap: true },
+          { label: "Feb", height: "75%", value: "22k", isCap: true },
+          { label: "Mar", height: "90%", value: "▲ ₹128.4k", activeVal: "128k", isActive: true },
+          { label: "Apr", height: "55%", value: "15k", isCap: true },
+          { label: "May", height: "70%", value: "20k", isCap: true },
+          { label: "Jun", height: "80%", value: "25k", isCap: true }
+        ]
       }
     };
   }
@@ -254,7 +339,6 @@ function resolveMock(endpoint, options) {
     return { success: true, data: { items: mockDB.requests, pagination: { total: mockDB.requests.length, page: 1, limit: 20, totalPages: 1 } } };
   }
 
-  // Rename Document
   if (endpoint.startsWith("/documents/") && endpoint.endsWith("/rename") && method === "PUT") {
     const parts = endpoint.split("/");
     const docId = parts[2];
@@ -270,7 +354,6 @@ function resolveMock(endpoint, options) {
     return { success: true, data: { id: docId, displayName: body.displayName } };
   }
 
-  // Fetch Customer Documents
   if (endpoint.startsWith("/customers/") && endpoint.endsWith("/documents")) {
     const parts = endpoint.split("/");
     const custId = parts[2];
@@ -279,13 +362,11 @@ function resolveMock(endpoint, options) {
     return { success: true, data: docs };
   }
 
-  // Document Review
   if (endpoint.startsWith("/service-request-documents/") && endpoint.endsWith("/review")) {
     const body = JSON.parse(options.body || "{}");
     return { success: true, data: { status: body.status, reviewNote: body.reviewNote || "Reviewed" } };
   }
 
-  // Services Catalog
   if (endpoint.startsWith("/services")) {
     if (method === "POST") {
       const body = JSON.parse(options.body || "{}");
@@ -296,18 +377,8 @@ function resolveMock(endpoint, options) {
     return { success: true, data: mockDB.services };
   }
 
-  // Document Types
-  if (endpoint.startsWith("/document-types")) {
-    if (method === "POST") {
-      const body = JSON.parse(options.body || "{}");
-      const newDocType = { id: `doc_${Date.now()}`, name: body.name, description: body.description, isRequired: body.isRequired ?? true, fields: [] };
-      mockDB.documentTypes.push(newDocType);
-      return { success: true, data: newDocType };
-    }
-    return { success: true, data: mockDB.documentTypes };
-  }
+  if (endpoint.startsWith("/document-types")) return { success: true, data: mockDB.documentTypes };
 
-  // Users
   if (endpoint.startsWith("/users")) {
     if (endpoint.includes("/role") && method === "PUT") {
       const parts = endpoint.split("/");
@@ -320,38 +391,11 @@ function resolveMock(endpoint, options) {
     return { success: true, data: { items: mockDB.users, pagination: { total: mockDB.users.length, page: 1, limit: 20, totalPages: 1 } } };
   }
 
-  // Customers
-  if (endpoint.startsWith("/customers")) {
-    if (method === "PUT") {
-      const body = JSON.parse(options.body || "{}");
-      return { success: true, data: { ...mockDB.customers[0], ...body } };
-    }
-    return { success: true, data: { items: mockDB.customers, pagination: { total: mockDB.customers.length, page: 1, limit: 20, totalPages: 1 } } };
-  }
+  if (endpoint.startsWith("/customers")) return { success: true, data: { items: mockDB.customers, pagination: { total: mockDB.customers.length, page: 1, limit: 20, totalPages: 1 } } };
 
-  // Kiosks
-  if (endpoint.startsWith("/kiosks")) {
-    if (method === "POST") {
-      const body = JSON.parse(options.body || "{}");
-      const newKiosk = { id: `kiosk_${Date.now()}`, agentId: body.agentId, agentName: "Agent Kiosk", city: body.city || "New Delhi", address: body.address || "Hub Block C", latitude: body.latitude || "28.6139", longitude: body.longitude || "77.2090", customerCount: 0 };
-      mockDB.kiosks.push(newKiosk);
-      return { success: true, data: newKiosk };
-    }
-    return { success: true, data: mockDB.kiosks };
-  }
+  if (endpoint.startsWith("/kiosks")) return { success: true, data: mockDB.kiosks };
+  if (endpoint.startsWith("/leads")) return { success: true, data: mockDB.leads };
 
-  // Leads
-  if (endpoint.startsWith("/leads")) {
-    if (method === "POST") {
-      const body = JSON.parse(options.body || "{}");
-      const newLead = { id: `ld_${Date.now()}`, clientName: body.clientName, clientPhone: body.clientPhone, serviceInterest: body.serviceInterest || "Tax Filing", status: "PENDING", createdAt: new Date().toISOString().split("T")[0] };
-      mockDB.leads.unshift(newLead);
-      return { success: true, data: newLead };
-    }
-    return { success: true, data: mockDB.leads };
-  }
-
-  // Offers
   if (endpoint === "/offers/validate" && method === "POST") {
     const { code, amount } = JSON.parse(options.body || "{}");
     const offer = mockDB.offers.find(o => o.code.toUpperCase() === (code || "").toUpperCase() && o.isActive);
@@ -363,12 +407,10 @@ function resolveMock(endpoint, options) {
     return { success: true, data: { offer, discountAmount: discount, finalAmount: amount - discount } };
   }
 
-  // Commissions
   if (endpoint.startsWith("/commissions")) {
     if (endpoint.endsWith("/withdraw") && method === "POST") {
       const body = JSON.parse(options.body || "{}");
       mockDB.agentWallet.availableBalance -= (body.amount || 0);
-      mockDB.agentWallet.withdrawals.unshift({ id: `wdr_${Date.now()}`, amount: body.amount, status: "PENDING", requestedAt: new Date().toISOString().split("T")[0] });
       return { success: true, data: mockDB.agentWallet };
     }
     return { success: true, data: mockDB.requests.flatMap(r => r.commissions) };
@@ -400,6 +442,11 @@ window.FinfitAPI = {
   fetchCustomerDocuments: (customerId) => apiCall(`/customers/${customerId}/documents`),
   renameDocument: (docId, displayName) => apiCall(`/documents/${docId}/rename`, { method: "PUT", body: JSON.stringify({ displayName }) }),
   updateCustomerAttribution: (customerId, data) => apiCall(`/customers/${customerId}`, { method: "PUT", body: JSON.stringify(data) }),
+
+  fetchInvoices: (customerId) => apiCall(`/invoices${customerId ? '?customerId=' + customerId : ''}`),
+  createInvoice: (data) => apiCall("/invoices", { method: "POST", body: JSON.stringify(data) }),
+
+  fetchTimeframeData: (period) => apiCall(`/analytics/timeframe?period=${period}`),
 
   fetchServices: () => apiCall("/services"),
   createService: (data) => apiCall("/services", { method: "POST", body: JSON.stringify(data) }),

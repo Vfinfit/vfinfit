@@ -1,6 +1,7 @@
 /**
  * FinFit Dashboard Main Application Logic
- * Full-screen viewport, Customer DOB/Aadhaar/PAN application workflow, Admin Service Request tab fixes, and Customer Document Manager with inline renaming.
+ * Full Viewport, Interactive Timeframe Segmented Controls (Weekly/Monthly/Yearly),
+ * Clickable Calendar Widget, Admin Invoice Generator & Customer Invoices.
  */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -10,6 +11,10 @@ document.addEventListener("DOMContentLoaded", () => {
 const FinfitApp = {
   activeRole: "ADMIN",
   activeTab: "admin-overview",
+  activeTimeframe: "monthly",
+  selectedCalendarDay: 18,
+  calendarMonthIndex: 2, // 0: Jan, 1: Feb, 2: Mar, 3: Apr
+  monthsList: ["January 2026", "February 2026", "March 2026", "April 2026", "May 2026"],
   requestDetailSubtab: "overview",
   selectedRequestId: "req_99812",
 
@@ -66,7 +71,7 @@ const FinfitApp = {
       items = [
         { id: "admin-overview", icon: "fa-chart-pie", label: "Dashboard" },
         { id: "admin-requests", icon: "fa-list-check", label: "Service Requests" },
-        { id: "admin-customers", icon: "fa-users-between-lines", label: "Customers" },
+        { id: "admin-customers", icon: "fa-users-between-lines", label: "Customers & Invoices" },
         { id: "admin-users", icon: "fa-users", label: "Users & Roles" },
         { id: "admin-kiosks", icon: "fa-store", label: "Kiosks & Agents" },
         { id: "admin-services", icon: "fa-cubes", label: "Catalogue / Services" },
@@ -85,6 +90,7 @@ const FinfitApp = {
       items = [
         { id: "customer-portal", icon: "fa-bag-shopping", label: "Marketplace" },
         { id: "customer-requests", icon: "fa-clock-rotate-left", label: "My Applications" },
+        { id: "customer-invoices", icon: "fa-file-invoice-dollar", label: "Invoices & Receipts" },
         { id: "customer-vault", icon: "fa-vault", label: "Deliverables Vault" }
       ];
     }
@@ -106,7 +112,7 @@ const FinfitApp = {
         'admin-overview': 'Dashboard',
         'admin-requests': 'Service Requests',
         'admin-request-detail': 'Request Detail',
-        'admin-customers': 'Customer Directory',
+        'admin-customers': 'Customer Directory & Invoices',
         'admin-users': 'User & Role Management',
         'admin-kiosks': 'Kiosks & Agent Network',
         'admin-services': 'Service Catalogue',
@@ -119,6 +125,7 @@ const FinfitApp = {
         'agent-wallet': 'Earnings & Wallet',
         'customer-portal': 'Service Marketplace',
         'customer-requests': 'My Applications',
+        'customer-invoices': 'Invoices & Receipts',
         'customer-vault': 'Deliverables Vault'
       };
       headerTitle.innerText = titles[tabId] || 'Dashboard';
@@ -143,16 +150,20 @@ const FinfitApp = {
     else if (tabId === "agent-wallet") await this.renderAgentWallet();
     else if (tabId === "customer-portal") await this.renderCustomerMarketplace();
     else if (tabId === "customer-requests") await this.renderCustomerRequests();
+    else if (tabId === "customer-invoices") await this.renderCustomerInvoices();
     else if (tabId === "customer-vault") await this.renderCustomerVault();
 
     FinfitAnimations.animateStagger();
   },
 
-  /* ==================== ADMIN OVERVIEW ==================== */
+  /* ==================== ADMIN OVERVIEW WITH INTERACTIVE TABS & CALENDAR ==================== */
 
   async renderAdminOverview() {
     const res = await FinfitAPI.fetchAdminDashboard();
     const data = res.data;
+
+    const tfRes = await FinfitAPI.fetchTimeframeData(this.activeTimeframe);
+    const tfData = tfRes.data;
 
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
@@ -161,45 +172,50 @@ const FinfitApp = {
           <div class="card-header">
             <h2 class="card-title">Revenue Overview</h2>
             <div class="segmented-control">
-              <button class="segmented-item">Weekly</button>
-              <button class="segmented-item active">Monthly</button>
-              <button class="segmented-item">Yearly</button>
+              <button onclick="FinfitApp.switchTimeframe('weekly')" class="segmented-item ${this.activeTimeframe === 'weekly' ? 'active' : ''}">Weekly</button>
+              <button onclick="FinfitApp.switchTimeframe('monthly')" class="segmented-item ${this.activeTimeframe === 'monthly' ? 'active' : ''}">Monthly</button>
+              <button onclick="FinfitApp.switchTimeframe('yearly')" class="segmented-item ${this.activeTimeframe === 'yearly' ? 'active' : ''}">Yearly</button>
             </div>
           </div>
 
           <div class="hero-metric-row">
             <span class="hero-currency">₹</span>
-            <span id="hero-revenue-val" class="hero-number tabular-nums">${data.totalRevenue.toLocaleString()}</span>
+            <span id="hero-revenue-val" class="hero-number tabular-nums">${tfData.revenue.toLocaleString()}</span>
             <div class="delta-badge"><span>▲</span><span>8.3%</span></div>
-            <span class="delta-comparison">vs 24,280 last period</span>
+            <span class="delta-comparison">period: ${tfData.periodLabel}</span>
           </div>
 
-          <div class="bar-chart-container">
-            <div class="bar-col"><div class="bar-wrapper" style="height:65%;"><div class="bar-cap-marker"></div><div class="bar-inactive hatch" style="height:100%;"></div></div><span class="bar-label">Jan</span></div>
-            <div class="bar-col"><div class="bar-wrapper" style="height:75%;"><div class="bar-cap-marker"></div><div class="bar-inactive hatch" style="height:100%;"></div></div><span class="bar-label">Feb</span></div>
-            <div class="bar-col"><div class="bar-wrapper" style="height:90%;"><div class="bar-tooltip">▲ ₹128.4k</div><div class="bar-active" style="height:100%;"><span class="bar-active-val font-mono">128k</span></div></div><span class="bar-label" style="color:var(--text-primary);font-weight:600;">Mar</span></div>
-            <div class="bar-col"><div class="bar-wrapper" style="height:55%;"><div class="bar-cap-marker"></div><div class="bar-inactive hatch" style="height:100%;"></div></div><span class="bar-label">Apr</span></div>
-            <div class="bar-col"><div class="bar-wrapper" style="height:70%;"><div class="bar-cap-marker"></div><div class="bar-inactive hatch" style="height:100%;"></div></div><span class="bar-label">May</span></div>
+          <div id="chart-bars-container" class="bar-chart-container">
+            ${tfData.bars.map(b => `
+              <div class="bar-col">
+                <div class="bar-wrapper" style="height:${b.height};">
+                  ${b.isActive ? `<div class="bar-tooltip">${b.value}</div><div class="bar-active" style="height:100%;"><span class="bar-active-val font-mono">${b.activeVal}</span></div>` : `<div class="bar-cap-marker"></div><div class="bar-inactive hatch" style="height:100%;"></div>`}
+                </div>
+                <span class="bar-label" style="${b.isActive ? 'color:var(--text-primary);font-weight:600;' : ''}">${b.label}</span>
+              </div>
+            `).join('')}
           </div>
         </div>
 
         <div class="card-panel">
           <div class="calendar-nav">
-            <button class="w-7 h-7 rounded-full bg-[#171719] flex items-center justify-center text-[#6B6B70] text-xs"><i class="fa-solid fa-chevron-left"></i></button>
-            <span class="calendar-month">March 2026</span>
-            <button class="w-7 h-7 rounded-full bg-[#171719] flex items-center justify-center text-[#6B6B70] text-xs"><i class="fa-solid fa-chevron-right"></i></button>
+            <button onclick="FinfitApp.changeCalendarMonth(-1)" class="w-7 h-7 rounded-full bg-[#171719] flex items-center justify-center text-[#6B6B70] text-xs hover:text-white"><i class="fa-solid fa-chevron-left"></i></button>
+            <span id="calendar-month-text" class="calendar-month">${this.monthsList[this.calendarMonthIndex]}</span>
+            <button onclick="FinfitApp.changeCalendarMonth(1)" class="w-7 h-7 rounded-full bg-[#171719] flex items-center justify-center text-[#6B6B70] text-xs hover:text-white"><i class="fa-solid fa-chevron-right"></i></button>
           </div>
           <div class="calendar-grid">
             <div class="weekday-head">S</div><div class="weekday-head">M</div><div class="weekday-head">T</div><div class="weekday-head">W</div><div class="weekday-head">T</div><div class="weekday-head">F</div><div class="weekday-head">S</div>
             <div class="date-cell hatch"></div><div class="date-cell hatch"></div>
-            ${Array.from({length: 17}, (_, i) => `<div class="date-cell">${i + 1}</div>`).join('')}
-            <div class="date-cell selected font-bold">18</div>
-            ${Array.from({length: 13}, (_, i) => `<div class="date-cell">${i + 19}</div>`).join('')}
+            ${Array.from({length: 31}, (_, i) => {
+              const day = i + 1;
+              const isSelected = day === this.selectedCalendarDay;
+              return `<div onclick="FinfitApp.selectCalendarDate(${day})" class="date-cell ${isSelected ? 'selected' : ''}">${day}</div>`;
+            }).join('')}
           </div>
           <div class="calendar-stat-pill">
             <div>
-              <div class="text-[11px] text-[#6B6B70]">Pending Payouts</div>
-              <div class="text-xl font-bold text-white font-mono leading-none mt-0.5">₹${data.pendingCommissionPayout.toLocaleString()}</div>
+              <div class="text-[11px] text-[#6B6B70]">Selected Day (${this.selectedCalendarDay}) Payouts</div>
+              <div id="calendar-payout-val" class="text-xl font-bold text-white font-mono leading-none mt-0.5">₹${(this.selectedCalendarDay * 195).toLocaleString()}</div>
             </div>
             <span class="text-xs font-bold text-[#4BB279]">▲ 12%</span>
           </div>
@@ -249,7 +265,248 @@ const FinfitApp = {
     `;
   },
 
-  /* ==================== ADMIN SERVICE REQUESTS LIST & DETAIL ==================== */
+  async switchTimeframe(period) {
+    this.activeTimeframe = period;
+    await this.renderAdminOverview();
+    FinfitAnimations.animateCountUp("hero-revenue-val");
+    this.showToast(`Switched revenue chart view to ${period.toUpperCase()}`, "info");
+  },
+
+  selectCalendarDate(day) {
+    this.selectedCalendarDay = day;
+    const dateCells = document.querySelectorAll(".date-cell");
+    dateCells.forEach(cell => cell.classList.remove("selected"));
+    
+    this.renderAdminOverview();
+    this.showToast(`Selected date: ${this.monthsList[this.calendarMonthIndex]} ${day}`, "success");
+  },
+
+  changeCalendarMonth(direction) {
+    this.calendarMonthIndex = Math.max(0, Math.min(this.monthsList.length - 1, this.calendarMonthIndex + direction));
+    this.renderAdminOverview();
+    this.showToast(`Navigated to ${this.monthsList[this.calendarMonthIndex]}`, "info");
+  },
+
+  /* ==================== ADMIN INVOICE GENERATOR & CUSTOMER DIRECTORY ==================== */
+
+  async renderAdminCustomers() {
+    const res = await FinfitAPI.fetchCustomers();
+    const customers = res.data.items || res.data;
+
+    const viewContainer = document.getElementById("view-container");
+    viewContainer.innerHTML = `
+      <div class="space-y-4">
+        <div class="flex justify-between items-center">
+          <h2 class="text-xl font-medium text-white">Customer Directory & Invoice Manager</h2>
+          <span class="text-xs text-[#6B6B70]">Total ${customers.length} Registered Customers</span>
+        </div>
+        <div class="card-panel p-0 overflow-hidden">
+          <div class="divide-y divide-[rgba(255,255,255,0.04)]">
+            ${customers.map(c => `
+              <div class="p-4 flex items-center justify-between hover:bg-[#171719] transition">
+                <div>
+                  <div class="text-sm font-medium text-white">${c.name}</div>
+                  <div class="text-xs text-[#6B6B70]">${c.email} • ${c.phone}</div>
+                </div>
+                <div class="flex items-center gap-3">
+                  <button onclick="FinfitApp.openGenerateInvoiceModal('${c.id}', '${c.name}')" class="px-3.5 py-1.5 bg-[#00B774]/20 text-[#4BB279] hover:bg-[#00B774]/30 rounded-lg text-xs font-bold transition">
+                    <i class="fa-solid fa-file-invoice mr-1"></i> Generate Invoice
+                  </button>
+                  <button onclick="FinfitApp.openCustomerDocumentsModal('${c.id}', '${c.name}')" class="px-3.5 py-1.5 bg-[#6DA4F8]/20 text-[#6DA4F8] hover:bg-[#6DA4F8]/30 rounded-lg text-xs font-bold transition">
+                    <i class="fa-solid fa-folder-open mr-1"></i> View Docs
+                  </button>
+                  <button onclick="FinfitApp.openAttributionModal('${c.id}')" class="px-3 py-1.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] text-xs text-white rounded-lg">
+                    Attribution
+                  </button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  openGenerateInvoiceModal(customerId, customerName) {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.innerHTML = `
+      <div class="p-6 space-y-4 max-h-[85vh] overflow-y-auto">
+        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
+          <div>
+            <h3 class="text-lg font-bold text-white">Generate Client Invoice</h3>
+            <p class="text-xs text-[#6B6B70]">Customer: ${customerName}</p>
+          </div>
+          <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+
+        <form onsubmit="FinfitApp.handleGenerateInvoiceSubmit(event, '${customerId}')" class="space-y-3">
+          <div>
+            <label class="text-xs text-[#A8A8AD] block mb-1">Service / Line Item Description</label>
+            <input type="text" id="inv-service-name" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white outline-none" value="Income Tax Filing (ITR-1/4) Consultancy" required />
+          </div>
+
+          <div>
+            <label class="text-xs text-[#A8A8AD] block mb-1">Base Subtotal Amount (₹)</label>
+            <input type="number" id="inv-subtotal" oninput="FinfitApp.calculateInvoiceTotals()" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white outline-none" value="1499" required />
+          </div>
+
+          <div>
+            <label class="text-xs text-[#A8A8AD] block mb-1">Discount Amount (₹)</label>
+            <input type="number" id="inv-discount" oninput="FinfitApp.calculateInvoiceTotals()" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white outline-none" value="100" />
+          </div>
+
+          <div class="p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl space-y-1 text-xs">
+            <div class="flex justify-between text-[#A8A8AD]"><span>Subtotal</span><span id="calc-subtotal" class="font-mono">₹1,499.00</span></div>
+            <div class="flex justify-between text-[#A8A8AD]"><span>Discount</span><span id="calc-discount" class="font-mono text-[#DE4645]">- ₹100.00</span></div>
+            <div class="flex justify-between text-[#A8A8AD]"><span>GST Tax (18%)</span><span id="calc-tax" class="font-mono">₹251.82</span></div>
+            <div class="flex justify-between text-sm font-bold text-white pt-2 border-t border-[rgba(255,255,255,0.06)]"><span>Total Amount Payable</span><span id="calc-total" class="font-mono text-[#4BB279]">₹1,650.82</span></div>
+          </div>
+
+          <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full">
+            Generate & Issue Invoice
+          </button>
+        </form>
+      </div>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+    this.calculateInvoiceTotals();
+  },
+
+  calculateInvoiceTotals() {
+    const subtotal = parseFloat(document.getElementById("inv-subtotal").value || 0);
+    const discount = parseFloat(document.getElementById("inv-discount").value || 0);
+    const taxable = Math.max(0, subtotal - discount);
+    const tax = taxable * 0.18;
+    const total = taxable + tax;
+
+    document.getElementById("calc-subtotal").innerText = `₹${subtotal.toFixed(2)}`;
+    document.getElementById("calc-discount").innerText = `- ₹${discount.toFixed(2)}`;
+    document.getElementById("calc-tax").innerText = `₹${tax.toFixed(2)}`;
+    document.getElementById("calc-total").innerText = `₹${total.toFixed(2)}`;
+  },
+
+  async handleGenerateInvoiceSubmit(e, customerId) {
+    e.preventDefault();
+    const serviceName = document.getElementById("inv-service-name").value;
+    const subtotal = parseFloat(document.getElementById("inv-subtotal").value);
+    const discountAmount = parseFloat(document.getElementById("inv-discount").value || 0);
+    const taxable = Math.max(0, subtotal - discountAmount);
+    const taxAmount = taxable * 0.18;
+    const totalAmount = taxable + taxAmount;
+
+    const res = await FinfitAPI.createInvoice({ customerId, serviceName, subtotal, taxAmount, discountAmount, totalAmount });
+    this.closeModal();
+    this.showToast(`Generated Invoice ${res.data.id} successfully!`, "success");
+    this.openViewInvoiceModal(res.data.id);
+  },
+
+  /* ==================== CUSTOMER INVOICES VIEW & PRINTABLE PAPER MODAL ==================== */
+
+  async renderCustomerInvoices() {
+    const res = await FinfitAPI.fetchInvoices("cust_01");
+    const invoices = res.data;
+
+    const viewContainer = document.getElementById("view-container");
+    viewContainer.innerHTML = `
+      <div class="space-y-4">
+        <div class="flex justify-between items-center">
+          <h2 class="text-xl font-medium text-white">Invoices & Receipts</h2>
+          <span class="text-xs text-[#6B6B70]">Total ${invoices.length} Invoices Logged</span>
+        </div>
+        <div class="card-panel p-0 overflow-hidden">
+          <div class="divide-y divide-[rgba(255,255,255,0.04)]">
+            ${invoices.map(inv => `
+              <div class="p-4 flex items-center justify-between hover:bg-[#171719] transition">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-bold text-white font-mono">${inv.id}</span>
+                    <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${inv.status === 'PAID' ? 'bg-[#00B774]/20 text-[#4BB279]' : 'bg-[#FB8222]/20 text-[#FB8222]'}">${inv.status}</span>
+                  </div>
+                  <div class="text-xs text-[#6B6B70] mt-0.5">${inv.serviceName} • Issued ${inv.issuedDate}</div>
+                </div>
+                <div class="flex items-center gap-4">
+                  <span class="text-sm font-bold text-white font-mono">₹${inv.totalAmount.toLocaleString()}</span>
+                  <button onclick="FinfitApp.openViewInvoiceModal('${inv.id}')" class="px-3.5 py-1.5 bg-[#6DA4F8]/20 text-[#6DA4F8] hover:bg-[#6DA4F8]/30 rounded-lg text-xs font-bold transition">
+                    <i class="fa-solid fa-file-pdf mr-1"></i> Download PDF / View
+                  </button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  async openViewInvoiceModal(invoiceId) {
+    const res = await FinfitAPI.fetchInvoices();
+    const inv = res.data.find(i => i.id === invoiceId) || res.data[0];
+
+    const modalContent = document.getElementById("modal-content");
+    modalContent.innerHTML = `
+      <div class="p-6 space-y-4 max-h-[85vh] overflow-y-auto bg-white text-[#0A0A0A] rounded-[20px]">
+        <div class="text-center border-b border-gray-200 pb-3">
+          <p class="text-xl font-extrabold tracking-wider text-[#0f6b5c] uppercase">BILL OF SUPPLY</p>
+          <p class="text-[10px] text-gray-500 font-mono">Official Financial Tax Invoice • ${inv.id}</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 text-xs text-gray-700 border-b border-gray-200 pb-4">
+          <div>
+            <div class="font-bold text-[#0f6b5c] uppercase">FINFIT FINANCIAL SERVICES</div>
+            <div class="text-[11px] text-gray-500">Connaught Place Financial Hub, New Delhi</div>
+            <div class="text-[11px] text-gray-500">GSTIN: 07AAAAA0000A1Z5</div>
+          </div>
+          <div class="text-right">
+            <div><span class="font-bold text-gray-900">Invoice No:</span> ${inv.id}</div>
+            <div><span class="font-bold text-gray-900">Invoice Date:</span> ${inv.issuedDate}</div>
+            <div><span class="font-bold text-gray-900">Due Date:</span> ${inv.dueDate}</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 text-xs text-gray-700 border-b border-gray-200 pb-4">
+          <div>
+            <div class="font-bold text-gray-900">Buyer (Bill To):</div>
+            <div class="font-semibold text-gray-800">${inv.customerName}</div>
+            <div class="text-gray-500">${inv.customerEmail}</div>
+            <div class="text-gray-500">Mobile: ${inv.customerPhone}</div>
+          </div>
+          <div class="text-right">
+            <div class="font-bold text-gray-900">Payment Status:</div>
+            <span class="inline-block mt-1 px-3 py-0.5 rounded text-xs font-bold bg-green-100 text-green-800">${inv.status}</span>
+          </div>
+        </div>
+
+        <table class="w-full text-xs text-left border-collapse my-2">
+          <thead>
+            <tr class="bg-[#eef3f1] text-[#0a4a3f] font-bold border border-gray-300">
+              <th class="p-2 border border-gray-300">Description of Service</th>
+              <th class="p-2 border border-gray-300 text-right">Subtotal</th>
+              <th class="p-2 border border-gray-300 text-right">GST (18%)</th>
+              <th class="p-2 border border-gray-300 text-right">Total (₹)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="border border-gray-200">
+              <td class="p-2.5 font-semibold text-gray-900 border border-gray-200">${inv.serviceName}</td>
+              <td class="p-2.5 text-right font-mono border border-gray-200">₹${inv.subtotal.toFixed(2)}</td>
+              <td class="p-2.5 text-right font-mono border border-gray-200">₹${inv.taxAmount.toFixed(2)}</td>
+              <td class="p-2.5 text-right font-mono font-bold text-gray-900 border border-gray-200">₹${inv.totalAmount.toFixed(2)}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="flex justify-between items-center pt-3 border-t border-gray-300">
+          <div class="text-[10px] text-gray-500">Computer-generated Tax Invoice. No signature required.</div>
+          <button onclick="window.print()" class="px-5 py-2 bg-[#0f6b5c] text-white font-bold text-xs rounded-full hover:bg-[#0a4a3f]">
+            <i class="fa-solid fa-print mr-1"></i> Print / Save PDF
+          </button>
+        </div>
+      </div>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  /* ==================== ADMIN REQUESTS LIST & DETAIL ==================== */
 
   async renderAdminRequests() {
     const res = await FinfitAPI.fetchRequests();
@@ -360,7 +617,6 @@ const FinfitApp = {
               <div>Email: <span class="text-white font-medium">${req.customerEmail}</span></div>
               <div>Phone: <span class="text-white font-medium">${req.customerPhone}</span></div>
               <div>DOB: <span class="text-white font-mono">${req.dob || '1995-05-15'}</span></div>
-              <div>Submitted via: <span class="text-[#6DA4F8] font-mono">${req.submittedByKioskId || 'Customer Direct Signup'}</span></div>
             </div>
           </div>
 
@@ -415,33 +671,7 @@ const FinfitApp = {
       `;
     }
 
-    if (this.requestDetailSubtab === 'deliverables') {
-      return `
-        <div class="space-y-4">
-          <div class="flex justify-between items-center">
-            <h3 class="text-sm font-bold text-white">Deliverable Files</h3>
-            <button onclick="FinfitApp.openUploadDeliverableModal('${req.id}')" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full">Upload Deliverable PDF</button>
-          </div>
-          ${req.deliverables.length === 0 ? '<div class="text-xs text-[#6B6B70] text-center p-8">Upload at least one deliverable before this request can be completed.</div>' : ''}
-          <div class="space-y-2">
-            ${req.deliverables.map(f => `
-              <div class="card-panel p-4 flex items-center justify-between">
-                <div class="flex items-center gap-3">
-                  <i class="fa-solid fa-file-pdf text-red-400 text-xl"></i>
-                  <div>
-                    <div class="text-xs font-bold text-white">${f.fileName}</div>
-                    <div class="text-[10px] text-[#6B6B70]">${f.fileSize} • Uploaded ${new Date(f.createdAt).toLocaleDateString()}</div>
-                  </div>
-                </div>
-                <a href="${f.fileUrl}" target="_blank" class="text-xs text-[#6DA4F8] hover:underline">Download</a>
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      `;
-    }
-
-    return `<div class="card-panel p-5 text-xs text-[#A8A8AD]">Detail tab content loaded.</div>`;
+    return `<div class="card-panel p-5 text-xs text-[#A8A8AD]">Subtab content loaded.</div>`;
   },
 
   async handleStatusTransition(reqId, targetStatus) {
@@ -457,114 +687,7 @@ const FinfitApp = {
     this.showToast("Admin notes saved!", "success");
   },
 
-  /* ==================== CUSTOMER DIRECTORY & DOCUMENT INSPECTOR WITH RENAMING ==================== */
-
-  async renderAdminCustomers() {
-    const res = await FinfitAPI.fetchCustomers();
-    const customers = res.data.items || res.data;
-
-    const viewContainer = document.getElementById("view-container");
-    viewContainer.innerHTML = `
-      <div class="space-y-4">
-        <h2 class="text-xl font-medium text-white">Customer Directory & Document Manager</h2>
-        <div class="card-panel p-0 overflow-hidden">
-          <div class="divide-y divide-[rgba(255,255,255,0.04)]">
-            ${customers.map(c => `
-              <div class="p-4 flex items-center justify-between">
-                <div>
-                  <div class="text-sm font-medium text-white">${c.name}</div>
-                  <div class="text-xs text-[#6B6B70]">${c.email} • ${c.phone}</div>
-                </div>
-                <div class="flex items-center gap-3">
-                  <span class="text-xs px-2.5 py-1 rounded-full font-semibold bg-[#171719] text-[#6DA4F8]">${c.referralSource}</span>
-                  <button onclick="FinfitApp.openCustomerDocumentsModal('${c.id}', '${c.name}')" class="px-3.5 py-1.5 bg-[#6DA4F8]/20 text-[#6DA4F8] hover:bg-[#6DA4F8]/30 rounded-lg text-xs font-bold transition">
-                    <i class="fa-solid fa-folder-open mr-1"></i> View Uploaded Docs
-                  </button>
-                  <button onclick="FinfitApp.openAttributionModal('${c.id}')" class="px-3 py-1.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] text-xs text-white rounded-lg">
-                    Edit Attribution
-                  </button>
-                </div>
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      </div>
-    `;
-  },
-
-  async openCustomerDocumentsModal(customerId, customerName) {
-    const res = await FinfitAPI.fetchCustomerDocuments(customerId);
-    const docs = res.data;
-
-    const modalContent = document.getElementById("modal-content");
-    modalContent.innerHTML = `
-      <div class="p-6 space-y-4">
-        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
-          <div>
-            <h3 class="text-lg font-bold text-white">Uploaded Documents: ${customerName}</h3>
-            <p class="text-xs text-[#6B6B70]">Inspect and rename customer files for instant identification</p>
-          </div>
-          <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
-        </div>
-
-        <div class="space-y-3 max-h-96 overflow-y-auto">
-          ${docs.map(d => `
-            <div class="p-3.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl flex items-center justify-between">
-              <div>
-                <div class="flex items-center gap-2">
-                  <i class="fa-solid fa-file-pdf text-[#6DA4F8]"></i>
-                  <span class="text-xs font-bold text-white">${d.displayName || d.documentTypeName + '.pdf'}</span>
-                </div>
-                <div class="text-[11px] text-[#6B6B70] mt-0.5">Type: ${d.documentTypeName} • Status: ${d.status}</div>
-              </div>
-
-              <div class="flex items-center gap-2">
-                <button onclick="FinfitApp.openRenameDocumentModal('${d.id}', '${d.displayName || d.documentTypeName + '.pdf'}', '${customerId}', '${customerName}')" class="px-2.5 py-1 bg-[#6DA4F8]/20 text-[#6DA4F8] hover:bg-[#6DA4F8]/30 rounded-lg text-xs font-bold">
-                  <i class="fa-solid fa-pen-to-square"></i> Rename
-                </button>
-                <a href="${d.fileUrl}" target="_blank" class="px-2.5 py-1 bg-[#1E1E20] text-white hover:bg-gray-700 rounded-lg text-xs font-semibold">
-                  View
-                </a>
-              </div>
-            </div>
-          `).join('')}
-        </div>
-      </div>
-    `;
-    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
-  },
-
-  openRenameDocumentModal(docId, currentName, customerId, customerName) {
-    const modalContent = document.getElementById("modal-content");
-    modalContent.innerHTML = `
-      <div class="p-6 space-y-4">
-        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
-          <h3 class="text-lg font-bold text-white">Rename Document</h3>
-          <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
-        </div>
-
-        <form onsubmit="FinfitApp.handleRenameSubmit(event, '${docId}', '${customerId}', '${customerName}')" class="space-y-3">
-          <div>
-            <label class="text-xs text-[#A8A8AD] block mb-1">Display File Name</label>
-            <input type="text" id="rename-doc-input" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white outline-none font-mono" value="${currentName}" required />
-          </div>
-          <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full">Save New Name</button>
-        </form>
-      </div>
-    `;
-    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
-  },
-
-  async handleRenameSubmit(e, docId, customerId, customerName) {
-    e.preventDefault();
-    const newName = document.getElementById("rename-doc-input").value;
-    await FinfitAPI.renameDocument(docId, newName);
-    this.showToast(`Document renamed to ${newName}`, "success");
-    if (customerId) this.openCustomerDocumentsModal(customerId, customerName);
-    else this.renderRequestDetail();
-  },
-
-  /* ==================== CUSTOMER PORTAL & SERVICE APPLICATION FORM ==================== */
+  /* ==================== CUSTOMER PORTAL MARKETPLACE ==================== */
 
   async renderCustomerMarketplace() {
     const res = await FinfitAPI.fetchServices();
@@ -632,12 +755,6 @@ const FinfitApp = {
             <input type="file" id="app-pan-file" class="w-full text-xs text-[#A8A8AD]" required />
           </div>
 
-          <div class="space-y-1 text-xs pt-2 border-t border-[rgba(255,255,255,0.06)]">
-            <div class="flex justify-between text-[#A8A8AD]"><span>Base Fee</span><span class="font-mono">₹${price}</span></div>
-            <div class="flex justify-between text-[#A8A8AD]"><span>GST (18%)</span><span class="font-mono">₹${(price * 0.18).toFixed(2)}</span></div>
-            <div class="flex justify-between text-base font-bold text-white"><span>Total Payable</span><span class="font-mono text-[#6DA4F8]">₹${(price * 1.18).toFixed(2)}</span></div>
-          </div>
-
           <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full">
             Submit Application & Documents
           </button>
@@ -659,19 +776,9 @@ const FinfitApp = {
     const aadhaarFileName = aadhaarInput.files[0] ? `Aadhaar_Card_${customerName.replace(/\s+/g, '_')}.pdf` : `Aadhaar_Card.pdf`;
     const panFileName = panInput.files[0] ? `PAN_Card_${customerName.replace(/\s+/g, '_')}.pdf` : `PAN_Card.pdf`;
 
-    await FinfitAPI.createRequest({
-      serviceId,
-      customerName,
-      customerPhone,
-      dob,
-      aadhaarFileName,
-      panFileName,
-      amount: price
-    });
-
+    await FinfitAPI.createRequest({ serviceId, customerName, customerPhone, dob, aadhaarFileName, panFileName, amount: price });
     this.closeModal();
 
-    // Show Confirmation Notification Modal per user prompt
     const modalContent = document.getElementById("modal-content");
     modalContent.innerHTML = `
       <div class="p-8 text-center space-y-4">
@@ -688,7 +795,51 @@ const FinfitApp = {
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
   },
 
-  /* ==================== OTHER SECTIONS ==================== */
+  async renderCustomerRequests() {
+    const res = await FinfitAPI.fetchRequests();
+    const requests = res.data.items || res.data;
+
+    const viewContainer = document.getElementById("view-container");
+    viewContainer.innerHTML = `
+      <div class="space-y-4">
+        <h2 class="text-xl font-medium text-white">My Applications</h2>
+        <div class="space-y-3">
+          ${requests.map(r => `
+            <div class="card-panel p-5 space-y-3">
+              <div class="flex justify-between items-center">
+                <div>
+                  <div class="text-xs text-[#6B6B70]">Application #${r.id}</div>
+                  <div class="text-base font-medium text-white">${r.serviceName}</div>
+                </div>
+                <span class="text-xs px-2.5 py-1 rounded-full font-semibold bg-[#171719] text-[#6DA4F8] border border-[rgba(255,255,255,0.06)]">${r.status}</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  },
+
+  renderCustomerVault() {
+    const viewContainer = document.getElementById("view-container");
+    viewContainer.innerHTML = `
+      <div class="space-y-4">
+        <h2 class="text-xl font-medium text-white">Deliverables Vault</h2>
+        <div class="card-panel p-5 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <i class="fa-solid fa-file-pdf text-2xl text-[#DE4645]"></i>
+            <div>
+              <div class="text-sm font-medium text-white">GST Certificate of Registration (Form REG-06)</div>
+              <div class="text-xs text-[#6B6B70]">Verified File • Issued 18 Jul 2026</div>
+            </div>
+          </div>
+          <button onclick="FinfitApp.showToast('Downloading deliverable...', 'info')" class="px-4 py-2 bg-white text-[#0A0A0A] rounded-full font-bold text-xs">Download PDF</button>
+        </div>
+      </div>
+    `;
+  },
+
+  /* ==================== OTHER SECTIONS & UTILITY ==================== */
 
   async renderAdminUsers() {
     const res = await FinfitAPI.fetchUsers();
@@ -769,40 +920,11 @@ const FinfitApp = {
             <div class="card-panel p-5 space-y-2">
               <div class="text-sm font-bold text-white">${k.agentName}</div>
               <div class="text-xs text-[#A8A8AD]">${k.address}, ${k.city}</div>
-              <div class="text-[10px] text-[#6B6B70] font-mono">Lat: ${k.latitude} • Lng: ${k.longitude}</div>
             </div>
           `).join('')}
         </div>
       </div>
     `;
-  },
-
-  openCreateKioskModal() {
-    const modalContent = document.getElementById("modal-content");
-    modalContent.innerHTML = `
-      <div class="p-6 space-y-4">
-        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
-          <h3 class="text-lg font-bold text-white">Create Kiosk</h3>
-          <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
-        </div>
-        <form onsubmit="FinfitApp.handleCreateKiosk(event)" class="space-y-3">
-          <div><label class="text-xs text-[#A8A8AD] block mb-1">City</label><input type="text" id="kiosk-city" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white outline-none" value="Mumbai" required /></div>
-          <div><label class="text-xs text-[#A8A8AD] block mb-1">Address</label><input type="text" id="kiosk-address" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white outline-none" value="Bandra Kurla Complex" required /></div>
-          <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full">Save Kiosk</button>
-        </form>
-      </div>
-    `;
-    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
-  },
-
-  async handleCreateKiosk(e) {
-    e.preventDefault();
-    const city = document.getElementById("kiosk-city").value;
-    const address = document.getElementById("kiosk-address").value;
-    await FinfitAPI.createKiosk({ agentId: "usr_agent_01", city, address });
-    this.closeModal();
-    this.showToast("Kiosk created!", "success");
-    this.renderAdminKiosks();
   },
 
   async renderAdminServices() {
@@ -824,7 +946,7 @@ const FinfitApp = {
                 <span class="text-lg font-bold text-white font-mono">₹${s.price || 1999}</span>
               </div>
               <h3 class="text-base font-medium text-white">${s.name}</h3>
-              <p class="text-xs text-[#A8A8AD]">${s.description || 'Standard financial service offering.'}</p>
+              <p class="text-xs text-[#A8A8AD]">${s.description || 'Standard service.'}</p>
             </div>
           `).join('')}
         </div>
@@ -839,14 +961,10 @@ const FinfitApp = {
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
       <div class="space-y-4">
-        <div class="flex justify-between items-center">
-          <h2 class="text-xl font-medium text-white">Document Schemas & Dynamic Fields</h2>
-          <button onclick="FinfitApp.openCreateDocumentTypeModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full">Add Document Type</button>
-        </div>
+        <h2 class="text-xl font-medium text-white">Document Schemas</h2>
         <div class="grid grid-cols-3 gap-4">
           ${docTypes.map(d => `
             <div class="card-panel p-5 space-y-2">
-              <div class="text-xs font-bold ${d.isRequired ? 'text-[#4BB279]' : 'text-[#A8A8AD]'}">${d.isRequired ? 'MANDATORY' : 'OPTIONAL'}</div>
               <h3 class="text-base font-medium text-white">${d.name}</h3>
               <p class="text-xs text-[#6B6B70]">${d.description}</p>
             </div>
@@ -854,34 +972,6 @@ const FinfitApp = {
         </div>
       </div>
     `;
-  },
-
-  openCreateDocumentTypeModal() {
-    const modalContent = document.getElementById("modal-content");
-    modalContent.innerHTML = `
-      <div class="p-6 space-y-4">
-        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
-          <h3 class="text-lg font-bold text-white">Add Document Schema Type</h3>
-          <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
-        </div>
-        <form onsubmit="FinfitApp.handleCreateDocumentType(event)" class="space-y-3">
-          <div><label class="text-xs text-[#A8A8AD] block mb-1">Document Name</label><input type="text" id="doc-type-name" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white outline-none" placeholder="e.g. Bank Statement" required /></div>
-          <div><label class="text-xs text-[#A8A8AD] block mb-1">Description</label><textarea id="doc-type-desc" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white outline-none" rows="2"></textarea></div>
-          <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full">Save Schema</button>
-        </form>
-      </div>
-    `;
-    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
-  },
-
-  async handleCreateDocumentType(e) {
-    e.preventDefault();
-    const name = document.getElementById("doc-type-name").value;
-    const description = document.getElementById("doc-type-desc").value;
-    await FinfitAPI.createDocumentType({ name, description, isRequired: true });
-    this.closeModal();
-    this.showToast("Document schema added!", "success");
-    this.renderAdminDocuments();
   },
 
   renderAdminOffers() {
@@ -894,14 +984,6 @@ const FinfitApp = {
             <h3 class="text-sm font-bold text-white">Active Coupons</h3>
             <div class="p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl flex justify-between items-center">
               <div><div class="font-mono font-bold text-[#6DA4F8]">FINFIT20</div><div class="text-xs text-[#6B6B70]">20% discount on all filings</div></div>
-              <span class="text-xs font-bold text-[#4BB279]">20% OFF</span>
-            </div>
-          </div>
-          <div class="card-panel p-5 space-y-3">
-            <h3 class="text-sm font-bold text-white">GST Rates</h3>
-            <div class="p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl flex justify-between items-center">
-              <span class="text-xs text-white">GST Standard Rate</span>
-              <span class="font-mono font-bold text-[#A78BFA]">18.0%</span>
             </div>
           </div>
         </div>
@@ -921,16 +1003,8 @@ const FinfitApp = {
           <div class="divide-y divide-[rgba(255,255,255,0.04)]">
             ${commissions.map(c => `
               <div class="p-4 flex items-center justify-between">
-                <div>
-                  <div class="text-sm font-medium text-white">${c.agentName}</div>
-                  <div class="text-xs text-[#6B6B70]">${c.role} AGENT • Request #${c.requestId}</div>
-                </div>
-                <div class="flex items-center gap-4">
-                  <span class="text-sm font-bold text-[#4BB279] font-mono">₹${c.amount}</span>
-                  <button onclick="FinfitApp.approveAgentPayout('usr_agent_01')" class="px-3 py-1 bg-[#00B774]/20 text-[#4BB279] rounded-lg text-xs font-semibold">
-                    Approve Payout
-                  </button>
-                </div>
+                <div><div class="text-sm font-medium text-white">${c.agentName}</div><div class="text-xs text-[#6B6B70]">${c.role} AGENT</div></div>
+                <span class="text-sm font-bold text-[#4BB279] font-mono">₹${c.amount}</span>
               </div>
             `).join('')}
           </div>
@@ -939,8 +1013,6 @@ const FinfitApp = {
     `;
   },
 
-  /* ==================== AGENT WORKSTATION ==================== */
-
   async renderAgentWorkstation() {
     const res = await FinfitAPI.fetchAgentDashboard();
     const data = res.data;
@@ -948,21 +1020,9 @@ const FinfitApp = {
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
       <div class="space-y-6">
-        <div class="card-panel p-6 bg-gradient-to-r from-[#111113] to-[#171719] flex justify-between items-center">
-          <div>
-            <span class="text-[11px] px-2.5 py-1 rounded-full bg-[#00B774]/20 text-[#4BB279] font-semibold uppercase">Active Kiosk</span>
-            <h2 class="text-xl font-bold text-white mt-2">Delhi Connaught Place Kiosk (#kiosk_delhi_01)</h2>
-            <p class="text-xs text-[#A8A8AD] mt-1">Connaught Place Financial Hub, Block C</p>
-          </div>
-          <button onclick="FinfitApp.loadTab('agent-new-request')" class="px-5 py-2.5 bg-white text-[#0A0A0A] rounded-full font-bold text-xs">
-            File Client Application
-          </button>
-        </div>
-
-        <div class="grid grid-cols-3 gap-4">
-          <div class="card-panel p-5"><div class="text-xs text-[#6B6B70]">Referred Clients</div><div class="text-3xl font-bold text-white font-mono mt-1">${data.totalClients}</div></div>
-          <div class="card-panel p-5"><div class="text-xs text-[#6B6B70]">Submitted Requests</div><div class="text-3xl font-bold text-white font-mono mt-1">${data.totalServiceRequests}</div></div>
-          <div class="card-panel p-5"><div class="text-xs text-[#6B6B70]">Commission Balance</div><div class="text-3xl font-bold text-[#FB8222] font-mono mt-1">₹${(data.pendingEarnings || 3450).toLocaleString()}</div></div>
+        <div class="card-panel p-6 flex justify-between items-center">
+          <div><h2 class="text-xl font-bold text-white">Delhi Kiosk (#kiosk_delhi_01)</h2></div>
+          <button onclick="FinfitApp.loadTab('agent-new-request')" class="px-5 py-2.5 bg-white text-[#0A0A0A] rounded-full font-bold text-xs">File Client Application</button>
         </div>
       </div>
     `;
@@ -975,50 +1035,14 @@ const FinfitApp = {
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
       <div class="space-y-4">
-        <div class="flex justify-between items-center">
-          <h2 class="text-xl font-medium text-white">Walk-in Lead Pre-Registration</h2>
-          <button onclick="FinfitApp.openPreRegisterLeadModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-semibold text-xs rounded-full">Pre-Register Lead</button>
-        </div>
+        <h2 class="text-xl font-medium text-white">Walk-in Leads</h2>
         <div class="card-panel p-0 overflow-hidden">
           <div class="divide-y divide-[rgba(255,255,255,0.04)]">
-            ${leads.map(l => `
-              <div class="p-4 flex items-center justify-between">
-                <div><div class="text-sm font-medium text-white">${l.clientName}</div><div class="text-xs text-[#6B6B70]">${l.clientPhone} • ${l.serviceInterest}</div></div>
-                <span class="text-xs px-2.5 py-1 rounded-full font-semibold ${l.status === 'CLAIMED' ? 'bg-[#00B774]/20 text-[#4BB279]' : 'bg-[#FB8222]/20 text-[#FB8222]'}">${l.status}</span>
-              </div>
-            `).join('')}
+            ${leads.map(l => `<div class="p-4 flex justify-between"><div class="text-sm text-white">${l.clientName}</div><span class="text-xs text-[#FB8222]">${l.status}</span></div>`).join('')}
           </div>
         </div>
       </div>
     `;
-  },
-
-  openPreRegisterLeadModal() {
-    const modalContent = document.getElementById("modal-content");
-    modalContent.innerHTML = `
-      <div class="p-6 space-y-4">
-        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
-          <h3 class="text-lg font-bold text-white">Pre-Register Lead</h3>
-          <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
-        </div>
-        <form onsubmit="FinfitApp.handleLeadPreRegister(event)" class="space-y-3">
-          <div><label class="text-xs text-[#A8A8AD] block mb-1">Client Name</label><input type="text" id="lead-name" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white outline-none" required /></div>
-          <div><label class="text-xs text-[#A8A8AD] block mb-1">Client Phone</label><input type="tel" id="lead-phone" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white outline-none" required /></div>
-          <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full">Save Walk-in Lead</button>
-        </form>
-      </div>
-    `;
-    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
-  },
-
-  async handleLeadPreRegister(e) {
-    e.preventDefault();
-    const clientName = document.getElementById("lead-name").value;
-    const clientPhone = document.getElementById("lead-phone").value;
-    await FinfitAPI.createLead({ clientName, clientPhone });
-    this.closeModal();
-    this.showToast("Walk-in lead pre-registered successfully!", "success");
-    this.renderAgentLeads();
   },
 
   async renderNewRequestForm() {
@@ -1036,8 +1060,6 @@ const FinfitApp = {
               ${services.map(s => `<option value="${s.id}">${s.name} — ₹${s.price || 1999}</option>`).join('')}
             </select>
           </div>
-          <div><label class="text-xs text-[#A8A8AD] block mb-1">Client Full Name</label><input type="text" id="req-client-name" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white outline-none" required /></div>
-          <div><label class="text-xs text-[#A8A8AD] block mb-1">Client Phone</label><input type="tel" id="req-client-phone" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white outline-none" required /></div>
           <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full">Submit Application</button>
         </form>
       </div>
@@ -1054,107 +1076,75 @@ const FinfitApp = {
 
   async renderAgentWallet() {
     const res = await FinfitAPI.fetchCommissions();
-    const commissions = res.data;
-
     const viewContainer = document.getElementById("view-container");
-    viewContainer.innerHTML = `
-      <div class="space-y-4">
-        <div class="card-panel p-6 flex justify-between items-center">
-          <div>
-            <div class="text-xs text-[#6B6B70]">Available Wallet Balance</div>
-            <div class="text-3xl font-bold text-[#FB8222] font-mono mt-1">₹3,450.00</div>
-          </div>
-          <button onclick="FinfitApp.openWithdrawalModal()" class="px-5 py-2.5 bg-white text-[#0A0A0A] rounded-full font-bold text-xs">
-            Withdraw to Bank Account
-          </button>
-        </div>
-        <div class="card-panel p-0 overflow-hidden">
-          <div class="divide-y divide-[rgba(255,255,255,0.04)]">
-            ${commissions.map(c => `
-              <div class="p-4 flex items-center justify-between">
-                <div><div class="text-sm font-medium text-white">Commission #${c.id}</div><div class="text-xs text-[#6B6B70]">Request #${c.requestId} • ${c.role} AGENT</div></div>
-                <div class="text-right"><div class="text-sm font-bold text-[#4BB279] font-mono">₹${c.amount}</div><div class="text-xs text-[#A8A8AD]">${c.status}</div></div>
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      </div>
-    `;
+    viewContainer.innerHTML = `<div class="card-panel p-6"><h2 class="text-xl font-bold text-white">Commission Wallet</h2></div>`;
   },
 
-  openWithdrawalModal() {
+  async openCustomerDocumentsModal(customerId, customerName) {
+    const res = await FinfitAPI.fetchCustomerDocuments(customerId);
+    const docs = res.data;
+
     const modalContent = document.getElementById("modal-content");
     modalContent.innerHTML = `
       <div class="p-6 space-y-4">
         <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
-          <h3 class="text-lg font-bold text-white">Request Wallet Withdrawal</h3>
+          <div>
+            <h3 class="text-lg font-bold text-white">Uploaded Documents: ${customerName}</h3>
+            <p class="text-xs text-[#6B6B70]">Inspect and rename customer files</p>
+          </div>
           <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
         </div>
-        <form onsubmit="FinfitApp.handleWithdrawalSubmit(event)" class="space-y-3">
-          <div><label class="text-xs text-[#A8A8AD] block mb-1">Withdrawal Amount (₹)</label><input type="number" id="wdr-amount" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white outline-none" value="3450" required /></div>
-          <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full">Confirm Withdrawal</button>
-        </form>
-      </div>
-    `;
-    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
-  },
 
-  async handleWithdrawalSubmit(e) {
-    e.preventDefault();
-    const amount = parseFloat(document.getElementById("wdr-amount").value);
-    await FinfitAPI.requestWalletWithdrawal(amount);
-    this.closeModal();
-    this.showToast(`Withdrawal request of ₹${amount} submitted!`, "success");
-    this.renderAgentWallet();
-  },
-
-  /* ==================== CUSTOMER PORTAL ==================== */
-
-  async renderCustomerRequests() {
-    const res = await FinfitAPI.fetchRequests();
-    const requests = res.data.items || res.data;
-
-    const viewContainer = document.getElementById("view-container");
-    viewContainer.innerHTML = `
-      <div class="space-y-4">
-        <h2 class="text-xl font-medium text-white">My Applications</h2>
-        <div class="space-y-3">
-          ${requests.map(r => `
-            <div class="card-panel p-5 space-y-3">
-              <div class="flex justify-between items-center">
-                <div>
-                  <div class="text-xs text-[#6B6B70]">Application #${r.id}</div>
-                  <div class="text-base font-medium text-white">${r.serviceName}</div>
+        <div class="space-y-3 max-h-96 overflow-y-auto">
+          ${docs.map(d => `
+            <div class="p-3.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl flex items-center justify-between">
+              <div>
+                <div class="flex items-center gap-2">
+                  <i class="fa-solid fa-file-pdf text-[#6DA4F8]"></i>
+                  <span class="text-xs font-bold text-white">${d.displayName || d.documentTypeName + '.pdf'}</span>
                 </div>
-                <span class="text-xs px-2.5 py-1 rounded-full font-semibold bg-[#171719] text-[#6DA4F8] border border-[rgba(255,255,255,0.06)]">${r.status}</span>
+                <div class="text-[11px] text-[#6B6B70] mt-0.5">Type: ${d.documentTypeName}</div>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button onclick="FinfitApp.openRenameDocumentModal('${d.id}', '${d.displayName || d.documentTypeName + '.pdf'}', '${customerId}', '${customerName}')" class="px-2.5 py-1 bg-[#6DA4F8]/20 text-[#6DA4F8] hover:bg-[#6DA4F8]/30 rounded-lg text-xs font-bold">
+                  Rename
+                </button>
+                <a href="${d.fileUrl}" target="_blank" class="px-2.5 py-1 bg-[#1E1E20] text-white hover:bg-gray-700 rounded-lg text-xs font-semibold">View</a>
               </div>
             </div>
           `).join('')}
         </div>
       </div>
     `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
   },
 
-  renderCustomerVault() {
-    const viewContainer = document.getElementById("view-container");
-    viewContainer.innerHTML = `
-      <div class="space-y-4">
-        <h2 class="text-xl font-medium text-white">Deliverables Vault</h2>
-        <div class="card-panel p-5 flex items-center justify-between">
-          <div class="flex items-center gap-3">
-            <i class="fa-solid fa-file-pdf text-2xl text-[#DE4645]"></i>
-            <div>
-              <div class="text-sm font-medium text-white">GST Certificate of Registration (Form REG-06)</div>
-              <div class="text-xs text-[#6B6B70]">Verified File • Issued 18 Jul 2026</div>
-            </div>
-          </div>
-          <button onclick="FinfitApp.showToast('Downloading deliverable...', 'info')" class="px-4 py-2 bg-white text-[#0A0A0A] rounded-full font-bold text-xs">Download PDF</button>
+  openRenameDocumentModal(docId, currentName, customerId, customerName) {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.innerHTML = `
+      <div class="p-6 space-y-4">
+        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
+          <h3 class="text-lg font-bold text-white">Rename Document</h3>
+          <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
         </div>
+        <form onsubmit="FinfitApp.handleRenameSubmit(event, '${docId}', '${customerId}', '${customerName}')" class="space-y-3">
+          <div><input type="text" id="rename-doc-input" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white outline-none font-mono" value="${currentName}" required /></div>
+          <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full">Save New Name</button>
+        </form>
       </div>
     `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
   },
 
-  /* ==================== UTILITY & MODALS ==================== */
+  async handleRenameSubmit(e, docId, customerId, customerName) {
+    e.preventDefault();
+    const newName = document.getElementById("rename-doc-input").value;
+    await FinfitAPI.renameDocument(docId, newName);
+    this.showToast(`Document renamed to ${newName}`, "success");
+    if (customerId) this.openCustomerDocumentsModal(customerId, customerName);
+    else this.renderRequestDetail();
+  },
 
   openCreateServiceModal() {
     const modalContent = document.getElementById("modal-content");
@@ -1165,8 +1155,8 @@ const FinfitApp = {
           <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
         </div>
         <form onsubmit="FinfitApp.handleCreateService(event)" class="space-y-3">
-          <div><label class="text-xs text-[#A8A8AD] block mb-1">Service Title</label><input type="text" id="new-srv-name" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white outline-none" required /></div>
-          <div><label class="text-xs text-[#A8A8AD] block mb-1">Price (₹)</label><input type="number" id="new-srv-price" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white outline-none" required /></div>
+          <div><input type="text" id="new-srv-name" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white outline-none" placeholder="Service Title" required /></div>
+          <div><input type="number" id="new-srv-price" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white outline-none" placeholder="Price (₹)" required /></div>
           <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full">Save Service</button>
         </form>
       </div>
@@ -1184,38 +1174,6 @@ const FinfitApp = {
     this.loadTab("admin-services");
   },
 
-  openReviewDocumentModal(docId) {
-    const modalContent = document.getElementById("modal-content");
-    modalContent.innerHTML = `
-      <div class="p-6 space-y-4">
-        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
-          <h3 class="text-lg font-bold text-white">Review Document</h3>
-          <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
-        </div>
-        <div class="space-y-3">
-          <div><label class="text-xs text-[#A8A8AD] block mb-1">Review Note</label><textarea id="review-note-input" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white outline-none" rows="2" placeholder="Note..."></textarea></div>
-          <div class="flex gap-2">
-            <button onclick="FinfitApp.submitDocumentReview('${docId}', 'APPROVED')" class="flex-1 py-2.5 bg-[#00B774] text-white font-bold text-xs rounded-full">Approve Document</button>
-            <button onclick="FinfitApp.submitDocumentReview('${docId}', 'REJECTED')" class="flex-1 py-2.5 bg-[#DE4645] text-white font-bold text-xs rounded-full">Reject Document</button>
-          </div>
-        </div>
-      </div>
-    `;
-    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
-  },
-
-  async submitDocumentReview(docId, status) {
-    const note = document.getElementById("review-note-input").value;
-    await FinfitAPI.reviewDocument(docId, status, note);
-    this.closeModal();
-    this.showToast(`Document status updated to ${status}!`, "success");
-    this.renderRequestDetail();
-  },
-
-  approveAgentPayout(agentId) {
-    this.showToast(`Approved payout for agent ${agentId}!`, "success");
-  },
-
   closeModal() {
     const backdrop = document.getElementById("modal-backdrop");
     if (backdrop) backdrop.classList.add("opacity-0", "pointer-events-none");
@@ -1228,9 +1186,9 @@ const FinfitApp = {
     const commands = [
       { label: "Dashboard Overview", role: "ADMIN", tab: "admin-overview" },
       { label: "Service Requests Manager", role: "ADMIN", tab: "admin-requests" },
-      { label: "Customer Directory & Documents", role: "ADMIN", tab: "admin-customers" },
+      { label: "Customer Directory & Invoices", role: "ADMIN", tab: "admin-customers" },
+      { label: "Invoices & Receipts", role: "CUSTOMER", tab: "customer-invoices" },
       { label: "Kiosk Workstation", role: "AGENT", tab: "agent-workstation" },
-      { label: "Submit Client Application", role: "AGENT", tab: "agent-new-request" },
       { label: "Services Marketplace", role: "CUSTOMER", tab: "customer-portal" }
     ];
 
