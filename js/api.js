@@ -150,7 +150,33 @@ async function apiCall(endpoint, options = {}) {
   }
 }
 
+function syncMockDBFromStorage() {
+  try {
+    const stored = localStorage.getItem("finfit_mockDB");
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      if (parsed.users) mockDB.users = parsed.users;
+      if (parsed.customers) mockDB.customers = parsed.customers;
+      if (parsed.services) mockDB.services = parsed.services;
+      if (parsed.invoices) mockDB.invoices = parsed.invoices;
+      if (parsed.documentTypes) mockDB.documentTypes = parsed.documentTypes;
+      if (parsed.requests) mockDB.requests = parsed.requests;
+      if (parsed.offers) mockDB.offers = parsed.offers;
+      if (parsed.kiosks) mockDB.kiosks = parsed.kiosks;
+    }
+  } catch(e) {}
+}
+
+function saveMockDB() {
+  try {
+    localStorage.setItem("finfit_mockDB", JSON.stringify(mockDB));
+  } catch(e) {}
+}
+
+syncMockDBFromStorage();
+
 function resolveMock(endpoint, options) {
+  syncMockDBFromStorage();
   const method = (options.method || "GET").toUpperCase();
 
   if (endpoint === "/users/me") return { success: true, data: currentAuthUser };
@@ -391,6 +417,7 @@ function resolveMock(endpoint, options) {
       const body = JSON.parse(options.body || "{}");
       const usr = mockDB.users.find(u => u.id === userId);
       if (usr) usr.role = body.role;
+      saveMockDB();
       return { success: true, data: usr };
     }
     if (method === "POST") {
@@ -400,6 +427,7 @@ function resolveMock(endpoint, options) {
       if (newUser.role === "CUSTOMER") {
         mockDB.customers.unshift({ id: `cust_${Date.now()}`, userId: newUser.id, name: newUser.name, email: newUser.email, phone: newUser.phone, referralSource: "SELF", referredByKioskId: null, createdAt: newUser.createdAt });
       }
+      saveMockDB();
       return { success: true, data: newUser };
     }
     return { success: true, data: { items: mockDB.users, pagination: { total: mockDB.users.length, page: 1, limit: 20, totalPages: 1 } } };
@@ -429,6 +457,7 @@ function resolveMock(endpoint, options) {
         phoneNumberVerified: true,
         createdAt: newCust.createdAt
       });
+      saveMockDB();
       return { success: true, data: newCust };
     }
     return { success: true, data: { items: mockDB.customers, pagination: { total: mockDB.customers.length, page: 1, limit: 20, totalPages: 1 } } };
