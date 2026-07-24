@@ -109,7 +109,7 @@ const FinfitApp = {
     const headerTitle = document.getElementById("header-page-title");
     if (headerTitle) {
       const titles = {
-        'admin-overview': 'Dashboard',
+        'admin-overview': 'FINFIT Dashboard',
         'admin-requests': 'Service Requests',
         'admin-request-detail': 'Request Detail',
         'admin-customers': 'Customer Directory & Invoices',
@@ -128,7 +128,7 @@ const FinfitApp = {
         'customer-invoices': 'Invoices & Receipts',
         'customer-vault': 'Deliverables Vault'
       };
-      headerTitle.innerText = titles[tabId] || 'Dashboard';
+      headerTitle.innerText = titles[tabId] || 'FINFIT Dashboard';
     }
 
     const viewContainer = document.getElementById("view-container");
