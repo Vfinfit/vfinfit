@@ -223,12 +223,68 @@ const FinfitApp = {
       </div>
 
       <div class="grid-row-2">
-        <div class="card-panel">
-          <div class="flex items-center gap-2 mb-2"><i class="fa-solid fa-sparkles text-[#6DA4F8]"></i><h3 class="card-title">AI Summary</h3></div>
-          <p class="ai-paragraph">Financial activity is balanced. Service completion rate stands at 88.5% with 0 system rejections logged today.</p>
-          <div class="ai-stat-grid">
-            <div class="ai-stat-tile"><div class="text-xs text-[#A8A8AD]">Total Users</div><div class="text-2xl font-bold text-white font-mono mt-1">${data.totalUsers}</div></div>
-            <div class="ai-stat-tile"><div class="text-xs text-[#A8A8AD]">Total Customers</div><div class="text-2xl font-bold text-white font-mono mt-1">${data.totalCustomers}</div></div>
+        <div class="card-panel finbot-card">
+          <div class="finbot-header">
+            <div class="finbot-title-group">
+              <i class="fa-solid fa-sparkles text-[#6DA4F8]"></i>
+              <div>
+                <h3 class="card-title finbot-title">FinBot</h3>
+                <div class="finbot-subtitle">Mr Finfit CEO Assistant</div>
+              </div>
+            </div>
+            <div class="finbot-header-actions">
+              <span id="finbot-status" class="finbot-status"><span class="finbot-dot off"></span> checking…</span>
+              <button id="finbot-gear" class="finbot-icon-btn" title="Server settings"><i class="fa-solid fa-gear"></i></button>
+              <button id="finbot-clear" class="finbot-icon-btn" title="New chat"><i class="fa-solid fa-rotate-left"></i></button>
+            </div>
+          </div>
+
+          <div id="finbot-settings" class="finbot-settings hidden">
+            <label for="finbot-api-url">Server URL</label>
+            <div class="finbot-settings-row">
+              <input id="finbot-api-url" type="url" placeholder="https://finfit-agent.vercel.app" />
+              <button id="finbot-api-save">Save</button>
+            </div>
+          </div>
+
+          <div id="finbot-messages" class="finbot-messages"></div>
+
+          <div id="finbot-chips" class="finbot-chips">
+            <button data-q="Give me a quick company overview">📊 Overview</button>
+            <button data-q="Which filings are pending or overdue? Who are they for?">⏰ Pending filings</button>
+            <button data-q="How much payment is due from clients? List the outstanding invoices.">💰 Dues</button>
+            <button data-q="Show me the revenue report month by month">📈 Revenue</button>
+            <button data-q="How is each employee performing?">👥 Team</button>
+          </div>
+
+          <div id="finbot-upload-panel" class="finbot-upload hidden">
+            <div class="finbot-upfile">
+              <span id="finbot-up-icon">📄</span>
+              <div class="finbot-upmeta">
+                <b id="finbot-up-name">file.pdf</b>
+                <small id="finbot-up-size">0 KB</small>
+              </div>
+              <button id="finbot-up-cancel" title="Remove"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="finbot-uprow">
+              <input id="finbot-up-client" type="text" placeholder="Client name (optional)" />
+              <select id="finbot-up-type">
+                <option value="other">Other</option>
+                <option value="id_proof">ID proof</option>
+                <option value="aadhar">Aadhar</option>
+                <option value="pan">PAN</option>
+                <option value="income_slip">Income slip</option>
+                <option value="address_proof">Address proof</option>
+              </select>
+            </div>
+            <button id="finbot-up-send" class="finbot-upbtn">Upload to FinFit</button>
+          </div>
+
+          <div class="finbot-composer">
+            <button id="finbot-attach" class="finbot-icon-btn finbot-attach-btn" title="Attach JPG / PNG / PDF"><i class="fa-solid fa-paperclip"></i></button>
+            <input id="finbot-file" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" hidden />
+            <textarea id="finbot-input" rows="1" placeholder="Ask about clients, GST, dues…"></textarea>
+            <button id="finbot-send" class="finbot-send-btn" title="Send"><i class="fa-solid fa-paper-plane"></i></button>
           </div>
         </div>
 
@@ -263,6 +319,8 @@ const FinfitApp = {
         </div>
       </div>
     `;
+
+    if (window.FinBotWidget) FinBotWidget.mount();
   },
 
   async switchTimeframe(period) {

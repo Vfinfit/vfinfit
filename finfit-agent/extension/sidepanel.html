@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FinBot</title>
+<link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <!-- header -->
+  <header class="top">
+    <div class="brand">
+      <img src="logo.png" alt="Mr Finfit" class="brandlogo">
+      <small id="status"><span class="dot off"></span> checking…</small>
+    </div>
+    <div class="hbtns">
+      <button id="gearBtn" title="Server settings">⚙</button>
+      <button id="clearBtn" title="New chat">⟲</button>
+    </div>
+  </header>
+
+  <!-- settings drawer -->
+  <div id="settings" class="settings hidden">
+    <label for="apiUrl">Server URL</label>
+    <div class="row">
+      <input id="apiUrl" type="url" placeholder="http://localhost:3000">
+      <button id="saveApi">Save</button>
+    </div>
+    <small>Local: <code>http://localhost:3000</code> · Tunnel: paste your <code>https://….trycloudflare.com</code> link</small>
+  </div>
+
+  <!-- messages -->
+  <main id="chat">
+    <div class="msg bot">
+      <p>Namaste BOSS 🙏 I'm <b>FinBot</b> — connected to the Mr Finfit dashboard.</p>
+      <p>Ask me anything about the company, or tap a shortcut below.</p>
+    </div>
+  </main>
+
+  <!-- quick chips -->
+  <div class="chips" id="chips">
+    <button data-q="Give me a quick company overview">📊 Overview</button>
+    <button data-q="Which filings are pending or overdue? Who are they for?">⏰ Pending filings</button>
+    <button data-q="How much payment is due from clients? List the outstanding invoices.">💰 Dues</button>
+    <button data-q="Show me the revenue report month by month">📈 Revenue</button>
+    <button data-q="How is each employee performing?">👥 Team</button>
+  </div>
+
+  <!-- upload panel (appears when a file is picked) -->
+  <div id="uploadPanel" class="upanel hidden">
+    <div class="upfile">
+      <span id="upIcon">📄</span>
+      <div class="upmeta">
+        <b id="upName">file.pdf</b>
+        <small id="upSize">0 KB</small>
+      </div>
+      <button id="upCancel" title="Remove">✕</button>
+    </div>
+    <div class="uprow">
+      <input id="upClient" type="text" placeholder="Client name (optional — links doc to client)">
+      <select id="upType">
+        <option value="other">Other</option>
+        <option value="id_proof">ID proof</option>
+        <option value="aadhar">Aadhar</option>
+        <option value="pan">PAN</option>
+        <option value="income_slip">Income slip</option>
+        <option value="address_proof">Address proof</option>
+      </select>
+    </div>
+    <button id="upSend" class="upbtn">Upload to FinFit</button>
+  </div>
+
+  <!-- input -->
+  <footer class="composer">
+    <button id="attachBtn" title="Attach JPG / PNG / PDF">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+    </button>
+    <input id="fileInput" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" hidden>
+    <textarea id="input" rows="1" placeholder="Ask about clients, GST, dues…"></textarea>
+    <button id="sendBtn" title="Send">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>
+    </button>
+  </footer>
+
+<script src="sidepanel.js"></script>
+</body>
+</html>
