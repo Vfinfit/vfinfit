@@ -131,7 +131,7 @@
   <header class="sticky top-0 z-50 bg-[#080808]/90 backdrop-blur-md border-b border-[rgba(255,255,255,0.06)] px-6 py-4">
     <div class="max-w-7xl mx-auto flex items-center justify-between">
       <!-- Logo Branding -->
-      <a href="finfit-website-neo.html" class="flex items-center gap-3">
+      <a href="/" class="flex items-center gap-3">
         <img src="logo (2).png" alt="FinFit Logo" class="h-10 w-auto object-contain rounded-lg" />
         <div>
           <span class="text-lg font-bold text-white font-display tracking-tight">FinFit</span>
@@ -611,7 +611,7 @@
       <div>
         <h4 class="text-xs font-bold text-white uppercase tracking-wider mb-3">Quick Navigation</h4>
         <div class="flex flex-col gap-2 text-xs text-[#6B6B70]">
-          <a href="index.html" class="hover:text-white transition">Dashboard Workspace</a>
+          <a href="/dashboard" class="hover:text-white transition">Dashboard Workspace</a>
           <a href="#services" class="hover:text-white transition">Tax & GST Services</a>
           <a href="#calculator" class="hover:text-white transition">ITR Refund Calculator</a>
           <a href="#kiosks" class="hover:text-white transition">Franchise Centers</a>
@@ -929,7 +929,7 @@
         this.showToast(`OTP Verified! Welcome back, ${usr.name}.`, "success");
 
         setTimeout(() => {
-          window.location.href = "index.html";
+          window.location.href = "/dashboard";
         }, 1000);
       },
 
@@ -1045,7 +1045,7 @@
         this.showToast(`Account created for ${name}! Redirecting to Portal…`, "success");
 
         setTimeout(() => {
-          window.location.href = "index.html";
+          window.location.href = "/dashboard";
         }, 1000);
       },
 
@@ -1134,7 +1134,7 @@
         localStorage.setItem("finfit_current_session", JSON.stringify(userObj));
         this.closeModal();
         this.showToast(`Logged in as ${userObj.name} (${userObj.role})`, "success");
-        setTimeout(() => { window.location.href = "index.html"; }, 800);
+        setTimeout(() => { window.location.href = "/dashboard"; }, 800);
       },
 
       handleStaffLoginSubmit(e) {
@@ -1152,7 +1152,7 @@
         localStorage.setItem("finfit_current_session", JSON.stringify(userObj));
         this.closeModal();
         this.showToast(`Authentication successful! Welcome to FinFit Dashboard.`, "success");
-        setTimeout(() => { window.location.href = "index.html"; }, 800);
+        setTimeout(() => { window.location.href = "/dashboard"; }, 800);
       },
 
       openForgotPasswordModal(defaultEmail) {
