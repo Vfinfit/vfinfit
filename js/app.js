@@ -352,8 +352,13 @@ const FinfitApp = {
     viewContainer.innerHTML = `
       <div class="space-y-4">
         <div class="flex justify-between items-center">
-          <h2 class="text-xl font-medium text-white">Customer Directory & Invoice Manager</h2>
-          <span class="text-xs text-[#6B6B70]">Total ${customers.length} Registered Customers</span>
+          <div>
+            <h2 class="text-xl font-medium text-white">Customer Directory & Invoice Manager</h2>
+            <p class="text-xs text-[#6B6B70]">Total ${customers.length} Registered Customers in Database</p>
+          </div>
+          <button onclick="FinfitApp.openAddCustomerModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5 shadow-md">
+            <i class="fa-solid fa-user-plus text-xs"></i> Add New Customer
+          </button>
         </div>
         <div class="card-panel p-0 overflow-hidden">
           <div class="divide-y divide-[rgba(255,255,255,0.04)]">
@@ -380,6 +385,57 @@ const FinfitApp = {
         </div>
       </div>
     `;
+  },
+
+  openAddCustomerModal() {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-md overflow-hidden shadow-2xl p-6";
+
+    modalContent.innerHTML = `
+      <div class="space-y-4">
+        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
+          <h3 class="text-base font-bold text-white">Add New Customer</h3>
+          <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <form onsubmit="FinfitApp.handleCreateCustomerSubmit(event)" class="space-y-3">
+          <div>
+            <label class="text-xs text-[#A8A8AD]">Customer Full Name</label>
+            <input type="text" id="cust-name" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="e.g. Ramesh Kumar" required />
+          </div>
+          <div>
+            <label class="text-xs text-[#A8A8AD]">Email Address</label>
+            <input type="email" id="cust-email" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="ramesh@gmail.com" required />
+          </div>
+          <div>
+            <label class="text-xs text-[#A8A8AD]">Phone Number</label>
+            <input type="tel" id="cust-phone" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="+91 98765 43210" required />
+          </div>
+          <div>
+            <label class="text-xs text-[#A8A8AD]">Referral Channel</label>
+            <select id="cust-source" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none">
+              <option value="SELF">Direct Website / Self</option>
+              <option value="AGENT">Kiosk Agent Referral</option>
+              <option value="WALK_IN">Walk-in Office Visit</option>
+            </select>
+          </div>
+          <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 mt-2">Create Customer Profile</button>
+        </form>
+      </div>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  async handleCreateCustomerSubmit(e) {
+    e.preventDefault();
+    const name = document.getElementById("cust-name").value;
+    const email = document.getElementById("cust-email").value;
+    const phone = document.getElementById("cust-phone").value;
+    const referralSource = document.getElementById("cust-source").value;
+
+    await FinfitAPI.createCustomer({ name, email, phone, referralSource });
+    this.closeModal();
+    this.showToast(`Customer ${name} added to directory!`, "success");
+    this.renderAdminCustomers();
   },
 
   /* Sends invoice to client panel */

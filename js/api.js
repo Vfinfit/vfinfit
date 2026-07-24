@@ -405,7 +405,34 @@ function resolveMock(endpoint, options) {
     return { success: true, data: { items: mockDB.users, pagination: { total: mockDB.users.length, page: 1, limit: 20, totalPages: 1 } } };
   }
 
-  if (endpoint.startsWith("/customers")) return { success: true, data: { items: mockDB.customers, pagination: { total: mockDB.customers.length, page: 1, limit: 20, totalPages: 1 } } };
+  if (endpoint.startsWith("/customers")) {
+    if (method === "POST") {
+      const body = JSON.parse(options.body || "{}");
+      const newCust = {
+        id: `cust_${Math.floor(100 + Math.random() * 900)}`,
+        userId: `usr_${Date.now()}`,
+        name: body.name,
+        email: body.email,
+        phone: body.phone,
+        referralSource: body.referralSource || "SELF",
+        referredByKioskId: null,
+        createdAt: new Date().toISOString().split("T")[0]
+      };
+      mockDB.customers.unshift(newCust);
+      mockDB.users.unshift({
+        id: newCust.userId,
+        name: newCust.name,
+        email: newCust.email,
+        phone: newCust.phone,
+        role: "CUSTOMER",
+        emailVerified: true,
+        phoneNumberVerified: true,
+        createdAt: newCust.createdAt
+      });
+      return { success: true, data: newCust };
+    }
+    return { success: true, data: { items: mockDB.customers, pagination: { total: mockDB.customers.length, page: 1, limit: 20, totalPages: 1 } } };
+  }
 
   if (endpoint.startsWith("/kiosks")) {
     if (method === "POST") {
@@ -482,6 +509,7 @@ window.FinfitAPI = {
   updateUserRole: (userId, role) => apiCall(`/users/${userId}/role`, { method: "PUT", body: JSON.stringify({ role }) }),
 
   fetchCustomers: () => apiCall("/customers"),
+  createCustomer: (data) => apiCall("/customers", { method: "POST", body: JSON.stringify(data) }),
   fetchCustomerDocuments: (customerId) => apiCall(`/customers/${customerId}/documents`),
   renameDocument: (docId, displayName) => apiCall(`/documents/${docId}/rename`, { method: "PUT", body: JSON.stringify({ displayName }) }),
   updateCustomerAttribution: (customerId, data) => apiCall(`/customers/${customerId}`, { method: "PUT", body: JSON.stringify(data) }),
