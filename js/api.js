@@ -374,7 +374,15 @@ function resolveMock(endpoint, options) {
     return { success: true, data: mockDB.services };
   }
 
-  if (endpoint.startsWith("/document-types")) return { success: true, data: mockDB.documentTypes };
+  if (endpoint.startsWith("/document-types")) {
+    if (method === "POST") {
+      const body = JSON.parse(options.body || "{}");
+      const newDocType = { id: `doc_${Date.now()}`, name: body.name, description: body.description || "", isRequired: body.isRequired ?? true, fields: body.fields || [] };
+      mockDB.documentTypes.push(newDocType);
+      return { success: true, data: newDocType };
+    }
+    return { success: true, data: mockDB.documentTypes };
+  }
 
   if (endpoint.startsWith("/users")) {
     if (endpoint.includes("/role") && method === "PUT") {
@@ -385,23 +393,49 @@ function resolveMock(endpoint, options) {
       if (usr) usr.role = body.role;
       return { success: true, data: usr };
     }
+    if (method === "POST") {
+      const body = JSON.parse(options.body || "{}");
+      const newUser = { id: `usr_${Date.now()}`, name: body.name, email: body.email, phone: body.phone, role: body.role || "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: new Date().toISOString().split("T")[0] };
+      mockDB.users.unshift(newUser);
+      if (newUser.role === "CUSTOMER") {
+        mockDB.customers.unshift({ id: `cust_${Date.now()}`, userId: newUser.id, name: newUser.name, email: newUser.email, phone: newUser.phone, referralSource: "SELF", referredByKioskId: null, createdAt: newUser.createdAt });
+      }
+      return { success: true, data: newUser };
+    }
     return { success: true, data: { items: mockDB.users, pagination: { total: mockDB.users.length, page: 1, limit: 20, totalPages: 1 } } };
   }
 
   if (endpoint.startsWith("/customers")) return { success: true, data: { items: mockDB.customers, pagination: { total: mockDB.customers.length, page: 1, limit: 20, totalPages: 1 } } };
 
-  if (endpoint.startsWith("/kiosks")) return { success: true, data: mockDB.kiosks };
+  if (endpoint.startsWith("/kiosks")) {
+    if (method === "POST") {
+      const body = JSON.parse(options.body || "{}");
+      const newKiosk = { id: `kiosk_${Date.now()}`, agentId: `usr_${Date.now()}`, agentName: body.agentName, city: body.city, address: body.address, latitude: "28.6139", longitude: "77.2090", customerCount: 0, createdAt: new Date().toISOString().split("T")[0] };
+      mockDB.kiosks.push(newKiosk);
+      return { success: true, data: newKiosk };
+    }
+    return { success: true, data: mockDB.kiosks };
+  }
   if (endpoint.startsWith("/leads")) return { success: true, data: mockDB.leads };
 
-  if (endpoint === "/offers/validate" && method === "POST") {
-    const { code, amount } = JSON.parse(options.body || "{}");
-    const offer = mockDB.offers.find(o => o.code.toUpperCase() === (code || "").toUpperCase() && o.isActive);
-    if (!offer) return { success: false, error: "Invalid or expired coupon code" };
-    
-    const discount = offer.discountType === "PERCENTAGE" 
-      ? (amount * offer.value) / 100 
-      : offer.value;
-    return { success: true, data: { offer, discountAmount: discount, finalAmount: amount - discount } };
+  if (endpoint.startsWith("/offers")) {
+    if (endpoint === "/offers/validate" && method === "POST") {
+      const { code, amount } = JSON.parse(options.body || "{}");
+      const offer = mockDB.offers.find(o => o.code.toUpperCase() === (code || "").toUpperCase() && o.isActive);
+      if (!offer) return { success: false, error: "Invalid or expired coupon code" };
+      
+      const discount = offer.discountType === "PERCENTAGE" 
+        ? (amount * offer.value) / 100 
+        : offer.value;
+      return { success: true, data: { offer, discountAmount: discount, finalAmount: amount - discount } };
+    }
+    if (method === "POST") {
+      const body = JSON.parse(options.body || "{}");
+      const newOffer = { id: `off_${Date.now()}`, code: (body.code || "").toUpperCase(), discountType: body.discountType || "PERCENTAGE", value: Number(body.value) || 10, description: body.description || "", isActive: true };
+      mockDB.offers.push(newOffer);
+      return { success: true, data: newOffer };
+    }
+    return { success: true, data: mockDB.offers };
   }
 
   if (endpoint.startsWith("/commissions")) {
@@ -409,6 +443,17 @@ function resolveMock(endpoint, options) {
       const body = JSON.parse(options.body || "{}");
       mockDB.agentWallet.availableBalance -= (body.amount || 0);
       return { success: true, data: mockDB.agentWallet };
+    }
+    if (endpoint.endsWith("/approve") && method === "POST") {
+      const body = JSON.parse(options.body || "{}");
+      for (const req of mockDB.requests) {
+        const com = req.commissions.find(c => c.id === body.id);
+        if (com) {
+          com.status = "APPROVED";
+          return { success: true, data: com };
+        }
+      }
+      return { success: true, data: { id: body.id, status: "APPROVED" } };
     }
     return { success: true, data: mockDB.requests.flatMap(r => r.commissions) };
   }
@@ -433,6 +478,7 @@ window.FinfitAPI = {
   fetchCustomerDashboard: () => apiCall("/dashboard/customer"),
 
   fetchUsers: () => apiCall("/users"),
+  createUser: (data) => apiCall("/users", { method: "POST", body: JSON.stringify(data) }),
   updateUserRole: (userId, role) => apiCall(`/users/${userId}/role`, { method: "PUT", body: JSON.stringify({ role }) }),
 
   fetchCustomers: () => apiCall("/customers"),
@@ -464,8 +510,11 @@ window.FinfitAPI = {
   fetchLeads: () => apiCall("/leads"),
   createLead: (data) => apiCall("/leads", { method: "POST", body: JSON.stringify(data) }),
 
+  fetchOffers: () => apiCall("/offers"),
+  createOffer: (data) => apiCall("/offers", { method: "POST", body: JSON.stringify(data) }),
   validateOffer: (code, amount) => apiCall("/offers/validate", { method: "POST", body: JSON.stringify({ code, amount }) }),
 
   fetchCommissions: () => apiCall("/commissions"),
+  approveCommission: (id) => apiCall("/commissions/approve", { method: "POST", body: JSON.stringify({ id }) }),
   requestWalletWithdrawal: (amount) => apiCall("/commissions/agent-wallet/withdraw", { method: "POST", body: JSON.stringify({ amount }) })
 };
