@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mr FinFit — Financial, Tax & Compliance Solutions</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- FontAwesome 6.4.0 Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- GSAP Animation Library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+
+  <style>
+    :root {
+      --bg-page: #171717;
+      --bg-frame: #080808;
+      --bg-app: #0A0A0A;
+      --surface-1: #111113;
+      --surface-2: #171719;
+      --surface-3: #1E1E20;
+      --surface-inverse: #FFFFFF;
+
+      --border-card: rgba(255, 255, 255, 0.06);
+      --border-subtle: rgba(255, 255, 255, 0.04);
+      --border-strong: rgba(255, 255, 255, 0.10);
+
+      --text-primary: #FFFFFF;
+      --text-secondary: #A8A8AD;
+      --text-tertiary: #6B6B70;
+      --text-quaternary: #37363A;
+      --text-on-inverse: #0A0A0A;
+
+      --accent-blue: #6DA4F8;
+      --accent-blue-strong: #76AAFF;
+      --accent-blue-muted: #6495E0;
+      
+      --success: #00B774;
+      --success-badge-bg: #69CB96;
+      --success-text: #4BB279;
+      --warning: #FB8222;
+      --danger: #DE4645;
+
+      --r-card: 20px;
+      --r-tile: 14px;
+      --r-full: 999px;
+
+      --font-sans: 'Inter', -apple-system, sans-serif;
+      --font-display: 'Sora', sans-serif;
+      --font-mono: 'IBM Plex Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      overflow-x: hidden;
+      background-image:
+        repeating-linear-gradient(45deg, rgba(255,255,255,.015) 0 1px, transparent 1px 60px),
+        repeating-linear-gradient(-45deg, rgba(255,255,255,.015) 0 1px, transparent 1px 60px);
+    }
+
+    .font-display { font-family: var(--font-display); }
+    .font-mono { font-family: var(--font-mono); }
+
+    .card-panel {
+      background-color: var(--surface-1);
+      border: 1px solid var(--border-card);
+      border-radius: var(--r-card);
+      transition: border-color 160ms cubic-bezier(.4,0,.2,1), transform 160ms cubic-bezier(.4,0,.2,1);
+    }
+    .card-panel:hover {
+      border-color: var(--border-strong);
+    }
+
+    .hatch {
+      background-image: repeating-linear-gradient(
+        45deg,
+        rgba(255, 255, 255, .03) 0 2px,
+        transparent 2px 6px
+      );
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-app); }
+    ::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 99px; }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--surface-1);
+      border: 1px solid var(--border-strong);
+      padding: 12px 20px;
+      border-radius: var(--r-tile);
+      color: white;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      animation: toastIn 0.2s ease-out;
+    }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header Navigation Bar -->
+  <header class="sticky top-0 z-50 bg-[#080808]/90 backdrop-blur-md border-b border-[rgba(255,255,255,0.06)] px-6 py-4">
+    <div class="max-w-7xl mx-auto flex items-center justify-between">
+      <!-- Logo Branding -->
+      <a href="finfit-website-neo.html" class="flex items-center gap-3">
+        <img src="logo (2).png" alt="FinFit Logo" class="h-10 w-auto object-contain rounded-lg" />
+        <div>
+          <span class="text-lg font-bold text-white font-display tracking-tight">FinFit</span>
+          <span class="text-[10px] text-[#6B6B70] block leading-none">TAX & COMPLIANCE SOLUTIONS</span>
+        </div>
+      </a>
+
+      <!-- Desktop Nav Links -->
+      <nav class="hidden md:flex items-center gap-8 text-xs font-medium text-[#A8A8AD]">
+        <a href="#services" class="hover:text-white transition">Services</a>
+        <a href="#calculator" class="hover:text-white transition">Tax Calculator</a>
+        <a href="#kiosks" class="hover:text-white transition">Kiosk Franchise</a>
+        <a href="#ai-assistant" class="hover:text-white transition">FinBot AI</a>
+        <a href="#testimonials" class="hover:text-white transition">Client Reviews</a>
+      </nav>
+
+      <!-- Right Action Controls -->
+      <div class="flex items-center gap-3">
+        <a href="index.html" class="px-4 py-2 bg-[#171719] border border-[rgba(255,255,255,0.06)] text-xs text-white rounded-full hover:bg-[#1E1E20] transition font-semibold flex items-center gap-2">
+          <i class="fa-solid fa-gauge text-[#6DA4F8]"></i> Open Dashboard
+        </a>
+        <button onclick="FinFitWeb.openClientLoginModal()" class="px-4 py-2 bg-white text-[#0A0A0A] text-xs rounded-full font-bold hover:bg-gray-200 transition">
+          Client Portal
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl mx-auto w-full px-6 py-8 space-y-16">
+
+    <!-- HERO BANNER SECTION -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center pt-6">
+      <div class="lg:col-span-7 space-y-6">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#00B774]/15 border border-[#00B774]/30 text-[#4BB279] text-xs font-semibold">
+          <span class="w-2 h-2 rounded-full bg-[#00B774] animate-pulse"></span>
+          <span>Finance Fit. Business Hit.</span>
+        </div>
+
+        <h1 class="text-4xl md:text-5xl font-extrabold text-white font-display leading-tight tracking-tight">
+          Complete Tax, GST & Business Compliance Platform
+        </h1>
+
+        <p class="text-sm md:text-base text-[#A8A8AD] leading-relaxed max-w-2xl">
+          India's premier digital tax kiosk & automated compliance network. We simplify ITR filings, GST returns, company incorporations, and chartered audits with guaranteed 100% accuracy.
+        </p>
+
+        <div class="flex flex-wrap items-center gap-4 pt-2">
+          <a href="#services" class="px-6 py-3.5 bg-white text-[#0A0A0A] text-xs font-bold rounded-full hover:bg-gray-200 transition shadow-lg flex items-center gap-2">
+            <span>Explore Services</span>
+            <i class="fa-solid fa-arrow-right text-xs"></i>
+          </a>
+          <button onclick="FinFitWeb.openApplicationModal('srv_tax_01', 'Income Tax Filing (ITR-1/4)', 1499)" class="px-6 py-3.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] text-xs text-white font-bold rounded-full hover:bg-[#1E1E20] transition flex items-center gap-2">
+            <i class="fa-solid fa-file-invoice text-[#6DA4F8]"></i>
+            <span>File ITR Online</span>
+          </button>
+        </div>
+
+        <!-- Metric Stat Strip -->
+        <div class="grid grid-cols-3 gap-4 pt-6 border-t border-[rgba(255,255,255,0.06)]">
+          <div>
+            <div class="text-2xl font-bold text-white font-mono">₹128.4k+</div>
+            <div class="text-xs text-[#6B6B70] mt-0.5">Monthly Billing</div>
+          </div>
+          <div>
+            <div class="text-2xl font-bold text-[#4BB279] font-mono">99.4%</div>
+            <div class="text-xs text-[#6B6B70] mt-0.5">Filing Accuracy</div>
+          </div>
+          <div>
+            <div class="text-2xl font-bold text-white font-mono">42+</div>
+            <div class="text-xs text-[#6B6B70] mt-0.5">Kiosk Franchisees</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hero Visual Card -->
+      <div class="lg:col-span-5">
+        <div class="card-panel p-6 space-y-5 relative overflow-hidden shadow-2xl">
+          <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-4">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-[#00B774]/20 text-[#4BB279] flex items-center justify-center font-bold text-sm">
+                <i class="fa-solid fa-shield-halved"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-white">Live Compliance Vault</h3>
+                <span class="text-[11px] text-[#6B6B70]">AY 2026-27 Active Season</span>
+              </div>
+            </div>
+            <span class="text-xs px-2.5 py-1 rounded-full bg-[#00B774]/20 text-[#4BB279] font-semibold">VERIFIED</span>
+          </div>
+
+          <div class="space-y-3">
+            <div class="p-3.5 bg-[#171719] rounded-xl flex items-center justify-between border border-[rgba(255,255,255,0.04)]">
+              <div class="flex items-center gap-3">
+                <i class="fa-solid fa-circle-check text-[#4BB279] text-base"></i>
+                <div>
+                  <div class="text-xs font-semibold text-white">ITR-1 Tax Return</div>
+                  <div class="text-[11px] text-[#6B6B70]">Rahul Sharma • E-Filed</div>
+                </div>
+              </div>
+              <span class="text-xs font-mono font-bold text-[#4BB279]">₹12,450 Refund</span>
+            </div>
+
+            <div class="p-3.5 bg-[#171719] rounded-xl flex items-center justify-between border border-[rgba(255,255,255,0.04)]">
+              <div class="flex items-center gap-3">
+                <i class="fa-solid fa-clock text-[#FB8222] text-base"></i>
+                <div>
+                  <div class="text-xs font-semibold text-white">GSTR-3B Monthly Return</div>
+                  <div class="text-[11px] text-[#6B6B70]">Priya Boutique • Jul Period</div>
+                </div>
+              </div>
+              <span class="text-xs font-mono font-bold text-[#FB8222]">IN PROGRESS</span>
+            </div>
+
+            <div class="p-3.5 bg-[#171719] rounded-xl flex items-center justify-between border border-[rgba(255,255,255,0.04)]">
+              <div class="flex items-center gap-3">
+                <i class="fa-solid fa-building text-[#6DA4F8] text-base"></i>
+                <div>
+                  <div class="text-xs font-semibold text-white">Pvt Ltd Incorporation</div>
+                  <div class="text-[11px] text-[#6B6B70]">TechStartup India • SPICe+</div>
+                </div>
+              </div>
+              <span class="text-xs font-mono font-bold text-[#6DA4F8]">APPROVED</span>
+            </div>
+          </div>
+
+          <div class="pt-2 text-center">
+            <span class="text-xs text-[#6B6B70]">Trusted by 12,000+ Salaried Professionals & SMEs in Bihar & PAN India</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SERVICES CATALOGUE SECTION -->
+    <section id="services" class="space-y-8">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <span class="text-xs text-[#6DA4F8] font-bold uppercase tracking-wider">Catalogue</span>
+          <h2 class="text-2xl md:text-3xl font-bold text-white font-display mt-1">Our Featured Services</h2>
+        </div>
+        <p class="text-xs text-[#6B6B70] max-w-md">Transparent fixed pricing, zero hidden charges, and instant document uploads.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Service Card 1 -->
+        <div class="card-panel p-6 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="w-10 h-10 rounded-xl bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center font-bold text-lg">
+              <i class="fa-solid fa-calculator"></i>
+            </div>
+            <h3 class="text-lg font-bold text-white">Income Tax Filing (ITR-1/4)</h3>
+            <p class="text-xs text-[#A8A8AD] leading-relaxed">
+              Complete individual salary computation, Form-16 deduction optimization, AIS/TIS reconciliation, and guaranteed e-verification.
+            </p>
+          </div>
+          <div class="pt-4 border-t border-[rgba(255,255,255,0.06)] flex items-center justify-between">
+            <div>
+              <span class="text-xs text-[#6B6B70] block">Professional Fee</span>
+              <span class="text-xl font-bold text-white font-mono">₹1,499</span>
+            </div>
+            <button onclick="FinFitWeb.openApplicationModal('srv_tax_01', 'Income Tax Filing (ITR-1/4)', 1499)" class="px-4 py-2 bg-white text-[#0A0A0A] text-xs font-bold rounded-full hover:bg-gray-200 transition">
+              Apply Now
+            </button>
+          </div>
+        </div>
+
+        <!-- Service Card 2 -->
+        <div class="card-panel p-6 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="w-10 h-10 rounded-xl bg-[#00B774]/15 text-[#4BB279] flex items-center justify-center font-bold text-lg">
+              <i class="fa-solid fa-receipt"></i>
+            </div>
+            <h3 class="text-lg font-bold text-white">GST Registration & Returns</h3>
+            <p class="text-xs text-[#A8A8AD] leading-relaxed">
+              New GSTIN registration, GSTR-1, GSTR-3B filings, and Input Tax Credit (ITC) reconciliation for retailers and traders.
+            </p>
+          </div>
+          <div class="pt-4 border-t border-[rgba(255,255,255,0.06)] flex items-center justify-between">
+            <div>
+              <span class="text-xs text-[#6B6B70] block">Monthly Package</span>
+              <span class="text-xl font-bold text-white font-mono">₹2,999</span>
+            </div>
+            <button onclick="FinFitWeb.openApplicationModal('srv_gst_02', 'GST Registration & Returns', 2999)" class="px-4 py-2 bg-white text-[#0A0A0A] text-xs font-bold rounded-full hover:bg-gray-200 transition">
+              Apply Now
+            </button>
+          </div>
+        </div>
+
+        <!-- Service Card 3 -->
+        <div class="card-panel p-6 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="w-10 h-10 rounded-xl bg-[#FB8222]/15 text-[#FB8222] flex items-center justify-center font-bold text-lg">
+              <i class="fa-solid fa-building"></i>
+            </div>
+            <h3 class="text-lg font-bold text-white">Pvt Ltd Incorporation</h3>
+            <p class="text-xs text-[#A8A8AD] leading-relaxed">
+              Name reservation, SPICe+ incorporation, Digital Signature Certificates (DSC), DIN allocation, MOA/AOA, and PAN/TAN creation.
+            </p>
+          </div>
+          <div class="pt-4 border-t border-[rgba(255,255,255,0.06)] flex items-center justify-between">
+            <div>
+              <span class="text-xs text-[#6B6B70] block">Complete Package</span>
+              <span class="text-xl font-bold text-white font-mono">₹7,999</span>
+            </div>
+            <button onclick="FinFitWeb.openApplicationModal('srv_comp_03', 'Pvt Ltd Incorporation', 7999)" class="px-4 py-2 bg-white text-[#0A0A0A] text-xs font-bold rounded-full hover:bg-gray-200 transition">
+              Apply Now
+            </button>
+          </div>
+        </div>
+
+        <!-- Service Card 4 -->
+        <div class="card-panel p-6 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="w-10 h-10 rounded-xl bg-[#A78BFA]/15 text-[#A78BFA] flex items-center justify-center font-bold text-lg">
+              <i class="fa-solid fa-[#00B774] fa-stamp"></i>
+            </div>
+            <h3 class="text-lg font-bold text-white">CA Audit & Certification</h3>
+            <p class="text-xs text-[#A8A8AD] leading-relaxed">
+              Chartered accountant audited balance sheets, profit & loss accounts, turnover statements, and net worth certificates.
+            </p>
+          </div>
+          <div class="pt-4 border-t border-[rgba(255,255,255,0.06)] flex items-center justify-between">
+            <div>
+              <span class="text-xs text-[#6B6B70] block">Starting Fee</span>
+              <span class="text-xl font-bold text-white font-mono">₹12,500</span>
+            </div>
+            <button onclick="FinFitWeb.openApplicationModal('srv_audit_04', 'CA Audit & Certification', 12500)" class="px-4 py-2 bg-white text-[#0A0A0A] text-xs font-bold rounded-full hover:bg-gray-200 transition">
+              Apply Now
+            </button>
+          </div>
+        </div>
+
+        <!-- Service Card 5 -->
+        <div class="card-panel p-6 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="w-10 h-10 rounded-xl bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center font-bold text-lg">
+              <i class="fa-solid fa-trademark"></i>
+            </div>
+            <h3 class="text-lg font-bold text-white">Trademark & MSME Udyam</h3>
+            <p class="text-xs text-[#A8A8AD] leading-relaxed">
+              Brand registration, trademark search, opposition defense, and government Udyam registration for bank loan priorities.
+            </p>
+          </div>
+          <div class="pt-4 border-t border-[rgba(255,255,255,0.06)] flex items-center justify-between">
+            <div>
+              <span class="text-xs text-[#6B6B70] block">Government & Fee</span>
+              <span class="text-xl font-bold text-white font-mono">₹3,499</span>
+            </div>
+            <button onclick="FinFitWeb.openApplicationModal('srv_tm_05', 'Trademark & MSME Udyam', 3499)" class="px-4 py-2 bg-white text-[#0A0A0A] text-xs font-bold rounded-full hover:bg-gray-200 transition">
+              Apply Now
+            </button>
+          </div>
+        </div>
+
+        <!-- Service Card 6 -->
+        <div class="card-panel p-6 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="w-10 h-10 rounded-xl bg-[#00B774]/15 text-[#4BB279] flex items-center justify-center font-bold text-lg">
+              <i class="fa-solid fa-hand-holding-dollar"></i>
+            </div>
+            <h3 class="text-lg font-bold text-white">TDS Refund Claim & Appeals</h3>
+            <p class="text-xs text-[#A8A8AD] leading-relaxed">
+              Excess TDS refund claims from salary/contractor payments, IT department demand notice replies, and rectification filings.
+            </p>
+          </div>
+          <div class="pt-4 border-t border-[rgba(255,255,255,0.06)] flex items-center justify-between">
+            <div>
+              <span class="text-xs text-[#6B6B70] block">Assistance Fee</span>
+              <span class="text-xl font-bold text-white font-mono">₹1,999</span>
+            </div>
+            <button onclick="FinFitWeb.openApplicationModal('srv_tds_06', 'TDS Refund Claim & Appeals', 1999)" class="px-4 py-2 bg-white text-[#0A0A0A] text-xs font-bold rounded-full hover:bg-gray-200 transition">
+              Apply Now
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE TAX & REFUND CALCULATOR -->
+    <section id="calculator" class="card-panel p-8 space-y-6">
+      <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-[rgba(255,255,255,0.06)] pb-6">
+        <div>
+          <span class="text-xs text-[#4BB279] font-bold uppercase tracking-wider">Live Simulator</span>
+          <h2 class="text-2xl font-bold text-white font-display mt-1">AY 2026-27 Income Tax & Refund Calculator</h2>
+        </div>
+        <div class="flex items-center gap-2 bg-[#171719] p-1.5 rounded-full border border-[rgba(255,255,255,0.06)] text-xs font-medium">
+          <button id="regime-new" onclick="FinFitWeb.setRegime('NEW')" class="px-4 py-1.5 rounded-full bg-white text-[#0A0A0A] font-bold">New Tax Regime</button>
+          <button id="regime-old" onclick="FinFitWeb.setRegime('OLD')" class="px-4 py-1.5 rounded-full text-[#A8A8AD]">Old Tax Regime (80C)</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <!-- Inputs -->
+        <div class="lg:col-span-7 space-y-6">
+          <div>
+            <div class="flex justify-between items-center mb-2 text-xs">
+              <span class="text-[#A8A8AD]">Annual Gross Salary / Income</span>
+              <span id="calc-income-val" class="font-bold text-white font-mono text-base">₹12,00,000</span>
+            </div>
+            <input type="range" id="calc-income-slider" min="300000" max="5000000" step="50000" value="1200000" oninput="FinFitWeb.updateCalculator()" class="w-full h-2 bg-[#171719] rounded-lg appearance-none cursor-pointer accent-white" />
+          </div>
+
+          <div>
+            <div class="flex justify-between items-center mb-2 text-xs">
+              <span class="text-[#A8A8AD]">TDS Deducted by Employer / Clients</span>
+              <span id="calc-tds-val" class="font-bold text-white font-mono text-base">₹65,000</span>
+            </div>
+            <input type="range" id="calc-tds-slider" min="0" max="300000" step="5000" value="65000" oninput="FinFitWeb.updateCalculator()" class="w-full h-2 bg-[#171719] rounded-lg appearance-none cursor-pointer accent-white" />
+          </div>
+        </div>
+
+        <!-- Result Box -->
+        <div class="lg:col-span-5 bg-[#171719] p-6 rounded-2xl border border-[rgba(255,255,255,0.06)] space-y-4">
+          <h4 class="text-xs font-bold text-[#A8A8AD] uppercase tracking-wider">Estimated Tax Computation</h4>
+          
+          <div class="space-y-2 border-b border-[rgba(255,255,255,0.06)] pb-4 text-xs">
+            <div class="flex justify-between">
+              <span class="text-[#A8A8AD]">Taxable Income:</span>
+              <span id="calc-taxable" class="font-mono text-white font-bold">₹11,25,000</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-[#A8A8AD]">Calculated Net Tax:</span>
+              <span id="calc-net-tax" class="font-mono text-white font-bold">₹54,600</span>
+            </div>
+          </div>
+
+          <div class="pt-1 flex items-center justify-between">
+            <div>
+              <div class="text-xs text-[#6B6B70]">Estimated Outcome</div>
+              <div id="calc-result-title" class="text-xl font-extrabold text-[#4BB279] font-mono">REFUND DUE</div>
+            </div>
+            <div id="calc-result-amount" class="text-2xl font-bold text-[#4BB279] font-mono">₹10,400</div>
+          </div>
+
+          <button onclick="FinFitWeb.openApplicationModal('srv_tax_01', 'ITR Refund Filing', 1499)" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition">
+            Claim Your Refund Now
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- KIOSK FRANCHISE NETWORK SECTION -->
+    <section id="kiosks" class="space-y-8">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <span class="text-xs text-[#FB8222] font-bold uppercase tracking-wider">Presence</span>
+          <h2 class="text-2xl md:text-3xl font-bold text-white font-display mt-1">Physical Kiosk Franchise Network</h2>
+        </div>
+        <p class="text-xs text-[#6B6B70] max-w-md">Walk into any of our franchisee locations for on-the-spot document scanning and assistance.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="card-panel p-6 space-y-3">
+          <div class="flex justify-between items-start">
+            <div>
+              <h3 class="text-base font-bold text-white">Patna Franchise Hub</h3>
+              <div class="text-xs text-[#6DA4F8]">Maurya Lok Complex, Block C</div>
+            </div>
+            <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#00B774]/20 text-[#4BB279] font-semibold">HQ</span>
+          </div>
+          <p class="text-xs text-[#A8A8AD]">Shop #14, 5th Floor, Patna, Bihar. Ph: +91 91557 90032</p>
+        </div>
+
+        <div class="card-panel p-6 space-y-3">
+          <div class="flex justify-between items-start">
+            <div>
+              <h3 class="text-base font-bold text-white">Delhi Financial Center</h3>
+              <div class="text-xs text-[#6DA4F8]">Connaught Place, Block C</div>
+            </div>
+            <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#00B774]/20 text-[#4BB279] font-semibold">ACTIVE</span>
+          </div>
+          <p class="text-xs text-[#A8A8AD]">Connaught Hub, New Delhi. Ph: +91 98112 23344</p>
+        </div>
+
+        <div class="card-panel p-6 space-y-3">
+          <div class="flex justify-between items-start">
+            <div>
+              <h3 class="text-base font-bold text-white">Bengaluru Tech Hub</h3>
+              <div class="text-xs text-[#6DA4F8]">Indiranagar 100ft Road</div>
+            </div>
+            <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#00B774]/20 text-[#4BB279] font-semibold">ACTIVE</span>
+          </div>
+          <p class="text-xs text-[#A8A8AD]">Startup Hub, Indiranagar, Bengaluru. Ph: +91 98765 10003</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CLIENT TESTIMONIALS -->
+    <section id="testimonials" class="space-y-8">
+      <div>
+        <span class="text-xs text-[#A78BFA] font-bold uppercase tracking-wider">Testimonials</span>
+        <h2 class="text-2xl md:text-3xl font-bold text-white font-display mt-1">What Our Clients Say</h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="card-panel p-6 space-y-4 flex flex-col justify-between">
+          <div class="space-y-2">
+            <div class="flex text-[#E2B621] text-xs gap-1">
+              <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+            </div>
+            <p class="text-xs text-[#A8A8AD] leading-relaxed">
+              "FinFit handled my ITR refund filing seamlessly. Got my ₹12,450 refund credited directly into my bank account within 18 days!"
+            </p>
+          </div>
+          <div class="flex items-center gap-3 pt-3 border-t border-[rgba(255,255,255,0.06)]">
+            <div class="w-8 h-8 rounded-full bg-[#171719] text-white flex items-center justify-center font-bold text-xs font-mono">RS</div>
+            <div>
+              <div class="text-xs font-bold text-white">Rohit Sharma</div>
+              <div class="text-[11px] text-[#6B6B70]">Salaried Executive • Patna</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-panel p-6 space-y-4 flex flex-col justify-between">
+          <div class="space-y-2">
+            <div class="flex text-[#E2B621] text-xs gap-1">
+              <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+            </div>
+            <p class="text-xs text-[#A8A8AD] leading-relaxed">
+              "Their GST return package is a lifesaver. No stress of missing monthly GSTR-3B deadlines, and their team is always reachable on WhatsApp."
+            </p>
+          </div>
+          <div class="flex items-center gap-3 pt-3 border-t border-[rgba(255,255,255,0.06)]">
+            <div class="w-8 h-8 rounded-full bg-[#171719] text-white flex items-center justify-center font-bold text-xs font-mono">PB</div>
+            <div>
+              <div class="text-xs font-bold text-white">Priya Kumari</div>
+              <div class="text-[11px] text-[#6B6B70]">Proprietor, Priya Boutique</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-panel p-6 space-y-4 flex flex-col justify-between">
+          <div class="space-y-2">
+            <div class="flex text-[#E2B621] text-xs gap-1">
+              <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+            </div>
+            <p class="text-xs text-[#A8A8AD] leading-relaxed">
+              "Incorporated our Private Limited company in less than 7 days. SPICe+ form, Digital Signature, and PAN arrived right on schedule."
+            </p>
+          </div>
+          <div class="flex items-center gap-3 pt-3 border-t border-[rgba(255,255,255,0.06)]">
+            <div class="w-8 h-8 rounded-full bg-[#171719] text-white flex items-center justify-center font-bold text-xs font-mono">AV</div>
+            <div>
+              <div class="text-xs font-bold text-white">Ankit Verma</div>
+              <div class="text-[11px] text-[#6B6B70]">Founder, TechStartup India</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Universal Modal Dialog -->
+  <div id="modal-backdrop" class="fixed inset-0 bg-[#080808]/85 backdrop-blur-md z-[900] flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-200">
+    <div class="bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-lg overflow-hidden shadow-2xl">
+      <div id="modal-content"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-6 right-6 z-[9999] flex flex-col gap-2"></div>
+
+  <!-- FOOTER -->
+  <footer class="bg-[#080808] border-t border-[rgba(255,255,255,0.06)] py-12 px-6 mt-16">
+    <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8">
+      <div class="space-y-3 md:col-span-2">
+        <div class="flex items-center gap-3">
+          <img src="logo (2).png" alt="FinFit Logo" class="h-9 w-auto object-contain rounded-lg" />
+          <span class="text-lg font-bold text-white font-display">FinFit</span>
+        </div>
+        <p class="text-xs text-[#6B6B70] max-w-sm leading-relaxed">
+          FINT FIT TAXEX TAX SOLUTION OPC PVT LTD. Registered Tax & Compliance Consultancy.
+          54/Bhub 5th Floor Maurya Lok Complex, Patna, Bihar — 800001.
+        </p>
+      </div>
+
+      <div>
+        <h4 class="text-xs font-bold text-white uppercase tracking-wider mb-3">Quick Navigation</h4>
+        <div class="flex flex-col gap-2 text-xs text-[#6B6B70]">
+          <a href="index.html" class="hover:text-white transition">Dashboard Workspace</a>
+          <a href="#services" class="hover:text-white transition">Tax & GST Services</a>
+          <a href="#calculator" class="hover:text-white transition">ITR Refund Calculator</a>
+          <a href="#kiosks" class="hover:text-white transition">Franchise Centers</a>
+        </div>
+      </div>
+
+      <div>
+        <h4 class="text-xs font-bold text-white uppercase tracking-wider mb-3">Contact Support</h4>
+        <div class="flex flex-col gap-2 text-xs text-[#6B6B70]">
+          <div>Email: <a href="mailto:finfitinv@gmail.com" class="text-white">finfitinv@gmail.com</a></div>
+          <div>Mobile: <span class="text-white">+91 91557 90032</span></div>
+          <div>State Code: <span class="text-white">10 / Bihar</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="max-w-7xl mx-auto pt-8 mt-8 border-t border-[rgba(255,255,255,0.04)] text-center text-xs text-[#6B6B70]">
+      © 2026 FINT FIT TAXEX TAX SOLUTION OPC PVT LTD. All rights reserved. Built with Neo-Dark Fintech System.
+    </div>
+  </footer>
+
+  <!-- App Script Logic -->
+  <script>
+    const FinFitWeb = {
+      taxRegime: 'NEW',
+
+      setRegime(regime) {
+        this.taxRegime = regime;
+        const btnNew = document.getElementById('regime-new');
+        const btnOld = document.getElementById('regime-old');
+        if (regime === 'NEW') {
+          btnNew.className = "px-4 py-1.5 rounded-full bg-white text-[#0A0A0A] font-bold";
+          btnOld.className = "px-4 py-1.5 rounded-full text-[#A8A8AD]";
+        } else {
+          btnOld.className = "px-4 py-1.5 rounded-full bg-white text-[#0A0A0A] font-bold";
+          btnNew.className = "px-4 py-1.5 rounded-full text-[#A8A8AD]";
+        }
+        this.updateCalculator();
+      },
+
+      updateCalculator() {
+        const income = Number(document.getElementById('calc-income-slider').value);
+        const tds = Number(document.getElementById('calc-tds-slider').value);
+
+        document.getElementById('calc-income-val').innerText = '₹' + income.toLocaleString();
+        document.getElementById('calc-tds-val').innerText = '₹' + tds.toLocaleString();
+
+        const stdDeduction = 75000;
+        const taxable = Math.max(0, income - stdDeduction - (this.taxRegime === 'OLD' ? 150000 : 0));
+        document.getElementById('calc-taxable').innerText = '₹' + taxable.toLocaleString();
+
+        // Simplified slab tax computation
+        let tax = 0;
+        if (taxable > 300000) tax += (Math.min(taxable, 700000) - 300000) * 0.05;
+        if (taxable > 700000) tax += (Math.min(taxable, 1000000) - 700000) * 0.10;
+        if (taxable > 1000000) tax += (taxable - 1000000) * 0.20;
+
+        const netTax = Math.round(tax * 1.04);
+        document.getElementById('calc-net-tax').innerText = '₹' + netTax.toLocaleString();
+
+        const outcome = tds - netTax;
+        const resultTitle = document.getElementById('calc-result-title');
+        const resultAmt = document.getElementById('calc-result-amount');
+
+        if (outcome >= 0) {
+          resultTitle.innerText = 'REFUND DUE';
+          resultTitle.className = 'text-xl font-extrabold text-[#4BB279] font-mono';
+          resultAmt.innerText = '₹' + Math.abs(outcome).toLocaleString();
+          resultAmt.className = 'text-2xl font-bold text-[#4BB279] font-mono';
+        } else {
+          resultTitle.innerText = 'BALANCE TAX PAYABLE';
+          resultTitle.className = 'text-xl font-extrabold text-[#FB8222] font-mono';
+          resultAmt.innerText = '₹' + Math.abs(outcome).toLocaleString();
+          resultAmt.className = 'text-2xl font-bold text-[#FB8222] font-mono';
+        }
+      },
+
+      openApplicationModal(serviceId, serviceName, price) {
+        const modalContent = document.getElementById("modal-content");
+        modalContent.innerHTML = `
+          <div class="p-6 space-y-4">
+            <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
+              <h3 class="text-base font-bold text-white">${serviceName} Application</h3>
+              <button onclick="FinFitWeb.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form onsubmit="FinFitWeb.handleApplicationSubmit(event, '${serviceName}')" class="space-y-3">
+              <div>
+                <label class="text-xs text-[#A8A8AD]">Full Name</label>
+                <input type="text" id="app-name" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="e.g. Ramesh Kumar" required />
+              </div>
+              <div>
+                <label class="text-xs text-[#A8A8AD]">Mobile Number</label>
+                <input type="tel" id="app-phone" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="+91 98765 43210" required />
+              </div>
+              <div>
+                <label class="text-xs text-[#A8A8AD]">Date of Birth</label>
+                <input type="date" id="app-dob" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" required />
+              </div>
+              <div>
+                <label class="text-xs text-[#A8A8AD]">Upload Aadhaar / PAN (PDF / Image)</label>
+                <input type="file" id="app-file" accept=".pdf,.jpg,.png" class="w-full p-2 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" required />
+              </div>
+              <div class="pt-2 flex justify-between items-center text-xs">
+                <span class="text-[#6B6B70]">Service Price: <b class="text-white font-mono">₹${price.toLocaleString()}</b></span>
+                <button type="submit" class="px-6 py-2.5 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200">Submit Application</button>
+              </div>
+            </form>
+          </div>
+        `;
+        document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+      },
+
+      handleApplicationSubmit(e, serviceName) {
+        e.preventDefault();
+        const name = document.getElementById("app-name").value;
+        this.closeModal();
+        this.showToast(`Application for ${serviceName} submitted! Our team will contact ${name} shortly.`, "success");
+      },
+
+      openClientLoginModal() {
+        const modalContent = document.getElementById("modal-content");
+        modalContent.innerHTML = `
+          <div class="p-6 space-y-4">
+            <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
+              <h3 class="text-base font-bold text-white">Client Portal Login</h3>
+              <button onclick="FinFitWeb.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form onsubmit="FinFitWeb.handleLoginSubmit(event)" class="space-y-3">
+              <div>
+                <label class="text-xs text-[#A8A8AD]">Email Address</label>
+                <input type="email" id="login-email" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" value="rahul@example.com" required />
+              </div>
+              <div>
+                <label class="text-xs text-[#A8A8AD]">Password</label>
+                <input type="password" id="login-pass" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" value="••••••••" required />
+              </div>
+              <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200">Enter Client Portal</button>
+            </form>
+          </div>
+        `;
+        document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+      },
+
+      handleLoginSubmit(e) {
+        e.preventDefault();
+        this.closeModal();
+        window.location.href = "index.html";
+      },
+
+      closeModal() {
+        const backdrop = document.getElementById("modal-backdrop");
+        if (backdrop) backdrop.classList.add("opacity-0", "pointer-events-none");
+      },
+
+      showToast(message, type = "info") {
+        const container = document.getElementById("toast-container");
+        if (!container) return;
+
+        const toast = document.createElement("div");
+        toast.className = "toast";
+        toast.innerHTML = `
+          <i class="fa-solid ${type === 'success' ? 'fa-circle-check text-[#4BB279]' : 'fa-circle-info text-[#6DA4F8]'} text-sm"></i>
+          <span>${message}</span>
+        `;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = "0";
+          setTimeout(() => toast.remove(), 200);
+        }, 3200);
+      }
+    };
+
+    // Initialize calculator defaults
+    document.addEventListener("DOMContentLoaded", () => {
+      FinFitWeb.updateCalculator();
+    });
+  </script>
+</body>
+</html>
