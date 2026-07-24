@@ -5,10 +5,10 @@
 
 window.FinfitOTP = {
   config: {
-    msg91ApiKey: "",
-    msg91TemplateId: "",
-    resendApiKey: "",
-    resendFromEmail: "auth@finfit.io"
+    msg91ApiKey: "552585Tlrt11oEXWD16a630a2dP1",
+    msg91TemplateId: "64a630a2dP1",
+    resendApiKey: "re_AR4DJWo9_NQhhE2NKJePu7PtV58xgPqYU",
+    resendFromEmail: "onboarding@resend.dev"
   },
 
   activeOTP: null,
@@ -22,7 +22,11 @@ window.FinfitOTP = {
   loadConfig() {
     try {
       const stored = localStorage.getItem("finfit_otp_config");
-      if (stored) Object.assign(this.config, JSON.parse(stored));
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed.msg91ApiKey) this.config.msg91ApiKey = parsed.msg91ApiKey;
+        if (parsed.resendApiKey) this.config.resendApiKey = parsed.resendApiKey;
+      }
     } catch(e) {}
   },
 
