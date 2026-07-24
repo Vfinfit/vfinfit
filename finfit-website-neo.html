@@ -693,7 +693,7 @@
               <h3 class="text-base font-bold text-white">${serviceName} Application</h3>
               <button onclick="FinFitWeb.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
-            <form onsubmit="FinFitWeb.handleApplicationSubmit(event, '${serviceName}')" class="space-y-3">
+            <form onsubmit="FinFitWeb.handleApplicationSubmit(event, '${serviceId}', '${serviceName.replace(/'/g, "\\'")}', ${price})" class="space-y-3">
               <div>
                 <label class="text-xs text-[#A8A8AD]">Full Name</label>
                 <input type="text" id="app-name" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="e.g. Ramesh Kumar" required />
@@ -720,11 +720,94 @@
         document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
       },
 
-      handleApplicationSubmit(e, serviceName) {
+      handleApplicationSubmit(e, serviceId, serviceName, price) {
         e.preventDefault();
         const name = document.getElementById("app-name").value;
-        this.closeModal();
-        this.showToast(`Application for ${serviceName} submitted! Our team will contact ${name} shortly.`, "success");
+        const phone = document.getElementById("app-phone").value;
+        const dob = document.getElementById("app-dob").value;
+        const fileInput = document.getElementById("app-file");
+        const fileObj = fileInput && fileInput.files ? fileInput.files[0] : null;
+
+        const processSubmission = (fileDataUrl) => {
+          let db = {
+            users: [],
+            customers: [],
+            requests: []
+          };
+
+          try {
+            const stored = localStorage.getItem("finfit_mockDB");
+            if (stored) db = JSON.parse(stored);
+          } catch(err) {}
+
+          if (!db.users) db.users = [];
+          if (!db.customers) db.customers = [];
+          if (!db.requests) db.requests = [];
+
+          let cust = db.customers.find(c => c.phone === phone || c.name.toLowerCase() === name.toLowerCase());
+          if (!cust) {
+            const newUserId = `usr_${Date.now()}`;
+            const newCustId = `cust_${Math.floor(100 + Math.random() * 900)}`;
+            const email = `${name.toLowerCase().replace(/\s+/g, '')}@gmail.com`;
+            const nowStr = new Date().toISOString().split("T")[0];
+
+            cust = { id: newCustId, userId: newUserId, name, email, phone, referralSource: "WEBSITE_APPLICATION", referredByKioskId: null, createdAt: nowStr };
+            db.customers.unshift(cust);
+            db.users.unshift({ id: newUserId, name, email, phone, role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: nowStr });
+          }
+
+          const docObj = {
+            id: `srd_${Date.now()}`,
+            documentTypeId: "doc_upload",
+            documentTypeName: "Aadhaar / PAN Document",
+            displayName: fileObj ? fileObj.name : `${name.replace(/\s+/g, '_')}_Document.pdf`,
+            status: "SUBMITTED",
+            reviewedBy: null,
+            reviewedAt: null,
+            fileUrl: fileDataUrl || "https://example.com/docs/sample_document.pdf",
+            fieldValues: [
+              { name: "Date of Birth", value: dob },
+              { name: "Mobile Number", value: phone }
+            ]
+          };
+
+          const newReq = {
+            id: `req_${Math.floor(10000 + Math.random() * 90000)}`,
+            serviceId: serviceId,
+            serviceName: serviceName,
+            customerId: cust.id,
+            customerName: cust.name,
+            customerEmail: cust.email,
+            customerPhone: cust.phone,
+            dob: dob,
+            status: "PENDING",
+            amount: price,
+            taxAmount: price * 0.18,
+            discountAmount: 0,
+            totalAmount: price * 1.18,
+            createdAt: new Date().toISOString(),
+            documents: [docObj],
+            payments: [{ id: `pay_${Date.now()}`, totalAmount: price * 1.18, method: "UPI", status: "PENDING", paidAt: new Date().toISOString() }],
+            deliverables: [],
+            commissions: []
+          };
+
+          db.requests.unshift(newReq);
+          localStorage.setItem("finfit_mockDB", JSON.stringify(db));
+
+          this.closeModal();
+          this.showToast(`Application submitted! Uploaded file saved to Customer Directory.`, "success");
+        };
+
+        if (fileObj) {
+          const reader = new FileReader();
+          reader.onload = function(evt) {
+            processSubmission(evt.target.result);
+          };
+          reader.readAsDataURL(fileObj);
+        } else {
+          processSubmission(null);
+        }
       },
 
       openClientLoginModal() {

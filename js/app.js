@@ -438,6 +438,73 @@ const FinfitApp = {
     this.renderAdminCustomers();
   },
 
+  async openCustomerDocumentsModal(customerId, customerName) {
+    const res = await FinfitAPI.fetchCustomerDocuments(customerId);
+    const docs = res.data;
+
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-2xl overflow-hidden shadow-2xl p-6";
+
+    modalContent.innerHTML = `
+      <div class="space-y-4">
+        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
+          <div>
+            <h3 class="text-base font-bold text-white">${customerName} — Uploaded Documents</h3>
+            <p class="text-xs text-[#6B6B70]">Total ${docs.length} document(s) uploaded</p>
+          </div>
+          <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+
+        ${docs.length === 0 ? `
+          <div class="p-8 text-center text-xs text-[#6B6B70]">No documents uploaded for this customer yet.</div>
+        ` : `
+          <div class="divide-y divide-[rgba(255,255,255,0.04)] bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.06)] overflow-hidden">
+            ${docs.map(d => `
+              <div class="p-4 flex items-center justify-between hover:bg-[#1E1E20] transition">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-xl bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center font-bold text-sm">
+                    <i class="fa-solid fa-file-pdf"></i>
+                  </div>
+                  <div>
+                    <div class="text-sm font-bold text-white">${d.displayName || 'Client_Document.pdf'}</div>
+                    <div class="text-xs text-[#6B6B70]">${d.serviceName} • Application #${d.requestId}</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-3">
+                  <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${d.status === 'APPROVED' ? 'bg-[#00B774]/20 text-[#4BB279]' : 'bg-[#FB8222]/20 text-[#FB8222]'}">
+                    ${d.status || 'SUBMITTED'}
+                  </span>
+                  <button onclick="FinfitApp.previewDocumentFile('${d.displayName}', '${d.fileUrl || ''}')" class="px-3.5 py-1.5 bg-white text-[#0A0A0A] font-bold text-xs rounded-lg hover:bg-gray-200 transition">
+                    <i class="fa-solid fa-eye mr-1"></i> View File
+                  </button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `}
+      </div>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  previewDocumentFile(fileName, fileUrl) {
+    if (fileUrl && fileUrl.startsWith("data:")) {
+      const win = window.open();
+      if (win) {
+        win.document.write(`
+          <html>
+            <head><title>Preview - ${fileName}</title></head>
+            <body style="margin:0; background:#080808; display:flex; justify-content:center; align-items:center; height:100vh;">
+              <iframe src="${fileUrl}" style="width:100%; height:100%; border:none;"></iframe>
+            </body>
+          </html>
+        `);
+      }
+    } else {
+      window.open(fileUrl || "https://example.com/docs/sample_document.pdf", "_blank");
+    }
+  },
+
   /* Sends invoice to client panel */
   async sendInvoiceToClient(customerId, name, email, phone) {
     const today = new Date().toISOString().split("T")[0];

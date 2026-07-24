@@ -380,8 +380,12 @@ function resolveMock(endpoint, options) {
   if (endpoint.startsWith("/customers/") && endpoint.endsWith("/documents")) {
     const parts = endpoint.split("/");
     const custId = parts[2];
-    const reqs = mockDB.requests.filter(r => r.customerId === custId || custId === "cust_01");
-    const docs = reqs.flatMap(r => r.documents.map(d => ({ ...d, requestId: r.id, serviceName: r.serviceName })));
+    const cust = mockDB.customers.find(c => c.id === custId);
+    const reqs = mockDB.requests.filter(r => 
+      r.customerId === custId || 
+      (cust && (r.customerEmail === cust.email || r.customerPhone === cust.phone || r.customerName === cust.name))
+    );
+    const docs = reqs.flatMap(r => r.documents.map(d => ({ ...d, requestId: r.id, serviceName: r.serviceName, customerName: r.customerName })));
     return { success: true, data: docs };
   }
 
