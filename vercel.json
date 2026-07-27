@@ -8,6 +8,11 @@
     {
       "source": "/dashboard/:path*",
       "destination": "/dashboard.html"
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "dashboard.mrfinfit.in" }],
+      "destination": "/dashboard.html"
     }
   ]
 }
