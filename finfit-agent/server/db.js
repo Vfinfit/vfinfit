@@ -1,9 +1,18 @@
 // ============================================================
 // Mr Finfit — Query layer (DUAL MODE)
 //   Live mode: SUPABASE_URL + SUPABASE_SERVICE_KEY set
-//              → reads the real dashboard database (Supabase)
+//              → reads the REAL dashboard database (Supabase) —
+//              the exact same tables the customer/admin dashboard writes to:
+//              customer, service_request, service_request_document,
+//              document_field_value, document_type, service, payment, user, kiosk.
 //   Demo mode: no env vars → uses local sample data (data.js)
 // Used by BOTH the REST API and the AI agent's tools.
+//
+// NOTE: write operations (create/update/delete client, tasks, invoices) were
+// removed — the real schema doesn't have a matching "tasks"/"invoices" shape
+// (service requests + payments go through a real application/RLS-gated flow,
+// not free-form chat-driven CRUD), and letting an LLM delete/mutate live
+// customer records with no confirmation UI was judged too risky to keep.
 // ============================================================
 
 const demo = require("./data");
@@ -11,10 +20,11 @@ const demo = require("./data");
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY || "";
 const MODE = SUPABASE_URL && SUPABASE_KEY ? "supabase" : "demo";
+const DOCS_BUCKET = "documents";
 
 const TODAY = () => new Date().toISOString().slice(0, 10);
 
-// ---------- Supabase REST helper ----------
+// ---------- Supabase REST helpers ----------
 async function sb(pathAndQuery) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${pathAndQuery}`, {
     headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
@@ -26,277 +36,237 @@ async function sb(pathAndQuery) {
   return res.json();
 }
 
-async function sbPost(table, row) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {
+// Calls a read-only Postgres function (e.g. search_customers_fuzzy) via
+// PostgREST's rpc/ endpoint.
+async function sbRpc(fnName, args) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fnName}`, {
     method: "POST",
     headers: {
       apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`,
-      "Content-Type": "application/json", Prefer: "return=representation"
+      "Content-Type": "application/json"
     },
-    body: JSON.stringify(row)
+    body: JSON.stringify(args)
   });
   if (!res.ok) {
     const t = await res.text().catch(() => "");
-    throw new Error(`Supabase ${res.status}: ${t.slice(0, 200)}`);
+    throw new Error(`Supabase RPC ${res.status}: ${t.slice(0, 200)}`);
   }
   return res.json();
 }
 
-async function loadEmployees() {
-  // employees.id references profiles.id (name lives in profiles)
-  const [emps, profiles] = await Promise.all([
-    sb("employees?select=*"),
-    sb("profiles?select=id,full_name,email,phone,role")
-  ]);
-  const pmap = Object.fromEntries(profiles.map(p => [p.id, p]));
-  return emps.map(e => ({ ...e, name: (pmap[e.id] || {}).full_name || "Unknown", email: (pmap[e.id] || {}).email }));
+// Resolve a customer id-or-name to { id, name } or throw. Falls back to
+// trigram fuzzy matching (typos, partial/misremembered names) when an exact
+// substring match finds nothing — e.g. "variz" still resolves to "varij singh".
+async function resolveCustomer(idOrName) {
+  const q = String(idOrName || "").trim();
+  let rows;
+  if (/^[0-9a-f-]{36}$/i.test(q)) {
+    rows = await sb(`customer?select=id,name&id=eq.${q}`);
+  } else {
+    rows = await sb(`customer?select=id,name&name=ilike.*${encodeURIComponent(q)}*`);
+  }
+
+  if (!rows.length) {
+    const fuzzy = await sbRpc("search_customers_fuzzy", { q }).catch(() => []);
+    if (fuzzy.length === 1) return { id: fuzzy[0].id, name: fuzzy[0].name };
+    if (fuzzy.length > 1) throw new Error(`No exact match for "${idOrName}". Closest matches: ${fuzzy.map(r => r.name).join(", ")}. Ask which one they mean, or call again with the exact name.`);
+    throw new Error(`No customer found matching "${idOrName}", even with fuzzy matching. Use search_clients with a shorter/simpler query to see all customers.`);
+  }
+  if (rows.length > 1) throw new Error(`"${idOrName}" matches multiple customers: ${rows.map(r => r.name).join(", ")}. Be more specific.`);
+  return rows[0];
 }
 
 // ============================================================
-// LIVE (Supabase) implementations
+// LIVE (Supabase) READ implementations — real dashboard schema
 // ============================================================
 
 async function liveCompanyOverview() {
-  const [clients, requests, tasks, invoices] = await Promise.all([
-    sb("clients?select=id,status&deleted_at=is.null"),
-    sb("requests?select=id,status"),
-    sb("tasks?select=id,status,due_date"),
-    sb("invoices?select=amount,paid,status")
+  const [customers, requests, payments] = await Promise.all([
+    sb("customer?select=id"),
+    sb("service_request?select=id,status"),
+    sb("payment?select=totalAmount,status")
   ]);
-  const totalBilled = invoices.reduce((s, i) => s + Number(i.amount), 0);
-  const totalCollected = invoices.reduce((s, i) => s + Number(i.paid), 0);
-  const today = TODAY();
+  const totalBilled = payments.reduce((s, p) => s + Number(p.totalAmount || 0), 0);
+  const totalCollected = payments.filter(p => p.status === "COMPLETED").reduce((s, p) => s + Number(p.totalAmount || 0), 0);
+  const openStatuses = ["PENDING", "IN_REVIEW", "DOCUMENTS_REQUIRED", "PROCESSING"];
   return {
-    totalClients: clients.filter(c => c.status === "active").length,
+    totalClients: customers.length,
     requests: {
       total: requests.length,
-      new: requests.filter(r => r.status === "new").length,
-      inProgress: requests.filter(r => r.status === "in_progress").length
-    },
-    tasks: {
-      total: tasks.length,
-      todo: tasks.filter(t => t.status === "todo").length,
-      inProgress: tasks.filter(t => t.status === "in_progress").length,
-      done: tasks.filter(t => t.status === "done").length,
-      overdue: tasks.filter(t => t.status !== "done" && t.due_date && t.due_date < today).length
+      new: requests.filter(r => r.status === "PENDING").length,
+      inProgress: requests.filter(r => ["IN_REVIEW", "PROCESSING", "DOCUMENTS_REQUIRED"].includes(r.status)).length,
+      completed: requests.filter(r => r.status === "COMPLETED").length,
+      open: requests.filter(r => openStatuses.includes(r.status)).length
     },
     revenue: { totalBilled, totalCollected, pendingDues: totalBilled - totalCollected, currency: "INR" },
-    dataSource: "live Supabase dashboard database"
+    dataSource: "live dashboard database (real customer/service_request/payment tables)"
   };
 }
 
 async function liveSearchClients(query) {
-  const clients = await sb("clients?select=id,full_name,contact_number,email,address,pan_number,status&deleted_at=is.null&order=created_at");
-  const q = String(query || "").toLowerCase().trim();
-  const rows = !q ? clients : clients.filter(c =>
-    (c.full_name || "").toLowerCase().includes(q) ||
-    (c.pan_number || "").toLowerCase().includes(q) ||
-    (c.email || "").toLowerCase().includes(q) ||
-    (c.address || "").toLowerCase().includes(q) ||
-    (c.contact_number || "").includes(q));
-  return rows.map(c => ({ id: c.id, name: c.full_name, pan: c.pan_number, phone: c.contact_number, email: c.email, address: c.address, status: c.status }));
+  const q = String(query || "").trim();
+  if (!q) {
+    const all = await sb(`customer?select=id,name,email,phone,"referralSource","createdAt"&order=createdAt.desc`);
+    return all.map(c => ({ id: c.id, name: c.name || "(no name on file)", phone: c.phone, email: c.email, referralSource: c.referralSource, joined: c.createdAt }));
+  }
+
+  const exact = await sb(`customer?select=id,name,email,phone,"referralSource","createdAt"&or=(name.ilike.*${encodeURIComponent(q)}*,email.ilike.*${encodeURIComponent(q)}*,phone.ilike.*${encodeURIComponent(q)}*)`);
+  if (exact.length) return exact.map(c => ({ id: c.id, name: c.name || "(no name on file)", phone: c.phone, email: c.email, referralSource: c.referralSource, joined: c.createdAt }));
+
+  // No exact substring hit — try typo-tolerant fuzzy matching before giving up.
+  const fuzzy = await sbRpc("search_customers_fuzzy", { q }).catch(() => []);
+  return fuzzy.map(c => ({ id: c.id, name: c.name || "(no name on file)", phone: c.phone, email: c.email, fuzzyMatch: true }));
 }
 
 async function liveClientDetails(idOrName) {
-  const q = String(idOrName || "").trim();
-  let rows;
-  if (/^[0-9a-f-]{36}$/i.test(q)) {
-    rows = await sb(`clients?select=*&id=eq.${q}`);
-  } else {
-    rows = await sb(`clients?select=*&full_name=ilike.*${encodeURIComponent(q)}*&deleted_at=is.null`);
-  }
-  if (!rows.length) return { error: `No client found matching "${idOrName}". Try search_clients first.` };
-  const c = rows[0];
-  const [requests, tasks, invoices] = await Promise.all([
-    sb(`requests?select=*&client_id=eq.${c.id}&order=created_at.desc`),
-    sb(`tasks?select=*&client_id=eq.${c.id}&order=due_date`),
-    sb(`invoices?select=*&client_id=eq.${c.id}&order=invoice_date.desc`)
+  let c;
+  try { c = await resolveCustomer(idOrName); } catch (err) { return { error: err.message }; }
+
+  const [full, requests, payments] = await Promise.all([
+    sb(`customer?select=*&id=eq.${c.id}`),
+    sb(`service_request?select=id,status,notes,"createdAt",service:serviceId(name)&customerId=eq.${c.id}&order=createdAt.desc`),
+    sb(`payment?select=id,"totalAmount",status,method,"paidAt","createdAt"&customerId=eq.${c.id}&order=createdAt.desc`)
   ]);
+  const cust = full[0] || c;
   return {
-    id: c.id, name: c.full_name, phone: c.contact_number, email: c.email,
-    address: c.address, pan: c.pan_number, status: c.status, joined: c.created_at,
-    serviceRequests: requests, tasks, invoices,
-    totals: {
-      billed: invoices.reduce((s, i) => s + Number(i.amount), 0),
-      paid: invoices.reduce((s, i) => s + Number(i.paid), 0),
-      due: invoices.reduce((s, i) => s + (Number(i.amount) - Number(i.paid)), 0)
-    }
-  };
-}
-
-async function liveCreateClient(info = {}) {
-  const name = String(info.full_name || "").trim();
-  if (name.length < 2) return { error: "Client name is required (min 2 characters)." };
-
-  // duplicate guard: exact case-insensitive name match among non-deleted clients
-  const dupes = await sb(`clients?select=id,full_name&full_name=ilike.${encodeURIComponent(name)}&deleted_at=is.null`);
-  if (dupes.length) return { error: `A client named "${dupes[0].full_name}" already exists. Use get_client_details to view them, or pick a different name.` };
-
-  const row = { full_name: name.slice(0, 120) };
-  if (info.contact_number) row.contact_number = String(info.contact_number).trim().slice(0, 30);
-  if (info.email) row.email = String(info.email).trim().toLowerCase().slice(0, 200);
-  if (info.address) row.address = String(info.address).trim().slice(0, 300);
-  if (info.pan_number) row.pan_number = String(info.pan_number).trim().toUpperCase().slice(0, 10);
-  if (info.aadhaar_number) row.aadhaar_number = String(info.aadhaar_number).replace(/\s/g, "").slice(0, 12);
-
-  const out = await sbPost("clients", row);
-  const c = out[0];
-  return {
-    created: true,
-    id: c.id, name: c.full_name, phone: c.contact_number, email: c.email,
-    pan: c.pan_number, status: c.status,
-    note: "Client created. You can now upload documents for them or add filings from the dashboard."
+    id: cust.id, name: cust.name, phone: cust.phone, email: cust.email,
+    referralSource: cust.referralSource, joined: cust.createdAt,
+    serviceRequests: requests.map(r => ({ id: r.id, service: r.service?.name, status: r.status, notes: r.notes, createdAt: r.createdAt })),
+    payments: payments.map(p => ({ id: p.id, amount: Number(p.totalAmount), status: p.status, method: p.method, paidAt: p.paidAt, createdAt: p.createdAt })),
+    totals: (() => {
+      const billed = payments.reduce((s, p) => s + Number(p.totalAmount || 0), 0);
+      const paid = payments.filter(p => p.status === "COMPLETED").reduce((s, p) => s + Number(p.totalAmount || 0), 0);
+      return { billed, paid, dues: billed - paid };
+    })()
   };
 }
 
 async function liveClientDocuments(idOrName) {
-  const q = String(idOrName || "").trim();
-  let rows;
-  if (/^[0-9a-f-]{36}$/i.test(q)) {
-    rows = await sb(`clients?select=id,full_name&id=eq.${q}`);
-  } else {
-    rows = await sb(`clients?select=id,full_name&full_name=ilike.*${encodeURIComponent(q)}*&deleted_at=is.null`);
-  }
-  if (!rows.length) return { error: `No client found matching "${idOrName}". Try search_clients first.` };
-  if (rows.length > 1) return { error: `"${idOrName}" matches multiple clients: ${rows.map(r => r.full_name).join(", ")}. Be more specific.` };
-  const c = rows[0];
+  let c;
+  try { c = await resolveCustomer(idOrName); } catch (err) { return { error: err.message }; }
 
-  const docs = await sb(`documents?select=id,doc_type,storage_path,created_at&client_id=eq.${c.id}&order=created_at.desc`);
-  if (!docs.length) return { client: c.full_name, documents: [], note: "No documents uploaded for this client yet." };
+  const docs = await sb(
+    `service_request_document?select=id,status,"createdAt",documentType:documentTypeId(name),serviceRequest:serviceRequestId!inner(id,customerId,service:serviceId(name)),document_field_value(fileUrl,fileName,mimeType)` +
+    `&serviceRequest.customerId=eq.${c.id}&order=createdAt.desc`
+  );
+  if (!docs.length) return { client: c.name, documents: [], note: "No documents uploaded for this client yet." };
 
-  // signed URLs (private bucket) — valid for 1 hour
   const documents = [];
   for (const d of docs) {
+    const fv = (d.document_field_value || [])[0];
+    if (!fv || !fv.fileUrl) continue;
     let url = null;
     try {
-      const r = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/client-docs/${d.storage_path}`, {
+      const r = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/${DOCS_BUCKET}/${fv.fileUrl}`, {
         method: "POST",
         headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
         body: JSON.stringify({ expiresIn: 3600 })
       });
       if (r.ok) url = `${SUPABASE_URL}/storage/v1${(await r.json()).signedURL}`;
     } catch { /* leave url null */ }
-    const name = d.storage_path.split("/").pop().replace(/^\d+-/, "");
     documents.push({
-      file: name,
-      type: d.doc_type,
-      uploaded: d.created_at,
-      is_image: /\.(jpg|jpeg|png)$/i.test(name),
+      file: fv.fileName || fv.fileUrl.split("/").pop(),
+      type: d.documentType?.name || "Document",
+      service: d.serviceRequest?.service?.name,
+      status: d.status,
+      uploaded: d.createdAt,
+      is_image: (fv.mimeType || "").startsWith("image/"),
       download_url: url || "(link generation failed)"
     });
   }
-  return { client: c.full_name, documents, note: "Links are private and expire in 1 hour." };
+  return { client: c.name, documents, note: documents.length ? "Links are private and expire in 1 hour." : "No documents uploaded for this client yet." };
 }
 
 async function livePendingWork() {
-  const [tasks, requests, clients] = await Promise.all([
-    sb("tasks?select=*&status=neq.done&order=due_date"),
-    sb("requests?select=id,service_type,message,status"),
-    sb("clients?select=id,full_name")
-  ]);
-  const rmap = Object.fromEntries(requests.map(r => [r.id, r]));
-  const cmap = Object.fromEntries(clients.map(c => [c.id, c.full_name]));
-  const today = TODAY();
-  return tasks.map(t => ({
-    taskId: t.id,
-    client: cmap[t.client_id] || t.client_id,
-    service: (rmap[t.request_id] || {}).service_type || "General",
-    note: (rmap[t.request_id] || {}).message || null,
-    status: t.status,
-    dueDate: t.due_date,
-    overdue: !!(t.due_date && t.due_date < today)
+  const openStatuses = ["PENDING", "IN_REVIEW", "DOCUMENTS_REQUIRED", "PROCESSING"];
+  const requests = await sb(
+    `service_request?select=id,status,notes,"createdAt",customer:customerId(name),service:serviceId(name)&status=in.(${openStatuses.join(",")})&order=createdAt`
+  );
+  return requests.map(r => ({
+    requestId: r.id,
+    client: r.customer?.name || "Unknown",
+    service: r.service?.name || "General",
+    note: r.notes || null,
+    status: r.status,
+    createdAt: r.createdAt
   }));
 }
 
 async function liveRevenueReport() {
-  const [invoices, clients] = await Promise.all([
-    sb("invoices?select=*&order=invoice_date"),
-    sb("clients?select=id,full_name")
-  ]);
-  const cmap = Object.fromEntries(clients.map(c => [c.id, c.full_name]));
-  const byStatus = { paid: 0, partial: 0, unpaid: 0 };
+  const payments = await sb(`payment?select=*,customer:customerId(name)&order=createdAt`);
+  const byStatus = {};
   const byMonth = {};
-  invoices.forEach(i => {
-    byStatus[i.status] = (byStatus[i.status] || 0) + Number(i.amount);
-    const m = String(i.invoice_date).slice(0, 7);
-    byMonth[m] = (byMonth[m] || 0) + Number(i.paid);
+  payments.forEach(p => {
+    byStatus[p.status] = (byStatus[p.status] || 0) + Number(p.totalAmount || 0);
+    const m = String(p.createdAt).slice(0, 7);
+    if (p.status === "COMPLETED") byMonth[m] = (byMonth[m] || 0) + Number(p.totalAmount || 0);
   });
   return {
-    totalBilled: invoices.reduce((s, i) => s + Number(i.amount), 0),
-    totalCollected: invoices.reduce((s, i) => s + Number(i.paid), 0),
-    totalDue: invoices.reduce((s, i) => s + (Number(i.amount) - Number(i.paid)), 0),
-    billedByStatus: byStatus,
-    collectedByMonth: byMonth,
-    outstandingInvoices: invoices.filter(i => i.status !== "paid").map(i => ({
-      id: i.id, client: cmap[i.client_id] || i.client_id, service: i.service,
-      amount: Number(i.amount), paid: Number(i.paid), due: Number(i.amount) - Number(i.paid), date: i.invoice_date
+    totalBilled: payments.reduce((s, p) => s + Number(p.totalAmount || 0), 0),
+    totalCollected: payments.filter(p => p.status === "COMPLETED").reduce((s, p) => s + Number(p.totalAmount || 0), 0),
+    totalDue: payments.filter(p => p.status !== "COMPLETED").reduce((s, p) => s + Number(p.totalAmount || 0), 0),
+    billedByStatus: byStatus, collectedByMonth: byMonth,
+    outstandingPayments: payments.filter(p => p.status !== "COMPLETED").map(p => ({
+      id: p.id, client: p.customer?.name || "Unknown", amount: Number(p.totalAmount), status: p.status, date: p.createdAt
     }))
   };
 }
 
 async function liveRevenueForPeriod(month) {
-  // month: "YYYY-MM" (e.g. "2026-07"). Defaults to current month if omitted/invalid.
   const m = /^\d{4}-\d{2}$/.test(String(month || "")) ? month : TODAY().slice(0, 7);
-  const [invoices, clients] = await Promise.all([
-    sb(`invoices?select=*&invoice_date=gte.${m}-01&invoice_date=lt.${nextMonth(m)}-01&order=invoice_date`),
-    sb("clients?select=id,full_name")
-  ]);
-  const cmap = Object.fromEntries(clients.map(c => [c.id, c.full_name]));
-  const billed = invoices.reduce((s, i) => s + Number(i.amount), 0);
-  const collected = invoices.reduce((s, i) => s + Number(i.paid), 0);
+  const payments = await sb(
+    `payment?select=*,customer:customerId(name)&createdAt=gte.${m}-01&createdAt=lt.${nextMonth(m)}-01&order=createdAt`
+  );
+  const billed = payments.reduce((s, p) => s + Number(p.totalAmount || 0), 0);
+  const collected = payments.filter(p => p.status === "COMPLETED").reduce((s, p) => s + Number(p.totalAmount || 0), 0);
   return {
-    month: m,
-    invoiceCount: invoices.length,
-    totalBilled: billed,
-    totalCollected: collected,
-    totalDue: billed - collected,
-    note: "This is revenue billed/collected, not profit — no expense data is tracked yet, so true profit can't be calculated.",
-    invoices: invoices.map(i => ({
-      client: cmap[i.client_id] || i.client_id, service: i.service,
-      amount: Number(i.amount), paid: Number(i.paid), status: i.status, date: i.invoice_date
-    }))
+    month: m, paymentCount: payments.length, totalBilled: billed, totalCollected: collected, totalDue: billed - collected,
+    payments: payments.map(p => ({ id: p.id, client: p.customer?.name || "Unknown", amount: Number(p.totalAmount), status: p.status, date: p.createdAt }))
   };
 }
+
 function nextMonth(m) {
   const [y, mo] = m.split("-").map(Number);
-  const d = new Date(Date.UTC(y, mo, 1)); // mo is 1-based here -> rolls to next month
+  const d = new Date(Date.UTC(y, mo, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-async function liveMissingDocuments(docType) {
-  const type = String(docType || "").trim().toLowerCase();
-  const valid = ["id_proof", "aadhar", "pan", "income_slip", "address_proof"];
-  if (!valid.includes(type)) return { error: `doc_type must be one of: ${valid.join(", ")}` };
+async function liveMissingDocuments(documentTypeName) {
+  const type = String(documentTypeName || "").trim();
+  if (!type) return { error: "documentTypeName is required, e.g. \"Identity Proof\"." };
 
-  const [clients, docs] = await Promise.all([
-    sb("clients?select=id,full_name,contact_number&deleted_at=is.null&status=eq.active"),
-    sb(`documents?select=client_id&doc_type=eq.${type}`)
+  const [docType, customers, docs] = await Promise.all([
+    sb(`document_type?select=id&name=ilike.*${encodeURIComponent(type)}*`),
+    sb(`customer?select=id,name,phone`),
+    sb(`service_request_document?select=id,serviceRequest:serviceRequestId(customerId),documentType:documentTypeId(name)`)
   ]);
-  const have = new Set(docs.map(d => d.client_id));
-  const missing = clients.filter(c => !have.has(c.id));
+  if (!docType.length) return { error: `No document type matching "${type}". Known types include "Identity Proof" and "Admin Upload".` };
+
+  const typeLower = type.toLowerCase();
+  const haveForType = new Set(
+    docs
+      .filter(d => (d.documentType?.name || "").toLowerCase().includes(typeLower) && d.serviceRequest?.customerId)
+      .map(d => d.serviceRequest.customerId)
+  );
+  const missing = customers.filter(c => !haveForType.has(c.id));
   return {
-    doc_type: type,
-    totalActiveClients: clients.length,
-    missingCount: missing.length,
-    clients: missing.map(c => ({ name: c.full_name, phone: c.contact_number }))
+    documentType: type, totalCustomers: customers.length, missingCount: missing.length,
+    customers: missing.map(c => ({ name: c.name || "(no name on file)", phone: c.phone }))
   };
 }
 
 async function liveEmployeeReport() {
-  const [employees, clients, tasks] = await Promise.all([
-    loadEmployees(),
-    sb("clients?select=id,assigned_employee_id&deleted_at=is.null"),
-    sb("tasks?select=id,assigned_to,status")
+  const [staff, kiosks, customers] = await Promise.all([
+    sb(`user?select=id,name,email,role&role=in.(ADMIN,AGENT)`),
+    sb(`kiosk?select=id,"agentId"`),
+    sb(`customer?select=id,"referredByKioskId"`)
   ]);
-  if (!employees.length) {
-    return { note: "No employees are registered in the dashboard yet (employees sign up via the app). Clients/tasks are currently unassigned.", employees: [] };
-  }
-  return employees.map(e => ({
-    id: e.id, name: e.name, department: e.department, active: e.active,
-    clientsHandled: clients.filter(c => c.assigned_employee_id === e.id).length,
-    tasksOpen: tasks.filter(t => t.assigned_to === e.id && t.status !== "done").length,
-    tasksDone: tasks.filter(t => t.assigned_to === e.id && t.status === "done").length
-  }));
+  const kioskByAgent = Object.fromEntries(kiosks.map(k => [k.agentId, k.id]));
+  return staff.map(u => {
+    const kioskId = kioskByAgent[u.id];
+    const clientsHandled = kioskId ? customers.filter(c => c.referredByKioskId === kioskId).length : null;
+    return { id: u.id, name: u.name, email: u.email, role: u.role, clientsHandled };
+  });
 }
 
 // ============================================================
@@ -391,21 +361,20 @@ function demoEmployeeReport() {
 }
 
 // ============================================================
-// Public API (async in both modes)
+// Public API
 // ============================================================
 
 const LIVE = MODE === "supabase";
 
 module.exports = {
   MODE,
-  getCompanyOverview: async () => LIVE ? liveCompanyOverview() : demoCompanyOverview(),
-  searchClients:      async (q) => LIVE ? liveSearchClients(q) : demoSearchClients(q),
-  getClientDetails:   async (x) => LIVE ? liveClientDetails(x) : demoClientDetails(x),
-  getPendingWork:     async () => LIVE ? livePendingWork() : demoPendingWork(),
-  getRevenueReport:   async () => LIVE ? liveRevenueReport() : demoRevenueReport(),
-  getEmployeeReport:  async () => LIVE ? liveEmployeeReport() : demoEmployeeReport(),
-  getClientDocuments: async (x) => LIVE ? liveClientDocuments(x) : { error: "Document storage needs Supabase live mode (set SUPABASE_URL + SUPABASE_SERVICE_KEY)." },
-  createClient:       async (x) => LIVE ? liveCreateClient(x) : { error: "Creating clients needs Supabase live mode (set SUPABASE_URL + SUPABASE_SERVICE_KEY)." },
-  getRevenueForPeriod: async (m) => LIVE ? liveRevenueForPeriod(m) : { error: "Revenue-by-month needs Supabase live mode (set SUPABASE_URL + SUPABASE_SERVICE_KEY)." },
-  getMissingDocuments: async (t) => LIVE ? liveMissingDocuments(t) : { error: "Document tracking needs Supabase live mode (set SUPABASE_URL + SUPABASE_SERVICE_KEY)." }
+  getCompanyOverview:  async ()  => LIVE ? liveCompanyOverview()    : demoCompanyOverview(),
+  searchClients:       async (q) => LIVE ? liveSearchClients(q)     : demoSearchClients(q),
+  getClientDetails:    async (x) => LIVE ? liveClientDetails(x)     : demoClientDetails(x),
+  getPendingWork:      async ()  => LIVE ? livePendingWork()         : demoPendingWork(),
+  getRevenueReport:    async ()  => LIVE ? liveRevenueReport()       : demoRevenueReport(),
+  getEmployeeReport:   async ()  => LIVE ? liveEmployeeReport()      : demoEmployeeReport(),
+  getClientDocuments:  async (x) => LIVE ? liveClientDocuments(x)   : { error: "Document storage needs Supabase live mode." },
+  getRevenueForPeriod: async (m) => LIVE ? liveRevenueForPeriod(m)  : { error: "Revenue-by-month needs Supabase live mode." },
+  getMissingDocuments: async (t) => LIVE ? liveMissingDocuments(t)  : { error: "Document tracking needs Supabase live mode." },
 };

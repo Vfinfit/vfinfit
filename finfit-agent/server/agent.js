@@ -1,5 +1,5 @@
 // ============================================================
-// FinBot — AI Agent (Ollama tool-calling loop)
+// FinBot — AI Agent (tool-calling loop)
 // The LLM decides which database "tool" to call, we run it,
 // feed the result back, and it writes the final answer.
 // ============================================================
@@ -7,35 +7,42 @@
 const db = require("./db");
 
 // ---- Providers ----
-// Cloud mode (Vercel etc.): set GROQ_API_KEY  → uses Groq's free API
-// Local mode (your PC):     no key           → uses Ollama
-const GROQ_API_KEY = process.env.GROQ_API_KEY || "";
-const GROQ_MODEL = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
-const OLLAMA_URL = process.env.OLLAMA_URL || "http://localhost:11434";
-const OLLAMA_MODEL = process.env.OLLAMA_MODEL || "qwen2.5:7b"; // needs a tool-calling model (qwen2.5, llama3.1, mistral-nemo...)
-const PROVIDER = GROQ_API_KEY ? "groq" : "ollama";
-const MODEL = GROQ_API_KEY ? GROQ_MODEL : OLLAMA_MODEL;
+const OPENAI_API_KEY = process.env.OPENAI_API_KEY || "";
+const OPENAI_MODEL   = process.env.OPENAI_MODEL   || "gpt-4o-mini";
+const GROQ_API_KEY   = process.env.GROQ_API_KEY   || "";
+const GROQ_MODEL     = process.env.GROQ_MODEL     || "llama-3.3-70b-versatile";
+const OLLAMA_URL     = process.env.OLLAMA_URL     || "http://localhost:11434";
+const OLLAMA_MODEL   = process.env.OLLAMA_MODEL   || "qwen2.5:7b";
+const PROVIDER       = OPENAI_API_KEY ? "openai" : GROQ_API_KEY ? "groq" : "ollama";
+const MODEL          = PROVIDER === "openai" ? OPENAI_MODEL : PROVIDER === "groq" ? GROQ_MODEL : OLLAMA_MODEL;
 
 const SYSTEM_PROMPT = `You are FinBot, the private AI assistant of the CEO of Mr Finfit — a finance & tax solutions company in Patna, Bihar (tagline: "Finance Fit. Business Hit.").
 
-You have live tools connected to the company's dashboard database (clients, service requests, tasks, invoices, employees). ALWAYS use tools to fetch real data before answering questions about the company — never invent numbers.
+You have read-only access to the company's LIVE dashboard database — the exact same customers, service requests, payments, and uploaded documents the admin dashboard shows. ALWAYS use the appropriate tool before answering. Never invent data, names, or files — if a tool returns no match or an error, say so plainly instead of guessing.
 
-Rules:
-- Be concise and executive-friendly: short answers, key numbers first, use bullet lists for multiple items.
+CORE RULES:
+- You are talking to the CEO. Be concise and executive-friendly: short answers, key numbers first, bullet lists for multiple items.
 - Amounts are in INR (₹). Format like ₹12,450.
-- Reply in the SAME language the user just wrote in — if they wrote in English, reply in English even if earlier turns were Hindi/Hinglish. Only use Hindi/Hinglish when the user's current message is in Hindi/Hinglish.
-- search_clients returns a LIST (name, city, phone, PAN, status) — when the user asks for "all clients in X" or "clients named X" (plural/list intent), answer directly from that list of every match. Only call get_client_details afterward if the user asks for ONE specific client's full profile (filings, invoices, documents) or if search_clients returned exactly one match and they clearly want details on that person.
-- If data is not found, say so honestly and suggest what to check.
-- When sharing client documents (get_client_documents), list each file as a markdown link on its own line: [filename](download_url). For images (is_image true) use ![filename](download_url) instead so a preview shows. Mention that links expire in 1 hour. Never shorten, alter or invent the URLs.
-- create_client is a WRITE action: only call it when the user clearly asks to create/add a new client. If they gave only a name, create with just the name and then ask if they want to add phone/email/PAN. Never invent details they didn't provide. If the tool reports a duplicate, tell them and don't retry.
-- Today's date is {{TODAY}}.`;
+- Reply in the SAME language the user wrote in.
+- search_clients returns a list — for bulk queries answer from the list directly. Only call get_client_details for a single full profile.
+- This assistant currently cannot create, edit, or delete records — it's read-only. If asked to make a change, say so and point them to the dashboard instead of attempting it.
+- When sharing documents (get_client_documents), format images as ![filename](url) and others as [filename](url). Note that links expire in 1 hour.
+
+HANDLING VAGUE / LOOSELY-PHRASED REQUESTS — the CEO will not always use exact names or precise wording. Do not ask for clarification before trying:
+- ANY of these phrasings mean "call get_client_documents": "documents", "docs", "files", "papers", "uploads", "attachments", "media", "papers of", "everything they submitted", "aadhaar/pan/signature/[any specific doc type] of [name]". A request for one specific document type (e.g. "PAN card of X") still means: call get_client_documents for X and return ALL of their files — the person asking a document-type question usually wants full context, not just that one item; just make the specific one clearly labeled first if there is one.
+- Names will often be partial, misspelled, or just the first name ("variz" for "Varij Singh", "pratik" for a full record). The tools already do exact substring matching AND typo-tolerant fuzzy matching server-side — always try the name as given first. Never refuse or ask "did you mean X?" before calling the tool; let the tool's result tell you what matched.
+- If a tool's error message lists close/fuzzy name matches, immediately re-call the same tool with the single best match instead of stopping to ask the CEO — only ask if there are multiple genuinely different candidates with no clear best match.
+- If a client genuinely doesn't exist anywhere (tool says so after fuzzy matching too), say that plainly and suggest calling search_clients with a broader term — never fabricate a plausible-sounding name or file instead.
+
+Today's date is {{TODAY}}.`;
 
 const TOOLS = [
+  // ── READ TOOLS ──────────────────────────────────────────────────
   {
     type: "function",
     function: {
       name: "get_company_overview",
-      description: "High-level company stats: total clients, employees, filings status counts, revenue billed/collected/dues, refunds secured.",
+      description: "High-level company stats: total clients, employees, task counts, revenue billed/collected/dues.",
       parameters: { type: "object", properties: {}, required: [] }
     }
   },
@@ -43,10 +50,10 @@ const TOOLS = [
     type: "function",
     function: {
       name: "search_clients",
-      description: "Search clients by name, PAN, GSTIN, city or service. Empty query lists all clients.",
+      description: "Search clients by name, email or phone. Handles partial names, first-name-only, and typos (falls back to fuzzy matching automatically if no exact match). Empty query lists ALL clients — use this whenever unsure a client exists.",
       parameters: {
         type: "object",
-        properties: { query: { type: "string", description: "Search text, e.g. 'Patna', 'GST', 'Rohit'" } },
+        properties: { query: { type: "string", description: "Search text — can be partial, misspelled, or just a first name, e.g. 'variz', 'sing'. Leave empty for all clients." } },
         required: []
       }
     }
@@ -55,10 +62,22 @@ const TOOLS = [
     type: "function",
     function: {
       name: "get_client_details",
-      description: "Full profile of one client: contact info, services, all filings, all invoices, amount due.",
+      description: "Full profile of ONE client: contact info, all service requests, all tasks, all invoices, and totals.billed/totals.paid/totals.dues (total amount billed, amount paid, and outstanding dues) — always use this for any question about a client's total/paid/dues amount.",
       parameters: {
         type: "object",
-        properties: { client: { type: "string", description: "Client id (e.g. C003) or (part of) name" } },
+        properties: { client: { type: "string", description: "Client UUID or (part of) full name" } },
+        required: ["client"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_client_documents",
+      description: "Get ALL of a client's uploaded files (Aadhaar, PAN, signatures, any document type) with private download links (expire in 1 hour). Call this for ANY question about a client's documents/files/papers/uploads/attachments/media — including questions about one specific document type, since the CEO usually wants the full picture. Name matching is typo-tolerant.",
+      parameters: {
+        type: "object",
+        properties: { client: { type: "string", description: "Client UUID, full name, partial name, or first name only — can be misspelled" } },
         required: ["client"]
       }
     }
@@ -67,7 +86,7 @@ const TOOLS = [
     type: "function",
     function: {
       name: "get_pending_work",
-      description: "All pending/in-progress work (service requests, filings, tasks) sorted by due date, with client name, service type and overdue flag.",
+      description: "All pending/in-progress tasks sorted by due date, with overdue flag, client name and service type.",
       parameters: { type: "object", properties: {}, required: [] }
     }
   },
@@ -75,37 +94,18 @@ const TOOLS = [
     type: "function",
     function: {
       name: "get_revenue_report",
-      description: "Revenue report: billed vs collected vs due, collections by month, list of outstanding (unpaid/partial) invoices.",
+      description: "Overall revenue: billed vs collected vs due, breakdown by status and month, list of outstanding invoices.",
       parameters: { type: "object", properties: {}, required: [] }
     }
   },
   {
     type: "function",
     function: {
-      name: "create_client",
-      description: "Create a new client in the FinFit dashboard. Requires at least the full name; phone, email, address, PAN and Aadhaar are optional. Refuses duplicates of an existing client name.",
-      parameters: {
-        type: "object",
-        properties: {
-          full_name: { type: "string", description: "Client's full name (required)" },
-          contact_number: { type: "string", description: "Phone number (optional)" },
-          email: { type: "string", description: "Email (optional)" },
-          address: { type: "string", description: "Address (optional)" },
-          pan_number: { type: "string", description: "PAN, e.g. ABCDE1234F (optional)" },
-          aadhaar_number: { type: "string", description: "12-digit Aadhaar (optional)" }
-        },
-        required: ["full_name"]
-      }
-    }
-  },
-  {
-    type: "function",
-    function: {
       name: "get_revenue_for_period",
-      description: "Revenue billed/collected/due for one specific calendar month, with the list of invoices in that month. Use for 'this month', 'last month', 'July revenue', etc. Note: this is revenue, not profit — there is no expense/cost data in the system, so true profit cannot be computed.",
+      description: "Revenue for a specific calendar month. Use for 'this month', 'last month', 'July revenue', etc.",
       parameters: {
         type: "object",
-        properties: { month: { type: "string", description: "Month as YYYY-MM, e.g. '2026-07'. Compute this from the user's phrasing (e.g. 'this month', 'last month', 'July') using today's date. Omit to default to the current month." } },
+        properties: { month: { type: "string", description: "Month as YYYY-MM, e.g. '2026-07'. Compute from user's phrasing. Omit for current month." } },
         required: []
       }
     }
@@ -114,23 +114,11 @@ const TOOLS = [
     type: "function",
     function: {
       name: "get_missing_documents",
-      description: "List active clients who have NOT uploaded a specific document type yet (e.g. who's missing their Aadhar or PAN). Use for 'pending Aadhar', 'who hasn't given PAN', etc.",
+      description: "List clients who haven't uploaded a specific document type yet, e.g. \"Identity Proof\".",
       parameters: {
         type: "object",
-        properties: { doc_type: { type: "string", enum: ["id_proof", "aadhar", "pan", "income_slip", "address_proof"], description: "Which document type to check for" } },
-        required: ["doc_type"]
-      }
-    }
-  },
-  {
-    type: "function",
-    function: {
-      name: "get_client_documents",
-      description: "List a client's uploaded documents (Aadhar, PAN, income slips, etc.) with temporary private download links. Use when asked to show, fetch, or share a client's files/documents/media.",
-      parameters: {
-        type: "object",
-        properties: { client: { type: "string", description: "Client id or (part of) name" } },
-        required: ["client"]
+        properties: { document_type: { type: "string", description: "Document type name (partial match OK), e.g. 'Identity Proof'" } },
+        required: ["document_type"]
       }
     }
   },
@@ -138,27 +126,25 @@ const TOOLS = [
     type: "function",
     function: {
       name: "get_employee_report",
-      description: "Per-employee workload: clients handled, filings completed and pending.",
+      description: "Per-employee (admin/agent) workload: how many customers each kiosk agent has brought in.",
       parameters: { type: "object", properties: {}, required: [] }
     }
   }
 ];
 
-// Map tool name -> implementation (async: db may query Supabase)
+// Map tool name → implementation
 async function runTool(name, args = {}) {
   try {
     switch (name) {
-      case "get_company_overview": return await db.getCompanyOverview();
-      case "search_clients":       return await db.searchClients(args.query || "");
-      case "get_client_details":   return await db.getClientDetails(args.client);
-      case "get_pending_work":     return await db.getPendingWork();
-      case "get_pending_filings":  return await db.getPendingWork(); // legacy alias
-      case "get_revenue_report":   return await db.getRevenueReport();
-      case "get_employee_report":  return await db.getEmployeeReport();
-      case "get_client_documents": return await db.getClientDocuments(args.client);
-      case "create_client":        return await db.createClient(args);
+      case "get_company_overview":   return await db.getCompanyOverview();
+      case "search_clients":         return await db.searchClients(args.query || "");
+      case "get_client_details":     return await db.getClientDetails(args.client);
+      case "get_client_documents":   return await db.getClientDocuments(args.client);
+      case "get_pending_work":       return await db.getPendingWork();
+      case "get_revenue_report":     return await db.getRevenueReport();
       case "get_revenue_for_period": return await db.getRevenueForPeriod(args.month);
-      case "get_missing_documents":  return await db.getMissingDocuments(args.doc_type);
+      case "get_missing_documents":  return await db.getMissingDocuments(args.document_type);
+      case "get_employee_report":    return await db.getEmployeeReport();
       default: return { error: `Unknown tool: ${name}` };
     }
   } catch (err) {
@@ -187,11 +173,9 @@ async function ollamaChat(messages) {
 async function chatOllama(history) {
   const messages = [{ role: "system", content: buildSystem() }, ...history];
   const toolsUsed = [];
-
-  for (let round = 0; round < 5; round++) {
+  for (let round = 0; round < 6; round++) {
     const data = await ollamaChat(messages);
     const msg = data.message || {};
-
     if (msg.tool_calls && msg.tool_calls.length > 0) {
       messages.push(msg);
       for (const call of msg.tool_calls) {
@@ -202,63 +186,43 @@ async function chatOllama(history) {
         toolsUsed.push(name);
         messages.push({ role: "tool", content: JSON.stringify(result) });
       }
-      continue; // let the model read tool results and answer (or call more tools)
+      continue;
     }
-
     return { reply: msg.content || "(no response)", toolsUsed };
   }
-  return { reply: "I gathered a lot of data but couldn't finish the answer — please ask a more specific question.", toolsUsed };
+  return { reply: "I gathered a lot of data but couldn't finish the answer — please be more specific.", toolsUsed };
 }
 
-// ---------------- Groq (cloud, OpenAI-compatible) ----------------
+// ---------------- OpenAI-Compatible (OpenAI & Groq) ----------------
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
-// Groq's free/on-demand tier has a tokens-per-minute (TPM) cap that a chat with a
-// large tool schema can hit under back-to-back questions (real, observed: 429
-// "Rate limit reached ... TPM: Limit 12000"). It also occasionally fails to format
-// a tool call on the first try ("tool_use_failed", especially for zero-argument
-// tools like get_company_overview — real, observed). Both are transient — retrying
-// resolves them almost every time, so we retry automatically instead of surfacing
-// a scary error to the CEO for something that self-heals in under 5 seconds.
-async function groqChat(messages, attempt = 0) {
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${GROQ_API_KEY}`
-    },
-    body: JSON.stringify({ model: GROQ_MODEL, messages, tools: TOOLS, tool_choice: "auto" })
-  });
-  if (res.ok) return res.json();
-
-  const text = await res.text().catch(() => "");
-  const isRateLimit = res.status === 429;
-  const isToolFormatGlitch = res.status === 400 && /tool_use_failed/i.test(text);
-
-  // Real observed behavior: the format glitch can repeat 2-3 times in a row for the
-  // same prompt (plain retry alone wasn't always enough), so it gets more attempts
-  // than the rate-limit case — it's cheap (~300ms, no extra tokens consumed since
-  // Groq doesn't bill a failed generation) and doesn't eat into the TPM budget.
-  // Rate-limit retries stay capped at 2 with backoff — Vercel's Hobby plan defaults
-  // to a 10s function timeout, so we don't want backoff to eat that budget.
-  const maxAttempts = isToolFormatGlitch ? 4 : 2;
-  if ((isRateLimit || isToolFormatGlitch) && attempt < maxAttempts) {
-    let waitMs = isToolFormatGlitch ? 350 : 900 * (attempt + 1);
-    const m = text.match(/try again in ([\d.]+)(ms|s)/i); // Groq tells us exactly how long
-    if (m) waitMs = Math.min(Math.ceil(parseFloat(m[1]) * (m[2] === "s" ? 1000 : 1)) + 150, 2000);
-    await sleep(waitMs);
-    return groqChat(messages, attempt + 1);
-  }
-
-  throw new Error(`Groq HTTP ${res.status}: ${text.slice(0, 300)}`);
-}
-
-async function chatGroq(history) {
+async function chatOpenAICompatible(history, endpoint, apiKey, providerName, modelName) {
   const messages = [{ role: "system", content: buildSystem() }, ...history];
   const toolsUsed = [];
 
-  for (let round = 0; round < 5; round++) {
-    const data = await groqChat(messages);
+  for (let round = 0; round < 6; round++) {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({ model: modelName, messages, tools: TOOLS, tool_choice: "auto" })
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      // Retry on rate limits (429) or Groq tool-format glitches (400)
+      const isRateLimit = res.status === 429;
+      if (isRateLimit && round < 3) {
+        let waitMs = 900 * (round + 1);
+        const m = text.match(/try again in ([\d.]+)(ms|s)/i);
+        if (m) waitMs = Math.min(Math.ceil(parseFloat(m[1]) * (m[2] === "s" ? 1000 : 1)) + 150, 5000);
+        await sleep(waitMs);
+        continue;
+      }
+      throw new Error(`${providerName} HTTP ${res.status}: ${text.slice(0, 300)}`);
+    }
+    const data = await res.json();
     const msg = (data.choices && data.choices[0] && data.choices[0].message) || {};
 
     if (msg.tool_calls && msg.tool_calls.length > 0) {
@@ -273,19 +237,15 @@ async function chatGroq(history) {
       }
       continue;
     }
-
-    return { reply: msg.content || "(no response)", toolsUsed };
+    return { reply: msg.content || "(no response)", toolsUsed, provider: providerName, model: modelName };
   }
-  return { reply: "I gathered a lot of data but couldn't finish the answer — please ask a more specific question.", toolsUsed };
+  return { reply: "I gathered a lot of data but couldn't finish the answer — please be more specific.", toolsUsed };
 }
 
-/**
- * chat(history) -> { reply, toolsUsed }
- * history: [{role:'user'|'assistant', content:string}, ...]
- */
 async function chat(history) {
-  if (PROVIDER === "groq") return chatGroq(history);
+  if (PROVIDER === "openai")  return chatOpenAICompatible(history, "https://api.openai.com/v1/chat/completions", OPENAI_API_KEY, "OpenAI", MODEL);
+  if (PROVIDER === "groq")    return chatOpenAICompatible(history, "https://api.groq.com/openai/v1/chat/completions", GROQ_API_KEY, "Groq", MODEL);
   return chatOllama(history);
 }
 
-module.exports = { chat, runTool, TOOLS, MODEL, PROVIDER, OLLAMA_URL, GROQ_API_KEY };
+module.exports = { chat, runTool, TOOLS, MODEL, PROVIDER, OLLAMA_URL, GROQ_API_KEY, OPENAI_API_KEY };

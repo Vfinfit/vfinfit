@@ -399,6 +399,10 @@ document.getElementById('qrReset').onclick = ()=>{
   setVal('invDate', 'invDate');
   setVal('buyerName', 'name');
   setVal('buyerMobile', 'mobile');
+  setVal('buyerAddr', 'address');
+  setVal('buyerCity', 'city');
+  setVal('buyerPin', 'pincode');
+  setVal('buyerState', 'state');
   const amount = parseFloat(q.get('amount'));
   if (!isNaN(amount)) items[0] = { desc: q.get('desc') || 'Service Fee', qty: 1, unit: 'unit', rate: amount, disc: 0 };
   const paid = parseFloat(q.get('paid'));

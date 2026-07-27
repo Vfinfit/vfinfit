@@ -692,6 +692,9 @@ const FinfitApp = {
                   <button onclick="FinfitApp.openCustomerDocumentsModal('${c.id}', '${c.name}')" class="px-3.5 py-1.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] text-xs text-white rounded-lg hover:bg-[#1E1E20] transition">
                     <i class="fa-solid fa-folder-open mr-1"></i> View Docs
                   </button>
+                  <button onclick="FinfitApp.openCustomerFinanceInfo('${c.id}', '${c.name}')" title="Total / Paid / Dues" class="w-7 h-7 flex items-center justify-center bg-[#171719] border border-[rgba(255,255,255,0.06)] text-[#A8A8AD] rounded-lg hover:bg-[#1E1E20] hover:text-white transition">
+                    <i class="fa-solid fa-circle-info text-xs"></i>
+                  </button>
                 </div>
               </div>
             `).join('')}
@@ -701,9 +704,63 @@ const FinfitApp = {
     `;
   },
 
-  openAddCustomerModal() {
+  async openCustomerFinanceInfo(customerId, name) {
     const modalContent = document.getElementById("modal-content");
-    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-md overflow-hidden shadow-2xl p-6";
+    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-sm overflow-hidden shadow-2xl p-6";
+    modalContent.innerHTML = `<div class="text-center text-xs text-[#6B6B70] py-6">Loading...</div>`;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+
+    let totalBilled = 0, totalPaid = 0;
+    try {
+      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+      if (sb) {
+        const { data: payments } = await sb.from("payment").select("totalAmount,status").eq("customerId", customerId);
+        totalBilled = (payments || []).reduce((s, p) => s + Number(p.totalAmount || 0), 0);
+        totalPaid = (payments || []).filter((p) => p.status === "COMPLETED").reduce((s, p) => s + Number(p.totalAmount || 0), 0);
+      }
+    } catch (err) {
+      console.warn("Could not load payment totals (non-fatal):", err);
+    }
+    const dues = totalBilled - totalPaid;
+
+    modalContent.innerHTML = `
+      <div class="space-y-4">
+        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
+          <h3 class="text-base font-bold text-white">${name} — Payment Summary</h3>
+          <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <div class="space-y-2.5">
+          <div class="flex justify-between items-center p-3 bg-[#171719] rounded-xl">
+            <span class="text-xs text-[#A8A8AD]">Total Amount</span>
+            <span class="text-sm font-bold text-white font-mono">₹${totalBilled.toLocaleString()}</span>
+          </div>
+          <div class="flex justify-between items-center p-3 bg-[#171719] rounded-xl">
+            <span class="text-xs text-[#A8A8AD]">Paid</span>
+            <span class="text-sm font-bold text-[#4BB279] font-mono">₹${totalPaid.toLocaleString()}</span>
+          </div>
+          <div class="flex justify-between items-center p-3 bg-[#171719] rounded-xl">
+            <span class="text-xs text-[#A8A8AD]">Dues</span>
+            <span class="text-sm font-bold ${dues > 0 ? 'text-[#DE4645]' : 'text-[#4BB279]'} font-mono">₹${dues.toLocaleString()}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  async openAddCustomerModal() {
+    let services = [];
+    try {
+      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+      if (sb) {
+        const { data } = await sb.from("service").select("id,name").eq("isActive", true).order("name");
+        services = data || [];
+      }
+    } catch (err) {
+      console.warn("Could not load services list for Add Customer form (non-fatal):", err);
+    }
+
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-md overflow-hidden shadow-2xl p-6 max-h-[90vh] overflow-y-auto";
 
     modalContent.innerHTML = `
       <div class="space-y-4">
@@ -732,6 +789,42 @@ const FinfitApp = {
               <option value="WALK_IN">Walk-in Office Visit</option>
             </select>
           </div>
+          <div>
+            <label class="text-xs text-[#A8A8AD]">Service Chosen</label>
+            <select id="cust-service" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none">
+              <option value="">Select later / Not decided</option>
+              ${services.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
+            </select>
+          </div>
+          <div class="border-t border-[rgba(255,255,255,0.06)] pt-3">
+            <p class="text-xs text-[#A8A8AD] font-bold mb-2">Address Details</p>
+            <div class="space-y-3">
+              <div>
+                <label class="text-xs text-[#A8A8AD]">Area / Locality</label>
+                <textarea id="cust-address" rows="2" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="Street, Area"></textarea>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="text-xs text-[#A8A8AD]">City</label>
+                  <input type="text" id="cust-city" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="Patna" />
+                </div>
+                <div>
+                  <label class="text-xs text-[#A8A8AD]">PinCode</label>
+                  <input type="text" id="cust-pincode" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="800001" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="text-xs text-[#A8A8AD]">State Code</label>
+                  <input type="text" id="cust-state-code" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="10" />
+                </div>
+                <div>
+                  <label class="text-xs text-[#A8A8AD]">State Name</label>
+                  <input type="text" id="cust-state-name" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="Bihar" />
+                </div>
+              </div>
+            </div>
+          </div>
           <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 mt-2">Create Customer Profile</button>
         </form>
       </div>
@@ -745,8 +838,14 @@ const FinfitApp = {
     const email = document.getElementById("cust-email").value;
     const phone = document.getElementById("cust-phone").value;
     const referralSource = document.getElementById("cust-source").value;
+    const serviceId = document.getElementById("cust-service").value || null;
+    const address = document.getElementById("cust-address").value;
+    const city = document.getElementById("cust-city").value;
+    const pincode = document.getElementById("cust-pincode").value;
+    const stateCode = document.getElementById("cust-state-code").value;
+    const stateName = document.getElementById("cust-state-name").value;
 
-    await FinfitAPI.createCustomer({ name, email, phone, referralSource });
+    await FinfitAPI.createCustomer({ name, email, phone, referralSource, serviceId, address, city, pincode, stateCode, stateName });
     this.closeModal();
     this.showToast(`Customer ${name} added to directory!`, "success");
     this.renderAdminCustomers();
@@ -1002,6 +1101,7 @@ const FinfitApp = {
     modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-6xl overflow-hidden shadow-2xl my-2";
 
     let amountParams = "";
+    let addressParams = "";
     try {
       const sb = window.FinFitAuth && window.FinFitAuth.getClient();
       if (sb) {
@@ -1009,12 +1109,20 @@ const FinfitApp = {
         const totalBilled = (payments || []).reduce((s, p) => s + Number(p.totalAmount || 0), 0);
         const totalPaid = (payments || []).filter((p) => p.status === "COMPLETED").reduce((s, p) => s + Number(p.totalAmount || 0), 0);
         if (totalBilled > 0) amountParams = `&amount=${totalBilled}&paid=${totalPaid}`;
+
+        const { data: cust } = await sb.from("customer").select("address,city,pincode,stateCode,stateName").eq("id", customerId).single();
+        if (cust) {
+          if (cust.address) addressParams += `&address=${encodeURIComponent(cust.address)}`;
+          if (cust.city) addressParams += `&city=${encodeURIComponent(cust.city)}`;
+          if (cust.pincode) addressParams += `&pincode=${encodeURIComponent(cust.pincode)}`;
+          if (cust.stateCode || cust.stateName) addressParams += `&state=${encodeURIComponent(`${cust.stateCode || ""}/${cust.stateName || ""}`)}`;
+        }
       }
     } catch (err) {
-      console.warn("Could not load real payment totals for invoice prefill (non-fatal):", err);
+      console.warn("Could not load real payment totals / address for invoice prefill (non-fatal):", err);
     }
 
-    const iframeUrl = `invoice-generator.html?name=${encodeURIComponent(name)}&email=${encodeURIComponent(email)}&mobile=${encodeURIComponent(phone)}&invNo=${invNo}&invDate=${today}${amountParams}`;
+    const iframeUrl = `invoice-generator.html?name=${encodeURIComponent(name)}&email=${encodeURIComponent(email)}&mobile=${encodeURIComponent(phone)}&invNo=${invNo}&invDate=${today}${amountParams}${addressParams}`;
 
     // Auto save invoice record into backend for customer portal
     FinfitAPI.createInvoice({

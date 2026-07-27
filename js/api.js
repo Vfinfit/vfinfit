@@ -575,9 +575,20 @@ window.FinfitAPI = {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
       const { data: row, error } = await sb.from("customer")
-        .insert({ name: data.name, email: data.email, phone: data.phone, referralSource: data.referralSource || "SELF" })
+        .insert({
+          name: data.name, email: data.email, phone: data.phone, referralSource: data.referralSource || "SELF",
+          address: data.address || null, city: data.city || null, pincode: data.pincode || null,
+          stateCode: data.stateCode || null, stateName: data.stateName || null,
+        })
         .select().single();
-      if (!error) return { success: true, data: row };
+      if (!error) {
+        if (data.serviceId) {
+          const { error: srError } = await sb.from("service_request")
+            .insert({ customerId: row.id, serviceId: data.serviceId, status: "PENDING" });
+          if (srError) console.warn("Could not create initial service_request (non-fatal):", srError);
+        }
+        return { success: true, data: row };
+      }
       console.error("createCustomer failed:", error);
     }
     return apiCall("/customers", { method: "POST", body: JSON.stringify(data) });
