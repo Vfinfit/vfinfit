@@ -4,6 +4,7 @@
     {
       "source": "/",
       "has": [{ "type": "host", "value": "dashboard.mrfinfit.in" }],
+      "missing": [{ "type": "query", "key": "login" }],
       "destination": "/dashboard",
       "permanent": false
     }
