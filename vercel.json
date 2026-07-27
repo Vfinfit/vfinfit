@@ -1,5 +1,13 @@
 {
   "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "dashboard.mrfinfit.in" }],
+      "destination": "/dashboard",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/dashboard",
@@ -7,11 +15,6 @@
     },
     {
       "source": "/dashboard/:path*",
-      "destination": "/dashboard.html"
-    },
-    {
-      "source": "/",
-      "has": [{ "type": "host", "value": "dashboard.mrfinfit.in" }],
       "destination": "/dashboard.html"
     }
   ]
