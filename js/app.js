@@ -695,6 +695,9 @@ const FinfitApp = {
                   <button onclick="FinfitApp.openCustomerFinanceInfo('${c.id}', '${c.name}')" title="Total / Paid / Dues" class="w-7 h-7 flex items-center justify-center bg-[#171719] border border-[rgba(255,255,255,0.06)] text-[#A8A8AD] rounded-lg hover:bg-[#1E1E20] hover:text-white transition">
                     <i class="fa-solid fa-circle-info text-xs"></i>
                   </button>
+                  <button onclick="FinfitApp.confirmDeleteCustomer('${c.id}', '${c.name}')" title="Remove Customer" class="w-7 h-7 flex items-center justify-center bg-[#171719] border border-[rgba(255,255,255,0.06)] text-[#A8A8AD] rounded-lg hover:bg-[#DE4645]/20 hover:text-[#DE4645] transition">
+                    <i class="fa-solid fa-trash-can text-xs"></i>
+                  </button>
                 </div>
               </div>
             `).join('')}
@@ -745,6 +748,20 @@ const FinfitApp = {
         </div>
       </div>
     `;
+  },
+
+  async confirmDeleteCustomer(customerId, name) {
+    if (!confirm(`Remove ${name} from the customer directory? This cannot be undone.`)) return;
+
+    const res = await FinfitAPI.deleteCustomer(customerId);
+    if (res.success) {
+      this.showToast(`${name} removed from directory.`, "success");
+      this.renderAdminCustomers();
+    } else if (res.blocked) {
+      this.showToast(`Cannot remove ${name} — they have existing payment/commission records.`, "danger");
+    } else {
+      this.showToast(`Failed to remove ${name}.`, "danger");
+    }
   },
 
   async openAddCustomerModal() {
