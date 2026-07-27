@@ -31,6 +31,11 @@ window.FinfitOTP = {
   },
 
   generateOTP() {
+    if (window.crypto && window.crypto.getRandomValues) {
+      const array = new Uint32Array(1);
+      window.crypto.getRandomValues(array);
+      return (100000 + (array[0] % 900000)).toString();
+    }
     return Math.floor(100000 + Math.random() * 900000).toString();
   },
 

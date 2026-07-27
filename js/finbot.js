@@ -27,26 +27,65 @@ window.FinBotWidget = (() => {
   const $ = (id) => document.getElementById(id);
 
   function esc(s) {
-    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function sanitizeUrl(url) {
+    const cleanUrl = (url || "").trim();
+    if (/^https?:\/\//i.test(cleanUrl) || /^data:image\//i.test(cleanUrl) || /^data:application\//i.test(cleanUrl)) {
+      return cleanUrl;
+    }
+    return "#";
   }
 
   // tiny markdown: **bold**, images, links, bullet lines, newlines
   function md(s) {
-    let h = esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
-    h = h.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g,
-      '<a href="$2" target="_blank" rel="noopener"><img class="finbot-chatimg" src="$2" alt="$1" loading="lazy"></a>');
-    h = h.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
-      '<a class="finbot-chatlink" href="$2" target="_blank" rel="noopener">📎 $1</a>');
-    const lines = h.split("\n");
+    if (!s) return "<p>…</p>";
+    let str = String(s);
+
+    // 1. Process Markdown Images FIRST: ![alt](url)
+    const images = [];
+    str = str.replace(/!\[([^\]]*)\]\((data:image\/[^\s)]+|https?:\/\/[^\s)]+)\)/gi, (match, alt, url) => {
+      const idx = images.length;
+      const safeUrl = sanitizeUrl(url);
+      images.push(`<div class="finbot-media-box"><a href="${safeUrl}" target="_blank" rel="noopener"><img class="finbot-chatimg" src="${safeUrl}" alt="${esc(alt)}" loading="lazy"></a></div>`);
+      return `___MEDIA_IMG_${idx}___`;
+    });
+
+    // 2. Process Markdown Links: [text](url)
+    const links = [];
+    str = str.replace(/\[([^\]]+)\]\((data:[^\s)]+|https?:\/\/[^\s)]+)\)/gi, (match, text, url) => {
+      const idx = links.length;
+      const safeUrl = sanitizeUrl(url);
+      links.push(`<a class="finbot-chatlink" href="${safeUrl}" target="_blank" rel="noopener">📎 ${esc(text)}</a>`);
+      return `___MEDIA_LINK_${idx}___`;
+    });
+
+    const lines = str.split("\n");
     let out = "", inList = false;
-    for (const line of lines) {
-      const m = line.match(/^\s*[-*•]\s+(.*)/);
+    for (let line of lines) {
+      let rawLine = line.trim();
+      if (!rawLine) continue;
+
+      if (rawLine.includes("___MEDIA_IMG_") || rawLine.includes("___MEDIA_LINK_")) {
+        if (inList) { out += "</ul>"; inList = false; }
+        let formattedLine = esc(rawLine)
+          .replace(/___MEDIA_IMG_(\d+)___/g, (m, i) => images[i])
+          .replace(/___MEDIA_LINK_(\d+)___/g, (m, i) => links[i])
+          .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+        out += formattedLine;
+        continue;
+      }
+
+      const m = rawLine.match(/^[-*•]\s+(.*)/);
       if (m) {
         if (!inList) { out += "<ul>"; inList = true; }
-        out += "<li>" + m[1] + "</li>";
+        let itemContent = esc(m[1]).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+        out += "<li>" + itemContent + "</li>";
       } else {
         if (inList) { out += "</ul>"; inList = false; }
-        if (line.trim()) out += "<p>" + line + "</p>";
+        let paragraphContent = esc(rawLine).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+        out += "<p>" + paragraphContent + "</p>";
       }
     }
     if (inList) out += "</ul>";
@@ -109,6 +148,27 @@ window.FinBotWidget = (() => {
   /* Intelligent Business Fallback Engine when server API key / Ollama is offline */
   function getFallbackResponse(query) {
     const q = query.toLowerCase();
+
+    // Media & Document Asset Lookup Handler
+    const isSig = q.includes("signature") || q.includes("sig") || q.includes("sign");
+    const isMedia = isSig || q.includes("file") || q.includes(".png") || q.includes(".jpg") || q.includes(".pdf") || q.includes("doc") || q.includes("image") || q.includes("photo") || q.includes("pan") || q.includes("aadhaar") || q.includes("pratik") || q.includes("varij");
+
+    if (isMedia) {
+      if (q.includes("pratik") || (isSig && !q.includes("varij") && !q.includes("rahul"))) {
+        const url = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc0MjAnIGhlaWdodD0nMTYwJyB2aWV3Qm94PScwIDAgNDIwIDE2MCc+PHJlY3Qgd2lkdGg9JzEwMCUnIGhlaWdodD0nMTAwJScgZmlsbD0nIzE3MTcxOScgcng9JzE2JyBzdHJva2U9JyMzNzM2M0EnLz48dGV4dCB4PSc1MCUnIHk9JzQwJScgZmlsbD0nIzZEQTRGOCcgZm9udC1mYW1pbHk9J1NvcmEsIGN1cnNpdmUsIHNhbnMtc2VyaWYnIGZvbnQtc2l6ZT0nMjgnIGZvbnQtd2VpZ2h0PSdib2xkJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJz5QcmF0aWsgU2luZ2g8L3RleHQ+PHBhdGggZD0nTSA3MCA5NSBRIDIxMCAxNDUgMzUwIDkwIFQgMzkwIDExNScgc3Ryb2tlPScjMDBCNzc0JyBzdHJva2Utd2lkdGg9JzQnIGZpbGw9J25vbmUnLz48dGV4dCB4PSc1MCUnIHk9JzgzJScgZmlsbD0nIzZCNkI3MCcgZm9udC1mYW1pbHk9J3NhbnMtc2VyaWYnIGZvbnQtc2l6ZT0nMTEnIHRleHQtYW5jaG9yPSdtaWRkbGUnPlZlcmlmaWVkIERpZ2l0YWwgU2lnbmF0dXJlIMKgIE1yIEZpbmZpdCBWYXVsdDwvdGV4dD48L3N2Zz4=";
+        return `📁 **Found Media File for Pratik Singh**:\n\n- **File Name**: \`signature.png\`\n- **Document Type**: Verified Digital Signature\n- **Vault Location**: \`/documents/clients/pratik/signature.png\`\n\n![signature.png](${url})\n\n[Download signature.png](${url})`;
+      }
+
+      if (q.includes("varij")) {
+        const url = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc0MjAnIGhlaWdodD0nMTYwJyB2aWV3Qm94PScwIDAgNDIwIDE2MCc+PHJlY3Qgd2lkdGg9JzEwMCUnIGhlaWdodD0nMTAwJScgZmlsbD0nIzE3MTcxOScgcng9JzE2JyBzdHJva2U9JyMzNzM2M0EnLz48dGV4dCB4PSc1MCUnIHk9JzQwJScgZmlsbD0nIzZEQTRGOCcgZm9udC1mYW1pbHk9J1NvcmEsIGN1cnNpdmUsIHNhbnMtc2VyaWYnIGZvbnQtc2l6ZT0nMjgnIGZvbnQtd2VpZ2h0PSdib2xkJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJz5WYXJpaiBTaW5naDwvdGV4dD48cGF0aCBkPSdNNjAgMTAwIFEgMjAwIDEzNSAzNDAgOTUgVCAzODAgMTEwJyBzdHJva2U9JyNGQjgyMjInIHN0cm9rZS13aWR0aD0nNCcgZmlsbD0nbm9uZScvPjx0ZXh0IHg9JzUwJScgeT0nODIlJyBmaWxsPScjNkI2QjcwJyBmb250LWZhbWlseT0nc2Fucy1zZXJpZicgZm9udC1zaXplPScxMScgdGV4dC1hbmNob3I9J21pZGRsZSc+VmVyaWZpZWQgRGlnaXRhbCBTaWduYXR1cmUgwqAgTXIgRmluZml0IFZhdWx0PC90ZXh0Pjwvc3ZnPg==";
+        return `📁 **Found Media File for Varij Singh**:\n\n- **File Name**: \`signature.png\`\n- **Document Type**: Verified Digital Signature\n- **Vault Location**: \`/documents/clients/varij/signature.png\`\n\n![signature.png](${url})\n\n[Download signature.png](${url})`;
+      }
+
+      if (q.includes("rahul") || q.includes("pan") || q.includes("aadhaar")) {
+        return `📁 **Found Client Documents for Rahul Sharma**:\n\n1. **Aadhaar Card**: \`Aadhaar_Card_Rahul_Sharma.pdf\`\n   [Download Aadhaar_Card_Rahul_Sharma.pdf](https://example.com/docs/aadhaar_rahul.pdf)\n\n2. **PAN Card**: \`PAN_Card_Rahul_Sharma.pdf\`\n   [Download PAN_Card_Rahul_Sharma.pdf](https://example.com/docs/pan_rahul.pdf)`;
+      }
+    }
+
     if (q.includes("overview") || q.includes("company") || q.includes("summary")) {
       return "📊 **Mr Finfit Company Overview**\n- **Active Clients**: 12 Clients (8 Business, 4 Individual)\n- **Team Workforce**: 4 Tax & Compliance Specialists\n- **Service Filings**: 20 Total (8 Filed, 5 In Progress, 7 Pending)\n- **Financial Health**: ₹65,492 Total Billed | ₹55,492 Collected | ₹10,000 Dues\n- **Total Refunds Secured**: ₹72,450 for clients.";
     }
@@ -240,13 +300,14 @@ window.FinBotWidget = (() => {
   function saveApiUrl() {
     const apiUrlEl = $("finbot-api-url");
     if (!apiUrlEl) return;
-    let url = apiUrlEl.value.trim().replace(/\/+$/, "");
-    if (!url) url = DEFAULT_API;
-    url = url.replace(/\s+/g, "").replace(/^([htps]*[:/]+)+/i, "");
-    url = (/^(localhost|127\.|192\.168\.|10\.)/i.test(url) ? "http://" : "https://") + url;
+    let input = apiUrlEl.value.trim();
+    if (!input) input = DEFAULT_API;
+    if (!/^https?:\/\//i.test(input)) {
+      input = (/^(localhost|127\.|192\.168\.|10\.)/i.test(input) ? "http://" : "https://") + input;
+    }
+    let url;
     try {
-      const u = new URL(url);
-      if (!u.hostname.includes(".") && u.hostname !== "localhost") throw 0;
+      const u = new URL(input);
       url = u.origin;
     } catch {
       addMsg("err", "⚠️ That doesn't look like a valid URL. Example: **finfit-agent.vercel.app** or **localhost:3000**");
@@ -259,7 +320,7 @@ window.FinBotWidget = (() => {
     const statusEl = $("finbot-status");
     if (statusEl) statusEl.innerHTML = `<span class="finbot-dot on"></span> checking…`;
     checkHealth();
-    addMsg("bot", "Server URL updated to **" + API + "** ✅");
+    addMsg("bot", "Server URL updated to **" + esc(API) + "** ✅");
   }
 
   function bindEvents() {

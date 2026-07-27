@@ -1,0 +1,203 @@
+/**
+ * FinFit Supabase Authentication Service
+ *
+ * Initialises the Supabase JS client and exposes `window.FinFitAuth` —
+ * the single global interface consumed by app.js and api.js for all
+ * authentication operations (sign-up, sign-in, OTP, sign-out, session).
+ *
+ * Replaces the previous otp-service.js (MSG91/Resend custom OTP) and
+ * localStorage-based session management.
+ */
+
+// ── Supabase Client Initialization ────────────────────────────
+// These values are safe to expose in the browser (anon key only grants
+// access through Row Level Security policies configured in Supabase).
+const SUPABASE_URL = "https://soxsxeubcnmkmilgkhus.supabase.co";
+// Publishable/anon key only — safe to expose client-side, RLS gates all access.
+const PROJECT_SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNveHN4ZXViY25ta21pbGdraHVzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxMTQwNjQsImV4cCI6MjA5OTY5MDA2NH0.2iK9x25v9gs-AGEXSEdVlthZAXTUMdVE_ZaoUQ9T4xk";
+
+let _supabaseClient = null;
+
+function getSupabase() {
+  if (_supabaseClient) return _supabaseClient;
+  if (!window.supabase) {
+    console.error("[FinFitAuth] @supabase/supabase-js not loaded. Include the CDN script before supabase-auth.js");
+    return null;
+  }
+  const keyToUse = window.SUPABASE_ANON_KEY || localStorage.getItem("finfit_supabase_anon_key") || PROJECT_SUPABASE_KEY;
+  _supabaseClient = window.supabase.createClient(SUPABASE_URL, keyToUse);
+  return _supabaseClient;
+}
+
+// ── FinFitAuth Global ─────────────────────────────────────────
+window.FinFitAuth = {
+  /**
+   * Raw Supabase client — for direct table/storage access (RLS-gated)
+   * outside of auth operations.
+   */
+  getClient() {
+    return getSupabase();
+  },
+
+  /**
+   * Sign up a new user with email + password.
+   * Additional fields (name, phone, role) go into user_metadata.
+   */
+  async signUp({ email, password, name, phone, role }) {
+    const sb = getSupabase();
+    if (!sb) return { error: "Supabase not initialised" };
+
+    const { data, error } = await sb.auth.signUp({
+      email,
+      password,
+      phone: phone || undefined,
+      options: {
+        data: {
+          name: name || "",
+          full_name: name || "",
+          phone: phone || "",
+          role: role || "CUSTOMER",
+        },
+      },
+    });
+
+    if (error) return { error: error.message };
+    return { data, user: data?.user, session: data?.session };
+  },
+
+  /**
+   * Sign in with email + password.
+   */
+  async signInWithPassword(email, password) {
+    const sb = getSupabase();
+    if (!sb) return { error: "Supabase not initialised" };
+
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) return { error: error.message };
+    return { data, user: data?.user, session: data?.session };
+  },
+
+  /**
+   * Send an email OTP / magic link.
+   * Email-only for now — SMS/WhatsApp OTP (Twilio) intentionally removed
+   * pending provider setup; re-add the phone branch when that's ready.
+   */
+  async signInWithOtp(destination) {
+    const sb = getSupabase();
+    if (!sb) return { error: "Supabase not initialised" };
+
+    if (!destination.includes("@")) {
+      return { error: "Only email sign-in is available right now." };
+    }
+
+    const { data, error } = await sb.auth.signInWithOtp({ email: destination });
+    if (error) return { error: error.message };
+    return { data, channel: "email" };
+  },
+
+  /**
+   * Verify a 6-digit email OTP code. Phone/SMS verification removed along
+   * with signInWithOtp's phone branch — re-add together when Twilio's ready.
+   */
+  async verifyOtp(destination, token) {
+    const sb = getSupabase();
+    if (!sb) return { error: "Supabase not initialised" };
+
+    const { data, error } = await sb.auth.verifyOtp({
+      email: destination,
+      token,
+      type: "email",
+    });
+    if (error) return { error: error.message };
+    return { data, user: data?.user, session: data?.session };
+  },
+
+  /**
+   * Set a new password for the currently authenticated user (used right
+   * after an OTP-verified password-reset session is established).
+   */
+  async updatePassword(newPassword) {
+    const sb = getSupabase();
+    if (!sb) return { error: "Supabase not initialised" };
+
+    const { data, error } = await sb.auth.updateUser({ password: newPassword });
+    if (error) return { error: error.message };
+    return { data, user: data?.user };
+  },
+
+  /**
+   * Sign out the current user. Clears the Supabase session.
+   */
+  async signOut() {
+    const sb = getSupabase();
+    if (!sb) return;
+    await sb.auth.signOut();
+    // Also clear any legacy localStorage session
+    localStorage.removeItem("finfit_auth_session");
+  },
+
+  /**
+   * Get the current session (null if not logged in).
+   */
+  async getSession() {
+    const sb = getSupabase();
+    if (!sb) return null;
+    const { data } = await sb.auth.getSession();
+    return data?.session ?? null;
+  },
+
+  /**
+   * Get the current user (null if not logged in).
+   */
+  async getUser() {
+    const sb = getSupabase();
+    if (!sb) return null;
+    const { data } = await sb.auth.getUser();
+    return data?.user ?? null;
+  },
+
+  /**
+   * Get the access token (JWT) for the current session.
+   * Used by api.js to attach as Authorization: Bearer header.
+   */
+  async getAccessToken() {
+    const session = await this.getSession();
+    return session?.access_token ?? null;
+  },
+
+  /**
+   * Extract user metadata into the shape the dashboard expects.
+   */
+  async getCurrentUserProfile() {
+    const user = await this.getUser();
+    if (!user) return null;
+
+    const meta = user.user_metadata ?? {};
+    // Role must come from app_metadata — it's server-write-only. user_metadata
+    // is editable by the user themselves via updateUser(), so it can never be
+    // trusted for authorization (RLS policies check app_metadata too).
+    const appMeta = user.app_metadata ?? {};
+    return {
+      id: user.id,
+      name: meta.name || meta.full_name || "",
+      email: user.email || "",
+      phone: user.phone || meta.phone || "",
+      role: appMeta.role || "CUSTOMER",
+      emailVerified: !!user.email_confirmed_at,
+      phoneNumberVerified: !!user.phone_confirmed_at,
+    };
+  },
+
+  /**
+   * Listen for auth state changes (sign-in, sign-out, token refresh).
+   * Returns a subscription that can be unsubscribed.
+   */
+  onAuthStateChange(callback) {
+    const sb = getSupabase();
+    if (!sb) return { unsubscribe: () => {} };
+    const { data: { subscription } } = sb.auth.onAuthStateChange((event, session) => {
+      callback(event, session);
+    });
+    return subscription;
+  },
+};

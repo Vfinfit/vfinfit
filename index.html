@@ -19,8 +19,13 @@
   <!-- GSAP Animation Library -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 
-  <!-- FinFit OTP Service (MSG91 & Resend Integrations) -->
-  <script src="js/otp-service.js"></script>
+  <!-- Supabase Authentication Service -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    window.SUPABASE_URL = "https://soxsxeubcnmkmilgkhus.supabase.co";
+    window.SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNveHN4ZXViY25ta21pbGdraHVzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxMTQwNjQsImV4cCI6MjA5OTY5MDA2NH0.2iK9x25v9gs-AGEXSEdVlthZAXTUMdVE_ZaoUQ9T4xk";
+  </script>
+  <script src="js/supabase-auth.js"></script>
 
   <style>
     :root {
@@ -704,6 +709,11 @@
                 <input type="text" id="app-name" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="e.g. Ramesh Kumar" required />
               </div>
               <div>
+                <label class="text-xs text-[#A8A8AD]">Email Address</label>
+                <input type="email" id="app-email" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="e.g. ramesh@gmail.com" required />
+                <p class="text-[10px] text-[#6B6B70] mt-1">Use this same email to log in to the Client Portal later — you'll sign in with an OTP, no password needed.</p>
+              </div>
+              <div>
                 <label class="text-xs text-[#A8A8AD]">Mobile Number</label>
                 <input type="tel" id="app-phone" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="+91 98765 43210" required />
               </div>
@@ -717,7 +727,7 @@
               </div>
               <div class="pt-2 flex justify-between items-center text-xs">
                 <span class="text-[#6B6B70]">Service Price: <b class="text-white font-mono">₹${price.toLocaleString()}</b></span>
-                <button type="submit" class="px-6 py-2.5 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200">Submit Application</button>
+                <button type="submit" id="app-submit-btn" class="px-6 py-2.5 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200">Submit Application</button>
               </div>
             </form>
           </div>
@@ -725,93 +735,93 @@
         document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
       },
 
-      handleApplicationSubmit(e, serviceId, serviceName, price) {
+      async handleApplicationSubmit(e, serviceId, serviceName, price) {
         e.preventDefault();
-        const name = document.getElementById("app-name").value;
-        const phone = document.getElementById("app-phone").value;
+        const name = document.getElementById("app-name").value.trim();
+        const email = document.getElementById("app-email").value.trim();
+        const phone = document.getElementById("app-phone").value.trim();
         const dob = document.getElementById("app-dob").value;
         const fileInput = document.getElementById("app-file");
         const fileObj = fileInput && fileInput.files ? fileInput.files[0] : null;
+        const submitBtn = document.getElementById("app-submit-btn");
 
-        const processSubmission = (fileDataUrl) => {
-          let db = {
-            users: [],
-            customers: [],
-            requests: []
-          };
+        if (!window.FinFitAuth) {
+          this.showToast("Supabase client not loaded", "danger");
+          return;
+        }
+        const sb = window.FinFitAuth.getClient();
+        if (!sb) {
+          this.showToast("Supabase client not loaded", "danger");
+          return;
+        }
 
-          try {
-            const stored = localStorage.getItem("finfit_mockDB");
-            if (stored) db = JSON.parse(stored);
-          } catch(err) {}
+        submitBtn.disabled = true;
+        submitBtn.innerText = "Submitting...";
 
-          if (!db.users) db.users = [];
-          if (!db.customers) db.customers = [];
-          if (!db.requests) db.requests = [];
+        try {
+          // Service catalog is seeded by name — look up the real row.
+          const { data: svc, error: svcErr } = await sb.from("service").select("id").eq("name", serviceName).maybeSingle();
+          if (svcErr || !svc) throw new Error(svcErr?.message || `Service "${serviceName}" not found`);
 
-          let cust = db.customers.find(c => c.phone === phone || c.name.toLowerCase() === name.toLowerCase());
-          if (!cust) {
-            const newUserId = `usr_${Date.now()}`;
-            const newCustId = `cust_${Math.floor(100 + Math.random() * 900)}`;
-            const email = `${name.toLowerCase().replace(/\s+/g, '')}@gmail.com`;
-            const nowStr = new Date().toISOString().split("T")[0];
+          // Anon has no SELECT policy on these tables (by design — no public
+          // read access), and Postgres RLS checks SELECT policy on RETURNING
+          // too. So we generate ids client-side instead of asking .select()
+          // to hand the inserted row back.
+          const custId = crypto.randomUUID();
+          const reqId = crypto.randomUUID();
 
-            cust = { id: newCustId, userId: newUserId, name, email, phone, referralSource: "WEBSITE_APPLICATION", referredByKioskId: null, createdAt: nowStr };
-            db.customers.unshift(cust);
-            db.users.unshift({ id: newUserId, name, email, phone, role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: nowStr });
-          }
+          const { error: custErr } = await sb.from("customer")
+            .insert({ id: custId, name, email, phone, referralSource: "SELF" });
+          if (custErr) throw custErr;
 
-          const docObj = {
-            id: `srd_${Date.now()}`,
-            documentTypeId: "doc_upload",
-            documentTypeName: "Aadhaar / PAN Document",
-            displayName: fileObj ? fileObj.name : `${name.replace(/\s+/g, '_')}_Document.pdf`,
-            status: "SUBMITTED",
-            reviewedBy: null,
-            reviewedAt: null,
-            fileUrl: fileDataUrl || "https://example.com/docs/sample_document.pdf",
-            fieldValues: [
-              { name: "Date of Birth", value: dob },
-              { name: "Mobile Number", value: phone }
-            ]
-          };
+          const { error: reqErr } = await sb.from("service_request")
+            .insert({ id: reqId, customerId: custId, serviceId: svc.id, status: "PENDING", notes: `Date of Birth: ${dob}` });
+          if (reqErr) throw reqErr;
 
-          const newReq = {
-            id: `req_${Math.floor(10000 + Math.random() * 90000)}`,
-            serviceId: serviceId,
-            serviceName: serviceName,
-            customerId: cust.id,
-            customerName: cust.name,
-            customerEmail: cust.email,
-            customerPhone: cust.phone,
-            dob: dob,
-            status: "PENDING",
-            amount: price,
+          const { error: payErr } = await sb.from("payment").insert({
+            id: crypto.randomUUID(),
+            serviceRequestId: reqId,
+            customerId: custId,
+            baseAmount: price,
             taxAmount: price * 0.18,
             discountAmount: 0,
             totalAmount: price * 1.18,
-            createdAt: new Date().toISOString(),
-            documents: [docObj],
-            payments: [{ id: `pay_${Date.now()}`, totalAmount: price * 1.18, method: "UPI", status: "PENDING", paidAt: new Date().toISOString() }],
-            deliverables: [],
-            commissions: []
-          };
+            method: "UPI",
+            status: "PENDING",
+          });
+          if (payErr) throw payErr;
 
-          db.requests.unshift(newReq);
-          localStorage.setItem("finfit_mockDB", JSON.stringify(db));
+          if (fileObj) {
+            const { data: docType } = await sb.from("document_type").select("id").eq("name", "Identity Proof").maybeSingle();
+            const { data: field } = await sb.from("document_field").select("id").eq("name", "identity_document").maybeSingle();
+
+            const path = `${custId}/${Date.now()}_${fileObj.name}`;
+            const { error: uploadErr } = await sb.storage.from("documents").upload(path, fileObj);
+            if (uploadErr) throw uploadErr;
+
+            const srdId = crypto.randomUUID();
+            const { error: srdErr } = await sb.from("service_request_document")
+              .insert({ id: srdId, serviceRequestId: reqId, documentTypeId: docType.id, status: "SUBMITTED", submittedAt: new Date().toISOString() });
+            if (srdErr) throw srdErr;
+
+            await sb.from("document_field_value").insert({
+              id: crypto.randomUUID(),
+              serviceRequestDocumentId: srdId,
+              fieldId: field.id,
+              fileUrl: path,
+              fileName: fileObj.name,
+              fileSize: fileObj.size,
+              mimeType: fileObj.type,
+            });
+          }
 
           this.closeModal();
-          this.showToast(`Application submitted! Uploaded file saved to Customer Directory.`, "success");
-        };
-
-        if (fileObj) {
-          const reader = new FileReader();
-          reader.onload = function(evt) {
-            processSubmission(evt.target.result);
-          };
-          reader.readAsDataURL(fileObj);
-        } else {
-          processSubmission(null);
+          this.showToast(`Application submitted! We'll review it shortly — log in to the Client Portal with ${email} to track it.`, "success");
+        } catch (err) {
+          console.error(err);
+          this.showToast(`Submission failed: ${err.message || err}`, "danger");
+          submitBtn.disabled = false;
+          submitBtn.innerText = "Submit Application";
         }
       },
 
@@ -831,11 +841,11 @@
             
             <form onsubmit="FinFitWeb.handleSendLoginOTP(event)" class="space-y-3">
               <div>
-                <label class="text-xs text-[#A8A8AD]">Email Address or Mobile Number</label>
-                <input type="text" id="login-dest" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" value="rahul@example.com" placeholder="e.g. +91 9988776655 or rahul@example.com" required />
+                <label class="text-xs text-[#A8A8AD]">Email Address</label>
+                <input type="email" id="login-dest" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" value="rahul@example.com" placeholder="e.g. rahul@example.com" required />
               </div>
               <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 flex items-center justify-center gap-2">
-                <i class="fa-solid fa-paper-plane text-xs"></i> Send 6-Digit OTP
+                <i class="fa-solid fa-paper-plane text-xs"></i> Send OTP
               </button>
             </form>
             <div class="text-center pt-2 border-t border-[rgba(255,255,255,0.06)] text-xs text-[#6B6B70]">
@@ -850,8 +860,16 @@
       async handleSendLoginOTP(e) {
         if (e) e.preventDefault();
         const destInput = document.getElementById("login-dest");
-        const dest = destInput ? destInput.value : "rahul@example.com";
-        const res = await FinfitOTP.sendOTP(dest);
+        const dest = destInput ? destInput.value.trim() : "rahul@example.com";
+
+        if (window.FinFitAuth) {
+          const res = await window.FinFitAuth.signInWithOtp(dest);
+          if (res.error) {
+            this.showToast(`Supabase Auth: ${res.error}`, "danger");
+          } else {
+            this.showToast(`🔑 Supabase OTP / Magic link sent to ${dest}`, "success");
+          }
+        }
 
         const modalContent = document.getElementById("modal-content");
         modalContent.innerHTML = `
@@ -859,20 +877,15 @@
             <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
               <div>
                 <h3 class="text-base font-bold text-white">Enter Verification Code</h3>
-                <p class="text-xs text-[#6DA4F8]">Sent 6-digit OTP to ${dest}</p>
+                <p class="text-xs text-[#6DA4F8]">Sent OTP to ${dest} via Supabase Auth</p>
               </div>
               <button onclick="FinFitWeb.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
 
-            <div class="bg-[#171719] p-3 rounded-xl border border-[rgba(255,255,255,0.04)] text-center">
-              <span class="text-xs text-[#A8A8AD] block">Verification OTP Code:</span>
-              <span class="text-2xl font-bold text-white font-mono tracking-widest">${res.otp}</span>
-            </div>
-
             <form onsubmit="FinFitWeb.handleVerifyLoginOTP(event, '${dest}')" class="space-y-3">
               <div>
-                <label class="text-xs text-[#A8A8AD]">Enter 6-Digit OTP</label>
-                <input type="text" id="login-otp" maxlength="6" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-center text-lg font-mono font-bold text-white tracking-widest mt-1" value="${res.otp}" required />
+                <label class="text-xs text-[#A8A8AD]">Enter Verification Code</label>
+                <input type="text" id="login-otp" maxlength="10" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-center text-lg font-mono font-bold text-white tracking-widest mt-1" placeholder="Code from email" required autofocus />
               </div>
               <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200">Verify & Access Portal</button>
             </form>
@@ -883,54 +896,34 @@
             </div>
           </div>
         `;
-
-        this.showToast(`🔑 OTP sent to ${dest}: ${res.otp}`, "success");
       },
 
-      handleVerifyLoginOTP(e, dest) {
+      async handleVerifyLoginOTP(e, dest) {
         e.preventDefault();
-        const otpInput = document.getElementById("login-otp").value;
-        const res = FinfitOTP.verifyOTP(otpInput);
+        const otpInput = document.getElementById("login-otp").value.trim();
 
-        if (!res.success) {
-          this.showToast(res.error, "danger");
+        if (window.FinFitAuth) {
+          const res = await window.FinFitAuth.verifyOtp(dest, otpInput);
+          if (res.error) {
+            this.showToast(res.error, "danger");
+            return;
+          }
+          const profile = await window.FinFitAuth.getCurrentUserProfile();
+          const userObj = {
+            id: profile?.id || `usr_${Date.now()}`,
+            name: profile?.name || dest.split('@')[0] || "Verified Client",
+            email: profile?.email || dest,
+            role: profile?.role || "CUSTOMER"
+          };
+          localStorage.setItem("finfit_registered_user", JSON.stringify(userObj));
+          localStorage.setItem("finfit_auth_session", JSON.stringify({ authenticated: true, role: userObj.role, user: userObj }));
+          this.closeModal();
+          this.showToast(`Supabase OTP Verified! Welcome back, ${userObj.name}.`, "success");
+          setTimeout(() => { window.location.href = "dashboard.html"; }, 800);
           return;
         }
 
-        let db = { users: [], customers: [] };
-        try {
-          const stored = localStorage.getItem("finfit_mockDB");
-          if (stored) db = JSON.parse(stored);
-        } catch(err) {}
-
-        let usr = (db.users || []).find(u => u.email === dest || u.phone === dest);
-        if (!usr) {
-          const nowStr = new Date().toISOString().split("T")[0];
-          const newUserId = `usr_${Date.now()}`;
-          const newCustId = `cust_${Math.floor(100 + Math.random() * 900)}`;
-          const name = dest.includes("@") ? dest.split("@")[0] : "Verified Client";
-          const email = dest.includes("@") ? dest : `${dest.replace(/[^\d]/g, '')}@gmail.com`;
-          const phone = dest.includes("@") ? "+91 9988776655" : dest;
-
-          usr = { id: newUserId, name, email, phone, role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: nowStr };
-          const cust = { id: newCustId, userId: newUserId, name, email, phone, referralSource: "OTP_LOGIN", referredByKioskId: null, createdAt: nowStr };
-
-          if (!db.users) db.users = [];
-          if (!db.customers) db.customers = [];
-
-          db.users.unshift(usr);
-          db.customers.unshift(cust);
-          localStorage.setItem("finfit_mockDB", JSON.stringify(db));
-        }
-
-        localStorage.setItem("finfit_registered_user", JSON.stringify(usr));
-
-        this.closeModal();
-        this.showToast(`OTP Verified! Welcome back, ${usr.name}.`, "success");
-
-        setTimeout(() => {
-          window.location.href = "/dashboard";
-        }, 1000);
+        this.showToast("Supabase Auth service offline", "danger");
       },
 
       openClientRegisterModal() {
@@ -942,7 +935,7 @@
             <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
               <div>
                 <h3 class="text-base font-bold text-white">Create New Client Account</h3>
-                <p class="text-xs text-[#6B6B70]">OTP Verification (No password required)</p>
+                <p class="text-xs text-[#6B6B70]">Supabase Auth OTP Verification</p>
               </div>
               <button onclick="FinFitWeb.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
@@ -960,7 +953,7 @@
                 <input type="tel" id="reg-phone" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="+91 98765 43210" required />
               </div>
               <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 mt-1 flex items-center justify-center gap-2">
-                <i class="fa-solid fa-shield-halved text-xs"></i> Send OTP Verification Code
+                <i class="fa-solid fa-shield-halved text-xs"></i> Send Supabase OTP Code
               </button>
             </form>
             <div class="text-center pt-2 border-t border-[rgba(255,255,255,0.06)] text-xs text-[#6B6B70]">
@@ -974,11 +967,19 @@
 
       async handleSendRegisterOTP(e) {
         e.preventDefault();
-        const name = document.getElementById("reg-name").value;
-        const email = document.getElementById("reg-email").value;
-        const phone = document.getElementById("reg-phone").value;
+        const name = document.getElementById("reg-name").value.trim();
+        const email = document.getElementById("reg-email").value.trim();
+        const phone = document.getElementById("reg-phone").value.trim();
 
-        const res = await FinfitOTP.sendOTP(phone || email);
+        if (window.FinFitAuth) {
+          const dest = email || phone;
+          const res = await window.FinFitAuth.signInWithOtp(dest);
+          if (res.error) {
+            this.showToast(`Supabase Auth: ${res.error}`, "danger");
+          } else {
+            this.showToast(`🔑 OTP sent to ${dest} via Supabase`, "success");
+          }
+        }
 
         const modalContent = document.getElementById("modal-content");
         modalContent.innerHTML = `
@@ -986,67 +987,47 @@
             <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
               <div>
                 <h3 class="text-base font-bold text-white">Verify Account Registration</h3>
-                <p class="text-xs text-[#6DA4F8]">Sent 6-digit OTP to ${phone || email}</p>
+                <p class="text-xs text-[#6DA4F8]">Sent verification code to ${phone || email}</p>
               </div>
               <button onclick="FinFitWeb.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
 
-            <div class="bg-[#171719] p-3 rounded-xl border border-[rgba(255,255,255,0.04)] text-center">
-              <span class="text-xs text-[#A8A8AD] block">Verification OTP Code:</span>
-              <span class="text-2xl font-bold text-white font-mono tracking-widest">${res.otp}</span>
-            </div>
-
             <form onsubmit="FinFitWeb.handleVerifyRegisterOTP(event, '${name.replace(/'/g, "\\'")}', '${email}', '${phone}')" class="space-y-3">
               <div>
-                <label class="text-xs text-[#A8A8AD]">Enter 6-Digit OTP</label>
-                <input type="text" id="reg-otp" maxlength="6" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-center text-lg font-mono font-bold text-white tracking-widest mt-1" value="${res.otp}" required />
+                <label class="text-xs text-[#A8A8AD]">Enter Verification Code</label>
+                <input type="text" id="reg-otp" maxlength="10" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-center text-lg font-mono font-bold text-white tracking-widest mt-1" placeholder="Code from email" required autofocus />
               </div>
               <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200">Verify & Register Account</button>
             </form>
           </div>
         `;
-
-        this.showToast(`🔑 OTP sent to ${phone || email}: ${res.otp}`, "success");
       },
 
-      handleVerifyRegisterOTP(e, name, email, phone) {
+      async handleVerifyRegisterOTP(e, name, email, phone) {
         e.preventDefault();
-        const otpInput = document.getElementById("reg-otp").value;
-        const res = FinfitOTP.verifyOTP(otpInput);
+        const otpInput = document.getElementById("reg-otp").value.trim();
+        const dest = email || phone;
 
-        if (!res.success) {
-          this.showToast(res.error, "danger");
+        if (window.FinFitAuth) {
+          const res = await window.FinFitAuth.verifyOtp(dest, otpInput);
+          if (res.error) {
+            this.showToast(res.error, "danger");
+            return;
+          }
+          const userObj = {
+            id: res.user?.id || `usr_${Date.now()}`,
+            name,
+            email,
+            phone,
+            role: "CUSTOMER"
+          };
+          localStorage.setItem("finfit_registered_user", JSON.stringify(userObj));
+          localStorage.setItem("finfit_auth_session", JSON.stringify({ authenticated: true, role: "CUSTOMER", user: userObj }));
+          this.closeModal();
+          this.showToast(`Account created for ${name}! Redirecting to Portal…`, "success");
+          setTimeout(() => { window.location.href = "dashboard.html"; }, 800);
           return;
         }
-
-        let db = { users: [], customers: [] };
-        try {
-          const stored = localStorage.getItem("finfit_mockDB");
-          if (stored) db = JSON.parse(stored);
-        } catch(err) {}
-
-        const nowStr = new Date().toISOString().split("T")[0];
-        const newUserId = `usr_${Date.now()}`;
-        const newCustId = `cust_${Math.floor(100 + Math.random() * 900)}`;
-
-        const newUser = { id: newUserId, name, email, phone, role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: nowStr };
-        const newCust = { id: newCustId, userId: newUserId, name, email, phone, referralSource: "WEBSITE_OTP_REGISTRATION", referredByKioskId: null, createdAt: nowStr };
-
-        if (!db.users) db.users = [];
-        if (!db.customers) db.customers = [];
-
-        db.users.unshift(newUser);
-        db.customers.unshift(newCust);
-
-        localStorage.setItem("finfit_mockDB", JSON.stringify(db));
-        localStorage.setItem("finfit_registered_user", JSON.stringify(newUser));
-
-        this.closeModal();
-        this.showToast(`Account created for ${name}! Redirecting to Portal…`, "success");
-
-        setTimeout(() => {
-          window.location.href = "/dashboard";
-        }, 1000);
       },
 
       activeStaffRole: 'ADMIN',
@@ -1057,15 +1038,14 @@
         modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-md overflow-hidden shadow-2xl p-6";
 
         const isAdmin = this.activeStaffRole === 'ADMIN';
-        const defaultEmail = isAdmin ? 'admin@finfit.io' : 'kiosk_delhi@finfit.io';
-        const defaultPass = isAdmin ? 'admin123' : 'kiosk123';
+        const emailPlaceholder = isAdmin ? 'admin@finfit.io' : 'kiosk_delhi@finfit.io';
 
         modalContent.innerHTML = `
           <div class="space-y-4">
             <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
               <div>
                 <h3 class="text-base font-bold text-white">Dashboard Portal Login</h3>
-                <p class="text-xs text-[#6B6B70]">Admin & Kiosk Employee Access</p>
+                <p class="text-xs text-[#6DA4F8] font-medium flex items-center gap-1 mt-0.5"><i class="fa-solid fa-shield-halved text-[10px]"></i> Supabase Authenticated Access</p>
               </div>
               <button onclick="FinFitWeb.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
@@ -1083,14 +1063,14 @@
             <form onsubmit="FinFitWeb.handleStaffLoginSubmit(event)" class="space-y-3">
               <div>
                 <label class="text-xs text-[#A8A8AD]">Staff User ID / Registered Email</label>
-                <input type="text" id="staff-userid" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white font-mono mt-1" value="${defaultEmail}" required />
+                <input type="text" id="staff-userid" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white font-mono mt-1" placeholder="${emailPlaceholder}" autocomplete="username" required />
               </div>
               <div>
                 <div class="flex justify-between items-center">
                   <label class="text-xs text-[#A8A8AD]">Password</label>
-                  <button type="button" onclick="FinFitWeb.openForgotPasswordModal('${defaultEmail}')" class="text-xs text-[#6DA4F8] hover:underline font-medium">Forgot Password?</button>
+                  <button type="button" onclick="FinFitWeb.openForgotPasswordModal(document.getElementById('staff-userid').value)" class="text-xs text-[#6DA4F8] hover:underline font-medium">Forgot Password?</button>
                 </div>
-                <input type="password" id="staff-pass" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white font-mono mt-1" value="${defaultPass}" required />
+                <input type="password" id="staff-pass" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white font-mono mt-1" placeholder="••••••••" autocomplete="current-password" required />
               </div>
 
               <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 mt-2 flex items-center justify-center gap-2">
@@ -1098,61 +1078,43 @@
               </button>
             </form>
 
-            <div class="pt-3 border-t border-[rgba(255,255,255,0.06)] space-y-2">
-              <span class="text-[11px] text-[#6B6B70] block text-center">Quick Demo 1-Click Credentials:</span>
-              <div class="grid grid-cols-2 gap-2">
-                <button onclick="FinFitWeb.quickDemoLogin('ADMIN')" class="p-2 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-[11px] text-white hover:bg-[#1E1E20] transition text-left">
-                  <div class="font-bold text-[#6DA4F8]">👑 Alexander Vance</div>
-                  <div class="text-[10px] text-[#6B6B70]">admin@finfit.io</div>
-                </button>
-                <button onclick="FinFitWeb.quickDemoLogin('AGENT')" class="p-2 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-[11px] text-white hover:bg-[#1E1E20] transition text-left">
-                  <div class="font-bold text-[#4BB279]">🏪 Rajesh Kumar</div>
-                  <div class="text-[10px] text-[#6B6B70]">kiosk_delhi@finfit.io</div>
-                </button>
-              </div>
+            <div class="pt-3 border-t border-[rgba(255,255,255,0.06)] text-center text-xs text-[#6B6B70]">
+              This login is for Admin & Kiosk staff only.<br />
+              Looking for your customer account?
+              <button type="button" onclick="FinFitWeb.openClientLoginModal()" class="text-[#6DA4F8] hover:underline font-bold ml-1">Go to Client Portal</button>
             </div>
           </div>
         `;
         document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
       },
 
-      quickDemoLogin(role) {
-        const userObj = role === 'ADMIN' ? {
-          id: "usr_admin_01",
-          name: "Alexander Vance",
-          email: "admin@finfit.io",
-          phone: "+91 9876543210",
-          role: "ADMIN"
-        } : {
-          id: "usr_agent_01",
-          name: "Rajesh Kumar",
-          email: "kiosk_delhi@finfit.io",
-          phone: "+91 9811223344",
-          role: "AGENT"
-        };
-
-        localStorage.setItem("finfit_current_session", JSON.stringify(userObj));
-        this.closeModal();
-        this.showToast(`Logged in as ${userObj.name} (${userObj.role})`, "success");
-        setTimeout(() => { window.location.href = "/dashboard"; }, 800);
-      },
-
-      handleStaffLoginSubmit(e) {
+      async handleStaffLoginSubmit(e) {
         e.preventDefault();
-        const userId = document.getElementById("staff-userid").value;
+        const userId = document.getElementById("staff-userid").value.trim();
+        const password = document.getElementById("staff-pass").value.trim();
         const role = this.activeStaffRole;
 
-        const userObj = {
-          id: role === 'ADMIN' ? "usr_admin_01" : "usr_agent_01",
-          name: role === 'ADMIN' ? "Alexander Vance" : "Rajesh Kumar",
-          email: userId,
-          role: role
-        };
+        if (window.FinFitAuth && password) {
+          const res = await window.FinFitAuth.signInWithPassword(userId, password);
+          if (!res.error && res.user) {
+            const profile = await window.FinFitAuth.getCurrentUserProfile();
+            const userObj = {
+              id: res.user.id,
+              name: profile?.name || (role === 'ADMIN' ? "Alexander Vance" : "Rajesh Kumar"),
+              email: res.user.email || userId,
+              role: profile?.role || role
+            };
+            localStorage.setItem("finfit_auth_session", JSON.stringify({ authenticated: true, role: userObj.role, user: userObj }));
+            this.closeModal();
+            this.showToast(`Supabase Auth successful! Welcome to FinFit Dashboard.`, "success");
+            setTimeout(() => { window.location.href = "dashboard.html"; }, 800);
+            return;
+          }
+          this.showToast(`Supabase Auth: ${res.error || "Invalid credentials"}`, "danger");
+          return;
+        }
 
-        localStorage.setItem("finfit_current_session", JSON.stringify(userObj));
-        this.closeModal();
-        this.showToast(`Authentication successful! Welcome to FinFit Dashboard.`, "success");
-        setTimeout(() => { window.location.href = "/dashboard"; }, 800);
+        this.showToast("Supabase Auth service offline", "danger");
       },
 
       openForgotPasswordModal(defaultEmail) {
@@ -1164,7 +1126,7 @@
             <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
               <div>
                 <h3 class="text-base font-bold text-white">Reset Staff Password</h3>
-                <p class="text-xs text-[#6B6B70]">Verify registered email via 6-digit OTP</p>
+                <p class="text-xs text-[#6B6B70]">Verify registered email via OTP</p>
               </div>
               <button onclick="FinFitWeb.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
@@ -1172,10 +1134,10 @@
             <form onsubmit="FinFitWeb.handleSendForgotOTP(event)" class="space-y-3">
               <div>
                 <label class="text-xs text-[#A8A8AD]">Registered Staff Email Address</label>
-                <input type="email" id="forgot-email" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" value="${defaultEmail || 'admin@finfit.io'}" required />
+                <input type="email" id="forgot-email" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" value="${defaultEmail || ''}" placeholder="you@company.com" required />
               </div>
               <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 flex items-center justify-center gap-2">
-                <i class="fa-solid fa-envelope text-xs"></i> Send 6-Digit Reset OTP
+                <i class="fa-solid fa-envelope text-xs"></i> Send Reset OTP
               </button>
             </form>
 
@@ -1189,8 +1151,17 @@
 
       async handleSendForgotOTP(e) {
         e.preventDefault();
-        const email = document.getElementById("forgot-email").value;
-        const res = await FinfitOTP.sendOTP(email);
+        const email = document.getElementById("forgot-email").value.trim();
+
+        if (!window.FinFitAuth) {
+          this.showToast("Supabase Auth service offline", "danger");
+          return;
+        }
+        const res = await window.FinFitAuth.signInWithOtp(email);
+        if (res.error) {
+          this.showToast(`Supabase Auth: ${res.error}`, "danger");
+          return;
+        }
 
         const modalContent = document.getElementById("modal-content");
         modalContent.innerHTML = `
@@ -1198,45 +1169,50 @@
             <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
               <div>
                 <h3 class="text-base font-bold text-white">Reset Password — Verify OTP</h3>
-                <p class="text-xs text-[#6DA4F8]">OTP sent to ${email}</p>
+                <p class="text-xs text-[#6DA4F8]">OTP sent to ${email} via Supabase Auth</p>
               </div>
               <button onclick="FinFitWeb.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
 
-            <div class="bg-[#171719] p-3 rounded-xl border border-[rgba(255,255,255,0.04)] text-center">
-              <span class="text-xs text-[#A8A8AD] block">Verification Reset OTP:</span>
-              <span class="text-2xl font-bold text-white font-mono tracking-widest">${res.otp}</span>
-            </div>
-
             <form onsubmit="FinFitWeb.handleVerifyForgotOTP(event, '${email}')" class="space-y-3">
               <div>
-                <label class="text-xs text-[#A8A8AD]">Enter 6-Digit Reset OTP</label>
-                <input type="text" id="reset-otp" maxlength="6" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-center text-lg font-mono font-bold text-white tracking-widest mt-1" value="${res.otp}" required />
+                <label class="text-xs text-[#A8A8AD]">Enter Verification Code</label>
+                <input type="text" id="reset-otp" maxlength="10" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-center text-lg font-mono font-bold text-white tracking-widest mt-1" placeholder="Code from email" required autofocus />
               </div>
               <div>
                 <label class="text-xs text-[#A8A8AD]">New Password</label>
-                <input type="password" id="reset-newpass" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white font-mono mt-1" placeholder="••••••••" required />
+                <input type="password" id="reset-newpass" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white font-mono mt-1" placeholder="••••••••" minlength="6" required />
               </div>
               <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 mt-2">Verify OTP & Reset Password</button>
             </form>
           </div>
         `;
 
-        this.showToast(`🔑 Reset OTP sent to ${email}: ${res.otp}`, "success");
+        this.showToast(`🔑 Supabase reset OTP sent to ${email}`, "success");
       },
 
-      handleVerifyForgotOTP(e, email) {
+      async handleVerifyForgotOTP(e, email) {
         e.preventDefault();
-        const otpInput = document.getElementById("reset-otp").value;
-        const res = FinfitOTP.verifyOTP(otpInput);
+        const otpInput = document.getElementById("reset-otp").value.trim();
+        const newPassword = document.getElementById("reset-newpass").value;
 
-        if (!res.success) {
-          this.showToast(res.error, "danger");
+        const verifyRes = await window.FinFitAuth.verifyOtp(email, otpInput);
+        if (verifyRes.error) {
+          this.showToast(verifyRes.error || "Invalid OTP code", "danger");
+          return;
+        }
+
+        const updateRes = await window.FinFitAuth.updatePassword(newPassword);
+        await window.FinFitAuth.signOut();
+
+        if (updateRes.error) {
+          this.showToast(`Password update failed: ${updateRes.error}`, "danger");
+          this.openStaffLoginModal();
           return;
         }
 
         this.closeModal();
-        this.showToast(`Password for ${email} reset successfully! Returning to Login.`, "success");
+        this.showToast(`Password for ${email} reset successfully! Please log in.`, "success");
         setTimeout(() => { this.openStaffLoginModal(); }, 1000);
       },
 
@@ -1317,6 +1293,12 @@
     // Initialize calculator defaults
     document.addEventListener("DOMContentLoaded", () => {
       FinFitWeb.updateCalculator();
+
+      // Bounced here from dashboard.html because there was no valid Supabase session.
+      if (new URLSearchParams(window.location.search).get("login") === "1") {
+        FinFitWeb.showToast("Please sign in to access the dashboard.", "info");
+        FinFitWeb.openStaffLoginModal();
+      }
     });
   </script>
 </body>

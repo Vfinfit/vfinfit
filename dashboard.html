@@ -18,13 +18,23 @@
 
   <!-- GSAP Animation Library & Chart.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="js/otp-service.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    window.SUPABASE_URL = "https://soxsxeubcnmkmilgkhus.supabase.co";
+    window.SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNveHN4ZXViY25ta21pbGdraHVzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxMTQwNjQsImV4cCI6MjA5OTY5MDA2NH0.2iK9x25v9gs-AGEXSEdVlthZAXTUMdVE_ZaoUQ9T4xk";
+  </script>
+  <script src="js/supabase-auth.js"></script>
 
   <!-- Neo-Dark Design System CSS -->
   <link rel="stylesheet" href="css/styles.css">
+  <style>
+    /* Hide the shell until checkAuthGuard() confirms a real Supabase session,
+       so an unauthenticated visitor never sees the dashboard chassis flash
+       before the redirect to index.html fires. */
+    body.auth-pending .app-frame { visibility: hidden; }
+  </style>
 </head>
-<body class="m-0 p-0 overflow-hidden bg-[#080808]">
+<body class="m-0 p-0 overflow-hidden bg-[#080808] auth-pending">
 
   <!-- Full Viewport App Chassis Frame -->
   <div class="app-frame">
@@ -43,7 +53,7 @@
 
       <!-- Bottom Logout -->
       <div class="nav-bottom">
-        <button onclick="FinfitApp.showToast('Logged out of session', 'info')" class="nav-item" title="Logout">
+        <button onclick="FinfitApp.handleLogout()" class="nav-item" title="Logout">
           <i class="fa-solid fa-arrow-right-from-bracket"></i>
         </button>
       </div>
@@ -71,8 +81,8 @@
           </select>
 
           <!-- User Chip -->
-          <div class="user-chip">
-            <div class="user-avatar font-mono">AV</div>
+          <div onclick="FinfitApp.openUserProfileModal()" class="user-chip cursor-pointer hover:bg-[#1E1E20] transition" title="User Profile & Settings">
+            <div id="user-avatar-el" class="user-avatar font-mono">AV</div>
             <div>
               <div id="user-name-el" class="text-[12.5px] font-medium text-white leading-tight">Alexander Vance</div>
               <div id="user-role-badge" class="text-[11px] text-[#6B6B70]">admin@finfit.io</div>
@@ -81,9 +91,9 @@
           </div>
 
           <!-- Notification Button -->
-          <button onclick="FinfitApp.showToast('System operational', 'info')" class="notification-btn" title="Notifications">
+          <button onclick="FinfitApp.openNotificationsModal()" class="notification-btn cursor-pointer" title="Notifications">
             <i class="fa-solid fa-bell text-sm"></i>
-            <span class="notification-badge"></span>
+            <span id="header-notif-badge" class="notification-badge"></span>
           </button>
         </div>
       </header>

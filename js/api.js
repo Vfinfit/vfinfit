@@ -131,12 +131,19 @@ const mockDB = {
 
 async function apiCall(endpoint, options = {}) {
   try {
+    const headers = {
+      "Content-Type": "application/json",
+      ...options.headers
+    };
+    if (window.FinFitAuth && window.FinFitAuth.getAccessToken) {
+      const token = await window.FinFitAuth.getAccessToken();
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+    }
     const res = await fetch(`${API_BASE}${endpoint}`, {
       credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-        ...options.headers
-      },
+      headers,
       ...options
     });
     const data = await res.json();
@@ -371,6 +378,7 @@ function resolveMock(endpoint, options) {
       const doc = req.documents.find(d => d.id === docId);
       if (doc) {
         doc.displayName = body.displayName;
+        saveMockDB();
         return { success: true, data: doc };
       }
     }
@@ -525,9 +533,18 @@ window.FinfitAPI = {
   getCurrentUser: () => currentAuthUser,
   setCurrentRole: (role) => {
     currentAuthUser.role = role;
-    if (role === "AGENT") currentAuthUser.name = "Rajesh Kumar (Agent)";
-    if (role === "CUSTOMER") currentAuthUser.name = "Rahul Sharma";
-    if (role === "ADMIN") currentAuthUser.name = "Alexander Vance";
+  },
+  // Populates the header/profile chip from the real authenticated Supabase
+  // user instead of the canned demo persona names.
+  setCurrentUser: (profile) => {
+    if (!profile) return;
+    currentAuthUser.id = profile.id || currentAuthUser.id;
+    currentAuthUser.name = profile.name || (profile.email ? profile.email.split("@")[0] : currentAuthUser.name);
+    currentAuthUser.email = profile.email || currentAuthUser.email;
+    currentAuthUser.phone = profile.phone || currentAuthUser.phone;
+    currentAuthUser.role = profile.role || currentAuthUser.role;
+    currentAuthUser.emailVerified = !!profile.emailVerified;
+    currentAuthUser.phoneNumberVerified = !!profile.phoneNumberVerified;
   },
 
   fetchCurrentUser: () => apiCall("/users/me"),
@@ -541,10 +558,131 @@ window.FinfitAPI = {
   createUser: (data) => apiCall("/users", { method: "POST", body: JSON.stringify(data) }),
   updateUserRole: (userId, role) => apiCall(`/users/${userId}/role`, { method: "PUT", body: JSON.stringify({ role }) }),
 
-  fetchCustomers: () => apiCall("/customers"),
-  createCustomer: (data) => apiCall("/customers", { method: "POST", body: JSON.stringify(data) }),
-  fetchCustomerDocuments: (customerId) => apiCall(`/customers/${customerId}/documents`),
-  renameDocument: (docId, displayName) => apiCall(`/documents/${docId}/rename`, { method: "PUT", body: JSON.stringify({ displayName }) }),
+  // Real Supabase data (populated by the public "Apply Now" form + admin's
+  // "Add New Customer"), not the mock backend — that endpoint isn't deployed.
+  fetchCustomers: async () => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const { data, error } = await sb.from("customer")
+        .select("id,name,email,phone,referralSource,createdAt")
+        .order("createdAt", { ascending: false });
+      if (!error) return { success: true, data: data || [] };
+      console.error("fetchCustomers failed:", error);
+    }
+    return apiCall("/customers");
+  },
+  createCustomer: async (data) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const { data: row, error } = await sb.from("customer")
+        .insert({ name: data.name, email: data.email, phone: data.phone, referralSource: data.referralSource || "SELF" })
+        .select().single();
+      if (!error) return { success: true, data: row };
+      console.error("createCustomer failed:", error);
+    }
+    return apiCall("/customers", { method: "POST", body: JSON.stringify(data) });
+  },
+  fetchCustomerDocuments: async (customerId) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const { data, error } = await sb.from("service_request_document")
+        .select(`
+          id, status, "createdAt",
+          documentType:documentTypeId(name),
+          serviceRequest:serviceRequestId!inner(id, customerId, service:serviceId(name)),
+          document_field_value(fileUrl, fileName)
+        `)
+        .eq("serviceRequest.customerId", customerId)
+        .order("createdAt", { ascending: false });
+      if (!error) {
+        const mapped = (data || []).map(d => ({
+          id: d.id,
+          status: d.status,
+          displayName: d.document_field_value?.[0]?.fileName || d.documentType?.name || "Document",
+          fileUrl: d.document_field_value?.[0]?.fileUrl || "",
+          serviceName: d.serviceRequest?.service?.name,
+          requestId: d.serviceRequest?.id,
+        }));
+        return { success: true, data: mapped };
+      }
+      console.error("fetchCustomerDocuments failed:", error);
+    }
+    return apiCall(`/customers/${customerId}/documents`);
+  },
+  fetchCustomerServiceRequests: async (customerId) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const { data, error } = await sb.from("service_request")
+        .select(`id, "createdAt", service:serviceId(name)`)
+        .eq("customerId", customerId)
+        .order("createdAt", { ascending: false });
+      if (!error) return { success: true, data: data || [] };
+      console.error("fetchCustomerServiceRequests failed:", error);
+    }
+    return { success: true, data: [] };
+  },
+  uploadDocumentForCustomer: async (customerId, serviceRequestId, docName, fileObj) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) return { success: false, error: "Supabase client not loaded" };
+
+    // No service request to attach to (e.g. customer applied for nothing yet)
+    // — create a placeholder one under the generic catch-all service.
+    if (!serviceRequestId || serviceRequestId === "__general__") {
+      const { data: genSvc, error: genSvcErr } = await sb.from("service").select("id").eq("name", "General Document Upload").maybeSingle();
+      if (genSvcErr || !genSvc) return { success: false, error: genSvcErr?.message || "General Document Upload service not seeded" };
+
+      const newReqId = crypto.randomUUID();
+      const { error: reqErr } = await sb.from("service_request").insert({
+        id: newReqId,
+        customerId,
+        serviceId: genSvc.id,
+        status: "PENDING",
+        notes: "Auto-created for a staff document upload — no specific service request existed.",
+      });
+      if (reqErr) return { success: false, error: reqErr.message };
+      serviceRequestId = newReqId;
+    }
+
+    const { data: docType } = await sb.from("document_type").select("id").eq("name", "Admin Upload").maybeSingle();
+    const { data: field } = await sb.from("document_field").select("id").eq("name", "admin_document").maybeSingle();
+    if (!docType || !field) return { success: false, error: "Admin Upload document type not seeded" };
+
+    const path = `${customerId}/${Date.now()}_${fileObj.name}`;
+    const { error: uploadErr } = await sb.storage.from("documents").upload(path, fileObj);
+    if (uploadErr) return { success: false, error: uploadErr.message };
+
+    const srdId = crypto.randomUUID();
+    const { error: srdErr } = await sb.from("service_request_document").insert({
+      id: srdId,
+      serviceRequestId,
+      documentTypeId: docType.id,
+      status: "SUBMITTED",
+      submittedAt: new Date().toISOString(),
+    });
+    if (srdErr) return { success: false, error: srdErr.message };
+
+    const { error: dfvErr } = await sb.from("document_field_value").insert({
+      id: crypto.randomUUID(),
+      serviceRequestDocumentId: srdId,
+      fieldId: field.id,
+      fileUrl: path,
+      fileName: docName || fileObj.name,
+      fileSize: fileObj.size,
+      mimeType: fileObj.type,
+    });
+    if (dfvErr) return { success: false, error: dfvErr.message };
+
+    return { success: true };
+  },
+  renameDocument: async (docId, displayName) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const { error } = await sb.from("document_field_value").update({ fileName: displayName }).eq("serviceRequestDocumentId", docId);
+      if (!error) return { success: true };
+      console.error("renameDocument failed:", error);
+    }
+    return apiCall(`/documents/${docId}/rename`, { method: "PUT", body: JSON.stringify({ displayName }) });
+  },
   updateCustomerAttribution: (customerId, data) => apiCall(`/customers/${customerId}`, { method: "PUT", body: JSON.stringify(data) }),
 
   fetchInvoices: (customerId) => apiCall(`/invoices${customerId ? '?customerId=' + customerId : ''}`),
