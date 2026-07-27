@@ -208,9 +208,13 @@ window.FinBotWidget = (() => {
     const typing = addTyping();
 
     try {
+      const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
       const r = await fetch(`${API}/api/chat`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ messages: history })
       });
       let d;
@@ -260,9 +264,13 @@ window.FinBotWidget = (() => {
         rd.readAsDataURL(f);
       });
 
+      const uploadToken = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
       const r = await fetch(`${API}/api/upload`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(uploadToken ? { Authorization: `Bearer ${uploadToken}` } : {}),
+        },
         body: JSON.stringify({ filename: f.name, mime: f.type, data: b64, client: clientQ || undefined, doc_type: docType })
       });
       let d;
