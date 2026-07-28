@@ -677,12 +677,12 @@ const FinfitApp = {
         <div class="card-panel p-0 overflow-hidden">
           <div class="divide-y divide-[rgba(255,255,255,0.04)]">
             ${customers.map(c => `
-              <div class="p-4 flex items-center justify-between hover:bg-[#171719] transition">
+              <div class="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-[#171719] transition">
                 <div>
                   <div class="text-sm font-medium text-white">${c.name}</div>
                   <div class="text-xs text-[#6B6B70]">${c.email} • ${c.phone}</div>
                 </div>
-                <div class="flex items-center gap-3">
+                <div class="flex items-center gap-3 flex-wrap">
                   <button onclick="FinfitApp.openFullInvoiceGeneratorModal('${c.id}', '${c.name}', '${c.email}', '${c.phone}')" class="px-3.5 py-1.5 bg-[#00B774]/20 text-[#4BB279] hover:bg-[#00B774]/30 rounded-lg text-xs font-bold transition">
                     <i class="fa-solid fa-file-invoice mr-1"></i> Generate Invoice
                   </button>
@@ -820,7 +820,7 @@ const FinfitApp = {
                 <label class="text-xs text-[#A8A8AD]">Area / Locality</label>
                 <textarea id="cust-address" rows="2" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="Street, Area"></textarea>
               </div>
-              <div class="grid grid-cols-2 gap-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label class="text-xs text-[#A8A8AD]">City</label>
                   <input type="text" id="cust-city" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="Patna" />
@@ -830,7 +830,7 @@ const FinfitApp = {
                   <input type="text" id="cust-pincode" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="800001" />
                 </div>
               </div>
-              <div class="grid grid-cols-2 gap-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label class="text-xs text-[#A8A8AD]">State Code</label>
                   <input type="text" id="cust-state-code" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="10" />
@@ -935,7 +935,7 @@ const FinfitApp = {
 
         <form onsubmit="FinfitApp.handleAdminUploadDocument(event, '${customerId}')" class="p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl space-y-2.5">
           <div class="text-xs font-bold text-white flex items-center gap-1.5"><i class="fa-solid fa-upload text-[#6DA4F8]"></i> Upload Document on Customer's Behalf</div>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
               <label class="text-[10px] text-[#A8A8AD]">Document Name</label>
               <input type="text" id="admin-doc-name" class="w-full p-2 bg-[#0A0A0A] border border-[rgba(255,255,255,0.06)] rounded-lg text-xs text-white mt-1" placeholder="e.g. Signed Agreement" required />
@@ -1351,7 +1351,7 @@ const FinfitApp = {
   renderSubtabContent(req) {
     if (this.requestDetailSubtab === 'overview') {
       return `
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div class="card-panel p-5 space-y-3">
             <h3 class="text-sm font-bold text-white">Customer Details</h3>
             <div class="text-xs text-[#A8A8AD] space-y-1">
@@ -1373,7 +1373,7 @@ const FinfitApp = {
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
       <div class="space-y-6">
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           ${services.map(s => `
             <div class="card-panel p-6 flex flex-col justify-between space-y-4">
               <div>
@@ -1553,7 +1553,7 @@ const FinfitApp = {
           </button>
         </div>
 
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           ${kiosks.map(k => `
             <div class="card-panel p-5 space-y-3 flex flex-col justify-between">
               <div class="space-y-2">
@@ -1639,7 +1639,7 @@ const FinfitApp = {
           </button>
         </div>
 
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           ${services.map(s => `
             <div class="card-panel p-5 space-y-3 flex flex-col justify-between">
               <div class="space-y-2">
@@ -1806,7 +1806,7 @@ const FinfitApp = {
           </button>
         </div>
 
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           ${offers.map(o => `
             <div class="card-panel p-5 space-y-3 flex flex-col justify-between">
               <div class="space-y-2">
@@ -1844,7 +1844,7 @@ const FinfitApp = {
             <label class="text-xs text-[#A8A8AD]">Coupon Code</label>
             <input type="text" id="off-code" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white font-mono uppercase mt-1" placeholder="e.g. TAXFEST50" required />
           </div>
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="text-xs text-[#A8A8AD]">Discount Type</label>
               <select id="off-type" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none">

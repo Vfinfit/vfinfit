@@ -729,4 +729,32 @@ body {
   text-decoration: none; border: 1px solid var(--border-card);
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+
+/* ==========================================================================
+   MOBILE / PHONE VIEWPORT — the dashboard above is desktop-only by default
+   (fixed grid-template-columns, fixed header widths). These overrides make
+   it usable on a phone without touching the desktop layout at all.
+   ========================================================================== */
+@media (max-width: 860px) {
+  .grid-row-1 { grid-template-columns: 1fr; min-height: 0; }
+  .grid-row-2 { grid-template-columns: 1fr; min-height: 0; }
+
+  .content-grid { padding: 16px; gap: 16px; }
+
+  .header-bar { padding: 0 12px; gap: 8px; }
+  .header-title { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 1; }
+  .header-controls { gap: 8px; flex-shrink: 0; }
+  .search-pill { display: none; }
+  #role-selector { max-width: 40vw; text-overflow: ellipsis; padding: 0 10px; }
+  .user-chip { padding: 0; background: transparent; border: none; }
+  .user-chip > div:not(.user-avatar) { display: none; }
+  .user-chip .fa-chevron-down { display: none; }
+
+  .sidebar-rail { width: 56px; }
+  .nav-item { width: 38px; height: 38px; }
+  .nav-logo { width: 32px; height: 32px; }
+
+  .card-panel { padding: 16px; }
+  .bar-chart-container { padding: 16px 4px 0 4px; }
+}
 .finbot-chatlink:hover { border-color: var(--border-strong); }
