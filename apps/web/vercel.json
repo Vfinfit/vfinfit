@@ -11,6 +11,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/v1/:path*",
+      "destination": "https://finfit-backend.vercel.app/api/v1/:path*"
+    },
+    {
       "source": "/dashboard",
       "destination": "/dashboard.html"
     },

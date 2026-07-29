@@ -479,6 +479,18 @@ function resolveMock(endpoint, options) {
       saveMockDB();
       return { success: true, data: newCust };
     }
+    if (method === "DELETE") {
+      const parts = endpoint.split("/");
+      const custId = parts[2];
+      const before = mockDB.customers.length;
+      mockDB.customers = mockDB.customers.filter((c) => c.id !== custId);
+      saveMockDB();
+      // Distinguishable from a real success — apiCall only reaches here when
+      // the real backend call already failed, and silently returning
+      // success:true previously masked that (a delete could "succeed" here
+      // while the real row was untouched, then reappear on next refetch).
+      return { success: mockDB.customers.length < before, mocked: true };
+    }
     return { success: true, data: { items: mockDB.customers, pagination: { total: mockDB.customers.length, page: 1, limit: 20, totalPages: 1 } } };
   }
 
@@ -558,7 +570,45 @@ window.FinfitAPI = {
   fetchCurrentUser: () => apiCall("/users/me"),
   updateProfile: (data) => apiCall("/users/me", { method: "PUT", body: JSON.stringify(data) }),
 
-  fetchAdminDashboard: () => apiCall("/dashboard/admin"),
+  // Real Supabase data, mirroring the mobile admin overview query
+  // (apps/mobile/app/(admin)/overview.tsx) — the /dashboard/admin mock
+  // endpoint below isn't deployed, so it was previously returning static
+  // hardcoded numbers regardless of DB state.
+  fetchAdminDashboard: async () => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const OPEN_STATUSES = ["PENDING", "IN_REVIEW", "DOCUMENTS_REQUIRED", "PROCESSING"];
+      const [{ count: totalCustomers }, { data: requests, error: reqErr }, { data: payments, error: payErr }] = await Promise.all([
+        sb.from("customer").select("id", { count: "exact", head: true }),
+        sb.from("service_request").select("status"),
+        sb.from("payment").select("totalAmount, status"),
+      ]);
+      if (!reqErr && !payErr) {
+        const pending = (requests || []).filter((r) => OPEN_STATUSES.includes(r.status)).length;
+        const completed = (requests || []).filter((r) => r.status === "COMPLETED").length;
+        const rejected = (requests || []).filter((r) => r.status === "REJECTED" || r.status === "CANCELLED").length;
+        const totalBilled = (payments || []).reduce((s, p) => s + Number(p.totalAmount || 0), 0);
+        const totalCollected = (payments || []).filter((p) => p.status === "COMPLETED").reduce((s, p) => s + Number(p.totalAmount || 0), 0);
+        return {
+          success: true,
+          data: {
+            totalCustomers: totalCustomers || 0,
+            totalRevenue: totalCollected,
+            pendingCommissionPayout: totalBilled - totalCollected,
+            serviceRequests: {
+              total: (requests || []).length,
+              completed,
+              pending,
+              processing: (requests || []).length - completed - rejected,
+              rejected,
+            },
+          },
+        };
+      }
+      console.error("fetchAdminDashboard failed:", reqErr || payErr);
+    }
+    return apiCall("/dashboard/admin");
+  },
   fetchAgentDashboard: () => apiCall("/dashboard/agent"),
   fetchCustomerDashboard: () => apiCall("/dashboard/customer"),
 
