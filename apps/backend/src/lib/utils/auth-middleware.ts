@@ -49,7 +49,12 @@ export async function getSession(c: Ctx): Promise<SessionUser | null> {
             image: dbUser?.image ?? meta.avatar_url ?? meta.image ?? null,
             phone: dbUser?.phone ?? supabaseUser.phone ?? meta.phone ?? null,
         }
-    } catch {
+    } catch (e) {
+        // Was a bare `catch { return null }` — any failure here (bad token,
+        // Prisma/DB connection issue, whatever) looked identical to "no
+        // session" from the caller's side, and surfaced to the client as a
+        // generic 401 with nothing in the logs to diagnose it from.
+        console.error("getSession failed:", e)
         return null
     }
 }
