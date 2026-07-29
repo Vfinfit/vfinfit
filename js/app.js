@@ -1156,6 +1156,14 @@ const FinfitApp = {
       issuedDate: today
     });
 
+    // Also persist a real `payment` row so FinBot's "mark payment received" can find and
+    // update it later. Best-effort — must never block the invoice iframe from opening.
+    try {
+      await FinfitAPI.createRealPaymentForInvoice(customerId);
+    } catch (err) {
+      console.warn("Could not create real payment record for invoice (non-fatal):", err);
+    }
+
     modalContent.innerHTML = `
       <div class="relative w-full h-[90vh] bg-[#111113]">
         <div class="absolute top-2 right-4 z-50 flex items-center gap-2">

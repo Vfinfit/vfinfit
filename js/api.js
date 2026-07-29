@@ -697,6 +697,61 @@ window.FinfitAPI = {
 
     return { success: true };
   },
+  /* Persists a real `payment` row (status PENDING, placeholder method) for an admin-generated
+     invoice, so FinBot's "mark payment received" tool has something real to find and update.
+     Best-effort: caller treats failure as non-fatal, the invoice display itself never depends on this. */
+  createRealPaymentForInvoice: async (customerId) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) return { success: false, error: "Supabase client not loaded" };
+
+    const SERVICE_NAME = "Income Tax Filing (ITR-1/4) Consultancy & Compliance";
+
+    let { data: svc } = await sb.from("service").select("id").ilike("name", "Income Tax Filing%").maybeSingle();
+    if (!svc) {
+      const newSvcId = crypto.randomUUID();
+      const { error: svcErr } = await sb.from("service").insert({ id: newSvcId, name: SERVICE_NAME, isActive: true });
+      if (svcErr) return { success: false, error: svcErr.message };
+      svc = { id: newSvcId };
+    }
+
+    const openStatuses = ["PENDING", "IN_REVIEW", "DOCUMENTS_REQUIRED", "PROCESSING"];
+    let { data: req } = await sb.from("service_request")
+      .select("id")
+      .eq("customerId", customerId)
+      .eq("serviceId", svc.id)
+      .in("status", openStatuses)
+      .order("createdAt", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!req) {
+      const newReqId = crypto.randomUUID();
+      const { error: reqErr } = await sb.from("service_request").insert({
+        id: newReqId,
+        customerId,
+        serviceId: svc.id,
+        status: "PENDING",
+        notes: "Auto-created from Generate Invoice",
+      });
+      if (reqErr) return { success: false, error: reqErr.message };
+      req = { id: newReqId };
+    }
+
+    const { error: payErr } = await sb.from("payment").insert({
+      id: crypto.randomUUID(),
+      serviceRequestId: req.id,
+      customerId,
+      baseAmount: 1499,
+      taxAmount: 269.82,
+      discountAmount: 0,
+      totalAmount: 1768.82,
+      currency: "INR",
+      method: "UPI",
+      status: "PENDING",
+    });
+    if (payErr) return { success: false, error: payErr.message };
+
+    return { success: true };
+  },
   renameDocument: async (docId, displayName) => {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {

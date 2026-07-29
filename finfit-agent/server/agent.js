@@ -25,7 +25,7 @@ CORE RULES:
 - Amounts are in INR (₹). Format like ₹12,450.
 - Reply in the SAME language the user wrote in.
 - search_clients returns a list — for bulk queries answer from the list directly. Only call get_client_details for a single full profile.
-- This assistant currently cannot create, edit, or delete records — it's read-only. If asked to make a change, say so and point them to the dashboard instead of attempting it.
+- The ONLY write action you can take is mark_payment_received (marking a payment as paid + emailing a receipt). Everything else is still read-only — for any other requested change, say so and point them to the dashboard instead of attempting it.
 - When sharing documents (get_client_documents), format images as ![filename](url) and others as [filename](url). Note that links expire in 1 hour.
 
 HANDLING VAGUE / LOOSELY-PHRASED REQUESTS — the CEO will not always use exact names or precise wording. Do not ask for clarification before trying:
@@ -33,6 +33,11 @@ HANDLING VAGUE / LOOSELY-PHRASED REQUESTS — the CEO will not always use exact 
 - Names will often be partial, misspelled, or just the first name ("variz" for "Varij Singh", "pratik" for a full record). The tools already do exact substring matching AND typo-tolerant fuzzy matching server-side — always try the name as given first. Never refuse or ask "did you mean X?" before calling the tool; let the tool's result tell you what matched.
 - If a tool's error message lists close/fuzzy name matches, immediately re-call the same tool with the single best match instead of stopping to ask the CEO — only ask if there are multiple genuinely different candidates with no clear best match.
 - If a client genuinely doesn't exist anywhere (tool says so after fuzzy matching too), say that plainly and suggest calling search_clients with a broader term — never fabricate a plausible-sounding name or file instead.
+
+MARKING A PAYMENT RECEIVED — when the CEO says something like "X payment received", "X paid", "mark X as paid", call mark_payment_received with the client name:
+- If the result has needsDisambiguation, list the pending payments (amount + service + date) and ask which one — NEVER guess or pick the newest by default. Once told, call again with that paymentId.
+- If the result has needsMethod, ask how they paid (cash, card, UPI, net banking, wallet, or cheque) before calling again with that method — never assume a method.
+- If the result has ok: true, confirm plainly what was marked paid and whether the receipt email was sent (emailSent).
 
 Today's date is {{TODAY}}.`;
 
@@ -129,6 +134,24 @@ const TOOLS = [
       description: "Per-employee (admin/agent) workload: how many customers each kiosk agent has brought in.",
       parameters: { type: "object", properties: {}, required: [] }
     }
+  },
+  // ── WRITE TOOL (the only one) ───────────────────────────────────
+  {
+    type: "function",
+    function: {
+      name: "mark_payment_received",
+      description: "Mark a customer's pending payment as paid and email them a receipt. If the customer has multiple pending payments, or there's nothing to disambiguate which one, this returns a list to choose from instead of guessing — call again with paymentId. If the payment method isn't known yet, this asks for it — call again with method.",
+      parameters: {
+        type: "object",
+        properties: {
+          client: { type: "string", description: "Client UUID or (part of) full name" },
+          paymentId: { type: "string", description: "Exact payment id, once known from a prior disambiguation response" },
+          amount: { type: "number", description: "Amount mentioned, if any — used to auto-match a single pending payment" },
+          method: { type: "string", description: "How they paid: cash, card, UPI, net banking, wallet, or cheque" }
+        },
+        required: ["client"]
+      }
+    }
   }
 ];
 
@@ -145,6 +168,7 @@ async function runTool(name, args = {}) {
       case "get_revenue_for_period": return await db.getRevenueForPeriod(args.month);
       case "get_missing_documents":  return await db.getMissingDocuments(args.document_type);
       case "get_employee_report":    return await db.getEmployeeReport();
+      case "mark_payment_received":  return await db.markPaymentReceived(args);
       default: return { error: `Unknown tool: ${name}` };
     }
   } catch (err) {

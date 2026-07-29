@@ -16,6 +16,7 @@
 // ============================================================
 
 const demo = require("./data");
+const { sendEmail, receiptEmailTemplate } = require("./email");
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY || "";
@@ -28,6 +29,24 @@ const TODAY = () => new Date().toISOString().slice(0, 10);
 async function sb(pathAndQuery) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${pathAndQuery}`, {
     headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+  });
+  if (!res.ok) {
+    const t = await res.text().catch(() => "");
+    throw new Error(`Supabase ${res.status}: ${t.slice(0, 200)}`);
+  }
+  return res.json();
+}
+
+// PATCHes a row via PostgREST. Used ONLY by markPaymentReceived — the one
+// deliberately-scoped write this agent is allowed to make (see note above).
+async function sbWrite(pathAndQuery, body) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${pathAndQuery}`, {
+    method: "PATCH",
+    headers: {
+      apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`,
+      "Content-Type": "application/json", Prefer: "return=representation"
+    },
+    body: JSON.stringify(body)
   });
   if (!res.ok) {
     const t = await res.text().catch(() => "");
@@ -269,6 +288,80 @@ async function liveEmployeeReport() {
   });
 }
 
+const VALID_METHODS = ["CASH", "CARD", "UPI", "NET_BANKING", "WALLET", "CHEQUE"];
+
+// The one deliberately-scoped write this agent can make: flip a customer's
+// pending payment to COMPLETED and email them a receipt. Never guesses which
+// payment or which method when more than one option exists — returns a list
+// for the CEO to disambiguate instead.
+async function liveMarkPaymentReceived({ client, paymentId, amount, method }) {
+  let c;
+  try { c = await resolveCustomer(client); } catch (err) { return { error: err.message }; }
+
+  const pending = await sb(
+    `payment?select=id,"totalAmount",status,"createdAt",serviceRequest:serviceRequestId(service:serviceId(name))` +
+    `&customerId=eq.${c.id}&status=in.(PENDING,PROCESSING)&order=createdAt.desc`
+  );
+  if (!pending.length) return { error: `${c.name} has no pending payments.` };
+
+  let match = pending;
+  if (paymentId) match = pending.filter(p => p.id === paymentId);
+  else if (amount != null) match = pending.filter(p => Number(p.totalAmount) === Number(amount));
+
+  if (match.length !== 1) {
+    return {
+      needsDisambiguation: true,
+      client: c.name,
+      pending: pending.map(p => ({ paymentId: p.id, amount: Number(p.totalAmount), service: p.serviceRequest?.service?.name, createdAt: p.createdAt }))
+    };
+  }
+
+  const payment = match[0];
+
+  const normalizedMethod = String(method || "").toUpperCase().replace(/\s+/g, "_");
+  if (!VALID_METHODS.includes(normalizedMethod)) {
+    return {
+      needsMethod: true,
+      paymentId: payment.id,
+      client: c.name,
+      amount: Number(payment.totalAmount),
+      message: "Which payment method — cash, card, UPI, net banking, wallet, or cheque?"
+    };
+  }
+
+  const paidAt = new Date().toISOString();
+  await sbWrite(`payment?id=eq.${payment.id}`, { status: "COMPLETED", paidAt, method: normalizedMethod });
+
+  let emailSent = false;
+  try {
+    const custRows = await sb(`customer?select=name,email&id=eq.${c.id}`);
+    const cust = custRows[0];
+    if (cust?.email) {
+      const { subject, html } = receiptEmailTemplate({
+        customerName: cust.name,
+        serviceName: payment.serviceRequest?.service?.name,
+        amount: payment.totalAmount,
+        method: normalizedMethod,
+        paidAt,
+        paymentId: payment.id
+      });
+      emailSent = await sendEmail(cust.email, subject, html);
+    }
+  } catch (err) {
+    console.warn("[markPaymentReceived] receipt email failed (non-fatal):", err.message);
+  }
+
+  return {
+    ok: true,
+    client: c.name,
+    paymentId: payment.id,
+    amount: Number(payment.totalAmount),
+    method: normalizedMethod,
+    paidAt,
+    emailSent
+  };
+}
+
 // ============================================================
 // DEMO (offline) implementations — from data.js
 // ============================================================
@@ -377,4 +470,5 @@ module.exports = {
   getClientDocuments:  async (x) => LIVE ? liveClientDocuments(x)   : { error: "Document storage needs Supabase live mode." },
   getRevenueForPeriod: async (m) => LIVE ? liveRevenueForPeriod(m)  : { error: "Revenue-by-month needs Supabase live mode." },
   getMissingDocuments: async (t) => LIVE ? liveMissingDocuments(t)  : { error: "Document tracking needs Supabase live mode." },
+  markPaymentReceived: async (args) => LIVE ? liveMarkPaymentReceived(args) : { error: "Marking payments as received needs Supabase live mode." },
 };
