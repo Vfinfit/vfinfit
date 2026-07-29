@@ -80,3 +80,4 @@ Everything reads through **`server/db.js`** — 6 functions (`getCompanyOverview
 
 ## 🔐 Security note (before real use)
 This demo has no login. Before connecting real client data: add an API key check on the server, keep it on `localhost` or behind a VPN, and never expose port 3000 to the internet.
+
