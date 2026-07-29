@@ -171,6 +171,46 @@ async function apiCall(endpoint, options = {}, _isRetry = false) {
   }
 }
 
+// For destructive, one-shot actions (delete customer/user) that must NEVER
+// silently report success or failure via the offline-mock fallback —
+// either it really happened on the server or the user is told the truth.
+// Unlike apiCall(), this never calls resolveMock(): a network error, a
+// timeout, anything — all come back as an honest { success: false }.
+//
+// Proactively refreshes the session before the request (not just
+// reactively on a 401) since discovering a stale token via a failed
+// delete is exactly the flakiness this exists to eliminate.
+async function criticalApiCall(endpoint, options = {}) {
+  const sb = window.FinFitAuth && window.FinFitAuth.getClient && window.FinFitAuth.getClient();
+  if (sb) {
+    try { await sb.auth.refreshSession(); } catch { /* still covered by the retry-on-401 below */ }
+  }
+
+  async function attempt(isRetry) {
+    try {
+      const headers = { "Content-Type": "application/json" };
+      if (window.FinFitAuth && window.FinFitAuth.getAccessToken) {
+        const token = await window.FinFitAuth.getAccessToken();
+        if (token) headers["Authorization"] = `Bearer ${token}`;
+      }
+      const res = await fetch(`${API_BASE}${endpoint}`, { credentials: "include", headers, ...options });
+      const data = await res.json().catch(() => null);
+      if (!data || !data.success) {
+        if (res.status === 401 && !isRetry && sb) {
+          const { data: refreshed } = await sb.auth.refreshSession();
+          if (refreshed?.session) return attempt(true);
+        }
+        return { success: false, error: (data && data.error) || `Request failed (HTTP ${res.status})` };
+      }
+      return data;
+    } catch (err) {
+      return { success: false, error: err.message || "Network error" };
+    }
+  }
+
+  return attempt(false);
+}
+
 function syncMockDBFromStorage() {
   try {
     const stored = localStorage.getItem("finfit_mockDB");
@@ -629,7 +669,7 @@ window.FinfitAPI = {
   fetchUsers: () => apiCall("/users"),
   createUser: (data) => apiCall("/users", { method: "POST", body: JSON.stringify(data) }),
   updateUserRole: (userId, role) => apiCall(`/users/${userId}/role`, { method: "PUT", body: JSON.stringify({ role }) }),
-  deleteUser: (userId) => apiCall(`/users/${userId}`, { method: "DELETE" }),
+  deleteUser: (userId) => criticalApiCall(`/users/${userId}`, { method: "DELETE" }),
 
   // Real Supabase data (populated by the public "Apply Now" form + admin's
   // "Add New Customer"), not the mock backend — that endpoint isn't deployed.
@@ -670,7 +710,7 @@ window.FinfitAPI = {
   // delete) because removing a customer cascades their payment/commission/
   // service-request history — that needs the admin-only authorization check
   // and audit-log snapshot the backend route does before deleting.
-  deleteCustomer: (customerId) => apiCall(`/customers/${customerId}`, { method: "DELETE" }),
+  deleteCustomer: (customerId) => criticalApiCall(`/customers/${customerId}`, { method: "DELETE" }),
   fetchCustomerDocuments: async (customerId) => {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
