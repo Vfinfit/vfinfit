@@ -74,12 +74,29 @@ const FinfitApp = {
     if (!sb) return;
 
     try {
+      // Read the real row FIRST. A real name/phone (set via the profile
+      // editor) live here — reading before writing means the upsert below
+      // never clobbers a real value with the "email prefix" guess
+      // getCurrentUserProfile() falls back to when user_metadata.name is
+      // empty. Doing this the other way around (upsert with the guess, then
+      // select back what was just written) was the actual bug: it stamped
+      // the guess over the real name on every single login.
+      const { data: existing } = await sb.from("user")
+        .select("name, phone, image")
+        .eq("id", session.user.id)
+        .maybeSingle();
+      if (existing) {
+        if (existing.name) profile.name = existing.name;
+        if (existing.phone) profile.phone = existing.phone;
+        if (existing.image) profile.image = existing.image;
+      }
+
       // `role` is deliberately never written here — it's admin-only, set
       // through the backend's /users/:id/role endpoint. A client-side upsert
       // that included it would let a signed-in user overwrite their own row
       // (or would keep silently resetting an admin-promoted account back to
       // CUSTOMER on every login, using the untrusted Supabase-side value).
-      const { data: upserted } = await sb.from("user").upsert({
+      await sb.from("user").upsert({
         id: session.user.id,
         name: profile.name || profile.email.split("@")[0],
         email: profile.email,
@@ -87,8 +104,7 @@ const FinfitApp = {
         emailVerified: profile.emailVerified,
         phoneNumberVerified: profile.phoneNumberVerified,
         updatedAt: new Date().toISOString(),
-      }, { onConflict: "id" }).select("image").maybeSingle();
-      if (upserted?.image) profile.image = upserted.image;
+      }, { onConflict: "id" });
 
       await sb.from("customer")
         .update({ userId: session.user.id, updatedAt: new Date().toISOString() })

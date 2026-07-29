@@ -1,4 +1,4 @@
-import { View, Text, Pressable } from "react-native";
+import { View, Text, Pressable, Image } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../lib/auth-context";
@@ -40,10 +40,14 @@ export function ScreenHeader({
       <View className="flex-row items-center gap-2">
         <ThemeToggle />
         {notifications ? <NotificationBell accentColor={accentColor} /> : null}
-        <View style={{ borderColor: `${accentColor || "#7C5CFC"}4D` }} className="w-9 h-9 rounded-full bg-accentSoft dark:bg-accentSoftDark items-center justify-center border">
-          <Text style={{ color: accentColor }} className="text-accent dark:text-accentDark text-xs font-bold">
-            {initials || "?"}
-          </Text>
+        <View style={{ borderColor: `${accentColor || "#7C5CFC"}4D` }} className="w-9 h-9 rounded-full bg-accentSoft dark:bg-accentSoftDark items-center justify-center border overflow-hidden">
+          {profile?.image ? (
+            <Image source={{ uri: profile.image }} className="w-full h-full" resizeMode="cover" />
+          ) : (
+            <Text style={{ color: accentColor }} className="text-accent dark:text-accentDark text-xs font-bold">
+              {initials || "?"}
+            </Text>
+          )}
         </View>
         <Pressable onPress={signOut} className="w-9 h-9 rounded-full bg-surface2 dark:bg-surface2Dark items-center justify-center border border-border dark:border-borderDark">
           <Ionicons name="log-out-outline" color={danger} size={16} />

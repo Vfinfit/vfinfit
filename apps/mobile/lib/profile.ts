@@ -9,6 +9,7 @@ export type Profile = {
   email: string;
   phone: string;
   role: Role;
+  image?: string | null;
 };
 
 // This is only a placeholder guess (defaults to CUSTOMER) used for the first
@@ -38,6 +39,27 @@ export function profileFromSession(session: Session): Profile {
 // get silently reset back to CUSTOMER on every login.
 export async function linkCustomerRecord(profile: Profile): Promise<Profile> {
   try {
+    // Read the real row FIRST. Real name/phone/image live here (settable
+    // from the web dashboard's profile editor) — reading before writing
+    // means the upsert below never clobbers a real value with the
+    // email-prefix guess profileFromSession() falls back to. Doing this the
+    // other way around (upsert, then read back what was just written) was
+    // the actual bug: it stamped the guess over any real name on every login.
+    const { data: own } = await supabase
+      .from("user")
+      .select("role, name, phone, image")
+      .eq("id", profile.id)
+      .maybeSingle();
+    if (own) {
+      profile = {
+        ...profile,
+        role: (own.role as Role) || profile.role,
+        name: own.name || profile.name,
+        phone: own.phone || profile.phone,
+        image: own.image ?? profile.image,
+      };
+    }
+
     await supabase.from("user").upsert(
       {
         id: profile.id,
@@ -48,13 +70,6 @@ export async function linkCustomerRecord(profile: Profile): Promise<Profile> {
       },
       { onConflict: "id" }
     );
-
-    const { data: own } = await supabase
-      .from("user")
-      .select("role")
-      .eq("id", profile.id)
-      .maybeSingle();
-    if (own?.role) profile = { ...profile, role: own.role as Role };
 
     await supabase
       .from("customer")
