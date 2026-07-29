@@ -196,9 +196,19 @@ async function requireStaffAuth(req, res, next) {
     const roleRes = await fetch(`${SUPABASE_URL}/rest/v1/user?id=eq.${user.id}&select=role`, {
       headers: { apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${token}` }
     });
-    const rows = roleRes.ok ? await roleRes.json() : [];
-    const role = rows[0]?.role;
-    if (role !== "ADMIN" && role !== "AGENT") return res.status(403).json({ error: "FinBot is staff-only." });
+    const roleBodyText = await roleRes.text();
+    let rows = [];
+    try { rows = JSON.parse(roleBodyText); } catch { /* leave rows empty, debug field below shows raw text */ }
+    const role = Array.isArray(rows) ? rows[0]?.role : undefined;
+    if (role !== "ADMIN" && role !== "AGENT") {
+      // TEMPORARY debug field — remove once the real cause is found. Can't
+      // reach Vercel Runtime Logs from here, so surfacing it directly in
+      // the response body is the only way to see what's actually happening.
+      return res.status(403).json({
+        error: "FinBot is staff-only.",
+        debug: { userId: user.id, roleResStatus: roleRes.status, roleBodyText, hasServiceKey: !!SUPABASE_SERVICE_KEY, supabaseUrl: SUPABASE_URL },
+      });
+    }
     return next();
   } catch (err) {
     return res.status(401).json({ error: "Could not verify session." });
