@@ -860,7 +860,8 @@ const FinfitApp = {
       this.showToast(`${name} and all associated records deleted.`, "success");
       this.renderAdminCustomers();
     } else {
-      this.showToast(`Failed to remove ${name}.`, "danger");
+      this.showToast(`Failed to remove ${name}: ${res.error || "unknown error"}`, "danger");
+      console.error("deleteCustomer failed:", res);
     }
   },
 
@@ -1675,7 +1676,8 @@ const FinfitApp = {
       this.showToast(`${name} and all associated records deleted.`, "success");
       this.renderAdminUsers();
     } else {
-      this.showToast(`Failed to delete ${name}.`, "danger");
+      this.showToast(`Failed to delete ${name}: ${res.error || "unknown error"}`, "danger");
+      console.error("deleteUser failed:", res);
     }
   },
 
