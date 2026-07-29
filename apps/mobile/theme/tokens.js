@@ -1,0 +1,48 @@
+// Single source of truth for theme colors — consumed by tailwind.config.js
+// (build-time require) and lib/useThemeColors.ts (runtime, for inline-hex
+// props NativeWind classNames can't reach: icons, ActivityIndicator, etc).
+module.exports = {
+  light: {
+    bg: "#F5F2FC",
+    surface: "#FFFFFF",
+    surface2: "#F0EAFA",
+    surface3: "#E4D9F7",
+    border: "rgba(28,20,55,0.08)",
+    text: "#1D1533",
+    subtle: "#665E80",
+    muted: "#9791AC",
+    accent: "#7C5CFC",
+    accentStrong: "#5B33E0",
+    accentSoft: "rgba(124,92,252,0.12)",
+    success: "#12A566",
+    successText: "#0E8F58",
+    danger: "#D93A3A",
+    warning: "#E67A1E",
+    gradientFrom: "#9270FA",
+    gradientTo: "#4B23C4",
+  },
+  dark: {
+    bg: "#080808",
+    surface: "#111113",
+    surface2: "#171719",
+    surface3: "#1E1E20",
+    border: "rgba(255,255,255,0.06)",
+    text: "#FFFFFF",
+    subtle: "#A8A8AD",
+    muted: "#6B6B70",
+    accent: "#A78BFA",
+    accentStrong: "#8B5CF6",
+    accentSoft: "rgba(167,139,250,0.16)",
+    success: "#00B774",
+    successText: "#4BB279",
+    danger: "#DE4645",
+    warning: "#FB8222",
+    gradientFrom: "#7C4DEE",
+    gradientTo: "#3B1B85",
+  },
+  roles: {
+    admin: { dark: "#6DA4F8", light: "#3D7AEF" },
+    kiosk: { dark: "#4BB279", light: "#1E9A5C" },
+    customer: { dark: "#FB8222", light: "#DB6A12" },
+  },
+};
