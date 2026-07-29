@@ -181,7 +181,17 @@ async function requireStaffAuth(req, res, next) {
     });
     if (!r.ok) return res.status(401).json({ error: "Invalid or expired session." });
     const user = await r.json();
-    const role = user?.app_metadata?.role;
+
+    // Role must come from the real `user` table (Prisma-managed, admin-only
+    // writes) — never app_metadata, which nothing in any of these codebases
+    // has ever actually set (confirmed empty on every real account). That
+    // dead check meant every ADMIN/AGENT was silently rejected as
+    // "staff-only", every single time, regardless of their real role.
+    const roleRes = await fetch(`${SUPABASE_URL}/rest/v1/user?id=eq.${user.id}&select=role`, {
+      headers: { apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_KEY}` }
+    });
+    const rows = roleRes.ok ? await roleRes.json() : [];
+    const role = rows[0]?.role;
     if (role !== "ADMIN" && role !== "AGENT") return res.status(403).json({ error: "FinBot is staff-only." });
     return next();
   } catch (err) {
