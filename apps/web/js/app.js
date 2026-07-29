@@ -46,6 +46,14 @@ const FinfitApp = {
 
     document.body.classList.remove("auth-pending");
     await this.linkCustomerRecord(session, profile);
+
+    // Role is never trusted from the Supabase session itself (see
+    // linkCustomerRecord below) — pull the authoritative value from our own
+    // backend, which reads it straight from the Prisma `user` row that admin
+    // actions actually write to.
+    const me = await FinfitAPI.fetchCurrentUser();
+    if (me?.success && me.data?.role) profile.role = me.data.role;
+
     FinfitAPI.setCurrentUser(profile);
     this.authRole = profile.role || "CUSTOMER";
     this.setupRoleSelector(this.authRole);
@@ -66,12 +74,16 @@ const FinfitApp = {
     if (!sb) return;
 
     try {
+      // `role` is deliberately never written here — it's admin-only, set
+      // through the backend's /users/:id/role endpoint. A client-side upsert
+      // that included it would let a signed-in user overwrite their own row
+      // (or would keep silently resetting an admin-promoted account back to
+      // CUSTOMER on every login, using the untrusted Supabase-side value).
       const { data: upserted } = await sb.from("user").upsert({
         id: session.user.id,
         name: profile.name || profile.email.split("@")[0],
         email: profile.email,
         phone: profile.phone || null,
-        role: profile.role,
         emailVerified: profile.emailVerified,
         phoneNumberVerified: profile.phoneNumberVerified,
         updatedAt: new Date().toISOString(),

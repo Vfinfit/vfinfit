@@ -5,10 +5,64 @@ import { ok, fail } from "@/lib/utils/response"
 import { requireAuth, requireRole, isAuthError } from "@/lib/utils/auth-middleware"
 import { parsePagination, paginatedResponse } from "@/lib/utils/pagination"
 import { audit } from "@/lib/utils/audit"
+import { getSupabaseAdmin } from "@/lib/utils/auth"
 import type { Ctx } from "@/lib/framework/ctx"
 
 @Service()
 export class UserService {
+
+    // 0. POST /users — Admin. Creates the real Supabase auth user + the
+    // mirrored Prisma row synchronously (doesn't wait on the async Supabase
+    // webhook), so the account is immediately visible with the role the
+    // admin picked instead of defaulting to CUSTOMER.
+    @Route("post", "/users")
+    async createUser(c: Ctx) {
+        try {
+            const admin = await requireRole(c, "ADMIN")
+            const body = await c.req.json()
+            const { name, email, phone, password, role } = body
+            if (!name || !email || !password) return fail(c, "name, email and password are required", 400)
+
+            const sb = getSupabaseAdmin()
+            const { data, error } = await sb.auth.admin.createUser({
+                email,
+                password,
+                phone: phone || undefined,
+                email_confirm: true,
+                user_metadata: { name, full_name: name, phone: phone || "" },
+            })
+            if (error || !data?.user) return fail(c, error?.message || "Failed to create auth user", 400)
+
+            const created = await db.$transaction(async (tx) => {
+                const newUser = await tx.user.create({
+                    data: {
+                        id: data.user.id,
+                        name,
+                        email,
+                        phone: phone || null,
+                        emailVerified: true,
+                        role: role || "CUSTOMER",
+                    }
+                })
+                await audit(tx, {
+                    actorId: admin.id, actorRole: admin.role,
+                    action: "USER_CREATED",
+                    entity: "User", entityId: newUser.id,
+                    after: { name: newUser.name, email: newUser.email, role: newUser.role },
+                })
+                return newUser
+            })
+
+            if (created.role === "CUSTOMER") {
+                await db.customer.create({ data: { userId: created.id, referralSource: "SELF" } })
+            }
+
+            return ok(c, created)
+        } catch (e) {
+            if (isAuthError(e)) return e.response
+            return fail(c, "Internal server error", 500)
+        }
+    }
 
     // 1. GET /users/me — Any authenticated user
     @Route("get", "/users/me")
@@ -123,6 +177,56 @@ export class UserService {
             })
             return ok(c, updated)
         } catch (e) {
+            if (isAuthError(e)) return e.response
+            return fail(c, "Internal server error", 500)
+        }
+    }
+
+    // 5b. PUT /users/:id/role — Admin. Dedicated role-change endpoint used
+    // by the User & Role Management dropdown.
+    @Route("put", "/users/:id/role")
+    async updateUserRole(c: Ctx) {
+        try {
+            const admin = await requireRole(c, "ADMIN")
+            const id = c.req.param("id")
+            const { role } = await c.req.json()
+            if (!role) return fail(c, "role is required", 400)
+
+            const user = await db.user.findUnique({ where: { id } })
+            if (!user) return fail(c, "User not found", 404)
+
+            const updated = await db.$transaction(async (tx) => {
+                const updatedUser = await tx.user.update({ where: { id }, data: { role } })
+                await audit(tx, {
+                    actorId: admin.id, actorRole: admin.role,
+                    action: "USER_ROLE_UPDATED",
+                    entity: "User", entityId: id,
+                    before: { role: user.role },
+                    after: { role: updatedUser.role },
+                })
+                return updatedUser
+            })
+
+            // Role flipped to/from CUSTOMER — keep the Customer table in sync
+            // so Customer Directory membership always matches the role shown
+            // everywhere else. The role change above already committed, so
+            // failures here (e.g. an FK constraint from existing payment/
+            // commission records on the old Customer row) are logged and
+            // swallowed rather than reported as if the role change failed —
+            // a stray Customer row is harmless; a misleading error isn't.
+            try {
+                const hadCustomer = await db.customer.findUnique({ where: { userId: id } })
+                if (updated.role === "CUSTOMER" && !hadCustomer) {
+                    await db.customer.create({ data: { userId: id, referralSource: "SELF" } })
+                } else if (updated.role !== "CUSTOMER" && hadCustomer) {
+                    await db.customer.delete({ where: { userId: id } })
+                }
+            } catch (syncErr) {
+                console.error("Customer sync after role change failed (non-fatal):", syncErr)
+            }
+
+            return ok(c, updated)
+        } catch (e: any) {
             if (isAuthError(e)) return e.response
             return fail(c, "Internal server error", 500)
         }

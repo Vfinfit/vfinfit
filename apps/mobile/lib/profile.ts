@@ -11,19 +11,19 @@ export type Profile = {
   role: Role;
 };
 
-// Role must come from app_metadata — it's server-write-only, unlike
-// user_metadata which the client SDK can edit. Mirrors js/supabase-auth.js
-// on the web dashboard; RLS policies check the same claim.
+// This is only a placeholder guess (defaults to CUSTOMER) used for the first
+// paint before linkCustomerRecord() below resolves the real role. Never treat
+// this return value as authoritative — app_metadata is never actually set by
+// anything in this codebase, so it would always read back CUSTOMER.
 export function profileFromSession(session: Session): Profile {
   const user = session.user;
   const meta = user.user_metadata ?? {};
-  const appMeta = (user.app_metadata ?? {}) as { role?: Role };
   return {
     id: user.id,
     name: meta.name || meta.full_name || (user.email ? user.email.split("@")[0] : "User"),
     email: user.email ?? "",
     phone: user.phone || meta.phone || "",
-    role: appMeta.role || "CUSTOMER",
+    role: "CUSTOMER",
   };
 }
 
@@ -31,6 +31,11 @@ export function profileFromSession(session: Session): Profile {
 // email (created via the website's "Apply Now" form), then pulls that
 // record's name/phone into the profile. Mirrors linkCustomerRecord() in the
 // web dashboard's js/app.js. Best-effort — failures don't block login.
+//
+// Also resolves the *real* role here, from the Prisma `user` row (admin
+// actions write there, via the backend). `role` is deliberately never
+// included in the upsert below — an admin-promoted account would otherwise
+// get silently reset back to CUSTOMER on every login.
 export async function linkCustomerRecord(profile: Profile): Promise<Profile> {
   try {
     await supabase.from("user").upsert(
@@ -39,11 +44,17 @@ export async function linkCustomerRecord(profile: Profile): Promise<Profile> {
         name: profile.name,
         email: profile.email,
         phone: profile.phone || null,
-        role: profile.role,
         updatedAt: new Date().toISOString(),
       },
       { onConflict: "id" }
     );
+
+    const { data: own } = await supabase
+      .from("user")
+      .select("role")
+      .eq("id", profile.id)
+      .maybeSingle();
+    if (own?.role) profile = { ...profile, role: own.role as Role };
 
     await supabase
       .from("customer")

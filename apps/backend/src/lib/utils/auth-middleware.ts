@@ -1,6 +1,7 @@
 import type { Ctx } from "@/lib/framework/ctx"
 import { verifyToken } from "@/lib/utils/auth"
 import { fail } from "@/lib/utils/response"
+import { db } from "./db"
 import type { Role } from "./db"
 
 export interface SessionUser {
@@ -29,13 +30,24 @@ export async function getSession(c: Ctx): Promise<SessionUser | null> {
 
         const meta = supabaseUser.user_metadata ?? {}
 
+        // Role must come from our own Prisma `user` row, never from Supabase
+        // user_metadata — that field is user-writable via the client SDK
+        // (auth.updateUser), so trusting it here would let any user grant
+        // themselves ADMIN. The Prisma row (updated only by admin endpoints)
+        // is the single source of truth for role, both here and in the
+        // /users/me response the dashboard reads for its profile badge.
+        const dbUser = await db.user.findUnique({
+            where: { id: supabaseUser.id },
+            select: { name: true, role: true, image: true, phone: true },
+        })
+
         return {
             id: supabaseUser.id,
-            name: meta.name ?? meta.full_name ?? "",
+            name: dbUser?.name || meta.name || meta.full_name || "",
             email: supabaseUser.email ?? "",
-            role: (meta.role as Role) ?? "CUSTOMER",
-            image: meta.avatar_url ?? meta.image ?? null,
-            phone: supabaseUser.phone ?? meta.phone ?? null,
+            role: (dbUser?.role as Role) ?? "CUSTOMER",
+            image: dbUser?.image ?? meta.avatar_url ?? meta.image ?? null,
+            phone: dbUser?.phone ?? supabaseUser.phone ?? meta.phone ?? null,
         }
     } catch {
         return null
