@@ -1157,40 +1157,10 @@ const FinfitApp = {
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
   },
 
-  /* Sends invoice to client panel */
-  async sendInvoiceToClient(customerId, name, email, phone) {
-    const today = new Date().toISOString().split("T")[0];
-    const invNo = `INV-2026-${Math.floor(100 + Math.random() * 900)}`;
-
-    const res = await FinfitAPI.createInvoice({
-      id: invNo,
-      customerId,
-      customerName: name,
-      customerEmail: email,
-      customerPhone: phone,
-      serviceName: "Income Tax Filing (ITR-1/4) Consultancy & Compliance",
-      subtotal: 1499,
-      taxAmount: 269.82,
-      discountAmount: 0,
-      totalAmount: 1768.82,
-      issuedDate: today
-    });
-
-    this.showToast(`Invoice ${res.data.id} sent to ${name}! Displayed in Client Panel.`, "success");
-  },
-
-  /* Launches static invoice-generator.html directly in an iframe pre-filled with customer props
-     and, where available, the customer's real billed/paid totals from the `payment` table — so
-     the invoice (and its payment QR) reflects what's actually owed instead of a placeholder. */
-  async openFullInvoiceGeneratorModal(customerId, name, email, phone) {
-    const today = new Date().toISOString().split("T")[0];
-    const invNo = `INV-2026-${Math.floor(100 + Math.random() * 900)}`;
-
-    const modalBackdrop = document.getElementById("modal-backdrop");
-    const modalContent = document.getElementById("modal-content");
-
-    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-6xl overflow-hidden shadow-2xl my-2";
-
+  // Same query-param contract openFullInvoiceGeneratorModal always used — factored out so
+  // both the visible modal and the background email-snapshot flow build an identical URL.
+  // invoice-generator.html itself is never touched.
+  async buildInvoiceIframeUrl(customerId, name, email, phone, invNo, today) {
     let amountParams = "";
     let addressParams = "";
     try {
@@ -1213,7 +1183,109 @@ const FinfitApp = {
       console.warn("Could not load real payment totals / address for invoice prefill (non-fatal):", err);
     }
 
-    const iframeUrl = `invoice-generator.html?name=${encodeURIComponent(name)}&email=${encodeURIComponent(email)}&mobile=${encodeURIComponent(phone)}&invNo=${invNo}&invDate=${today}${amountParams}${addressParams}`;
+    return `invoice-generator.html?name=${encodeURIComponent(name)}&email=${encodeURIComponent(email)}&mobile=${encodeURIComponent(phone)}&invNo=${invNo}&invDate=${today}${amountParams}${addressParams}`;
+  },
+
+  // Renders the exact same invoice-generator.html page into a hidden offscreen iframe,
+  // waits for it to finish drawing, then rasterizes it (html2canvas) into a single-page
+  // PDF (jsPDF) — a byte-for-byte visual snapshot, since the file itself is never touched.
+  snapshotIframeToPdfBase64(iframeDoc) {
+    return new Promise((resolve, reject) => {
+      // .sheet is the actual invoice paper (invoice-generator.html's own print stylesheet
+      // hides everything else — .panel/.actions/.no-print — for the same reason: this is
+      // the one element that IS just the invoice, not its editor controls).
+      const target = iframeDoc.querySelector(".sheet") || iframeDoc.body;
+      html2canvas(target, { scale: 2, useCORS: true }).then((canvas) => {
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ unit: "px", format: [canvas.width, canvas.height] });
+        pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, canvas.width, canvas.height);
+        resolve(pdf.output("datauristring").split(",")[1]);
+      }).catch(reject);
+    });
+  },
+
+  // Posts the rasterized invoice PDF to finfit-agent, which holds the Resend key server-side
+  // (never exposed to the browser) and attaches it to an email sent to the client.
+  async emailInvoicePdf({ to, customerName, invoiceNo, pdfBase64 }) {
+    const apiBase = localStorage.getItem("finbot_api_url") ||
+      ((location.protocol === "file:" || /^(localhost|127\.|0\.0\.0\.0)/i.test(location.hostname)) ? "http://localhost:3000" : "https://finfit-agent.vercel.app");
+    const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
+
+    const res = await fetch(`${apiBase}/api/send-invoice-email`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify({ to, customerName, invoiceNo, pdfBase64 })
+    });
+    if (!res.ok) throw new Error((await res.text().catch(() => "")) || `HTTP ${res.status}`);
+    return res.json();
+  },
+
+  /* Sends invoice to client panel — and, if the invoice can be rendered/snapshotted,
+     emails it to the client as a PDF attachment too. */
+  async sendInvoiceToClient(customerId, name, email, phone) {
+    const today = new Date().toISOString().split("T")[0];
+    const invNo = `INV-2026-${Math.floor(100 + Math.random() * 900)}`;
+
+    const res = await FinfitAPI.createInvoice({
+      id: invNo,
+      customerId,
+      customerName: name,
+      customerEmail: email,
+      customerPhone: phone,
+      serviceName: "Income Tax Filing (ITR-1/4) Consultancy & Compliance",
+      subtotal: 1499,
+      taxAmount: 269.82,
+      discountAmount: 0,
+      totalAmount: 1768.82,
+      issuedDate: today
+    });
+
+    this.showToast(`Invoice ${res.data.id} sent to ${name}! Displayed in Client Panel.`, "success");
+
+    if (!email) return;
+    this.showToast("Emailing invoice PDF to client...", "info");
+    let hiddenIframe;
+    try {
+      const iframeUrl = await this.buildInvoiceIframeUrl(customerId, name, email, phone, invNo, today);
+      hiddenIframe = document.createElement("iframe");
+      hiddenIframe.style.cssText = "position:absolute; left:-9999px; top:0; width:1400px; height:1600px; border:none;";
+      hiddenIframe.src = iframeUrl;
+      document.body.appendChild(hiddenIframe);
+
+      await new Promise((resolve, reject) => {
+        hiddenIframe.onload = resolve;
+        hiddenIframe.onerror = () => reject(new Error("Invoice failed to render"));
+      });
+      // Give the invoice page's own scripts a moment to finish drawing (QR code, totals) after load.
+      await new Promise((r) => setTimeout(r, 600));
+
+      const pdfBase64 = await this.snapshotIframeToPdfBase64(hiddenIframe.contentDocument);
+      const emailRes = await this.emailInvoicePdf({ to: email, customerName: name, invoiceNo: invNo, pdfBase64 });
+      this.showToast(emailRes.emailSent ? `Invoice PDF emailed to ${email}!` : "Invoice PDF ready, but email sending isn't configured yet.", emailRes.emailSent ? "success" : "danger");
+    } catch (err) {
+      console.error("emailInvoicePdf failed:", err);
+      this.showToast(`Couldn't email the invoice PDF: ${err.message}`, "danger");
+    } finally {
+      if (hiddenIframe) hiddenIframe.remove();
+    }
+  },
+
+  /* Launches static invoice-generator.html directly in an iframe pre-filled with customer props
+     and, where available, the customer's real billed/paid totals from the `payment` table — so
+     the invoice (and its payment QR) reflects what's actually owed instead of a placeholder. */
+  async openFullInvoiceGeneratorModal(customerId, name, email, phone) {
+    const today = new Date().toISOString().split("T")[0];
+    const invNo = `INV-2026-${Math.floor(100 + Math.random() * 900)}`;
+
+    const modalBackdrop = document.getElementById("modal-backdrop");
+    const modalContent = document.getElementById("modal-content");
+
+    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-6xl overflow-hidden shadow-2xl my-2";
+
+    const iframeUrl = await this.buildInvoiceIframeUrl(customerId, name, email, phone, invNo, today);
 
     // Auto save invoice record into backend for customer portal
     FinfitAPI.createInvoice({

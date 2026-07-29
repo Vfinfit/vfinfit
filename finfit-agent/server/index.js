@@ -7,6 +7,7 @@ const express = require("express");
 const cors = require("cors");
 const db = require("./db");
 const agent = require("./agent");
+const { sendEmail, invoiceEmailTemplate } = require("./email");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -14,10 +15,38 @@ const PORT = process.env.PORT || 3000;
 app.use(cors()); // allow the Chrome extension + dashboard to call us
 app.use(express.json({ limit: "6mb" })); // room for base64 file uploads (~4MB files)
 
+// A caller sending malformed JSON throws inside express.json() itself, before
+// any route runs — without this it surfaces as an unhandled 500 HTML page
+// instead of the JSON error every client here expects.
+app.use((err, req, res, next) => {
+  if (err && err.type === "entity.parse.failed") {
+    return res.status(400).json({ error: "Malformed JSON body." });
+  }
+  next(err);
+});
+
+// Local dev / tunnel use (npm start, ngrok) runs this as a long-lived
+// process — one uncaught error must not take the whole server down and
+// silently break every in-flight request for everyone using it.
+process.on("uncaughtException", (err) => console.error("[uncaughtException]", err));
+process.on("unhandledRejection", (err) => console.error("[unhandledRejection]", err));
+
+// ---------- dashboard REST API ----------
+// Every route is wrapped so a thrown/rejected error always becomes a JSON
+// error response — Express 4 does not catch async errors on its own, and an
+// unwrapped route that throws just hangs the request forever instead of
+// failing cleanly.
+const wrap = (fn) => async (req, res) => {
+  try { await fn(req, res); }
+  catch (err) { res.status(502).json({ error: String(err.message || err) }); }
+};
+
 // ---------- health ----------
-app.get("/api/health", async (req, res) => {
+app.get("/api/health", wrap(async (req, res) => {
   let llm = "offline";
-  if (agent.PROVIDER === "groq") {
+  if (agent.PROVIDER === "openai") {
+    llm = agent.OPENAI_API_KEY ? "online" : "no-api-key";
+  } else if (agent.PROVIDER === "groq") {
     llm = agent.GROQ_API_KEY ? "online" : "no-api-key";
   } else {
     try {
@@ -25,25 +54,35 @@ app.get("/api/health", async (req, res) => {
       if (r.ok) llm = "online";
     } catch { /* ignore */ }
   }
-  res.json({ status: "ok", provider: agent.PROVIDER, model: agent.MODEL, db: db.MODE, ollama: llm, llm });
-});
+  res.json({ status: "ok", provider: agent.PROVIDER, model: agent.MODEL, db: db.MODE, llm });
+}));
 
-// ---------- dashboard REST API (what employees' dashboard would use) ----------
-const wrap = (fn) => async (req, res) => {
-  try { await fn(req, res); }
-  catch (err) { res.status(502).json({ error: String(err.message || err) }); }
-};
-app.get("/api/stats", wrap(async (req, res) => res.json(await db.getCompanyOverview())));
-app.get("/api/clients", wrap(async (req, res) => res.json(await db.searchClients(req.query.q || ""))));
-app.get("/api/clients/:id", wrap(async (req, res) => {
+// READ
+app.get("/api/stats",              wrap(async (req, res) => res.json(await db.getCompanyOverview())));
+app.get("/api/clients",            wrap(async (req, res) => res.json(await db.searchClients(req.query.q || ""))));
+app.get("/api/clients/:id",        wrap(async (req, res) => {
   const d = await db.getClientDetails(req.params.id);
   if (d.error) return res.status(404).json(d);
   res.json(d);
 }));
-app.get("/api/tasks/pending", wrap(async (req, res) => res.json(await db.getPendingWork())));
-app.get("/api/filings/pending", wrap(async (req, res) => res.json(await db.getPendingWork()))); // legacy alias
-app.get("/api/revenue", wrap(async (req, res) => res.json(await db.getRevenueReport())));
-app.get("/api/employees", wrap(async (req, res) => res.json(await db.getEmployeeReport())));
+app.get("/api/tasks",              wrap(async (req, res) => res.json(await db.listTasks(req.query))));
+app.get("/api/tasks/pending",      wrap(async (req, res) => res.json(await db.getPendingWork())));
+app.get("/api/filings/pending",    wrap(async (req, res) => res.json(await db.getPendingWork())));
+app.get("/api/revenue",            wrap(async (req, res) => res.json(await db.getRevenueReport())));
+app.get("/api/employees",          wrap(async (req, res) => res.json(await db.getEmployeeReport())));
+
+// WRITE — clients
+app.post("/api/clients",           wrap(async (req, res) => res.json(await db.createClient(req.body))));
+app.patch("/api/clients/:id",      wrap(async (req, res) => res.json(await db.updateClient({ client: req.params.id, ...req.body }))));
+app.delete("/api/clients/:id",     wrap(async (req, res) => res.json(await db.deleteClient({ client: req.params.id }))));
+
+// WRITE — tasks
+app.post("/api/tasks",             wrap(async (req, res) => res.json(await db.assignTask(req.body))));
+app.patch("/api/tasks/:id",        wrap(async (req, res) => res.json(await db.updateTask({ task_id: req.params.id, ...req.body }))));
+
+// WRITE — invoices
+app.post("/api/invoices",          wrap(async (req, res) => res.json(await db.createInvoice(req.body))));
+app.patch("/api/invoices/:id",     wrap(async (req, res) => res.json(await db.updateInvoice({ invoice_id: req.params.id, ...req.body }))));
 
 // ---------- file upload (jpg/png/pdf → Supabase Storage 'client-docs') ----------
 // body: { filename, mime, data (base64, no data: prefix), client (optional name/id), doc_type (optional) }
@@ -113,9 +152,46 @@ app.post("/api/upload", wrap(async (req, res) => {
   });
 }));
 
+// ---------- FinBot chat auth ----------
+// Two callers, two auth paths:
+//   - Mobile app: real per-user Supabase session → verify the JWT and require
+//     an ADMIN/AGENT role claim (from app_metadata, not client-editable).
+//   - Chrome extension: has no login system of its own → a static shared
+//     secret (FINBOT_SHARED_KEY) instead. Without either, /api/chat used to
+//     be wide open to the entire internet with zero auth — anyone who found
+//     the URL could pull any client's documents, PAN, Aadhaar, revenue.
+const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY || "";
+// .trim() guards against a trailing newline/space sneaking in when the value
+// is pasted into the Vercel dashboard — an invisible difference that would
+// otherwise make every extension request fail auth with no visible cause.
+const FINBOT_SHARED_KEY = (process.env.FINBOT_SHARED_KEY || "").trim();
+
+async function requireStaffAuth(req, res, next) {
+  const sharedKey = (req.get("x-finbot-key") || "").trim();
+  if (FINBOT_SHARED_KEY && sharedKey && sharedKey === FINBOT_SHARED_KEY) return next();
+
+  const authHeader = req.get("authorization") || "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
+  if (!token) return res.status(401).json({ error: "Missing credentials." });
+
+  try {
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: { apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${token}` }
+    });
+    if (!r.ok) return res.status(401).json({ error: "Invalid or expired session." });
+    const user = await r.json();
+    const role = user?.app_metadata?.role;
+    if (role !== "ADMIN" && role !== "AGENT") return res.status(403).json({ error: "FinBot is staff-only." });
+    return next();
+  } catch (err) {
+    return res.status(401).json({ error: "Could not verify session." });
+  }
+}
+
 // ---------- FinBot chat ----------
 // body: { messages: [{role:'user'|'assistant', content:'...'}, ...] }
-app.post("/api/chat", async (req, res) => {
+app.post("/api/chat", requireStaffAuth, async (req, res) => {
   const { messages } = req.body || {};
   if (!Array.isArray(messages) || messages.length === 0) {
     return res.status(400).json({ error: "Body must be { messages: [...] }" });
@@ -127,12 +203,39 @@ app.post("/api/chat", async (req, res) => {
     const out = await agent.chat(clean);
     res.json(out);
   } catch (err) {
-    // Full technical detail goes only to Vercel's logs (Project → Logs), for
-    // debugging. The CEO always sees one calm, consistent message — no raw
-    // JSON, no HTTP codes, no "Groq" or "Ollama" jargon, ever.
     console.error("[FinBot chat error]", String(err.message || err));
-    res.status(502).json({ error: "I'm sorry, I'm not able to do that right now. I'll flag this issue with the team." });
+    // Honest failure — no fabricated client/file data. A wrong-but-confident
+    // answer is worse than "something broke."
+    res.status(502).json({ error: `FinBot couldn't complete that request: ${String(err.message || err)}` });
   }
+});
+
+// ---------- Send invoice PDF to client ----------
+// body: { to, customerName, invoiceNo, pdfBase64 } — pdfBase64 is a client-side
+// html2canvas+jsPDF snapshot of invoice-generator.html (no server-side PDF gen).
+app.post("/api/send-invoice-email", requireStaffAuth, wrap(async (req, res) => {
+  const { to, customerName, invoiceNo, pdfBase64 } = req.body || {};
+  if (!to || !invoiceNo || !pdfBase64) {
+    return res.status(400).json({ error: "Body must include to, invoiceNo, pdfBase64." });
+  }
+
+  const { subject, html } = invoiceEmailTemplate({ customerName, invoiceNo });
+  const sent = await sendEmail(to, subject, html, [
+    { filename: `${invoiceNo}.pdf`, content: pdfBase64 }
+  ]);
+  res.json({ ok: true, emailSent: sent });
+}));
+
+// Unknown route → clean 404 JSON instead of Express's default HTML page.
+app.use((req, res) => res.status(404).json({ error: "Not found." }));
+
+// Final safety net: any error that reaches here (thrown outside a wrap()'d
+// handler, or passed to next(err)) still gets a JSON response instead of
+// Express's default behavior of hanging or dumping a stack trace as HTML.
+app.use((err, req, res, next) => {
+  console.error("[unhandled route error]", err);
+  if (res.headersSent) return next(err);
+  res.status(500).json({ error: "Internal server error." });
 });
 
 // Run directly (local) → start listening. On Vercel we just export the app.

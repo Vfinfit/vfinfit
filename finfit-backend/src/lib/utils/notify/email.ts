@@ -49,6 +49,9 @@ export function otpEmailTemplate(
 
     const subject = `Your FinFit verification code: ${otp}`;
     const html = `
+        <div style="margin-bottom: 16px;">
+            <img src="https://dashboard.mrfinfit.in/logo%20(2).png" alt="FinFit" style="height: 40px;">
+        </div>
         <p>Use the code below to ${purpose[type]}.</p>
         <p style="font-size: 28px; font-weight: bold; letter-spacing: 4px;">${otp}</p>
         <p>This code expires in 5 minutes. If you didn't request this, you can ignore this email.</p>
