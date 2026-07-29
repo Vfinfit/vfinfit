@@ -66,7 +66,7 @@ const FinfitApp = {
     if (!sb) return;
 
     try {
-      await sb.from("user").upsert({
+      const { data: upserted } = await sb.from("user").upsert({
         id: session.user.id,
         name: profile.name || profile.email.split("@")[0],
         email: profile.email,
@@ -75,7 +75,8 @@ const FinfitApp = {
         emailVerified: profile.emailVerified,
         phoneNumberVerified: profile.phoneNumberVerified,
         updatedAt: new Date().toISOString(),
-      }, { onConflict: "id" });
+      }, { onConflict: "id" }).select("image").maybeSingle();
+      if (upserted?.image) profile.image = upserted.image;
 
       await sb.from("customer")
         .update({ userId: session.user.id, updatedAt: new Date().toISOString() })
@@ -153,6 +154,18 @@ const FinfitApp = {
     });
   },
 
+  // Fills any avatar-shaped element with the user's uploaded photo (if set)
+  // or their initials — used for the header chip and the profile modal alike.
+  renderAvatar(el, user) {
+    if (!el) return;
+    if (user.image) {
+      el.innerHTML = `<img src="${user.image}" alt="Profile photo" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">`;
+    } else {
+      const initials = (user.name || "").split(" ").filter(Boolean).map(n => n[0]).join("").toUpperCase();
+      el.innerText = initials || "AV";
+    }
+  },
+
   // Only an authenticated ADMIN may preview other role views. Blocks both the
   // dropdown and any direct call (devtools, stray code) from switching a
   // CUSTOMER/AGENT into a higher-privilege view.
@@ -177,10 +190,7 @@ const FinfitApp = {
 
     if (userRoleBadge) userRoleBadge.innerText = currentUser.email || (role === "ADMIN" ? "admin@finfit.io" : role === "AGENT" ? "kiosk@finfit.io" : "customer@finfit.io");
     if (userNameEl) userNameEl.innerText = currentUser.name;
-    if (userAvatarEl && currentUser.name) {
-      const initials = currentUser.name.split(" ").filter(Boolean).map(n => n[0]).join("").toUpperCase();
-      userAvatarEl.innerText = initials || "AV";
-    }
+    this.renderAvatar(userAvatarEl, currentUser);
 
     if (saveSession) {
       localStorage.setItem("finfit_auth_session", JSON.stringify({
@@ -228,6 +238,9 @@ const FinfitApp = {
   openUserProfileModal() {
     const user = FinfitAPI.getCurrentUser();
     const initials = (user.name || "Alexander Vance").split(" ").filter(Boolean).map(n => n[0]).join("").toUpperCase();
+    const avatarInner = user.image
+      ? `<img src="${user.image}" alt="Profile photo" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">`
+      : initials;
 
     const modalContent = document.getElementById("modal-content");
     modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-md overflow-hidden shadow-2xl p-6";
@@ -243,8 +256,15 @@ const FinfitApp = {
         </div>
 
         <div class="flex items-center gap-4 bg-[#171719] p-4 rounded-xl border border-[rgba(255,255,255,0.06)]">
-          <div class="w-14 h-14 rounded-full bg-[#6DA4F8]/20 text-[#6DA4F8] font-mono text-xl font-bold flex items-center justify-center border border-[#6DA4F8]/30">
-            ${initials}
+          <div class="relative">
+            <div id="profile-avatar-preview" class="w-14 h-14 rounded-full bg-[#6DA4F8]/20 text-[#6DA4F8] font-mono text-xl font-bold flex items-center justify-center border border-[#6DA4F8]/30 overflow-hidden">
+              ${avatarInner}
+            </div>
+            <button type="button" onclick="document.getElementById('profile-avatar-input').click()" title="Change photo"
+              class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-white text-[#0A0A0A] flex items-center justify-center border-2 border-[#171719] hover:bg-gray-200 transition">
+              <i class="fa-solid fa-camera text-[10px]"></i>
+            </button>
+            <input type="file" id="profile-avatar-input" accept="image/*" class="hidden" onchange="FinfitApp.handleProfilePictureChange(event)" />
           </div>
           <div>
             <div class="text-base font-bold text-white">${user.name}</div>
@@ -300,13 +320,67 @@ const FinfitApp = {
 
     if (nameEl) nameEl.innerText = name;
     if (roleBadgeEl) roleBadgeEl.innerText = email;
-    if (avatarEl) {
-      const initials = name.split(" ").filter(Boolean).map(n => n[0]).join("").toUpperCase();
-      avatarEl.innerText = initials || "AV";
-    }
+    this.renderAvatar(avatarEl, currentUser);
 
     this.closeModal();
     this.showToast("Profile details updated successfully!", "success");
+  },
+
+  async handleProfilePictureChange(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      this.showToast("Please choose an image file.", "danger");
+      return;
+    }
+
+    let dataUrl;
+    try {
+      dataUrl = await this.resizeImageToDataUrl(file, 256);
+    } catch (err) {
+      console.error("resizeImageToDataUrl failed:", err);
+      this.showToast("Couldn't read that image — try a different file.", "danger");
+      return;
+    }
+
+    const currentUser = FinfitAPI.getCurrentUser();
+    const res = await FinfitAPI.updateProfilePicture(currentUser.id, dataUrl);
+    if (!res.success) {
+      this.showToast(`Couldn't save photo: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
+
+    currentUser.image = dataUrl;
+    this.renderAvatar(document.getElementById("profile-avatar-preview"), currentUser);
+    this.renderAvatar(document.getElementById("user-avatar-el"), currentUser);
+    this.showToast("Profile photo updated!", "success");
+  },
+
+  // Resizes/crops an image file to a square JPEG data URL client-side, so the
+  // uploaded photo is persisted directly on `user.image` (a Postgres text
+  // column) without needing a storage bucket or its public-read policy.
+  resizeImageToDataUrl(file, size) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(reader.error);
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("Could not decode image"));
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          const side = Math.min(img.width, img.height);
+          const sx = (img.width - side) / 2;
+          const sy = (img.height - side) / 2;
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+          resolve(canvas.toDataURL("image/jpeg", 0.85));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
   },
 
   openNotificationsModal() {
@@ -1478,6 +1552,9 @@ const FinfitApp = {
                     <option value="AGENT" ${u.role === 'AGENT' ? 'selected' : ''}>AGENT</option>
                     <option value="CUSTOMER" ${u.role === 'CUSTOMER' ? 'selected' : ''}>CUSTOMER</option>
                   </select>
+                  <button onclick="FinfitApp.handleDeleteUser('${u.id}', '${u.name.replace(/'/g, "\\'")}')" title="Delete account" class="w-7 h-7 rounded-lg bg-[#DE4645]/10 text-[#DE4645] border border-[#DE4645]/20 hover:bg-[#DE4645]/25 transition flex items-center justify-center">
+                    <i class="fa-solid fa-trash text-[11px]"></i>
+                  </button>
                 </div>
               </div>
             `).join('')}
@@ -1490,6 +1567,13 @@ const FinfitApp = {
   async handleRoleChange(userId, newRole) {
     await FinfitAPI.updateUserRole(userId, newRole);
     this.showToast(`Updated user role to ${newRole}`, "success");
+    this.renderAdminUsers();
+  },
+
+  async handleDeleteUser(userId, name) {
+    if (!confirm(`Delete ${name}'s account? This cannot be undone.`)) return;
+    await FinfitAPI.deleteUser(userId);
+    this.showToast(`${name}'s account was deleted.`, "success");
     this.renderAdminUsers();
   },
 

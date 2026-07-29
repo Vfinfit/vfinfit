@@ -432,6 +432,13 @@ function resolveMock(endpoint, options) {
       saveMockDB();
       return { success: true, data: usr };
     }
+    if (method === "DELETE") {
+      const parts = endpoint.split("/");
+      const userId = parts[2];
+      mockDB.users = mockDB.users.filter(u => u.id !== userId);
+      saveMockDB();
+      return { success: true };
+    }
     if (method === "POST") {
       const body = JSON.parse(options.body || "{}");
       const newUser = { id: `usr_${Date.now()}`, name: body.name, email: body.email, phone: body.phone, role: body.role || "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: new Date().toISOString().split("T")[0] };
@@ -545,6 +552,7 @@ window.FinfitAPI = {
     currentAuthUser.role = profile.role || currentAuthUser.role;
     currentAuthUser.emailVerified = !!profile.emailVerified;
     currentAuthUser.phoneNumberVerified = !!profile.phoneNumberVerified;
+    currentAuthUser.image = profile.image || currentAuthUser.image;
   },
 
   fetchCurrentUser: () => apiCall("/users/me"),
@@ -557,6 +565,7 @@ window.FinfitAPI = {
   fetchUsers: () => apiCall("/users"),
   createUser: (data) => apiCall("/users", { method: "POST", body: JSON.stringify(data) }),
   updateUserRole: (userId, role) => apiCall(`/users/${userId}/role`, { method: "PUT", body: JSON.stringify({ role }) }),
+  deleteUser: (userId) => apiCall(`/users/${userId}`, { method: "DELETE" }),
 
   // Real Supabase data (populated by the public "Apply Now" form + admin's
   // "Add New Customer"), not the mock backend — that endpoint isn't deployed.
@@ -749,6 +758,18 @@ window.FinfitAPI = {
       status: "PENDING",
     });
     if (payErr) return { success: false, error: payErr.message };
+
+    return { success: true };
+  },
+  /* Persists the logged-in user's profile picture as a data URL directly on `user.image`
+     (already-resized/compressed by the caller) — no storage bucket involved, so it doesn't
+     depend on any bucket's public-read policy. */
+  updateProfilePicture: async (userId, dataUrl) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) return { success: false, error: "Supabase client not loaded" };
+
+    const { error } = await sb.from("user").update({ image: dataUrl, updatedAt: new Date().toISOString() }).eq("id", userId);
+    if (error) return { success: false, error: error.message };
 
     return { success: true };
   },
