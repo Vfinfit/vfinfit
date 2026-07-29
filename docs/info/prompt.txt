@@ -1,0 +1,110 @@
+MR FINFIT — AI VIDEO GENERATION PROMPT
+For: text-to-video / AI video tools (e.g. product walkthrough generators)
+==========================================================================
+
+MASTER PROMPT (paste as-is into your video tool)
+--------------------------------------------------
+Create a 90-120 second corporate product walkthrough video for "Mr FinFit",
+a business management platform for tax & compliance companies. Tone: clean,
+confident, professional fintech — not hyped or salesy. Voice: calm male or
+female narrator, moderate pace, business-casual delivery (think internal
+product demo, not a TV ad). Background music: soft, modern corporate/tech,
+low volume under narration. Visual style: dark-mode UI screenshots on a
+clean dark background (#0f172a navy), each screenshot framed like a browser
+window with subtle drop shadow, smooth slide/fade transitions between
+scenes (0.4-0.6s), light zoom-in (Ken Burns effect) on each screenshot while
+its narration plays. Add a small on-screen title/label in the top-left of
+each scene (see SCENE TITLES below). Use the uploaded screenshots in this
+exact order, one per scene, matched to the narration lines below.
+
+INPUT IMAGES (upload in this order, filenames from the /info folder):
+  1. 03_website_homepage.png
+  2. 02_dashboard_overview.png
+  3. 06_customer_directory.png
+  4. 07_user_role_management.png
+  5. 08_kiosk_agent_network.png
+  6. 09_service_catalogue.png
+  7. 10_document_schemas.png
+  8. 05_client_portal_login.png
+  9. 04_finbot_extension.png
+  10. 01_profile_account.png
+
+--------------------------------------------------
+SCENE-BY-SCENE PROMPT (use if your tool takes one prompt per scene)
+--------------------------------------------------
+
+[INTRO — no image / logo card, 5s]
+Prompt: "Dark navy background, Mr FinFit logo fades in center, subtle glow,
+then fades out to first screenshot."
+Narration: "Running a tax and compliance business usually means WhatsApp
+groups, spreadsheets, and a folder of client documents. Mr FinFit replaces
+all of that with one system. Here's what it looks like."
+
+[SCENE 1 — 03_website_homepage.png, 8s]
+Title label: "The Front Door — Public Website"
+Narration: "This is what a new customer sees first — services, pricing,
+and live filing stats. New visitors explore services here; existing
+clients log straight into their own portal."
+
+[SCENE 2 — 02_dashboard_overview.png, 10s]
+Title label: "The Dashboard"
+Narration: "The dashboard shows monthly revenue, a payout calendar, and
+service request status — all updating automatically. No one has to ask a
+manager for a status update; it's already on screen."
+
+[SCENE 3 — 06_customer_directory.png, 8s]
+Title label: "Customer Directory & Invoices"
+Narration: "Every customer lives in one searchable list. Generating and
+sending an invoice takes one click, using details the system already has."
+
+[SCENE 4 — 07_user_role_management.png, 7s]
+Title label: "User & Role Management"
+Narration: "Staff roles — Admin, Agent, Customer — control exactly what
+each person can see, so client data stays only with the people who need it."
+
+[SCENE 5 — 08_kiosk_agent_network.png, 7s]
+Title label: "Kiosks & Agent Network"
+Narration: "For franchise or agent-driven growth, every kiosk and its
+client count is tracked here, with commissions calculated automatically."
+
+[SCENE 6 — 09_service_catalogue.png, 6s]
+Title label: "Service Catalogue"
+Narration: "Every service and its price lives in one place — the same data
+the website and invoices pull from."
+
+[SCENE 7 — 10_document_schemas.png, 6s]
+Title label: "Document Requirements"
+Narration: "Required documents per client are defined here, so a missing
+PAN card is caught early — not the day a filing is due."
+
+[SCENE 8 — 05_client_portal_login.png, 7s]
+Title label: "Client Portal Login"
+Narration: "Customers log in with a one-time code — no password to forget
+— and check their own filing status without calling the office."
+
+[SCENE 9 — 04_finbot_extension.png, 8s]
+Title label: "FinBot — Everywhere"
+Narration: "The same AI assistant follows staff onto any web page,
+including government filing portals, answering questions straight from
+the real company database."
+
+[SCENE 10 — 01_profile_account.png, 5s]
+Title label: "Account Management"
+Narration: "And every user manages their own account — name, phone,
+sign-out — with no admin intervention needed."
+
+[OUTRO — split-screen montage of all 10 scenes, 8s]
+Narration: "One system. Every client, every filing, every rupee — in one
+place. This is what the team will be using day to day."
+On-screen text: "Mr FinFit — Finance Fit. Business Hit."
+
+--------------------------------------------------
+TECHNICAL NOTES
+--------------------------------------------------
+- Total runtime target: ~90-120 seconds.
+- Aspect ratio: 16:9 for a team presentation screen; export a 9:16 cut too
+  if it'll also be shared on mobile/socials.
+- Keep captions/subtitles burned in — useful if played in a meeting room
+  without audio.
+- Source script with full talking points per scene: see readme.txt in this
+  same folder — pull from there if a tool needs longer narration lines.

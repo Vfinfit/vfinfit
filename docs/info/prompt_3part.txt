@@ -1,0 +1,121 @@
+MR FINFIT — 3-PART VIDEO PROMPT (10s each, stitches into one 30s video)
+==========================================================================
+
+READ THIS FIRST — CONTINUITY RULES
+--------------------------------------------------
+Generate all 3 parts with these IDENTICAL settings so the cuts are invisible
+when you join them. Paste this block before EVERY part's prompt, unmodified:
+
+  Style lock: clean corporate fintech UI walkthrough, dark navy background
+  (#0f172a), dark-mode browser-window screenshots with subtle drop shadow,
+  soft modern corporate/tech background music (same track/loop across all
+  3 clips, continuing — do not restart or change the music), calm confident
+  narrator (same voice across all 3 clips — specify "same narrator voice
+  as previous clip" if your tool supports voice-seed/reference audio),
+  moderate pace, business-casual delivery, no hype/no exclamation energy.
+  Camera motion: slow, constant-speed zoom-IN (Ken Burns) on every
+  screenshot — never zoom-out, never pan — so motion direction never
+  reverses across a cut. Aspect ratio 16:9. Burned-in captions, bottom
+  third, small clean sans-serif.
+
+  Do NOT re-introduce the product name or show the logo/intro card in
+  Part 2 or Part 3 — only Part 1 opens with it. Do NOT add an ending
+  card/CTA to Part 1 or Part 2 — only Part 3 closes with it. Each part's
+  narration should read as a continuous sentence flow from the one before
+  it — avoid restarting tone with "Now let's look at..." more than once.
+
+--------------------------------------------------
+PART 1 of 3 — "The Entry Point" (0:00–0:10)
+--------------------------------------------------
+[Style lock block above]
+
+Images (in order): 03_website_homepage.png, 02_dashboard_overview.png
+
+Timing:
+  0:00-0:02  Logo fade-in on navy background, fade out (no narration, or a
+             single soft musical sting).
+  0:02-0:05  03_website_homepage.png, slow zoom-in.
+             Narration: "Running a tax and compliance business usually
+             means WhatsApp groups, spreadsheets, and scattered files.
+             Mr FinFit replaces all of that with one system — starting
+             with the front door: a public website where clients explore
+             services or log into their own portal."
+  0:05-0:10  02_dashboard_overview.png, slow zoom-in.
+             Narration continues, no pause: "Behind it, the dashboard —
+             revenue, payouts, and service requests, all updating on
+             their own, so nobody has to ask for a status update."
+
+End frame: hold last 0.3s on a slightly-zoomed static frame of the
+dashboard, fading edges toward navy — this is the join point for Part 2.
+
+--------------------------------------------------
+PART 2 of 3 — "Running the Business" (0:10–0:20)
+--------------------------------------------------
+[Style lock block above]
+
+Images (in order): 06_customer_directory.png, 07_user_role_management.png,
+08_kiosk_agent_network.png, 09_service_catalogue.png, 10_document_schemas.png
+
+Start frame: begin from the same navy fade the previous clip ended on —
+do not cut to full brightness instantly; open on 0.2s of navy before the
+first screenshot appears, matching Part 1's ending.
+
+Timing:
+  0:10-0:12  06_customer_directory.png, slow zoom-in.
+             Narration: "Every customer lives in one searchable directory
+             — invoices generate and send in one click."
+  0:12-0:14  07_user_role_management.png, slow zoom-in.
+             Narration: "Staff roles keep client data visible only to the
+             people who need it."
+  0:14-0:16  08_kiosk_agent_network.png, slow zoom-in.
+             Narration: "Franchise kiosks and their commissions track
+             automatically, city by city."
+  0:16-0:18  09_service_catalogue.png, slow zoom-in.
+             Narration: "Every service and its price lives in one place —
+             the same data the website and invoices use."
+  0:18-0:20  10_document_schemas.png, slow zoom-in.
+             Narration: "And required documents per client are defined
+             here, so nothing's missing when a filing deadline hits."
+
+End frame: same navy fade-out treatment as Part 1, for a clean join into
+Part 3.
+
+--------------------------------------------------
+PART 3 of 3 — "Access & Intelligence" (0:20–0:30)
+--------------------------------------------------
+[Style lock block above]
+
+Images (in order): 05_client_portal_login.png, 04_finbot_extension.png,
+01_profile_account.png
+
+Start frame: begin from the same navy fade Part 2 ended on.
+
+Timing:
+  0:20-0:22  05_client_portal_login.png, slow zoom-in.
+             Narration: "Clients log in with a one-time code — no
+             password, no support call."
+  0:22-0:25  04_finbot_extension.png, slow zoom-in.
+             Narration: "And the same AI assistant follows staff onto any
+             page, including government filing portals, answering
+             straight from the real company database."
+  0:25-0:27  01_profile_account.png, slow zoom-in.
+             Narration: "Every user manages their own account — no admin
+             needed for the basics."
+  0:27-0:30  Fade to navy, "Mr FinFit — Finance Fit. Business Hit." text
+             card, music resolves/fades out.
+             Narration: "One system. Every client, every filing, every
+             rupee — in one place."
+
+--------------------------------------------------
+JOIN CHECKLIST BEFORE STITCHING
+--------------------------------------------------
+- Confirm all 3 clips render at the same resolution, frame rate, and
+  aspect ratio (16:9) before joining — mismatches are the most common
+  cause of a visible "cut" feeling.
+- Trim each clip to its exact 10.0s if the tool pads with a few frames of
+  silence/black at start or end.
+- If music doesn't loop seamlessly across the 3 generations, replace it in
+  post with a single continuous 30s track under all 3, rather than 3
+  separate music generations.
+- Join order: Part 1 -> Part 2 -> Part 3, straight cut (no crossfade needed
+  if the navy fade-out/fade-in points line up as instructed above).

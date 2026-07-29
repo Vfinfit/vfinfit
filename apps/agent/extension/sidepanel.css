@@ -1,0 +1,398 @@
+/* FinFit Neo-Dark Fintech System (DESIGN.md Specification) */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Sora:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --bg-page: #171717;
+  --bg-frame: #080808;
+  --bg-app: #0A0A0A;
+  --surface-1: #111113;
+  --surface-2: #171719;
+  --surface-3: #1E1E20;
+  --surface-inverse: #FFFFFF;
+
+  --border-card: rgba(255, 255, 255, 0.06);
+  --border-subtle: rgba(255, 255, 255, 0.04);
+  --border-strong: rgba(255, 255, 255, 0.10);
+
+  --text-primary: #FFFFFF;
+  --text-secondary: #A8A8AD;
+  --text-tertiary: #6B6B70;
+  --text-quaternary: #37363A;
+  --text-on-inverse: #0A0A0A;
+
+  --accent-blue: #6DA4F8;
+  --accent-blue-strong: #76AAFF;
+  --accent-blue-muted: #6495E0;
+  
+  --success: #00B774;
+  --success-text: #4BB279;
+  --warning: #FB8222;
+  --danger: #DE4645;
+
+  --r-card: 20px;
+  --r-tile: 14px;
+  --r-full: 999px;
+
+  --font-sans: 'Inter', -apple-system, sans-serif;
+  --font-display: 'Sora', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+
+body {
+  font-family: var(--font-sans);
+  background: var(--bg-app);
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Header Bar ---------- */
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  background: var(--bg-frame);
+  border-bottom: 1px solid var(--border-card);
+  flex-shrink: 0;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brandlogo {
+  height: 36px;
+  width: auto;
+  display: block;
+  border-radius: 10px;
+  border: 1px solid var(--border-card);
+}
+.brand small {
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  margin-top: 2px;
+}
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; }
+.dot.on { background: var(--success); box-shadow: 0 0 8px var(--success); }
+.dot.off { background: var(--danger); }
+
+.hbtns { display: flex; gap: 6px; }
+#clearBtn, #gearBtn {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border-card);
+  border-radius: 10px;
+  cursor: pointer;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: 14px;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#clearBtn:hover, #gearBtn:hover {
+  background: var(--surface-3);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+/* ---------- Settings Drawer ---------- */
+.settings {
+  background: var(--surface-1);
+  color: var(--text-primary);
+  padding: 14px 16px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--border-card);
+  animation: pop 0.2s ease;
+}
+.settings.hidden { display: none; }
+.settings label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent-blue);
+}
+.settings .row { display: flex; gap: 8px; margin: 8px 0 6px; }
+.settings input {
+  flex: 1;
+  border: 1px solid var(--border-card);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-family: inherit;
+  font-size: 12px;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  outline: none;
+  transition: border 0.2s;
+}
+.settings input:focus { border-color: var(--accent-blue); }
+.settings button {
+  border: none;
+  border-radius: 10px;
+  padding: 8px 14px;
+  cursor: pointer;
+  background: var(--accent-blue);
+  color: var(--text-on-inverse);
+  font-weight: 700;
+  font-family: inherit;
+  font-size: 12px;
+  transition: background 0.2s;
+}
+.settings button:hover { background: var(--accent-blue-strong); }
+.settings small { font-size: 10px; color: var(--text-tertiary); line-height: 1.5; }
+.settings code { color: var(--accent-blue); font-family: var(--font-mono); }
+
+/* ---------- Chat Messages Canvas ---------- */
+#chat {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--bg-app);
+}
+#chat::-webkit-scrollbar { width: 4px; }
+#chat::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 99px; }
+
+.msg {
+  max-width: 88%;
+  padding: 12px 14px;
+  border-radius: var(--r-card);
+  line-height: 1.55;
+  animation: pop 0.2s ease;
+  font-size: 12.5px;
+}
+@keyframes pop { from { opacity: 0; transform: translateY(6px); } }
+
+.msg p+p { margin-top: 6px; }
+.msg ul { margin: 6px 0 2px 16px; }
+.msg li { margin: 3px 0; }
+
+.msg.bot {
+  align-self: flex-start;
+  background: var(--surface-1);
+  border: 1px solid var(--border-card);
+  color: var(--text-primary);
+  border-bottom-left-radius: 4px;
+}
+.msg.user {
+  align-self: flex-end;
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  border-bottom-right-radius: 4px;
+}
+.msg.err {
+  background: rgba(222, 70, 69, 0.12);
+  border: 1px solid rgba(222, 70, 69, 0.3);
+  color: #FF8080;
+  align-self: flex-start;
+}
+.msg b { font-weight: 700; color: var(--text-primary); }
+
+/* Typing Indicator */
+.typing { display: flex; gap: 4px; padding: 12px 16px; }
+.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-blue); opacity: 0.4; animation: blink 1.2s infinite; }
+.typing i:nth-child(2) { animation-delay: 0.2s; }
+.typing i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes blink { 0%, 100% { opacity: 0.3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+
+/* ---------- Quick Action Chips ---------- */
+.chips {
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px;
+  overflow-x: auto;
+  flex-shrink: 0;
+  scrollbar-width: none;
+  background: var(--bg-frame);
+  border-top: 1px solid var(--border-subtle);
+}
+.chips::-webkit-scrollbar { display: none; }
+.chips button {
+  flex-shrink: 0;
+  border: 1px solid var(--border-card);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: var(--r-full);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.chips button:hover {
+  background: var(--surface-3);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+/* ---------- Composer Bar ---------- */
+.composer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 14px;
+  background: var(--bg-frame);
+  border-top: 1px solid var(--border-card);
+  flex-shrink: 0;
+}
+#input {
+  flex: 1;
+  resize: none;
+  border: 1px solid var(--border-card);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  border-radius: var(--r-full);
+  padding: 10px 16px;
+  font-family: inherit;
+  font-size: 12.5px;
+  outline: none;
+  max-height: 100px;
+  transition: border 0.2s;
+}
+#input:focus { border-color: var(--accent-blue); background: var(--surface-1); }
+#input::placeholder { color: var(--text-tertiary); }
+
+#sendBtn {
+  width: 38px;
+  height: 38px;
+  border: none;
+  border-radius: var(--r-full);
+  cursor: pointer;
+  background: var(--surface-inverse);
+  color: var(--text-on-inverse);
+  display: grid;
+  place-items: center;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+#sendBtn:hover { background: #EAEAEA; transform: scale(1.05); }
+#sendBtn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+/* ---------- Upload & Attach Panel ---------- */
+#attachBtn {
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-full);
+  cursor: pointer;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  display: grid;
+  place-items: center;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+#attachBtn:hover { background: var(--surface-3); color: var(--text-primary); }
+
+.upanel {
+  background: var(--surface-1);
+  border-top: 1px solid var(--border-card);
+  padding: 12px 14px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.upanel.hidden { display: none; }
+.upfile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface-2);
+  border-radius: var(--r-tile);
+  padding: 10px 12px;
+  border: 1px solid var(--border-card);
+}
+.upfile span { font-size: 18px; }
+.upmeta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.upmeta b { font-size: 12px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.upmeta small { font-size: 10px; color: var(--text-tertiary); }
+
+#upCancel {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--text-tertiary);
+  font-size: 14px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+#upCancel:hover { background: var(--surface-3); color: var(--danger); }
+
+.uprow { display: flex; gap: 8px; }
+.uprow input, .uprow select {
+  border: 1px solid var(--border-card);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+}
+.uprow input { flex: 1; min-width: 0; }
+.uprow input:focus, .uprow select:focus { border-color: var(--accent-blue); }
+
+.upbtn {
+  border: none;
+  border-radius: var(--r-full);
+  cursor: pointer;
+  padding: 10px 14px;
+  background: var(--surface-inverse);
+  color: var(--text-on-inverse);
+  font-weight: 700;
+  font-size: 12px;
+  transition: all 0.2s ease;
+}
+.upbtn:hover { background: #EAEAEA; }
+.upbtn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ---------- Documents & Media in Chat ---------- */
+.media-box { margin: 8px 0; }
+.chatimg {
+  max-width: 100%;
+  max-height: 200px;
+  border-radius: var(--r-tile);
+  display: block;
+  margin: 6px 0;
+  border: 1px solid var(--border-card);
+  background: var(--surface-2);
+  transition: transform 0.2s ease;
+}
+.chatimg:hover { transform: scale(1.01); border-color: var(--border-strong); }
+
+.chatlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--accent-blue);
+  font-weight: 600;
+  font-size: 12px;
+  text-decoration: none;
+  border: 1px solid var(--border-card);
+  transition: all 0.2s ease;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chatlink:hover {
+  background: var(--surface-3);
+  border-color: var(--accent-blue);
+  color: var(--accent-blue-strong);
+}

@@ -1,0 +1,67 @@
+import type { Ctx } from "@/lib/framework/ctx"
+import { verifyToken } from "@/lib/utils/auth"
+import { fail } from "@/lib/utils/response"
+import type { Role } from "./db"
+
+export interface SessionUser {
+    id: string
+    name: string
+    email: string
+    role: Role
+    image?: string | null
+    phone?: string | null
+}
+
+/**
+ * Extract the Supabase JWT from the Authorization header, verify it,
+ * and return a SessionUser derived from the Supabase user metadata.
+ */
+export async function getSession(c: Ctx): Promise<SessionUser | null> {
+    try {
+        const authHeader = c.req.header("authorization")
+        if (!authHeader) return null
+
+        const token = authHeader.replace(/^Bearer\s+/i, "")
+        if (!token) return null
+
+        const supabaseUser = await verifyToken(token)
+        if (!supabaseUser) return null
+
+        const meta = supabaseUser.user_metadata ?? {}
+
+        return {
+            id: supabaseUser.id,
+            name: meta.name ?? meta.full_name ?? "",
+            email: supabaseUser.email ?? "",
+            role: (meta.role as Role) ?? "CUSTOMER",
+            image: meta.avatar_url ?? meta.image ?? null,
+            phone: supabaseUser.phone ?? meta.phone ?? null,
+        }
+    } catch {
+        return null
+    }
+}
+
+export async function requireAuth(c: Ctx): Promise<SessionUser> {
+    const user = await getSession(c)
+    if (!user) throw new AuthError(c, "Unauthorized", 401)
+    return user
+}
+
+export async function requireRole(c: Ctx, ...roles: Role[]): Promise<SessionUser> {
+    const user = await requireAuth(c)
+    if (!roles.includes(user.role)) throw new AuthError(c, "Forbidden", 403)
+    return user
+}
+
+// Sentinel class used to short-circuit handler execution
+export class AuthError {
+    public readonly response: unknown
+    constructor(c: Ctx, message: string, status: 401 | 403) {
+        this.response = fail(c, message, status)
+    }
+}
+
+export function isAuthError(e: unknown): e is AuthError {
+    return e instanceof AuthError
+}

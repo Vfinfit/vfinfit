@@ -1,0 +1,12 @@
+import { defineConfig } from "tsup";
+
+export default defineConfig({
+    entry: ["src/index.ts", "src/app.ts"],
+    format: ["cjs"],
+    clean: true,
+    // No .d.ts output — this is a deployed API server, not a published package,
+    // so nothing consumes type declarations. Also tsup's dts bundler can't parse
+    // Prisma 7's generated `import $Types = runtime.Types` (import-equals) syntax.
+    dts: false,
+    // For Vercel, @vercel/node + nodeFileTrace copies node_modules separately.
+});
