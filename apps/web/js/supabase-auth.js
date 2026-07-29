@@ -25,7 +25,12 @@ function getSupabase() {
     return null;
   }
   const keyToUse = window.SUPABASE_ANON_KEY || localStorage.getItem("finfit_supabase_anon_key") || PROJECT_SUPABASE_KEY;
-  _supabaseClient = window.supabase.createClient(SUPABASE_URL, keyToUse);
+  // Explicit, not relying on supabase-js's defaults — a long-open dashboard
+  // tab needs the background refresh timer to actually keep running so
+  // apiCall()'s Authorization header never goes stale.
+  _supabaseClient = window.supabase.createClient(SUPABASE_URL, keyToUse, {
+    auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+  });
   return _supabaseClient;
 }
 

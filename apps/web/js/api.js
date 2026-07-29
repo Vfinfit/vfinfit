@@ -129,7 +129,7 @@ const mockDB = {
   }
 };
 
-async function apiCall(endpoint, options = {}) {
+async function apiCall(endpoint, options = {}, _isRetry = false) {
   try {
     const headers = {
       "Content-Type": "application/json",
@@ -148,6 +148,20 @@ async function apiCall(endpoint, options = {}) {
     });
     const data = await res.json();
     if (!data.success) {
+      // A stale access token (e.g. a long-open tab where the SDK's
+      // background auto-refresh timer got throttled) surfaces here as a
+      // real 401 "Unauthorized" — not a network failure, so it never
+      // reached the catch block below. Previously this fell straight
+      // through to resolveMock(), which silently faked success/failure
+      // instead of ever actually retrying with a valid session. Force one
+      // real session refresh and retry the request once before giving up.
+      if (res.status === 401 && !_isRetry && window.FinFitAuth?.getClient) {
+        const sb = window.FinFitAuth.getClient();
+        const { data: refreshed } = await sb.auth.refreshSession();
+        if (refreshed?.session) {
+          return apiCall(endpoint, options, true);
+        }
+      }
       throw new Error(data.error || "Request failed");
     }
     return data;
