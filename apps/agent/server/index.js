@@ -187,8 +187,14 @@ async function requireStaffAuth(req, res, next) {
     // has ever actually set (confirmed empty on every real account). That
     // dead check meant every ADMIN/AGENT was silently rejected as
     // "staff-only", every single time, regardless of their real role.
+    // Authorization is the caller's OWN JWT here, not the service key — RLS's
+    // "user can read own row" policy (id = auth.uid()) always permits a user
+    // to read their own role this way. Using the service key as the bearer
+    // instead (the earlier version of this fix) has no real auth.uid(), so
+    // every RLS-gated select came back empty regardless of the caller's
+    // actual role.
     const roleRes = await fetch(`${SUPABASE_URL}/rest/v1/user?id=eq.${user.id}&select=role`, {
-      headers: { apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_KEY}` }
+      headers: { apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${token}` }
     });
     const rows = roleRes.ok ? await roleRes.json() : [];
     const role = rows[0]?.role;
