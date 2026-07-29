@@ -837,14 +837,12 @@ const FinfitApp = {
   },
 
   async confirmDeleteCustomer(customerId, name) {
-    if (!confirm(`Remove ${name} from the customer directory? This cannot be undone.`)) return;
+    if (!confirm(`Are you sure? ${name} has existing payment and commission records — deleting them will permanently remove all of that history too. This cannot be undone.`)) return;
 
     const res = await FinfitAPI.deleteCustomer(customerId);
     if (res.success) {
-      this.showToast(`${name} removed from directory.`, "success");
+      this.showToast(`${name} and all associated records deleted.`, "success");
       this.renderAdminCustomers();
-    } else if (res.blocked) {
-      this.showToast(`Cannot remove ${name} — they have existing payment/commission records.`, "danger");
     } else {
       this.showToast(`Failed to remove ${name}.`, "danger");
     }

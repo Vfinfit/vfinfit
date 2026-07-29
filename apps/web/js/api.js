@@ -602,18 +602,11 @@ window.FinfitAPI = {
     }
     return apiCall("/customers", { method: "POST", body: JSON.stringify(data) });
   },
-  deleteCustomer: async (customerId) => {
-    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    if (sb) {
-      const { error } = await sb.from("customer").delete().eq("id", customerId);
-      if (!error) return { success: true };
-      // Postgres FK violation (23503) — customer has payment/commission records, delete is intentionally blocked.
-      if (error.code === "23503") return { success: false, blocked: true, error: error.message };
-      console.error("deleteCustomer failed:", error);
-      return { success: false, error: error.message };
-    }
-    return apiCall(`/customers/${customerId}`, { method: "DELETE" });
-  },
+  // Goes through the real backend route (not a raw client-side Supabase
+  // delete) because removing a customer cascades their payment/commission/
+  // service-request history — that needs the admin-only authorization check
+  // and audit-log snapshot the backend route does before deleting.
+  deleteCustomer: (customerId) => apiCall(`/customers/${customerId}`, { method: "DELETE" }),
   fetchCustomerDocuments: async (customerId) => {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {

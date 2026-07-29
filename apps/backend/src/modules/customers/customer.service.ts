@@ -5,6 +5,7 @@ import { ok, fail } from "@/lib/utils/response"
 import { requireRole, isAuthError } from "@/lib/utils/auth-middleware"
 import { parsePagination, paginatedResponse } from "@/lib/utils/pagination"
 import { assertOwnership, resolveAgentKiosk } from "@/lib/utils/ownership"
+import { audit } from "@/lib/utils/audit"
 import type { Ctx } from "@/lib/framework/ctx"
 
 function normalizePhone(raw: string): string | null {
@@ -262,6 +263,62 @@ export class CustomerService {
                 }
             })
             return ok(c, updated)
+        } catch (e) {
+            if (isAuthError(e)) return e.response
+            return fail(c, "Internal server error", 500)
+        }
+    }
+
+    // 25b. DELETE /customers/:id — Admin. Explicit, confirmed removal that
+    // cascades their payment/commission/service-request history — the admin
+    // UI's confirm dialog spells this out before calling it. A snapshot of
+    // what's being removed is written to the audit log first (before the
+    // rows are gone) so there's still a record of the deletion itself, even
+    // though the underlying financial rows are permanently deleted.
+    @Route("delete", "/customers/:id")
+    async deleteCustomer(c: Ctx) {
+        try {
+            const admin = await requireRole(c, "ADMIN")
+            const id = c.req.param("id")
+            const customer = await db.customer.findUnique({
+                where: { id },
+                include: { user: { select: { name: true, email: true, phone: true } } }
+            })
+            if (!customer) return fail(c, "Customer not found", 404)
+
+            const [paymentCount, commissionCount, serviceRequestCount] = await Promise.all([
+                db.payment.count({ where: { customerId: id } }),
+                db.commission.count({ where: { customerId: id } }),
+                db.serviceRequest.count({ where: { customerId: id } }),
+            ])
+
+            await db.$transaction(async (tx) => {
+                await audit(tx, {
+                    actorId: admin.id, actorRole: admin.role,
+                    action: "CUSTOMER_DELETED",
+                    entity: "Customer", entityId: id,
+                    before: {
+                        name: customer.name ?? customer.user?.name,
+                        email: customer.email ?? customer.user?.email,
+                        phone: customer.phone ?? customer.user?.phone,
+                        paymentsDeleted: paymentCount,
+                        commissionsDeleted: commissionCount,
+                        serviceRequestsDeleted: serviceRequestCount,
+                    },
+                })
+
+                // Direct FKs to Customer (Payment.customerId, Commission.customerId)
+                // aren't cascading — delete them explicitly first. Their own
+                // dependents (PaymentDispute, ServiceRequestDocument, etc.) cascade
+                // automatically. Deleting the ServiceRequest rows afterward (and
+                // finally the Customer) cleans up anything left.
+                await tx.commission.deleteMany({ where: { customerId: id } })
+                await tx.payment.deleteMany({ where: { customerId: id } })
+                await tx.serviceRequest.deleteMany({ where: { customerId: id } })
+                await tx.customer.delete({ where: { id } })
+            })
+
+            return ok(c, { message: "Customer and all associated records deleted", paymentsDeleted: paymentCount, commissionsDeleted: commissionCount, serviceRequestsDeleted: serviceRequestCount })
         } catch (e) {
             if (isAuthError(e)) return e.response
             return fail(c, "Internal server error", 500)
