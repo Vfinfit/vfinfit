@@ -1669,10 +1669,14 @@ const FinfitApp = {
   },
 
   async handleDeleteUser(userId, name) {
-    if (!confirm(`Delete ${name}'s account? This cannot be undone.`)) return;
-    await FinfitAPI.deleteUser(userId);
-    this.showToast(`${name}'s account was deleted.`, "success");
-    this.renderAdminUsers();
+    if (!confirm(`Are you sure? Deleting ${name} will permanently remove their account and everything tied to it — agent commissions, wallet/withdrawal history, and their customer profile's payments and service requests if they have one. This cannot be undone.`)) return;
+    const res = await FinfitAPI.deleteUser(userId);
+    if (res.success) {
+      this.showToast(`${name} and all associated records deleted.`, "success");
+      this.renderAdminUsers();
+    } else {
+      this.showToast(`Failed to delete ${name}.`, "danger");
+    }
   },
 
   openAddUserModal() {

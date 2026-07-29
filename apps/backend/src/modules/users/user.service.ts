@@ -232,7 +232,13 @@ export class UserService {
         }
     }
 
-    // 6. DELETE /users/:id — Admin
+    // 6. DELETE /users/:id — Admin. Explicit, confirmed removal that
+    // cascades every record tied to this account — agent commissions,
+    // wallet + withdrawal history, and (if they also have a customer
+    // profile) that customer's own payments/commissions/service requests —
+    // exactly like DELETE /customers/:id. A snapshot goes to the audit log
+    // first so the deletion itself stays traceable even though the
+    // underlying rows are gone for good.
     @Route("delete", "/users/:id")
     async deleteUser(c: Ctx) {
         try {
@@ -240,25 +246,49 @@ export class UserService {
             const id = c.req.param("id")
             const user = await db.user.findUnique({ where: { id } })
             if (!user) return fail(c, "User not found", 404)
+
+            const [customer, wallet] = await Promise.all([
+                db.customer.findUnique({ where: { userId: id } }),
+                db.agentWallet.findUnique({ where: { agentId: id } }),
+            ])
+
             await db.$transaction(async (tx) => {
-                await tx.user.delete({ where: { id } })
                 await audit(tx, {
                     actorId: admin.id, actorRole: admin.role,
                     action: "USER_DELETED",
                     entity: "User", entityId: id,
-                    before: { name: user.name, email: user.email, role: user.role },
+                    before: {
+                        name: user.name, email: user.email, role: user.role,
+                        hadCustomerProfile: !!customer, hadAgentWallet: !!wallet,
+                    },
                 })
+
+                // Commission.agentId and AgentWallet.agentId (+ its
+                // WithdrawalRequests) aren't cascading — same as
+                // Payment/Commission.customerId in DELETE /customers/:id.
+                await tx.commission.deleteMany({ where: { agentId: id } })
+                if (wallet) {
+                    await tx.withdrawalRequest.deleteMany({ where: { agentWalletId: wallet.id } })
+                    await tx.agentWallet.delete({ where: { id: wallet.id } })
+                }
+                // This user's own customer profile (if any): its
+                // commissions/payments/service-requests have the same
+                // non-cascading FKs as a standalone customer delete.
+                if (customer) {
+                    await tx.commission.deleteMany({ where: { customerId: customer.id } })
+                    await tx.payment.deleteMany({ where: { customerId: customer.id } })
+                    await tx.serviceRequest.deleteMany({ where: { customerId: customer.id } })
+                }
+
+                // Everything else cascades automatically: sessions, accounts,
+                // kiosk, the customer row itself, assigned/created tasks
+                // (Cascade); document reviews and uploaded deliverables
+                // (SetNull).
+                await tx.user.delete({ where: { id } })
             })
-            return ok(c, { message: "User deleted" })
+            return ok(c, { message: "User and all associated records deleted" })
         } catch (e: any) {
             if (isAuthError(e)) return e.response
-            // P2003: foreign key constraint — this user has payment/commission/wallet
-            // records tied to them (intentionally not cascade-deleted, since silently
-            // wiping financial history on account deletion would be worse than blocking
-            // the delete). Surface that instead of a generic 500.
-            if (e?.code === "P2003") {
-                return fail(c, "Cannot delete: this user has payment, commission, or wallet records on file. Change their role instead of deleting, or contact engineering if the records themselves need to be removed.", 409)
-            }
             return fail(c, "Internal server error", 500)
         }
     }
