@@ -60,6 +60,7 @@ export class UserService {
             return ok(c, created)
         } catch (e) {
             if (isAuthError(e)) return e.response
+            console.error(e)
             return fail(c, "Internal server error", 500)
         }
     }
@@ -76,6 +77,7 @@ export class UserService {
             return ok(c, full)
         } catch (e) {
             if (isAuthError(e)) return e.response
+            console.error(e)
             return fail(c, "Internal server error", 500)
         }
     }
@@ -99,6 +101,7 @@ export class UserService {
             return ok(c, updated)
         } catch (e) {
             if (isAuthError(e)) return e.response
+            console.error(e)
             return fail(c, "Internal server error", 500)
         }
     }
@@ -126,6 +129,7 @@ export class UserService {
             return ok(c, paginatedResponse(users, total, { page, limit, skip }))
         } catch (e) {
             if (isAuthError(e)) return e.response
+            console.error(e)
             return fail(c, "Internal server error", 500)
         }
     }
@@ -141,6 +145,7 @@ export class UserService {
             return ok(c, user)
         } catch (e) {
             if (isAuthError(e)) return e.response
+            console.error(e)
             return fail(c, "Internal server error", 500)
         }
     }
@@ -178,6 +183,7 @@ export class UserService {
             return ok(c, updated)
         } catch (e) {
             if (isAuthError(e)) return e.response
+            console.error(e)
             return fail(c, "Internal server error", 500)
         }
     }
@@ -228,6 +234,7 @@ export class UserService {
             return ok(c, updated)
         } catch (e: any) {
             if (isAuthError(e)) return e.response
+            console.error(e)
             return fail(c, "Internal server error", 500)
         }
     }
@@ -289,6 +296,14 @@ export class UserService {
             return ok(c, { message: "User and all associated records deleted" })
         } catch (e: any) {
             if (isAuthError(e)) return e.response
+            // Same reasoning as DELETE /customers/:id: an overlapping second
+            // delete request for the same user loses this race after the
+            // first already committed. The end state (user gone) is correct
+            // either way -- treat it as success, not a 500.
+            if (e?.code === "P2025") {
+                return ok(c, { message: "User and all associated records deleted" })
+            }
+            console.error("deleteUser failed:", e)
             return fail(c, "Internal server error", 500)
         }
     }

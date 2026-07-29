@@ -64,6 +64,7 @@ export class CustomerService {
             return ok(c, customer, 201)
         } catch (e) {
             if (isAuthError(e)) return e.response
+            console.error(e)
             return fail(c, "Internal server error", 500)
         }
     }
@@ -102,6 +103,7 @@ export class CustomerService {
             return ok(c, customer, 201)
         } catch (e) {
             if (isAuthError(e)) return e.response
+            console.error(e)
             return fail(c, "Internal server error", 500)
         }
     }
@@ -156,6 +158,7 @@ export class CustomerService {
             return ok(c, paginatedResponse(customers, total, { page, limit, skip }))
         } catch (e) {
             if (isAuthError(e)) return e.response
+            console.error(e)
             return fail(c, "Internal server error", 500)
         }
     }
@@ -173,6 +176,7 @@ export class CustomerService {
             return ok(c, customer)
         } catch (e) {
             if (isAuthError(e)) return e.response
+            console.error(e)
             return fail(c, "Internal server error", 500)
         }
     }
@@ -219,6 +223,7 @@ export class CustomerService {
             return ok(c, result)
         } catch (e) {
             if (isAuthError(e)) return e.response
+            console.error(e)
             return fail(c, "Internal server error", 500)
         }
     }
@@ -241,6 +246,7 @@ export class CustomerService {
             return ok(c, customer)
         } catch (e) {
             if (isAuthError(e)) return e.response
+            console.error(e)
             return fail(c, "Internal server error", 500)
         }
     }
@@ -265,6 +271,7 @@ export class CustomerService {
             return ok(c, updated)
         } catch (e) {
             if (isAuthError(e)) return e.response
+            console.error(e)
             return fail(c, "Internal server error", 500)
         }
     }
@@ -319,8 +326,17 @@ export class CustomerService {
             })
 
             return ok(c, { message: "Customer and all associated records deleted", paymentsDeleted: paymentCount, commissionsDeleted: commissionCount, serviceRequestsDeleted: serviceRequestCount })
-        } catch (e) {
+        } catch (e: any) {
             if (isAuthError(e)) return e.response
+            // P2025: "Record to delete does not exist" — a second, overlapping
+            // delete request for the same customer (e.g. a double-fired click)
+            // loses this race after the first one already committed. The
+            // customer is gone either way, which is the only outcome that
+            // matters to the caller — treat it as success, not a 500.
+            if (e?.code === "P2025") {
+                return ok(c, { message: "Customer and all associated records deleted" })
+            }
+            console.error("deleteCustomer failed:", e)
             return fail(c, "Internal server error", 500)
         }
     }
@@ -345,6 +361,7 @@ export class CustomerService {
             return ok(c, paginatedResponse(requests, total, { page, limit, skip }))
         } catch (e) {
             if (isAuthError(e)) return e.response
+            console.error(e)
             return fail(c, "Internal server error", 500)
         }
     }

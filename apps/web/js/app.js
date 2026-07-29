@@ -852,10 +852,19 @@ const FinfitApp = {
     `;
   },
 
+  _deleteInFlight: new Set(),
+
   async confirmDeleteCustomer(customerId, name) {
     if (!confirm(`Are you sure? ${name} has existing payment and commission records — deleting them will permanently remove all of that history too. This cannot be undone.`)) return;
+    // Guards against a double-fired click sending two overlapping delete
+    // requests for the same row (the second one loses the race after the
+    // first commits, which used to surface as a false "Internal server
+    // error" instead of just being a no-op).
+    if (this._deleteInFlight.has(customerId)) return;
+    this._deleteInFlight.add(customerId);
 
     const res = await FinfitAPI.deleteCustomer(customerId);
+    this._deleteInFlight.delete(customerId);
     if (res.success) {
       this.showToast(`${name} and all associated records deleted.`, "success");
       this.renderAdminCustomers();
@@ -1671,7 +1680,11 @@ const FinfitApp = {
 
   async handleDeleteUser(userId, name) {
     if (!confirm(`Are you sure? Deleting ${name} will permanently remove their account and everything tied to it — agent commissions, wallet/withdrawal history, and their customer profile's payments and service requests if they have one. This cannot be undone.`)) return;
+    if (this._deleteInFlight.has(userId)) return;
+    this._deleteInFlight.add(userId);
+
     const res = await FinfitAPI.deleteUser(userId);
+    this._deleteInFlight.delete(userId);
     if (res.success) {
       this.showToast(`${name} and all associated records deleted.`, "success");
       this.renderAdminUsers();
