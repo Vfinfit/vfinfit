@@ -712,7 +712,7 @@ window.FinfitAPI = {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
       const { data, error } = await sb.from("user")
-        .select("id, name, email, phone, role, createdAt")
+        .select("id, name, email, phone, role, image, createdAt")
         .order("createdAt", { ascending: false });
       if (!error && data) return { success: true, data };
       console.error("fetchUsers failed:", error);

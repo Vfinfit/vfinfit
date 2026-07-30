@@ -788,9 +788,17 @@ const FinfitApp = {
           <div class="divide-y divide-[rgba(255,255,255,0.04)]">
             ${customers.map(c => `
               <div class="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-[#171719] transition">
-                <div>
-                  <div class="text-sm font-medium text-white">${c.name}</div>
-                  <div class="text-xs text-[#6B6B70]">${c.email} • ${c.phone}</div>
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-full bg-[#171719] border border-[rgba(255,255,255,0.06)] text-white flex items-center justify-center font-bold text-xs font-mono overflow-hidden flex-shrink-0">
+                    ${c.image
+                      ? `<img src="${c.image}" alt="${c.name || 'Customer'}" class="w-full h-full object-cover" />`
+                      : (c.name || 'C').split(' ').map(n=>n[0]).join('')
+                    }
+                  </div>
+                  <div>
+                    <div class="text-sm font-medium text-white">${c.name}</div>
+                    <div class="text-xs text-[#6B6B70]">${c.email} • ${c.phone}</div>
+                  </div>
                 </div>
                 <div class="flex items-center gap-3 flex-wrap">
                   <button onclick="FinfitApp.openFullInvoiceGeneratorModal('${c.id}', '${c.name}', '${c.email}', '${c.phone}')" class="px-3.5 py-1.5 bg-[#00B774]/20 text-[#4BB279] hover:bg-[#00B774]/30 rounded-lg text-xs font-bold transition">
@@ -1707,8 +1715,11 @@ const FinfitApp = {
               ${users.map(u => `
                 <div class="p-4 flex items-center justify-between hover:bg-[#171719] transition">
                   <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-full bg-[#171719] border border-[rgba(255,255,255,0.06)] text-white flex items-center justify-center font-bold text-xs font-mono">
-                      ${(u.name || 'U').split(' ').map(n=>n[0]).join('')}
+                    <div class="w-9 h-9 rounded-full bg-[#171719] border border-[rgba(255,255,255,0.06)] text-white flex items-center justify-center font-bold text-xs font-mono overflow-hidden flex-shrink-0">
+                      ${u.image
+                        ? `<img src="${u.image}" alt="${u.name || 'User'}" class="w-full h-full object-cover" />`
+                        : (u.name || 'U').split(' ').map(n=>n[0]).join('')
+                      }
                     </div>
                     <div>
                       <div class="text-sm font-semibold text-white">${u.name || 'User'}</div>
