@@ -714,27 +714,41 @@ window.FinfitAPI = {
   fetchCustomerDocuments: async (customerId) => {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
-      const { data, error } = await sb.from("service_request_document")
-        .select(`
-          id, status, "createdAt",
-          documentType:documentTypeId(name),
-          serviceRequest:serviceRequestId!inner(id, customerId, service:serviceId(name)),
-          document_field_value(fileUrl, fileName)
-        `)
-        .eq("serviceRequest.customerId", customerId)
-        .order("createdAt", { ascending: false });
-      if (!error) {
-        const mapped = (data || []).map(d => ({
-          id: d.id,
-          status: d.status,
-          displayName: d.document_field_value?.[0]?.fileName || d.documentType?.name || "Document",
-          fileUrl: d.document_field_value?.[0]?.fileUrl || "",
-          serviceName: d.serviceRequest?.service?.name,
-          requestId: d.serviceRequest?.id,
-        }));
-        return { success: true, data: mapped };
+      const { data: reqs } = await sb.from("service_request")
+        .select(`id, service:serviceId(name)`)
+        .eq("customerId", customerId);
+
+      const reqMap = {};
+      const reqIds = (reqs || []).map(r => {
+        reqMap[r.id] = r;
+        return r.id;
+      });
+
+      if (reqIds.length > 0) {
+        const { data, error } = await sb.from("service_request_document")
+          .select(`
+            id, status, "createdAt", serviceRequestId,
+            documentType:documentTypeId(name),
+            document_field_value(fileUrl, fileName)
+          `)
+          .in("serviceRequestId", reqIds)
+          .order("createdAt", { ascending: false });
+
+        if (!error && data) {
+          const mapped = data.map(d => ({
+            id: d.id,
+            status: d.status,
+            displayName: d.document_field_value?.[0]?.fileName || d.documentType?.name || "Document",
+            fileUrl: d.document_field_value?.[0]?.fileUrl || "",
+            serviceName: reqMap[d.serviceRequestId]?.service?.name || "Uploaded File",
+            requestId: d.serviceRequestId,
+          }));
+          return { success: true, data: mapped };
+        }
+        if (error) console.error("fetchCustomerDocuments failed:", error);
+      } else {
+        return { success: true, data: [] };
       }
-      console.error("fetchCustomerDocuments failed:", error);
     }
     return apiCall(`/customers/${customerId}/documents`);
   },
@@ -752,7 +766,29 @@ window.FinfitAPI = {
   },
   uploadDocumentForCustomer: async (customerId, serviceRequestId, docName, fileObj) => {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    if (!sb) return { success: false, error: "Supabase client not loaded" };
+    if (!sb) {
+      const newDoc = {
+        id: `doc_${Date.now()}`,
+        displayName: docName || fileObj.name,
+        fileUrl: URL.createObjectURL(fileObj),
+        status: "SUBMITTED",
+        createdAt: new Date().toISOString()
+      };
+      let targetReq = mockDB.requests.find(r => r.id === serviceRequestId || r.customerId === customerId);
+      if (!targetReq) {
+        targetReq = {
+          id: `req_${Date.now()}`,
+          customerId,
+          serviceName: "General Document Upload",
+          status: "PENDING",
+          documents: []
+        };
+        mockDB.requests.push(targetReq);
+      }
+      targetReq.documents = targetReq.documents || [];
+      targetReq.documents.unshift(newDoc);
+      return { success: true };
+    }
 
     // No service request to attach to (e.g. customer applied for nothing yet)
     // — create a placeholder one under the generic catch-all service.
@@ -800,6 +836,18 @@ window.FinfitAPI = {
       mimeType: fileObj.type,
     });
     if (dfvErr) return { success: false, error: dfvErr.message };
+
+    const mockReq = mockDB.requests?.find(r => r.id === serviceRequestId || r.customerId === customerId);
+    if (mockReq) {
+      mockReq.documents = mockReq.documents || [];
+      mockReq.documents.unshift({
+        id: srdId,
+        displayName: docName || fileObj.name,
+        fileUrl: path,
+        status: "SUBMITTED",
+        createdAt: new Date().toISOString()
+      });
+    }
 
     return { success: true };
   },
