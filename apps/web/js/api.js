@@ -940,7 +940,37 @@ window.FinfitAPI = {
   fetchDocumentTypes: () => apiCall("/document-types"),
   createDocumentType: (data) => apiCall("/document-types", { method: "POST", body: JSON.stringify(data) }),
 
-  fetchRequests: () => apiCall("/service-requests"),
+  fetchRequests: async () => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const { data, error } = await sb.from("service_request")
+        .select(`
+          id, status, "createdAt", notes, customerId,
+          customer:customerId(id, name, email, phone),
+          service:serviceId(name),
+          payments(totalAmount, status)
+        `)
+        .order("createdAt", { ascending: false });
+
+      if (!error) {
+        const mapped = (data || []).map(r => ({
+          id: r.id,
+          status: r.status,
+          createdAt: r.createdAt,
+          customerId: r.customerId,
+          customerName: r.customer?.name || "Client",
+          customerEmail: r.customer?.email || "",
+          customerPhone: r.customer?.phone || "N/A",
+          serviceName: r.service?.name || "Service",
+          totalAmount: r.payments?.[0]?.totalAmount || 0,
+          amount: r.payments?.[0]?.totalAmount || 0,
+        }));
+        return { success: true, data: mapped };
+      }
+      console.error("fetchRequests failed:", error);
+    }
+    return apiCall("/service-requests");
+  },
   getRequestById: (id) => apiCall(`/service-requests/${id}`),
   updateRequestStatus: (id, status, reason, refundAmount) => apiCall(`/service-requests/${id}/status`, { method: "PUT", body: JSON.stringify({ status, reason, refundAmount }) }),
   updateRequestNotes: (id, notes) => apiCall(`/service-requests/${id}/notes`, { method: "PUT", body: JSON.stringify({ notes }) }),

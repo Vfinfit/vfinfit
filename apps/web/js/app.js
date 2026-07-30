@@ -1459,41 +1459,74 @@ const FinfitApp = {
   /* ==================== OTHER SECTIONS & UTILITY ==================== */
 
   async renderAdminRequests() {
-    const res = await FinfitAPI.fetchRequests();
-    const requests = res.data.items || res.data;
-
     const viewContainer = document.getElementById("view-container");
-    viewContainer.innerHTML = `
-      <div class="space-y-4">
-        <div class="flex justify-between items-center">
-          <h2 class="text-xl font-medium text-white">All Client Service Applications</h2>
-          <span class="text-xs text-[#6B6B70]">Total ${requests.length} Requests</span>
-        </div>
-        
-        <div class="card-panel p-0 overflow-hidden">
-          <div class="divide-y divide-[rgba(255,255,255,0.04)]">
-            ${requests.map(r => `
-              <div class="p-4 flex items-center justify-between hover:bg-[#171719] transition">
-                <div>
-                  <div class="flex items-center gap-2">
-                    <span class="text-sm font-bold text-white font-mono">#${r.id}</span>
-                    <span class="text-sm font-semibold text-[#6DA4F8]">${r.customerName}</span>
+    try {
+      const res = await FinfitAPI.fetchRequests();
+      const requests = Array.isArray(res.data) ? res.data : (res.data?.items || []);
+
+      if (!requests || requests.length === 0) {
+        viewContainer.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex justify-between items-center">
+              <h2 class="text-xl font-medium text-white">All Client Service Applications</h2>
+              <span class="text-xs text-[#6B6B70]">Total 0 Requests</span>
+            </div>
+            
+            <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
+              <i class="fa-solid fa-folder-open text-3xl mb-2 text-[#3A3A3C] block"></i>
+              No service requests yet.
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      viewContainer.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex justify-between items-center">
+            <h2 class="text-xl font-medium text-white">All Client Service Applications</h2>
+            <span class="text-xs text-[#6B6B70]">Total ${requests.length} Requests</span>
+          </div>
+          
+          <div class="card-panel p-0 overflow-hidden">
+            <div class="divide-y divide-[rgba(255,255,255,0.04)]">
+              ${requests.map(r => `
+                <div class="p-4 flex items-center justify-between hover:bg-[#171719] transition">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="text-sm font-bold text-white font-mono">#${r.id}</span>
+                      <span class="text-sm font-semibold text-[#6DA4F8]">${r.customerName}</span>
+                    </div>
+                    <div class="text-xs text-[#6B6B70] mt-0.5">${r.serviceName} • Phone: ${r.customerPhone} • Created ${new Date(r.createdAt).toLocaleDateString()}</div>
                   </div>
-                  <div class="text-xs text-[#6B6B70] mt-0.5">${r.serviceName} • Phone: ${r.customerPhone} • Created ${new Date(r.createdAt).toLocaleDateString()}</div>
+                  <div class="flex items-center gap-4">
+                    <span class="text-xs px-2.5 py-1 rounded-full font-semibold bg-[#171719] text-[#A8A8AD] border border-[rgba(255,255,255,0.06)]">${r.status}</span>
+                    <span class="text-sm font-bold text-white font-mono">₹${(r.totalAmount || r.amount || 0).toLocaleString()}</span>
+                    <button onclick="FinfitApp.viewRequestDetail('${r.id}')" class="px-3.5 py-1.5 bg-[#6DA4F8]/20 text-[#6DA4F8] hover:bg-[#6DA4F8]/30 rounded-lg text-xs font-bold transition">
+                      Process Request
+                    </button>
+                  </div>
                 </div>
-                <div class="flex items-center gap-4">
-                  <span class="text-xs px-2.5 py-1 rounded-full font-semibold bg-[#171719] text-[#A8A8AD] border border-[rgba(255,255,255,0.06)]">${r.status}</span>
-                  <span class="text-sm font-bold text-white font-mono">₹${(r.totalAmount || r.amount).toLocaleString()}</span>
-                  <button onclick="FinfitApp.viewRequestDetail('${r.id}')" class="px-3.5 py-1.5 bg-[#6DA4F8]/20 text-[#6DA4F8] hover:bg-[#6DA4F8]/30 rounded-lg text-xs font-bold transition">
-                    Process Request
-                  </button>
-                </div>
-              </div>
-            `).join('')}
+              `).join('')}
+            </div>
           </div>
         </div>
-      </div>
-    `;
+      `;
+    } catch (err) {
+      console.error("renderAdminRequests failed:", err);
+      viewContainer.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex justify-between items-center">
+            <h2 class="text-xl font-medium text-white">All Client Service Applications</h2>
+            <span class="text-xs text-[#6B6B70]">Total 0 Requests</span>
+          </div>
+          <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
+            <i class="fa-solid fa-folder-open text-3xl mb-2 text-[#3A3A3C] block"></i>
+            No service requests yet.
+          </div>
+        </div>
+      `;
+    }
   },
 
   async viewRequestDetail(requestId) {
