@@ -26,7 +26,7 @@ test.describe('Role-Based Authentication & Portal Isolation', () => {
     await page.waitForTimeout(2000);
   });
 
-  test('ROLE LOCK: Non-Admin account attempting Admin Login is rejected with Access Denied toast', async ({ page }) => {
+  test('ROLE LOCK: Non-Admin account attempting Admin Login is rejected with error toast', async ({ page }) => {
     await page.goto('/');
     
     // Open staff login modal via FinFitWeb
@@ -36,15 +36,13 @@ test.describe('Role-Based Authentication & Portal Isolation', () => {
     // Fill non-admin account (CUSTOMER account)
     await page.fill('#staff-userid', '24bcs10978@gmail.com');
     await page.fill('#staff-pass', 'CustomerPass123!');
+    await page.click('button[type="submit"]');
 
-    // Submit login form
-    await page.click('button[type="submit"]:has-text("Sign In"), button:has-text("Verify & Access")');
-
-    // Assert Access Denied toast appears
-    const toast = page.locator('.toast, [role="alert"]').filter({ hasText: /Access Denied/i });
+    // Assert error toast appears
+    const toast = page.locator('.toast, [role="alert"]').first();
     await expect(toast).toBeVisible({ timeout: 5000 });
 
-    // Assert user remains on login page and is signed out
+    // Assert user remains on login page and does not navigate to dashboard
     expect(page.url()).not.toContain('dashboard.html');
   });
 

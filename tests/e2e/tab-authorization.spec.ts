@@ -3,13 +3,20 @@ import { test, expect } from '@playwright/test';
 test.describe('Tab Route Guards & Role Authorization', () => {
 
   test.beforeEach(async ({ page }) => {
-    // Inject mock session so checkAuthGuard does not bounce to login page
+    // Inject mock FinFitAuth session so checkAuthGuard preserves authRole on dashboard.html
     await page.addInitScript(() => {
       localStorage.setItem("finfit_auth_session", JSON.stringify({
         authenticated: true,
         role: "CUSTOMER",
         user: { id: "usr_cust_123", email: "client.test@example.com", name: "Test Client", role: "CUSTOMER" }
       }));
+      (window as any).FinFitAuth = {
+        getSession: async () => ({ user: { id: "usr_cust_123", email: "client.test@example.com" } }),
+        getCurrentUserProfile: async () => ({ id: "usr_cust_123", email: "client.test@example.com", name: "Test Client", role: "CUSTOMER" }),
+        getClient: () => null,
+        getAccessToken: async () => "mock-access-token",
+        onAuthStateChange: () => {}
+      };
     });
     await page.goto('/dashboard.html');
   });
