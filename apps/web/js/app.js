@@ -1882,7 +1882,14 @@ const FinfitApp = {
                     </div>
                     <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-[#00B774]/20 text-[#4BB279]">ACTIVE</span>
                   </div>
-                  <p class="text-xs text-[#A8A8AD] bg-[#171719] p-2.5 rounded-xl border border-[rgba(255,255,255,0.04)]"><i class="fa-solid fa-location-dot text-[#6B6B70] mr-1.5"></i>${k.address || 'Physical Center'}</p>
+                  <div class="space-y-1.5 text-xs text-[#A8A8AD] bg-[#171719] p-3 rounded-xl border border-[rgba(255,255,255,0.04)]">
+                    ${k.email ? `<div class="flex items-center gap-2 text-white font-medium"><i class="fa-solid fa-envelope text-[#6DA4F8]"></i><span class="font-mono text-xs">${k.email}</span></div>` : ''}
+                    ${k.phone ? `<div class="flex items-center gap-2 text-[#A8A8AD]"><i class="fa-solid fa-phone text-[#00B774]"></i><span class="font-mono text-xs">${k.phone}</span></div>` : ''}
+                    <div class="flex items-center gap-2 text-[#6B6B70] ${k.email || k.phone ? 'pt-1 border-t border-[rgba(255,255,255,0.04)]' : ''}">
+                      <i class="fa-solid fa-location-dot"></i>
+                      <span>${k.address || 'Physical Center'}</span>
+                    </div>
+                  </div>
                 </div>
                 <div class="flex justify-between items-center pt-2 border-t border-[rgba(255,255,255,0.06)] text-xs text-[#6B6B70]">
                   <span>Registered Clients: <b class="text-white font-mono">${k.customerCount || 0}</b></span>
@@ -1919,6 +1926,16 @@ const FinfitApp = {
             <label class="text-xs text-[#A8A8AD]">Agent / Kiosk Name</label>
             <input type="text" id="ksk-agent" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="e.g. Patna Maurya Lok Center" required />
           </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs text-[#A8A8AD]">Email Address (Login)</label>
+              <input type="email" id="ksk-email" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="agent.patna@finfit.in" required />
+            </div>
+            <div>
+              <label class="text-xs text-[#A8A8AD]">Contact Phone Number</label>
+              <input type="tel" id="ksk-phone" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="+91 9876543210" required />
+            </div>
+          </div>
           <div>
             <label class="text-xs text-[#A8A8AD]">City</label>
             <input type="text" id="ksk-city" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="Patna" required />
@@ -1927,7 +1944,7 @@ const FinfitApp = {
             <label class="text-xs text-[#A8A8AD]">Full Physical Address</label>
             <input type="text" id="ksk-addr" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="Shop #12, Maurya Lok Complex" required />
           </div>
-          <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 mt-2">Register Kiosk</button>
+          <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 mt-2">Register Kiosk & Login Credentials</button>
         </form>
       </div>
     `;
@@ -1936,13 +1953,15 @@ const FinfitApp = {
 
   async handleCreateKioskSubmit(e) {
     e.preventDefault();
-    const agentName = document.getElementById("ksk-agent").value;
-    const city = document.getElementById("ksk-city").value;
-    const address = document.getElementById("ksk-addr").value;
+    const agentName = document.getElementById("ksk-agent").value.trim();
+    const email = document.getElementById("ksk-email").value.trim();
+    const phone = document.getElementById("ksk-phone").value.trim();
+    const city = document.getElementById("ksk-city").value.trim();
+    const address = document.getElementById("ksk-addr").value.trim();
 
-    await FinfitAPI.createKiosk({ agentName, city, address });
+    await FinfitAPI.createKiosk({ agentName, email, phone, city, address });
     this.closeModal();
-    this.showToast(`Kiosk ${agentName} registered!`, "success");
+    this.showToast(`Kiosk ${agentName} registered successfully!`, "success");
     this.renderAdminKiosks();
   },
 

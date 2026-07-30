@@ -1137,13 +1137,15 @@ window.FinfitAPI = {
       const { data, error } = await sb.from("kiosk")
         .select(`
           id, city, address, latitude, longitude, createdAt,
-          agent:agentId(name)
+          agent:agentId(name, email, phone)
         `)
         .order("createdAt", { ascending: false });
       if (!error && data) {
         result = data.map(k => ({
           id: k.id,
           agentName: k.agent?.name || k.agentName || "Kiosk Center",
+          email: k.email || k.agent?.email || "",
+          phone: k.phone || k.agent?.phone || "",
           city: k.city || "Branch",
           address: k.address || "Main Location",
           latitude: k.latitude || "0.000",
@@ -1168,6 +1170,8 @@ window.FinfitAPI = {
     const newKiosk = {
       id: "ksk_" + Date.now(),
       agentName: data.agentName || "Kiosk Center",
+      email: data.email || "",
+      phone: data.phone || "",
       city: data.city || "Branch",
       address: data.address || "Main Location",
       latitude: "28.6139",
