@@ -1137,6 +1137,7 @@ window.FinfitAPI = {
       const { data, error } = await sb.from("kiosk")
         .select(`
           id, city, address, latitude, longitude, createdAt,
+          lastLoginLat, lastLoginLng, lastLoginAt,
           agent:agentId(name, email, phone)
         `)
         .order("createdAt", { ascending: false });
@@ -1150,6 +1151,9 @@ window.FinfitAPI = {
           address: k.address || "Main Location",
           latitude: k.latitude || "0.000",
           longitude: k.longitude || "0.000",
+          lastLoginLat: k.lastLoginLat || null,
+          lastLoginLng: k.lastLoginLng || null,
+          lastLoginAt: k.lastLoginAt || null,
           customerCount: 0,
           createdAt: k.createdAt
         }));

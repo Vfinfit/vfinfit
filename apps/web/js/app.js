@@ -1895,6 +1895,22 @@ const FinfitApp = {
                   <span>Registered Clients: <b class="text-white font-mono">${k.customerCount || 0}</b></span>
                   <span>Coordinates: <span class="font-mono text-[#A8A8AD]">${k.latitude || '0.00'}, ${k.longitude || '0.00'}</span></span>
                 </div>
+                ${k.lastLoginLat && k.lastLoginLng ? `
+                  <div class="space-y-1">
+                    <div class="text-[10px] text-[#6B6B70] flex items-center gap-1.5">
+                      <i class="fa-solid fa-location-crosshairs text-[#00B774]"></i>
+                      Last agent login: ${k.lastLoginAt ? new Date(k.lastLoginAt).toLocaleString() : 'Unknown time'}
+                    </div>
+                    <iframe
+                      class="w-full h-40 rounded-xl border border-[rgba(255,255,255,0.06)]"
+                      loading="lazy"
+                      referrerpolicy="no-referrer-when-downgrade"
+                      src="https://www.google.com/maps?q=${k.lastLoginLat},${k.lastLoginLng}&z=15&output=embed">
+                    </iframe>
+                  </div>
+                ` : `
+                  <div class="text-[10px] text-[#6B6B70] italic">No agent login location recorded yet.</div>
+                `}
               </div>
             `).join('')}
           </div>

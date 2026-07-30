@@ -1105,6 +1105,7 @@
               role: profile?.role || role
             };
             localStorage.setItem("finfit_auth_session", JSON.stringify({ authenticated: true, role: userObj.role, user: userObj }));
+            if (userObj.role === "AGENT") this.captureAgentLoginLocation(res.user.id);
             this.closeModal();
             this.showToast(`Supabase Auth successful! Welcome to FinFit Dashboard.`, "success");
             setTimeout(() => { window.location.href = "dashboard.html"; }, 800);
@@ -1115,6 +1116,29 @@
         }
 
         this.showToast("Supabase Auth service offline", "danger");
+      },
+
+      // Browser asks agent for permission; on grant, writes the fix to the
+      // agent's kiosk row so admins see the agent's last login location on map.
+      captureAgentLoginLocation(agentId) {
+        if (!navigator.geolocation) return;
+        navigator.geolocation.getCurrentPosition(
+          async (pos) => {
+            const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+            if (!sb) return;
+            try {
+              await sb.from("kiosk").update({
+                lastLoginLat: String(pos.coords.latitude),
+                lastLoginLng: String(pos.coords.longitude),
+                lastLoginAt: new Date().toISOString(),
+              }).eq("agentId", agentId);
+            } catch (err) {
+              console.warn("captureAgentLoginLocation update failed:", err);
+            }
+          },
+          (err) => console.warn("Geolocation denied/unavailable:", err.message),
+          { enableHighAccuracy: true, timeout: 10000 }
+        );
       },
 
       openForgotPasswordModal(defaultEmail) {

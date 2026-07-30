@@ -102,6 +102,12 @@ enum CommissionRole {
   SECONDARY
 }
 
+enum TaskStatus {
+  todo
+  in_progress
+  done
+}
+
 enum WithdrawalStatus {
   PENDING
   PROCESSING
@@ -165,6 +171,10 @@ model User {
 
   // Commission wallet (agents only)
   agentWallet AgentWallet?
+
+  // Internal task assignment (admin -> agent)
+  assignedTasks Task[] @relation("TaskAssignee")
+  createdTasks  Task[] @relation("TaskAssigner")
 
   @@map("user")
 }
@@ -230,6 +240,10 @@ model Kiosk {
   latitude  String
   city      String?
   address   String?
+
+  lastLoginLat String?
+  lastLoginLng String?
+  lastLoginAt  DateTime?
 
   leads             Lead[]
   referredCustomers Customer[]       @relation("KioskReferrals") // home kiosk attribution
@@ -811,6 +825,32 @@ model WithdrawalRequest {
   updatedAt DateTime @updatedAt
 
   @@map("withdrawal_request")
+}
+
+// ─────────────────────────────────────────
+// INTERNAL TASKS
+// ─────────────────────────────────────────
+
+// Admin-assigned internal task, e.g. "follow up on GST filing". Not a
+// customer-facing service request — pure staff-to-staff work item.
+model Task {
+  id          String     @id @default(uuid())
+  title       String
+  description String?
+  status      TaskStatus @default(todo)
+
+  assignedToUserId String
+  assignedTo       User   @relation("TaskAssignee", fields: [assignedToUserId], references: [id], onDelete: Cascade)
+
+  assignedByUserId String
+  assignedBy       User   @relation("TaskAssigner", fields: [assignedByUserId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([assignedToUserId])
+  @@index([assignedByUserId])
+  @@map("task")
 }
 
 // ─────────────────────────────────────────
