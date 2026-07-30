@@ -913,12 +913,12 @@
             id: profile?.id || `usr_${Date.now()}`,
             name: profile?.name || dest.split('@')[0] || "Verified Client",
             email: profile?.email || dest,
-            role: profile?.role || "CUSTOMER"
+            role: "CUSTOMER"
           };
           localStorage.setItem("finfit_registered_user", JSON.stringify(userObj));
-          localStorage.setItem("finfit_auth_session", JSON.stringify({ authenticated: true, role: userObj.role, user: userObj }));
+          localStorage.setItem("finfit_auth_session", JSON.stringify({ authenticated: true, role: "CUSTOMER", user: userObj }));
           this.closeModal();
-          this.showToast(`Supabase OTP Verified! Welcome back, ${userObj.name}.`, "success");
+          this.showToast(`Supabase OTP Verified! Welcome to Client Portal, ${userObj.name}.`, "success");
           setTimeout(() => { window.location.href = "dashboard.html"; }, 800);
           return;
         }

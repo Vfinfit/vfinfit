@@ -47,30 +47,31 @@ const FinfitApp = {
     document.body.classList.remove("auth-pending");
     await this.linkCustomerRecord(session, profile);
 
-    // Role is never trusted from the Supabase session itself (see
-    // linkCustomerRecord below) — pull the authoritative value from our own
-    // backend, which reads it straight from the Prisma `user` row that admin
-    // actions actually write to.
-    const me = await FinfitAPI.fetchCurrentUser();
-    if (me?.success && me.data?.role) profile.role = me.data.role;
-
-    // Respect Kiosk/Agent role if user logged in via Kiosk portal or is a registered kiosk agent
+    let requestedRole = null;
     try {
       const savedSession = JSON.parse(localStorage.getItem("finfit_auth_session") || "{}");
-      if (savedSession.role === "AGENT") {
-        profile.role = "AGENT";
-      }
+      if (savedSession.role) requestedRole = savedSession.role;
     } catch (e) {}
+
+    // Respect requested role explicitly (CUSTOMER / AGENT / ADMIN)
+    if (requestedRole === "CUSTOMER") {
+      profile.role = "CUSTOMER";
+    } else if (requestedRole === "AGENT") {
+      profile.role = "AGENT";
+    } else {
+      const me = await FinfitAPI.fetchCurrentUser();
+      if (me?.success && me.data?.role) profile.role = me.data.role;
+    }
 
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
       const { data: dbUser } = await sb.from("user").select("role").eq("id", session.user.id).maybeSingle();
-      if (dbUser?.role === "AGENT") {
+      if (requestedRole === "CUSTOMER") {
+        profile.role = "CUSTOMER";
+      } else if (requestedRole === "AGENT" || dbUser?.role === "AGENT") {
         profile.role = "AGENT";
-      }
-      const { data: kioskRow } = await sb.from("kiosk").select("id").eq("agentId", session.user.id).maybeSingle();
-      if (kioskRow) {
-        profile.role = "AGENT";
+      } else if (dbUser?.role) {
+        profile.role = dbUser.role;
       }
     }
 
