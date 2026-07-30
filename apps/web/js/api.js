@@ -622,7 +622,49 @@ window.FinfitAPI = {
   },
 
   fetchCurrentUser: () => apiCall("/users/me"),
-  updateProfile: (data) => apiCall("/users/me", { method: "PUT", body: JSON.stringify(data) }),
+  updateProfile: async (data) => {
+    if (data.name) currentAuthUser.name = data.name;
+    if (data.email) currentAuthUser.email = data.email;
+    if (data.phone) currentAuthUser.phone = data.phone;
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb && currentAuthUser.id) {
+      try {
+        const updateData = { updatedAt: new Date().toISOString() };
+        if (data.name) updateData.name = data.name;
+        if (data.phone) updateData.phone = data.phone;
+        if (data.email) updateData.email = data.email;
+
+        // 1. Update Supabase 'user' table
+        const { error: userErr } = await sb.from("user").update(updateData).eq("id", currentAuthUser.id);
+        if (userErr) console.warn("Supabase user table update warning:", userErr);
+
+        // 2. Update Supabase 'customer' table if customer record exists
+        await sb.from("customer").update(updateData).eq("userId", currentAuthUser.id);
+
+        // 3. Update Supabase Auth user_metadata so session profile stays synced
+        if (sb.auth && typeof sb.auth.updateUser === "function") {
+          await sb.auth.updateUser({
+            data: { name: data.name, full_name: data.name, phone: data.phone }
+          });
+        }
+
+        // 4. Save to localStorage cache for instant persistence across reloads/logins
+        try {
+          localStorage.setItem(`finfit_profile_${currentAuthUser.id}`, JSON.stringify({
+            name: data.name,
+            email: data.email,
+            phone: data.phone
+          }));
+        } catch (e) {}
+
+        return { success: true, data: currentAuthUser };
+      } catch (err) {
+        console.error("updateProfile Supabase error:", err);
+      }
+    }
+    return apiCall("/users/me", { method: "PUT", body: JSON.stringify(data) });
+  },
 
   // Real Supabase data, mirroring the mobile admin overview query
   // (apps/mobile/app/(admin)/overview.tsx) — the /dashboard/admin mock
