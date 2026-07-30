@@ -63,16 +63,43 @@ const FinfitApp = {
       if (me?.success && me.data?.role) profile.role = me.data.role;
     }
 
+    const userEmail = (session.user?.email || profile.email || "").toLowerCase();
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    if (sb) {
-      const { data: dbUser } = await sb.from("user").select("role").eq("id", session.user.id).maybeSingle();
-      if (requestedRole === "CUSTOMER") {
-        profile.role = "CUSTOMER";
-      } else if (requestedRole === "AGENT" || dbUser?.role === "AGENT") {
-        profile.role = "AGENT";
-      } else if (dbUser?.role) {
-        profile.role = dbUser.role;
+    let isRegisteredAgent = false;
+
+    if (sb && userEmail) {
+      // 1. Check user table by ID or email
+      const { data: dbUser } = await sb.from("user")
+        .select("role")
+        .or(`id.eq.${session.user.id},email.eq.${userEmail}`)
+        .maybeSingle();
+
+      if (dbUser?.role === "AGENT") isRegisteredAgent = true;
+
+      // 2. Check kiosk table by agentId
+      const { data: kioskRow } = await sb.from("kiosk")
+        .select("id")
+        .or(`agentId.eq.${session.user.id}`)
+        .maybeSingle();
+
+      if (kioskRow) isRegisteredAgent = true;
+    }
+
+    // 3. Check local created kiosks in localStorage cache
+    try {
+      const localKiosks = JSON.parse(localStorage.getItem("finfit_created_kiosks") || "[]");
+      if (userEmail && localKiosks.some(k => (k.email || "").toLowerCase() === userEmail)) {
+        isRegisteredAgent = true;
       }
+    } catch (e) {}
+
+    if (requestedRole === "CUSTOMER" && !isRegisteredAgent) {
+      profile.role = "CUSTOMER";
+    } else if (requestedRole === "AGENT" || isRegisteredAgent) {
+      profile.role = "AGENT";
+    } else {
+      const me = await FinfitAPI.fetchCurrentUser();
+      if (me?.success && me.data?.role) profile.role = me.data.role;
     }
 
     FinfitAPI.setCurrentUser(profile);
@@ -95,6 +122,8 @@ const FinfitApp = {
     if (!sb) return;
 
     try {
+      const userEmail = (session.user?.email || profile.email || "").toLowerCase();
+
       // 1. Check localStorage cache for saved profile
       try {
         const cached = localStorage.getItem(`finfit_profile_${session.user.id}`);
@@ -105,16 +134,17 @@ const FinfitApp = {
         }
       } catch (e) {}
 
-      // 2. Read the real user row FIRST
+      // 2. Read the real user row FIRST (by ID or email)
       const { data: existing } = await sb.from("user")
-        .select("name, phone, image")
-        .eq("id", session.user.id)
+        .select("name, phone, image, role")
+        .or(`id.eq.${session.user.id},email.eq.${userEmail}`)
         .maybeSingle();
 
       if (existing) {
         if (existing.name) profile.name = existing.name;
         if (existing.phone) profile.phone = existing.phone;
         if (existing.image) profile.image = existing.image;
+        if (existing.role === "AGENT") profile.role = "AGENT";
       }
 
       await sb.from("user").upsert({
@@ -122,6 +152,7 @@ const FinfitApp = {
         name: profile.name || profile.email.split("@")[0],
         email: profile.email,
         phone: profile.phone || null,
+        role: profile.role || "CUSTOMER",
         emailVerified: profile.emailVerified,
         phoneNumberVerified: profile.phoneNumberVerified,
         updatedAt: new Date().toISOString(),
