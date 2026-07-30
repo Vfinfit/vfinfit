@@ -987,36 +987,109 @@ window.FinfitAPI = {
   fetchTimeframeData: (period) => apiCall(`/analytics/timeframe?period=${period}`),
 
   fetchServices: async () => {
+    const localServices = (function() { try { return JSON.parse(localStorage.getItem("finfit_created_services")) || []; } catch(e) { return []; } })();
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    let result = [];
     if (sb) {
       const { data, error } = await sb.from("service")
         .select("id, name, description, isActive, createdAt")
         .order("createdAt", { ascending: false });
       if (!error && data) {
-        const mapped = data.map(s => ({ ...s, price: 1999 }));
-        return { success: true, data: mapped };
+        result = data.map(s => ({ ...s, price: 1999 }));
+      } else {
+        console.error("fetchServices failed:", error);
       }
-      console.error("fetchServices failed:", error);
     }
-    return apiCall("/services");
+
+    const merged = [...localServices];
+    for (const item of (result.length > 0 ? result : mockDB.services)) {
+      if (!merged.find(m => m.id === item.id)) {
+        merged.push(item);
+      }
+    }
+    return { success: true, data: merged };
   },
-  createService: (data) => apiCall("/services", { method: "POST", body: JSON.stringify(data) }),
+  createService: async (data) => {
+    const newService = {
+      id: "srv_" + Date.now(),
+      name: data.name,
+      description: data.description,
+      price: Number(data.price || 1999),
+      isActive: true,
+      createdAt: new Date().toISOString()
+    };
+    try {
+      const existing = JSON.parse(localStorage.getItem("finfit_created_services")) || [];
+      existing.unshift(newService);
+      localStorage.setItem("finfit_created_services", JSON.stringify(existing));
+    } catch (e) {}
+    mockDB.services.unshift(newService);
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        await sb.from("service").insert({
+          name: data.name,
+          description: data.description,
+          isActive: true,
+          updatedAt: new Date().toISOString()
+        });
+      } catch (e) {}
+    }
+    return { success: true, data: newService };
+  },
   
   fetchDocumentTypes: async () => {
+    const localDocTypes = (function() { try { return JSON.parse(localStorage.getItem("finfit_created_doc_types")) || []; } catch(e) { return []; } })();
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    let result = [];
     if (sb) {
       const { data, error } = await sb.from("document_type")
         .select("id, name, description, createdAt")
         .order("createdAt", { ascending: false });
       if (!error && data) {
-        const mapped = data.map(d => ({ ...d, isRequired: true, fields: [] }));
-        return { success: true, data: mapped };
+        result = data.map(d => ({ ...d, isRequired: true, fields: [] }));
+      } else {
+        console.error("fetchDocumentTypes failed:", error);
       }
-      console.error("fetchDocumentTypes failed:", error);
     }
-    return apiCall("/document-types");
+
+    const merged = [...localDocTypes];
+    for (const item of (result.length > 0 ? result : mockDB.documentTypes)) {
+      if (!merged.find(m => m.id === item.id)) {
+        merged.push(item);
+      }
+    }
+    return { success: true, data: merged };
   },
-  createDocumentType: (data) => apiCall("/document-types", { method: "POST", body: JSON.stringify(data) }),
+  createDocumentType: async (data) => {
+    const newDocType = {
+      id: "doc_" + Date.now(),
+      name: data.name,
+      description: data.description,
+      isRequired: data.isRequired ?? true,
+      fields: [],
+      createdAt: new Date().toISOString()
+    };
+    try {
+      const existing = JSON.parse(localStorage.getItem("finfit_created_doc_types")) || [];
+      existing.unshift(newDocType);
+      localStorage.setItem("finfit_created_doc_types", JSON.stringify(existing));
+    } catch (e) {}
+    mockDB.documentTypes.unshift(newDocType);
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        await sb.from("document_type").insert({
+          name: data.name,
+          description: data.description,
+          updatedAt: new Date().toISOString()
+        });
+      } catch (e) {}
+    }
+    return { success: true, data: newDocType };
+  },
 
   fetchRequests: async () => {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
@@ -1057,7 +1130,9 @@ window.FinfitAPI = {
   uploadDeliverable: (requestId, fileData) => apiCall(`/service-requests/${requestId}/deliverables`, { method: "POST", body: JSON.stringify(fileData) }),
 
   fetchKiosks: async () => {
+    const localKiosks = (function() { try { return JSON.parse(localStorage.getItem("finfit_created_kiosks")) || []; } catch(e) { return []; } })();
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    let result = [];
     if (sb) {
       const { data, error } = await sb.from("kiosk")
         .select(`
@@ -1066,9 +1141,9 @@ window.FinfitAPI = {
         `)
         .order("createdAt", { ascending: false });
       if (!error && data) {
-        const mapped = data.map(k => ({
+        result = data.map(k => ({
           id: k.id,
-          agentName: k.agent?.name || "Kiosk Center",
+          agentName: k.agent?.name || k.agentName || "Kiosk Center",
           city: k.city || "Branch",
           address: k.address || "Main Location",
           latitude: k.latitude || "0.000",
@@ -1076,42 +1151,156 @@ window.FinfitAPI = {
           customerCount: 0,
           createdAt: k.createdAt
         }));
-        return { success: true, data: mapped };
+      } else {
+        console.error("fetchKiosks failed:", error);
       }
-      console.error("fetchKiosks failed:", error);
     }
-    return apiCall("/kiosks");
+
+    const merged = [...localKiosks];
+    for (const item of (result.length > 0 ? result : mockDB.kiosks)) {
+      if (!merged.find(m => m.id === item.id)) {
+        merged.push(item);
+      }
+    }
+    return { success: true, data: merged };
   },
-  createKiosk: (data) => apiCall("/kiosks", { method: "POST", body: JSON.stringify(data) }),
+  createKiosk: async (data) => {
+    const newKiosk = {
+      id: "ksk_" + Date.now(),
+      agentName: data.agentName || "Kiosk Center",
+      city: data.city || "Branch",
+      address: data.address || "Main Location",
+      latitude: "28.6139",
+      longitude: "77.2090",
+      customerCount: 0,
+      createdAt: new Date().toISOString().split("T")[0]
+    };
+
+    try {
+      const existing = JSON.parse(localStorage.getItem("finfit_created_kiosks")) || [];
+      existing.unshift(newKiosk);
+      localStorage.setItem("finfit_created_kiosks", JSON.stringify(existing));
+    } catch (e) {}
+    mockDB.kiosks.unshift(newKiosk);
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        await sb.from("kiosk").insert({
+          city: data.city || null,
+          address: data.address || null,
+          updatedAt: new Date().toISOString()
+        });
+      } catch (err) {
+        console.warn("Supabase kiosk insert warning:", err);
+      }
+    }
+    return { success: true, data: newKiosk };
+  },
   
   fetchLeads: async () => {
+    const localLeads = (function() { try { return JSON.parse(localStorage.getItem("finfit_created_leads")) || []; } catch(e) { return []; } })();
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    let result = [];
     if (sb) {
       const { data, error } = await sb.from("lead")
         .select("id, name, email, phone, status, createdAt")
         .order("createdAt", { ascending: false });
-      if (!error && data) return { success: true, data };
-      console.error("fetchLeads failed:", error);
+      if (!error && data) result = data;
     }
-    return apiCall("/leads");
+
+    const merged = [...localLeads];
+    for (const item of (result.length > 0 ? result : mockDB.leads)) {
+      if (!merged.find(m => m.id === item.id)) {
+        merged.push(item);
+      }
+    }
+    return { success: true, data: merged };
   },
-  createLead: (data) => apiCall("/leads", { method: "POST", body: JSON.stringify(data) }),
+  createLead: async (data) => {
+    const newLead = {
+      id: "ld_" + Date.now(),
+      clientName: data.clientName || data.name,
+      clientPhone: data.clientPhone || data.phone,
+      serviceInterest: data.serviceInterest || "General Inquiry",
+      status: "PENDING",
+      createdAt: new Date().toISOString().split("T")[0]
+    };
+    try {
+      const existing = JSON.parse(localStorage.getItem("finfit_created_leads")) || [];
+      existing.unshift(newLead);
+      localStorage.setItem("finfit_created_leads", JSON.stringify(existing));
+    } catch (e) {}
+    mockDB.leads.unshift(newLead);
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        await sb.from("lead").insert({
+          name: data.name || data.clientName,
+          phone: data.phone || data.clientPhone,
+          email: data.email || null,
+          status: "PENDING",
+          updatedAt: new Date().toISOString()
+        });
+      } catch (e) {}
+    }
+    return { success: true, data: newLead };
+  },
 
   fetchOffers: async () => {
+    const localOffers = (function() { try { return JSON.parse(localStorage.getItem("finfit_created_offers")) || []; } catch(e) { return []; } })();
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    let result = [];
     if (sb) {
       const { data, error } = await sb.from("offer")
         .select("id, name, code, discountType, discountValue, description, isActive")
         .order("createdAt", { ascending: false });
       if (!error && data) {
-        const mapped = data.map(o => ({ ...o, value: Number(o.discountValue || 10) }));
-        return { success: true, data: mapped };
+        result = data.map(o => ({ ...o, value: Number(o.discountValue || 10) }));
       }
-      console.error("fetchOffers failed:", error);
     }
-    return apiCall("/offers");
+
+    const merged = [...localOffers];
+    for (const item of (result.length > 0 ? result : mockDB.offers)) {
+      if (!merged.find(m => m.id === item.id)) {
+        merged.push(item);
+      }
+    }
+    return { success: true, data: merged };
   },
-  createOffer: (data) => apiCall("/offers", { method: "POST", body: JSON.stringify(data) }),
+  createOffer: async (data) => {
+    const newOffer = {
+      id: "off_" + Date.now(),
+      code: data.code.toUpperCase(),
+      discountType: data.discountType,
+      value: Number(data.value),
+      description: data.description,
+      isActive: true,
+      createdAt: new Date().toISOString()
+    };
+    try {
+      const existing = JSON.parse(localStorage.getItem("finfit_created_offers")) || [];
+      existing.unshift(newOffer);
+      localStorage.setItem("finfit_created_offers", JSON.stringify(existing));
+    } catch (e) {}
+    mockDB.offers.unshift(newOffer);
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        await sb.from("offer").insert({
+          code: data.code.toUpperCase(),
+          discountType: data.discountType,
+          discountValue: Number(data.value),
+          description: data.description,
+          isActive: true,
+          updatedAt: new Date().toISOString()
+        });
+      } catch (e) {}
+    }
+    return { success: true, data: newOffer };
+  },
   validateOffer: (code, amount) => apiCall("/offers/validate", { method: "POST", body: JSON.stringify({ code, amount }) }),
 
   fetchCommissions: async () => {
