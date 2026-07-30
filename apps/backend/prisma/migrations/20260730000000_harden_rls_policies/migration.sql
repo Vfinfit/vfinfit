@@ -1,8 +1,8 @@
 -- ── Migration: Harden RLS Policies & Revoke Public RPC Execution ──────────
 
 -- 1. CRITICAL 10 FIX: Replace WITH CHECK (true) policies on submission tables
--- service_request: Customer can insert request if customerId is linked to auth.uid()
-DROP POLICY IF EXISTS sr_insert ON public.service_requests;
+-- Fix exact policy drops and correct relation name public.service_request
+DROP POLICY IF EXISTS "anyone can submit a service request" ON public.service_request;
 DROP POLICY IF EXISTS "anyone can insert service_request" ON public.service_request;
 CREATE POLICY "authenticated customer insert service_request" ON public.service_request
   FOR INSERT WITH CHECK (
@@ -17,6 +17,7 @@ CREATE POLICY "authenticated customer insert service_request" ON public.service_
   );
 
 -- service_request_document: Customer or Staff can insert document for request they own
+DROP POLICY IF EXISTS "anyone can attach submitted documents" ON public.service_request_document;
 DROP POLICY IF EXISTS "anyone can insert service_request_document" ON public.service_request_document;
 CREATE POLICY "customer or staff insert service_request_document" ON public.service_request_document
   FOR INSERT WITH CHECK (
@@ -32,6 +33,7 @@ CREATE POLICY "customer or staff insert service_request_document" ON public.serv
   );
 
 -- document_field_value: Customer or Staff can insert field values for their documents
+DROP POLICY IF EXISTS "anyone can attach document field values" ON public.document_field_value;
 DROP POLICY IF EXISTS "anyone can insert document_field_value" ON public.document_field_value;
 CREATE POLICY "customer or staff insert document_field_value" ON public.document_field_value
   FOR INSERT WITH CHECK (
@@ -47,7 +49,18 @@ CREATE POLICY "customer or staff insert document_field_value" ON public.document
     )
   );
 
--- 2. HIGH 11 FIX: Add RLS policies for browser-queried tables
+-- 2. Convert legacy app_metadata policies to public.app_user_role()
+DROP POLICY IF EXISTS "admin full access service_request_document" ON public.service_request_document;
+CREATE POLICY "admin full access service_request_document" ON public.service_request_document
+  FOR ALL USING (public.app_user_role() = 'ADMIN')
+  WITH CHECK (public.app_user_role() = 'ADMIN');
+
+DROP POLICY IF EXISTS "admin full access document_field_value" ON public.document_field_value;
+CREATE POLICY "admin full access document_field_value" ON public.document_field_value
+  FOR ALL USING (public.app_user_role() = 'ADMIN')
+  WITH CHECK (public.app_user_role() = 'ADMIN');
+
+-- 3. HIGH 11 FIX: Add RLS policies for browser-queried tables
 -- kiosk table: Allow AGENT to update own row (e.g. login geolocation), ADMIN full access, AGENT read access
 DROP POLICY IF EXISTS "admin full access kiosk" ON public.kiosk;
 CREATE POLICY "admin full access kiosk" ON public.kiosk
@@ -83,6 +96,22 @@ CREATE POLICY "admin full access commission" ON public.commission
   FOR ALL USING (public.app_user_role() = 'ADMIN')
   WITH CHECK (public.app_user_role() = 'ADMIN');
 
--- 3. MEDIUM 13 FIX: Revoke public execution of trigger & helper functions
+DROP POLICY IF EXISTS "agent read own commission" ON public.commission;
+CREATE POLICY "agent read own commission" ON public.commission
+  FOR SELECT USING (
+    public.app_user_role() = 'AGENT' AND "agentId" = (auth.uid())::text
+  );
+
+-- offer table: ADMIN full access, everyone read active offers
+DROP POLICY IF EXISTS "admin full access offer" ON public.offer;
+CREATE POLICY "admin full access offer" ON public.offer
+  FOR ALL USING (public.app_user_role() = 'ADMIN')
+  WITH CHECK (public.app_user_role() = 'ADMIN');
+
+DROP POLICY IF EXISTS "everyone read active offer" ON public.offer;
+CREATE POLICY "everyone read active offer" ON public.offer
+  FOR SELECT USING (active = true OR public.app_user_role() IN ('ADMIN', 'AGENT'));
+
+-- 4. MEDIUM 13 FIX: Revoke public execution of trigger & helper functions
 REVOKE EXECUTE ON FUNCTION public.enforce_client_role_immutable() FROM anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.notify_new_user_webhook() FROM anon, authenticated;

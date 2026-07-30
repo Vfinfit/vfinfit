@@ -195,7 +195,11 @@ async function criticalApiCall(endpoint, options = {}) {
         const token = await window.FinFitAuth.getAccessToken();
         if (token) headers["Authorization"] = `Bearer ${token}`;
       }
-      const res = await fetch(`${API_BASE}${endpoint}`, { credentials: "include", headers, ...options });
+      const res = await fetch(`${API_BASE}${endpoint}`, {
+        ...options,
+        credentials: "include",
+        headers
+      });
       const data = await res.json().catch(() => null);
       if (!data || !data.success) {
         if (res.status === 401 && !isRetry && sb) {

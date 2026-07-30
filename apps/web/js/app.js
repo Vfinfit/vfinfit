@@ -28,7 +28,10 @@ const FinfitApp = {
   // Source of truth is the real Supabase session — never a localStorage flag,
   // which anyone can forge from devtools without ever touching Supabase.
   async checkAuthGuard() {
-    if (!window.FinFitAuth) return;
+    if (!window.FinFitAuth) {
+      this.redirectToLogin();
+      return;
+    }
 
     const session = await window.FinFitAuth.getSession();
     if (!session) {
@@ -611,26 +614,43 @@ const FinfitApp = {
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `<div class="p-12 text-center text-[#6B6B70]"><i class="fa-solid fa-circle-notch fa-spin text-2xl"></i></div>`;
 
-    if (tabId === "admin-overview") await this.renderAdminOverview();
-    else if (tabId === "admin-requests") await this.renderAdminRequests();
-    else if (tabId === "admin-request-detail") await this.renderRequestDetail();
-    else if (tabId === "admin-customers") await this.renderAdminCustomers();
-    else if (tabId === "admin-users") await this.renderAdminUsers();
-    else if (tabId === "admin-kiosks") await this.renderAdminKiosks();
-    else if (tabId === "admin-services") await this.renderAdminServices();
-    else if (tabId === "admin-documents") await this.renderAdminDocuments();
-    else if (tabId === "admin-offers") await this.renderAdminOffers();
-    else if (tabId === "admin-wallet") await this.renderAdminWallet();
-    else if (tabId === "agent-workstation") await this.renderAgentWorkstation();
-    else if (tabId === "agent-leads") await this.renderAgentLeads();
-    else if (tabId === "agent-new-request") await this.renderNewRequestForm();
-    else if (tabId === "agent-wallet") await this.renderAgentWallet();
-    else if (tabId === "customer-portal") await this.renderCustomerMarketplace();
-    else if (tabId === "customer-requests") await this.renderCustomerRequests();
-    else if (tabId === "customer-invoices") await this.renderCustomerInvoices();
-    else if (tabId === "customer-vault") await this.renderCustomerVault();
+    try {
+      if (tabId === "admin-overview") await this.renderAdminOverview();
+      else if (tabId === "admin-requests") await this.renderAdminRequests();
+      else if (tabId === "admin-request-detail") await this.renderRequestDetail();
+      else if (tabId === "admin-customers") await this.renderAdminCustomers();
+      else if (tabId === "admin-users") await this.renderAdminUsers();
+      else if (tabId === "admin-kiosks") await this.renderAdminKiosks();
+      else if (tabId === "admin-services") await this.renderAdminServices();
+      else if (tabId === "admin-documents") await this.renderAdminDocuments();
+      else if (tabId === "admin-offers") await this.renderAdminOffers();
+      else if (tabId === "admin-wallet") await this.renderAdminWallet();
+      else if (tabId === "agent-workstation") await this.renderAgentWorkstation();
+      else if (tabId === "agent-leads") await this.renderAgentLeads();
+      else if (tabId === "agent-new-request") await this.renderNewRequestForm();
+      else if (tabId === "agent-wallet") await this.renderAgentWallet();
+      else if (tabId === "customer-portal") await this.renderCustomerMarketplace();
+      else if (tabId === "customer-requests") await this.renderCustomerRequests();
+      else if (tabId === "customer-invoices") await this.renderCustomerInvoices();
+      else if (tabId === "customer-vault") await this.renderCustomerVault();
 
-    FinfitAnimations.animateStagger();
+      FinfitAnimations.animateStagger();
+    } catch (err) {
+      console.error(`Error loading tab ${tabId}:`, err);
+      viewContainer.innerHTML = `
+        <div class="card-panel p-12 text-center my-8">
+          <div class="w-16 h-16 bg-red-500/10 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+          </div>
+          <h3 class="text-xl font-bold mb-2">Unable to Load Tab Data</h3>
+          <p class="text-secondary max-w-md mx-auto text-sm mb-6">${err.message || "An unexpected error occurred while fetching information from the server."}</p>
+          <button onclick="FinfitApp.loadTab('${tabId}')" class="btn btn-primary btn-md">
+            <i class="fa-solid fa-rotate-right mr-2"></i> Retry
+          </button>
+        </div>
+      `;
+      this.showToast(`Error loading tab: ${err.message || "Request failed"}`, "danger");
+    }
   },
 
   /* ==================== ADMIN OVERVIEW ==================== */
