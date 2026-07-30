@@ -1092,34 +1092,52 @@
         e.preventDefault();
         const userId = document.getElementById("staff-userid").value.trim();
         const password = document.getElementById("staff-pass").value.trim();
-        const role = this.activeStaffRole; // 'ADMIN' or 'AGENT'
+        const selectedTabRole = this.activeStaffRole; // 'ADMIN' or 'AGENT'
 
         if (window.FinFitAuth && password) {
           const res = await window.FinFitAuth.signInWithPassword(userId, password);
           if (!res.error && res.user) {
-            const profile = await window.FinFitAuth.getCurrentUserProfile();
-            
-            // Respect Kiosk/Employee tab selection explicitly
-            const assignedRole = role === "AGENT" ? "AGENT" : (profile?.role || "ADMIN");
+            // HIGH 4 & 5 FIX: Fetch authoritative server role directly from DB/backend
+            let serverRole = "CUSTOMER";
+            const sb = window.FinFitAuth.getClient();
+            if (sb) {
+              const { data: dbUser } = await sb.from("user").select("role").eq("id", res.user.id).maybeSingle();
+              if (dbUser?.role) serverRole = dbUser.role;
+            }
 
+            // Verify serverRole against requested login portal tab
+            if (selectedTabRole === "ADMIN" && serverRole !== "ADMIN") {
+              await window.FinFitAuth.signOut();
+              this.showToast("Access Denied: This account does not have Admin privileges.", "danger");
+              return;
+            }
+
+            if (selectedTabRole === "AGENT" && serverRole !== "AGENT" && serverRole !== "ADMIN") {
+              await window.FinFitAuth.signOut();
+              this.showToast("Access Denied: This account does not have Kiosk/Agent privileges.", "danger");
+              return;
+            }
+
+            const profile = await window.FinFitAuth.getCurrentUserProfile();
             const userObj = {
               id: res.user.id,
-              name: profile?.name || (assignedRole === 'ADMIN' ? "Alexander Vance" : "Kiosk Agent"),
+              name: profile?.name || res.user.email?.split('@')[0] || "Staff Member",
               email: res.user.email || userId,
-              role: assignedRole
+              role: serverRole
             };
-            localStorage.setItem("finfit_auth_session", JSON.stringify({ authenticated: true, role: userObj.role, user: userObj }));
-            if (userObj.role === "AGENT") this.captureAgentLoginLocation(res.user.id);
+
+            localStorage.setItem("finfit_auth_session", JSON.stringify({ authenticated: true, role: serverRole, user: userObj }));
+            if (serverRole === "AGENT") this.captureAgentLoginLocation(res.user.id);
             this.closeModal();
-            this.showToast(`Supabase Auth successful! Welcome to FinFit Dashboard.`, "success");
+            this.showToast(`Authenticated as ${serverRole}. Welcome to FinFit Dashboard.`, "success");
             setTimeout(() => { window.location.href = "dashboard.html"; }, 800);
             return;
           }
-          this.showToast(`Supabase Auth: ${res.error || "Invalid credentials"}`, "danger");
+          this.showToast(`Authentication failed: ${res.error || "Invalid credentials"}`, "danger");
           return;
         }
 
-        this.showToast("Supabase Auth service offline", "danger");
+        this.showToast("Authentication service offline", "danger");
       },
 
       // Browser asks agent for permission; on grant, writes the fix to the

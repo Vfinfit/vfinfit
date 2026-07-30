@@ -9,7 +9,8 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 const FinfitApp = {
-  activeRole: "ADMIN",
+  authRole: null,
+  activeRole: null,
   activeTab: "admin-overview",
   activeTimeframe: "monthly",
   selectedCalendarDay: 18,
@@ -27,10 +28,7 @@ const FinfitApp = {
   // Source of truth is the real Supabase session — never a localStorage flag,
   // which anyone can forge from devtools without ever touching Supabase.
   async checkAuthGuard() {
-    if (!window.FinFitAuth) {
-      this.redirectToLogin();
-      return;
-    }
+    if (!window.FinFitAuth) return;
 
     const session = await window.FinFitAuth.getSession();
     if (!session) {
@@ -47,63 +45,31 @@ const FinfitApp = {
     document.body.classList.remove("auth-pending");
     await this.linkCustomerRecord(session, profile);
 
-    let requestedRole = null;
-    try {
-      const savedSession = JSON.parse(localStorage.getItem("finfit_auth_session") || "{}");
-      if (savedSession.role) requestedRole = savedSession.role;
-    } catch (e) {}
-
-    // Respect requested role explicitly (CUSTOMER / AGENT / ADMIN)
-    if (requestedRole === "CUSTOMER") {
-      profile.role = "CUSTOMER";
-    } else if (requestedRole === "AGENT") {
-      profile.role = "AGENT";
-    } else {
-      const me = await FinfitAPI.fetchCurrentUser();
-      if (me?.success && me.data?.role) profile.role = me.data.role;
-    }
-
-    const userEmail = (session.user?.email || profile.email || "").toLowerCase();
+    // HIGH 4, 5, 6 FIX: Server-authoritative role resolution.
+    // Never trust client localStorage or tabs for role elevation.
+    let serverRole = "CUSTOMER";
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    let isRegisteredAgent = false;
 
-    if (sb && userEmail) {
-      // 1. Check user table by ID or email
+    if (sb) {
       const { data: dbUser } = await sb.from("user")
         .select("role")
-        .or(`id.eq.${session.user.id},email.eq.${userEmail}`)
+        .eq("id", session.user.id)
         .maybeSingle();
 
-      if (dbUser?.role === "AGENT") isRegisteredAgent = true;
-
-      // 2. Check kiosk table by agentId
-      const { data: kioskRow } = await sb.from("kiosk")
-        .select("id")
-        .or(`agentId.eq.${session.user.id}`)
-        .maybeSingle();
-
-      if (kioskRow) isRegisteredAgent = true;
-    }
-
-    // 3. Check local created kiosks in localStorage cache
-    try {
-      const localKiosks = JSON.parse(localStorage.getItem("finfit_created_kiosks") || "[]");
-      if (userEmail && localKiosks.some(k => (k.email || "").toLowerCase() === userEmail)) {
-        isRegisteredAgent = true;
+      if (dbUser?.role) {
+        serverRole = dbUser.role;
+      } else {
+        const me = await FinfitAPI.fetchCurrentUser();
+        if (me?.success && me.data?.role) serverRole = me.data.role;
       }
-    } catch (e) {}
-
-    if (requestedRole === "CUSTOMER" && !isRegisteredAgent) {
-      profile.role = "CUSTOMER";
-    } else if (requestedRole === "AGENT" || isRegisteredAgent) {
-      profile.role = "AGENT";
     } else {
       const me = await FinfitAPI.fetchCurrentUser();
-      if (me?.success && me.data?.role) profile.role = me.data.role;
+      if (me?.success && me.data?.role) serverRole = me.data.role;
     }
 
+    profile.role = serverRole;
     FinfitAPI.setCurrentUser(profile);
-    this.authRole = profile.role || "CUSTOMER";
+    this.authRole = serverRole;
     this.setupRoleSelector(this.authRole);
     this.switchRole(this.authRole, true);
 
@@ -144,19 +110,21 @@ const FinfitApp = {
         if (existing.name) profile.name = existing.name;
         if (existing.phone) profile.phone = existing.phone;
         if (existing.image) profile.image = existing.image;
-        if (existing.role === "AGENT") profile.role = "AGENT";
+        if (existing.role) profile.role = existing.role;
       }
 
-      await sb.from("user").upsert({
+      // MEDIUM 8 FIX: Drop 'role' from client user table upsert payload to avoid trigger conflicts
+      const { error: upsertErr } = await sb.from("user").upsert({
         id: session.user.id,
         name: profile.name || profile.email.split("@")[0],
         email: profile.email,
         phone: profile.phone || null,
-        role: profile.role || "CUSTOMER",
         emailVerified: profile.emailVerified,
         phoneNumberVerified: profile.phoneNumberVerified,
         updatedAt: new Date().toISOString(),
       }, { onConflict: "id" });
+
+      if (upsertErr) console.warn("linkCustomerRecord upsert warning:", upsertErr);
 
       await sb.from("customer")
         .update({ userId: session.user.id, updatedAt: new Date().toISOString() })
@@ -579,6 +547,39 @@ const FinfitApp = {
   },
 
   async loadTab(tabId) {
+    // MEDIUM 7 FIX: Route guard — enforce authRole against required tab permission
+    if (!this.authRole) {
+      console.warn("loadTab deferred: authRole not yet resolved");
+      return;
+    }
+
+    const TAB_ROLES = {
+      'admin-overview': ['ADMIN'],
+      'admin-requests': ['ADMIN'],
+      'admin-request-detail': ['ADMIN'],
+      'admin-customers': ['ADMIN'],
+      'admin-users': ['ADMIN'],
+      'admin-kiosks': ['ADMIN'],
+      'admin-services': ['ADMIN'],
+      'admin-documents': ['ADMIN'],
+      'admin-offers': ['ADMIN'],
+      'admin-wallet': ['ADMIN'],
+      'agent-workstation': ['AGENT', 'ADMIN'],
+      'agent-leads': ['AGENT', 'ADMIN'],
+      'agent-new-request': ['AGENT', 'ADMIN'],
+      'agent-wallet': ['AGENT', 'ADMIN'],
+      'customer-portal': ['CUSTOMER', 'AGENT', 'ADMIN'],
+      'customer-requests': ['CUSTOMER', 'AGENT', 'ADMIN'],
+      'customer-invoices': ['CUSTOMER', 'AGENT', 'ADMIN'],
+      'customer-vault': ['CUSTOMER', 'AGENT', 'ADMIN']
+    };
+
+    const allowed = TAB_ROLES[tabId];
+    if (allowed && !allowed.includes(this.authRole)) {
+      this.showToast("Access Denied: Your account level is not authorized to view this tab.", "danger");
+      return;
+    }
+
     this.activeTab = tabId;
     this.renderSidebar();
 

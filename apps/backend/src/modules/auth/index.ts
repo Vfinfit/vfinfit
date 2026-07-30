@@ -41,7 +41,9 @@ export function setupAuth(app: FastifyInstance) {
         const email = record.email as string | undefined
         const phone = record.phone as string | undefined
         const meta = record.raw_user_meta_data ?? record.user_metadata ?? {}
-        const role = meta.role ?? "CUSTOMER"
+        // CRITICAL 1 FIX: Always hardcode role = "CUSTOMER" on user creation.
+        // Role elevation (ADMIN / AGENT) is strictly prohibited via client metadata and must only happen via the Admin API.
+        const role = "CUSTOMER"
 
         // ── Sync user to Prisma `user` table ───────────────────────
         // Supabase manages its own `auth.users` table. Our Prisma `user` table

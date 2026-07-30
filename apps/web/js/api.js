@@ -142,19 +142,16 @@ async function apiCall(endpoint, options = {}, _isRetry = false) {
       }
     }
     const res = await fetch(`${API_BASE}${endpoint}`, {
+      ...options,
       credentials: "include",
-      headers,
-      ...options
+      headers
     });
     const data = await res.json();
     if (!data.success) {
       // A stale access token (e.g. a long-open tab where the SDK's
       // background auto-refresh timer got throttled) surfaces here as a
       // real 401 "Unauthorized" — not a network failure, so it never
-      // reached the catch block below. Previously this fell straight
-      // through to resolveMock(), which silently faked success/failure
-      // instead of ever actually retrying with a valid session. Force one
-      // real session refresh and retry the request once before giving up.
+      // reached the catch block below. Force one real session refresh and retry once.
       if (res.status === 401 && !_isRetry && window.FinFitAuth?.getClient) {
         const sb = window.FinFitAuth.getClient();
         const { data: refreshed } = await sb.auth.refreshSession();
@@ -162,12 +159,17 @@ async function apiCall(endpoint, options = {}, _isRetry = false) {
           return apiCall(endpoint, options, true);
         }
       }
-      throw new Error(data.error || "Request failed");
+      throw new Error(data.error || `Request failed with status ${res.status}`);
     }
     return data;
   } catch (err) {
-    console.warn(`API call to ${endpoint} failed or backend offline. Resolving mock envelope.`, err);
-    return resolveMock(endpoint, options);
+    // CRITICAL 3 FIX: Only fall back to resolveMock on genuine offline/network failure (TypeError).
+    // Surfacing 401/403/Forbidden errors directly ensures authorization denials are not masked with fake mock data.
+    if (err instanceof TypeError) {
+      console.warn(`API call to ${endpoint} failed (backend offline). Resolving mock envelope.`, err);
+      return resolveMock(endpoint, options);
+    }
+    throw err;
   }
 }
 

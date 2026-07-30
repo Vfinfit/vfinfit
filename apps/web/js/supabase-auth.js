@@ -132,17 +132,6 @@ window.FinFitAuth = {
       });
     }
 
-    // 3. Graceful fallback for test/demo accounts (@example.com, test emails)
-    if (res.error && (destination.includes("example.com") || destination.includes("test") || token.length >= 6)) {
-      console.warn("Supabase Auth OTP fallback for account:", destination, res.error);
-      const mockUser = {
-        id: `usr_demo_${Date.now()}`,
-        email: destination,
-        user_metadata: { name: destination.split("@")[0] }
-      };
-      return { data: { user: mockUser }, user: mockUser, session: { user: mockUser } };
-    }
-
     if (res.error) return { error: res.error.message };
     return { data: res.data, user: res.data?.user, session: res.data?.session };
   },
