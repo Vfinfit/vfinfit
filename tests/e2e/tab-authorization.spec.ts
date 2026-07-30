@@ -114,11 +114,11 @@ test.describe('Tab Route Guards & Role Authorization', () => {
     });
 
     // Assert Error State card is rendered inside #view-container
-    const errorCard = page.locator('#view-container').filter({ hasText: /Unable to Load Tab Data/i });
-    await expect(errorCard).toBeVisible({ timeout: 5000 });
+    const errorHeading = page.locator('#view-container h3:has-text("Unable to Load Tab Data")');
+    await expect(errorHeading).toBeVisible({ timeout: 5000 });
 
     // Assert Retry button is present
-    const retryBtn = page.locator('button:has-text("Retry")');
+    const retryBtn = page.locator('#view-container button:has-text("Retry")');
     await expect(retryBtn).toBeVisible();
   });
 
