@@ -1651,58 +1651,90 @@ const FinfitApp = {
   /* ==================== ADMIN MANAGEMENT SECTIONS & MODALS ==================== */
 
   async renderAdminUsers() {
-    const res = await FinfitAPI.fetchUsers();
-    const users = res.data.items || res.data;
-
     const viewContainer = document.getElementById("view-container");
-    viewContainer.innerHTML = `
-      <div class="space-y-4">
-        <div class="flex justify-between items-center">
-          <div>
-            <h2 class="text-xl font-medium text-white">User & Role Management</h2>
-            <p class="text-xs text-[#6B6B70]">Manage platform users, assign roles, and create new access accounts</p>
-          </div>
-          <button onclick="FinfitApp.openAddUserModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
-            <i class="fa-solid fa-user-plus text-xs"></i> Add New User
-          </button>
-        </div>
+    try {
+      const res = await FinfitAPI.fetchUsers();
+      const users = Array.isArray(res.data) ? res.data : (res.data?.items || []);
 
-        <div class="card-panel p-0 overflow-hidden">
-          <div class="p-4 border-b border-[rgba(255,255,255,0.06)] bg-[#171719]/40 flex justify-between items-center text-xs text-[#A8A8AD]">
-            <span>Active Platform Accounts (${users.length})</span>
-            <span>Roles: ADMIN · AGENT · CUSTOMER</span>
-          </div>
-          <div class="divide-y divide-[rgba(255,255,255,0.04)]">
-            ${users.map(u => `
-              <div class="p-4 flex items-center justify-between hover:bg-[#171719] transition">
-                <div class="flex items-center gap-3">
-                  <div class="w-9 h-9 rounded-full bg-[#171719] border border-[rgba(255,255,255,0.06)] text-white flex items-center justify-center font-bold text-xs font-mono">
-                    ${u.name.split(' ').map(n=>n[0]).join('')}
-                  </div>
-                  <div>
-                    <div class="text-sm font-semibold text-white">${u.name}</div>
-                    <div class="text-xs text-[#6B6B70]">${u.email} • ${u.phone}</div>
-                  </div>
-                </div>
-                <div class="flex items-center gap-4">
-                  <span class="text-[11px] px-2.5 py-0.5 rounded-full font-bold ${u.role === 'ADMIN' ? 'bg-[#6DA4F8]/20 text-[#6DA4F8]' : u.role === 'AGENT' ? 'bg-[#00B774]/20 text-[#4BB279]' : 'bg-[#FB8222]/20 text-[#FB8222]'}">
-                    ${u.role}
-                  </span>
-                  <select onchange="FinfitApp.handleRoleChange('${u.id}', this.value)" class="bg-[#171719] text-xs text-white border border-[rgba(255,255,255,0.06)] rounded-lg px-2.5 py-1 outline-none cursor-pointer">
-                    <option value="ADMIN" ${u.role === 'ADMIN' ? 'selected' : ''}>ADMIN</option>
-                    <option value="AGENT" ${u.role === 'AGENT' ? 'selected' : ''}>AGENT</option>
-                    <option value="CUSTOMER" ${u.role === 'CUSTOMER' ? 'selected' : ''}>CUSTOMER</option>
-                  </select>
-                  <button onclick="FinfitApp.handleDeleteUser('${u.id}', '${u.name.replace(/'/g, "\\'")}')" title="Delete account" class="w-7 h-7 rounded-lg bg-[#DE4645]/10 text-[#DE4645] border border-[#DE4645]/20 hover:bg-[#DE4645]/25 transition flex items-center justify-center">
-                    <i class="fa-solid fa-trash text-[11px]"></i>
-                  </button>
-                </div>
+      if (!users || users.length === 0) {
+        viewContainer.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex justify-between items-center">
+              <div>
+                <h2 class="text-xl font-medium text-white">User & Role Management</h2>
+                <p class="text-xs text-[#6B6B70]">Manage platform users, assign roles, and create new access accounts</p>
               </div>
-            `).join('')}
+              <button onclick="FinfitApp.openAddUserModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
+                <i class="fa-solid fa-user-plus text-xs"></i> Add New User
+              </button>
+            </div>
+
+            <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
+              <i class="fa-solid fa-users-slash text-3xl mb-2 text-[#3A3A3C] block"></i>
+              No user accounts found.
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      viewContainer.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex justify-between items-center">
+            <div>
+              <h2 class="text-xl font-medium text-white">User & Role Management</h2>
+              <p class="text-xs text-[#6B6B70]">Manage platform users, assign roles, and create new access accounts</p>
+            </div>
+            <button onclick="FinfitApp.openAddUserModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
+              <i class="fa-solid fa-user-plus text-xs"></i> Add New User
+            </button>
+          </div>
+
+          <div class="card-panel p-0 overflow-hidden">
+            <div class="p-4 border-b border-[rgba(255,255,255,0.06)] bg-[#171719]/40 flex justify-between items-center text-xs text-[#A8A8AD]">
+              <span>Active Platform Accounts (${users.length})</span>
+              <span>Roles: ADMIN · AGENT · CUSTOMER</span>
+            </div>
+            <div class="divide-y divide-[rgba(255,255,255,0.04)]">
+              ${users.map(u => `
+                <div class="p-4 flex items-center justify-between hover:bg-[#171719] transition">
+                  <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-full bg-[#171719] border border-[rgba(255,255,255,0.06)] text-white flex items-center justify-center font-bold text-xs font-mono">
+                      ${(u.name || 'U').split(' ').map(n=>n[0]).join('')}
+                    </div>
+                    <div>
+                      <div class="text-sm font-semibold text-white">${u.name || 'User'}</div>
+                      <div class="text-xs text-[#6B6B70]">${u.email || ''} • ${u.phone || 'N/A'}</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-4">
+                    <span class="text-[11px] px-2.5 py-0.5 rounded-full font-bold ${u.role === 'ADMIN' ? 'bg-[#6DA4F8]/20 text-[#6DA4F8]' : u.role === 'AGENT' ? 'bg-[#00B774]/20 text-[#4BB279]' : 'bg-[#FB8222]/20 text-[#FB8222]'}">
+                      ${u.role || 'CUSTOMER'}
+                    </span>
+                    <select onchange="FinfitApp.handleRoleChange('${u.id}', this.value)" class="bg-[#171719] text-xs text-white border border-[rgba(255,255,255,0.06)] rounded-lg px-2.5 py-1 outline-none cursor-pointer">
+                      <option value="ADMIN" ${u.role === 'ADMIN' ? 'selected' : ''}>ADMIN</option>
+                      <option value="AGENT" ${u.role === 'AGENT' ? 'selected' : ''}>AGENT</option>
+                      <option value="CUSTOMER" ${u.role === 'CUSTOMER' ? 'selected' : ''}>CUSTOMER</option>
+                    </select>
+                    <button onclick="FinfitApp.handleDeleteUser('${u.id}', '${(u.name || 'User').replace(/'/g, "\\'")}')" title="Delete account" class="w-7 h-7 rounded-lg bg-[#DE4645]/10 text-[#DE4645] border border-[#DE4645]/20 hover:bg-[#DE4645]/25 transition flex items-center justify-center">
+                      <i class="fa-solid fa-trash text-[11px]"></i>
+                    </button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
           </div>
         </div>
-      </div>
-    `;
+      `;
+    } catch (err) {
+      console.error("renderAdminUsers failed:", err);
+      viewContainer.innerHTML = `
+        <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
+          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#DE4645] block"></i>
+          Could not load user accounts.
+        </div>
+      `;
+    }
   },
 
   async handleRoleChange(userId, newRole) {
@@ -1779,47 +1811,78 @@ const FinfitApp = {
   },
 
   async renderAdminKiosks() {
-    const res = await FinfitAPI.fetchKiosks();
-    const kiosks = res.data;
-
     const viewContainer = document.getElementById("view-container");
-    viewContainer.innerHTML = `
-      <div class="space-y-4">
-        <div class="flex justify-between items-center">
-          <div>
-            <h2 class="text-xl font-medium text-white">Kiosks & Agent Network</h2>
-            <p class="text-xs text-[#6B6B70]">Physical franchisee kiosks, walk-in centers & local agents</p>
-          </div>
-          <button onclick="FinfitApp.openRegisterKioskModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
-            <i class="fa-solid fa-store text-xs"></i> Register Kiosk / Agent
-          </button>
-        </div>
+    try {
+      const res = await FinfitAPI.fetchKiosks();
+      const kiosks = Array.isArray(res.data) ? res.data : (res.data?.items || []);
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          ${kiosks.map(k => `
-            <div class="card-panel p-5 space-y-3 flex flex-col justify-between">
-              <div class="space-y-2">
-                <div class="flex justify-between items-start">
-                  <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-xl bg-[#00B774]/20 text-[#4BB279] flex items-center justify-center font-bold text-sm"><i class="fa-solid fa-shop"></i></div>
-                    <div>
-                      <h3 class="text-sm font-bold text-white">${k.agentName}</h3>
-                      <div class="text-xs text-[#6DA4F8]">${k.city}</div>
-                    </div>
-                  </div>
-                  <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-[#00B774]/20 text-[#4BB279]">ACTIVE</span>
-                </div>
-                <p class="text-xs text-[#A8A8AD] bg-[#171719] p-2.5 rounded-xl border border-[rgba(255,255,255,0.04)]"><i class="fa-solid fa-location-dot text-[#6B6B70] mr-1.5"></i>${k.address}</p>
+      if (!kiosks || kiosks.length === 0) {
+        viewContainer.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex justify-between items-center">
+              <div>
+                <h2 class="text-xl font-medium text-white">Kiosks & Agent Network</h2>
+                <p class="text-xs text-[#6B6B70]">Physical franchisee kiosks, walk-in centers & local agents</p>
               </div>
-              <div class="flex justify-between items-center pt-2 border-t border-[rgba(255,255,255,0.06)] text-xs text-[#6B6B70]">
-                <span>Registered Clients: <b class="text-white font-mono">${k.customerCount || 0}</b></span>
-                <span>Coordinates: <span class="font-mono text-[#A8A8AD]">${k.latitude}, ${k.longitude}</span></span>
-              </div>
+              <button onclick="FinfitApp.openRegisterKioskModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
+                <i class="fa-solid fa-store text-xs"></i> Register Kiosk / Agent
+              </button>
             </div>
-          `).join('')}
+            <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
+              <i class="fa-solid fa-shop-slash text-3xl mb-2 text-[#3A3A3C] block"></i>
+              No kiosks or agent centers registered yet.
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      viewContainer.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex justify-between items-center">
+            <div>
+              <h2 class="text-xl font-medium text-white">Kiosks & Agent Network</h2>
+              <p class="text-xs text-[#6B6B70]">Physical franchisee kiosks, walk-in centers & local agents</p>
+            </div>
+            <button onclick="FinfitApp.openRegisterKioskModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
+              <i class="fa-solid fa-store text-xs"></i> Register Kiosk / Agent
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            ${kiosks.map(k => `
+              <div class="card-panel p-5 space-y-3 flex flex-col justify-between">
+                <div class="space-y-2">
+                  <div class="flex justify-between items-start">
+                    <div class="flex items-center gap-2.5">
+                      <div class="w-8 h-8 rounded-xl bg-[#00B774]/20 text-[#4BB279] flex items-center justify-center font-bold text-sm"><i class="fa-solid fa-shop"></i></div>
+                      <div>
+                        <h3 class="text-sm font-bold text-white">${k.agentName || 'Kiosk Center'}</h3>
+                        <div class="text-xs text-[#6DA4F8]">${k.city || 'Location'}</div>
+                      </div>
+                    </div>
+                    <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-[#00B774]/20 text-[#4BB279]">ACTIVE</span>
+                  </div>
+                  <p class="text-xs text-[#A8A8AD] bg-[#171719] p-2.5 rounded-xl border border-[rgba(255,255,255,0.04)]"><i class="fa-solid fa-location-dot text-[#6B6B70] mr-1.5"></i>${k.address || 'Physical Center'}</p>
+                </div>
+                <div class="flex justify-between items-center pt-2 border-t border-[rgba(255,255,255,0.06)] text-xs text-[#6B6B70]">
+                  <span>Registered Clients: <b class="text-white font-mono">${k.customerCount || 0}</b></span>
+                  <span>Coordinates: <span class="font-mono text-[#A8A8AD]">${k.latitude || '0.00'}, ${k.longitude || '0.00'}</span></span>
+                </div>
+              </div>
+            `).join('')}
+          </div>
         </div>
-      </div>
-    `;
+      `;
+    } catch (err) {
+      console.error("renderAdminKiosks failed:", err);
+      viewContainer.innerHTML = `
+        <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
+          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#DE4645] block"></i>
+          Could not load kiosks network.
+        </div>
+      `;
+    }
   },
 
   openRegisterKioskModal() {
@@ -1865,43 +1928,74 @@ const FinfitApp = {
   },
 
   async renderAdminServices() {
-    const res = await FinfitAPI.fetchServices();
-    const services = res.data;
-
     const viewContainer = document.getElementById("view-container");
-    viewContainer.innerHTML = `
-      <div class="space-y-4">
-        <div class="flex justify-between items-center">
-          <div>
-            <h2 class="text-xl font-medium text-white">Services Catalogue</h2>
-            <p class="text-xs text-[#6B6B70]">Tax, GST, Audit & Corporate Services offered to clients</p>
-          </div>
-          <button onclick="FinfitApp.openCreateServiceModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
-            <i class="fa-solid fa-plus text-xs"></i> Add New Service
-          </button>
-        </div>
+    try {
+      const res = await FinfitAPI.fetchServices();
+      const services = Array.isArray(res.data) ? res.data : (res.data?.items || []);
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          ${services.map(s => `
-            <div class="card-panel p-5 space-y-3 flex flex-col justify-between">
-              <div class="space-y-2">
-                <div class="flex justify-between items-start">
-                  <h3 class="text-base font-bold text-white">${s.name}</h3>
-                  <span class="text-lg font-bold text-[#6DA4F8] font-mono">₹${(s.price || 1999).toLocaleString()}</span>
-                </div>
-                <p class="text-xs text-[#A8A8AD] line-clamp-2">${s.description || 'Professional consultancy service.'}</p>
+      if (!services || services.length === 0) {
+        viewContainer.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex justify-between items-center">
+              <div>
+                <h2 class="text-xl font-medium text-white">Services Catalogue</h2>
+                <p class="text-xs text-[#6B6B70]">Tax, GST, Audit & Corporate Services offered to clients</p>
               </div>
-              <div class="flex justify-between items-center pt-3 border-t border-[rgba(255,255,255,0.06)]">
-                <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${s.isActive !== false ? 'bg-[#00B774]/20 text-[#4BB279]' : 'bg-[#6B6B70]/20 text-[#6B6B70]'}">
-                  ${s.isActive !== false ? 'ACTIVE' : 'INACTIVE'}
-                </span>
-                <span class="text-xs text-[#6B6B70] font-mono">ID: ${s.id}</span>
-              </div>
+              <button onclick="FinfitApp.openCreateServiceModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
+                <i class="fa-solid fa-plus text-xs"></i> Add New Service
+              </button>
             </div>
-          `).join('')}
+            <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
+              <i class="fa-solid fa-concierge-bell text-3xl mb-2 text-[#3A3A3C] block"></i>
+              No services added to catalogue yet.
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      viewContainer.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex justify-between items-center">
+            <div>
+              <h2 class="text-xl font-medium text-white">Services Catalogue</h2>
+              <p class="text-xs text-[#6B6B70]">Tax, GST, Audit & Corporate Services offered to clients</p>
+            </div>
+            <button onclick="FinfitApp.openCreateServiceModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
+              <i class="fa-solid fa-plus text-xs"></i> Add New Service
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            ${services.map(s => `
+              <div class="card-panel p-5 space-y-3 flex flex-col justify-between">
+                <div class="space-y-2">
+                  <div class="flex justify-between items-start">
+                    <h3 class="text-base font-bold text-white">${s.name}</h3>
+                    <span class="text-lg font-bold text-[#6DA4F8] font-mono">₹${(s.price || 1999).toLocaleString()}</span>
+                  </div>
+                  <p class="text-xs text-[#A8A8AD] line-clamp-2">${s.description || 'Professional consultancy service.'}</p>
+                </div>
+                <div class="flex justify-between items-center pt-3 border-t border-[rgba(255,255,255,0.06)]">
+                  <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${s.isActive !== false ? 'bg-[#00B774]/20 text-[#4BB279]' : 'bg-[#6B6B70]/20 text-[#6B6B70]'}">
+                    ${s.isActive !== false ? 'ACTIVE' : 'INACTIVE'}
+                  </span>
+                  <span class="text-xs text-[#6B6B70] font-mono">ID: ${s.id}</span>
+                </div>
+              </div>
+            `).join('')}
+          </div>
         </div>
-      </div>
-    `;
+      `;
+    } catch (err) {
+      console.error("renderAdminServices failed:", err);
+      viewContainer.innerHTML = `
+        <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
+          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#DE4645] block"></i>
+          Could not load services catalogue.
+        </div>
+      `;
+    }
   },
 
   openCreateServiceModal() {
@@ -1947,46 +2041,77 @@ const FinfitApp = {
   },
 
   async renderAdminDocuments() {
-    const res = await FinfitAPI.fetchDocumentTypes();
-    const docTypes = res.data;
-
     const viewContainer = document.getElementById("view-container");
-    viewContainer.innerHTML = `
-      <div class="space-y-4">
-        <div class="flex justify-between items-center">
-          <div>
-            <h2 class="text-xl font-medium text-white">Document Schemas</h2>
-            <p class="text-xs text-[#6B6B70]">Required client documents & verification parameters</p>
-          </div>
-          <button onclick="FinfitApp.openAddDocumentSchemaModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
-            <i class="fa-solid fa-file-circle-plus text-xs"></i> Add Document Schema
-          </button>
-        </div>
+    try {
+      const res = await FinfitAPI.fetchDocumentTypes();
+      const docTypes = Array.isArray(res.data) ? res.data : (res.data?.items || []);
 
-        <div class="card-panel p-0 overflow-hidden">
-          <div class="divide-y divide-[rgba(255,255,255,0.04)]">
-            ${docTypes.map(d => `
-              <div class="p-4 flex items-center justify-between hover:bg-[#171719] transition">
-                <div class="flex items-center gap-3">
-                  <div class="w-9 h-9 rounded-full bg-[#171719] border border-[rgba(255,255,255,0.06)] text-[#6DA4F8] flex items-center justify-center font-bold text-sm">
-                    <i class="fa-solid fa-file-contract"></i>
-                  </div>
-                  <div>
-                    <div class="text-sm font-bold text-white">${d.name}</div>
-                    <div class="text-xs text-[#6B6B70]">${d.description || 'Client verification document.'}</div>
-                  </div>
-                </div>
-                <div class="flex items-center gap-3">
-                  <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${d.isRequired ? 'bg-[#00B774]/20 text-[#4BB279]' : 'bg-[#FB8222]/20 text-[#FB8222]'}">
-                    ${d.isRequired ? 'MANDATORY' : 'OPTIONAL'}
-                  </span>
-                </div>
+      if (!docTypes || docTypes.length === 0) {
+        viewContainer.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex justify-between items-center">
+              <div>
+                <h2 class="text-xl font-medium text-white">Document Schemas</h2>
+                <p class="text-xs text-[#6B6B70]">Required client documents & verification parameters</p>
               </div>
-            `).join('')}
+              <button onclick="FinfitApp.openAddDocumentSchemaModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
+                <i class="fa-solid fa-file-circle-plus text-xs"></i> Add Document Schema
+              </button>
+            </div>
+            <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
+              <i class="fa-solid fa-folder-closed text-3xl mb-2 text-[#3A3A3C] block"></i>
+              No document schemas defined yet.
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      viewContainer.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex justify-between items-center">
+            <div>
+              <h2 class="text-xl font-medium text-white">Document Schemas</h2>
+              <p class="text-xs text-[#6B6B70]">Required client documents & verification parameters</p>
+            </div>
+            <button onclick="FinfitApp.openAddDocumentSchemaModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
+              <i class="fa-solid fa-file-circle-plus text-xs"></i> Add Document Schema
+            </button>
+          </div>
+
+          <div class="card-panel p-0 overflow-hidden">
+            <div class="divide-y divide-[rgba(255,255,255,0.04)]">
+              ${docTypes.map(d => `
+                <div class="p-4 flex items-center justify-between hover:bg-[#171719] transition">
+                  <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-full bg-[#171719] border border-[rgba(255,255,255,0.06)] text-[#6DA4F8] flex items-center justify-center font-bold text-sm">
+                      <i class="fa-solid fa-file-contract"></i>
+                    </div>
+                    <div>
+                      <div class="text-sm font-bold text-white">${d.name}</div>
+                      <div class="text-xs text-[#6B6B70]">${d.description || 'Client verification document.'}</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${d.isRequired ? 'bg-[#00B774]/20 text-[#4BB279]' : 'bg-[#FB8222]/20 text-[#FB8222]'}">
+                      ${d.isRequired ? 'MANDATORY' : 'OPTIONAL'}
+                    </span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
           </div>
         </div>
-      </div>
-    `;
+      `;
+    } catch (err) {
+      console.error("renderAdminDocuments failed:", err);
+      viewContainer.innerHTML = `
+        <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
+          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#DE4645] block"></i>
+          Could not load document schemas.
+        </div>
+      `;
+    }
   },
 
   openAddDocumentSchemaModal() {
@@ -2032,43 +2157,74 @@ const FinfitApp = {
   },
 
   async renderAdminOffers() {
-    const res = await FinfitAPI.fetchOffers();
-    const offers = res.data;
-
     const viewContainer = document.getElementById("view-container");
-    viewContainer.innerHTML = `
-      <div class="space-y-4">
-        <div class="flex justify-between items-center">
-          <div>
-            <h2 class="text-xl font-medium text-white">Taxes & Coupon Rules</h2>
-            <p class="text-xs text-[#6B6B70]">GST rates, promotional coupon codes & discount rules</p>
-          </div>
-          <button onclick="FinfitApp.openCreateOfferModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
-            <i class="fa-solid fa-ticket text-xs"></i> Create Offer / Coupon
-          </button>
-        </div>
+    try {
+      const res = await FinfitAPI.fetchOffers();
+      const offers = Array.isArray(res.data) ? res.data : (res.data?.items || []);
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          ${offers.map(o => `
-            <div class="card-panel p-5 space-y-3 flex flex-col justify-between">
-              <div class="space-y-2">
-                <div class="flex justify-between items-center">
-                  <span class="text-sm font-bold text-white font-mono bg-[#171719] px-3 py-1 rounded-lg border border-[rgba(255,255,255,0.06)]">${o.code}</span>
-                  <span class="text-sm font-bold text-[#4BB279]">${o.discountType === 'PERCENTAGE' ? o.value + '%' : '₹' + o.value} OFF</span>
-                </div>
-                <p class="text-xs text-[#A8A8AD]">${o.description || 'Special client discount offer.'}</p>
+      if (!offers || offers.length === 0) {
+        viewContainer.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex justify-between items-center">
+              <div>
+                <h2 class="text-xl font-medium text-white">Taxes & Coupon Rules</h2>
+                <p class="text-xs text-[#6B6B70]">GST rates, promotional coupon codes & discount rules</p>
               </div>
-              <div class="flex justify-between items-center pt-3 border-t border-[rgba(255,255,255,0.06)] text-xs text-[#6B6B70]">
-                <span>Type: <b class="text-white">${o.discountType}</b></span>
-                <span class="px-2 py-0.5 rounded-full ${o.isActive !== false ? 'bg-[#00B774]/20 text-[#4BB279]' : 'bg-[#6B6B70]/20 text-[#6B6B70]'} font-semibold">
-                  ${o.isActive !== false ? 'ACTIVE' : 'EXPIRED'}
-                </span>
-              </div>
+              <button onclick="FinfitApp.openCreateOfferModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
+                <i class="fa-solid fa-ticket text-xs"></i> Create Offer / Coupon
+              </button>
             </div>
-          `).join('')}
+            <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
+              <i class="fa-solid fa-tags text-3xl mb-2 text-[#3A3A3C] block"></i>
+              No active coupon codes or offers yet.
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      viewContainer.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex justify-between items-center">
+            <div>
+              <h2 class="text-xl font-medium text-white">Taxes & Coupon Rules</h2>
+              <p class="text-xs text-[#6B6B70]">GST rates, promotional coupon codes & discount rules</p>
+            </div>
+            <button onclick="FinfitApp.openCreateOfferModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
+              <i class="fa-solid fa-ticket text-xs"></i> Create Offer / Coupon
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            ${offers.map(o => `
+              <div class="card-panel p-5 space-y-3 flex flex-col justify-between">
+                <div class="space-y-2">
+                  <div class="flex justify-between items-center">
+                    <span class="text-sm font-bold text-white font-mono bg-[#171719] px-3 py-1 rounded-lg border border-[rgba(255,255,255,0.06)]">${o.code || 'COUPON'}</span>
+                    <span class="text-sm font-bold text-[#4BB279]">${o.discountType === 'PERCENTAGE' ? (o.value || 0) + '%' : '₹' + (o.value || 0)} OFF</span>
+                  </div>
+                  <p class="text-xs text-[#A8A8AD]">${o.description || 'Special client discount offer.'}</p>
+                </div>
+                <div class="flex justify-between items-center pt-3 border-t border-[rgba(255,255,255,0.06)] text-xs text-[#6B6B70]">
+                  <span>Type: <b class="text-white">${o.discountType || 'FLAT'}</b></span>
+                  <span class="px-2 py-0.5 rounded-full ${o.isActive !== false ? 'bg-[#00B774]/20 text-[#4BB279]' : 'bg-[#6B6B70]/20 text-[#6B6B70]'} font-semibold">
+                    ${o.isActive !== false ? 'ACTIVE' : 'EXPIRED'}
+                  </span>
+                </div>
+              </div>
+            `).join('')}
+          </div>
         </div>
-      </div>
-    `;
+      `;
+    } catch (err) {
+      console.error("renderAdminOffers failed:", err);
+      viewContainer.innerHTML = `
+        <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
+          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#DE4645] block"></i>
+          Could not load coupon offers.
+        </div>
+      `;
+    }
   },
 
   openCreateOfferModal() {
@@ -2124,49 +2280,74 @@ const FinfitApp = {
   },
 
   async renderAdminWallet() {
-    const res = await FinfitAPI.fetchCommissions();
-    const commissions = res.data;
-
-    const totalCommissions = commissions.reduce((sum, c) => sum + (c.amount || 0), 0);
-
     const viewContainer = document.getElementById("view-container");
-    viewContainer.innerHTML = `
-      <div class="space-y-4">
-        <div class="flex justify-between items-center">
-          <div>
-            <h2 class="text-xl font-medium text-white">Commissions & Payouts</h2>
-            <p class="text-xs text-[#6B6B70]">Kiosk agent earnings, referral payouts & approvals</p>
-          </div>
-          <div class="text-right">
-            <div class="text-xs text-[#6B6B70]">Total Logged Commissions</div>
-            <div class="text-lg font-bold text-white font-mono">₹${totalCommissions.toLocaleString()}</div>
-          </div>
-        </div>
+    try {
+      const res = await FinfitAPI.fetchCommissions();
+      const commissions = Array.isArray(res.data) ? res.data : (res.data?.items || []);
+      const totalCommissions = commissions.reduce((sum, c) => sum + (c.amount || 0), 0);
 
-        <div class="card-panel p-0 overflow-hidden">
-          <div class="divide-y divide-[rgba(255,255,255,0.04)]">
-            ${commissions.map(c => `
-              <div class="p-4 flex items-center justify-between hover:bg-[#171719] transition">
-                <div>
-                  <div class="text-sm font-bold text-white">${c.agentName}</div>
-                  <div class="text-xs text-[#6B6B70]">Role: ${c.role} • Application #${c.requestId}</div>
-                </div>
-                <div class="flex items-center gap-4">
-                  <span class="text-sm font-bold text-[#4BB279] font-mono">₹${c.amount}</span>
-                  ${c.status === 'PENDING' ? `
-                    <button onclick="FinfitApp.handleApproveCommission('${c.id}')" class="px-3.5 py-1.5 bg-[#00B774] text-white hover:bg-[#009E63] rounded-lg text-xs font-bold transition">
-                      Approve & Pay Out
-                    </button>
-                  ` : `
-                    <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-[#00B774]/20 text-[#4BB279]">PAID OUT</span>
-                  `}
-                </div>
+      if (!commissions || commissions.length === 0) {
+        viewContainer.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex justify-between items-center">
+              <div>
+                <h2 class="text-xl font-medium text-white">Commissions & Payouts</h2>
+                <p class="text-xs text-[#6B6B70]">Kiosk agent earnings, referral payouts & approvals</p>
               </div>
-            `).join('')}
+              <div class="text-right">
+                <div class="text-xs text-[#6B6B70]">Total Logged Commissions</div>
+                <div class="text-lg font-bold text-white font-mono">₹0</div>
+              </div>
+            </div>
+            <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
+              <i class="fa-solid fa-wallet text-3xl mb-2 text-[#3A3A3C] block"></i>
+              No commission records logged yet.
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      viewContainer.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex justify-between items-center">
+            <div>
+              <h2 class="text-xl font-medium text-white">Commissions & Payouts</h2>
+              <p class="text-xs text-[#6B6B70]">Kiosk agent earnings, referral payouts & approvals</p>
+            </div>
+            <div class="text-right">
+              <div class="text-xs text-[#6B6B70]">Total Logged Commissions</div>
+              <div class="text-lg font-bold text-white font-mono">₹${totalCommissions.toLocaleString()}</div>
+            </div>
+          </div>
+
+          <div class="card-panel p-0 overflow-hidden">
+            <div class="divide-y divide-[rgba(255,255,255,0.04)]">
+              ${commissions.map(c => `
+                <div class="p-4 flex items-center justify-between hover:bg-[#171719] transition">
+                  <div>
+                    <div class="text-sm font-bold text-white">Commission #${c.id}</div>
+                    <div class="text-xs text-[#6B6B70]">Role: ${c.role || 'PRIMARY'}</div>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <span class="text-sm font-bold text-white font-mono">₹${(c.amount || 0).toLocaleString()}</span>
+                    <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${c.status === 'APPROVED' ? 'bg-[#00B774]/20 text-[#4BB279]' : 'bg-[#FB8222]/20 text-[#FB8222]'}">${c.status || 'PENDING'}</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
           </div>
         </div>
-      </div>
-    `;
+      `;
+    } catch (err) {
+      console.error("renderAdminWallet failed:", err);
+      viewContainer.innerHTML = `
+        <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
+          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#DE4645] block"></i>
+          Could not load commissions data.
+        </div>
+      `;
+    }
   },
 
   async handleApproveCommission(id) {

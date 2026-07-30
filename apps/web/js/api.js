@@ -666,7 +666,17 @@ window.FinfitAPI = {
   fetchAgentDashboard: () => apiCall("/dashboard/agent"),
   fetchCustomerDashboard: () => apiCall("/dashboard/customer"),
 
-  fetchUsers: () => apiCall("/users"),
+  fetchUsers: async () => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const { data, error } = await sb.from("user")
+        .select("id, name, email, phone, role, createdAt")
+        .order("createdAt", { ascending: false });
+      if (!error && data) return { success: true, data };
+      console.error("fetchUsers failed:", error);
+    }
+    return apiCall("/users");
+  },
   createUser: (data) => apiCall("/users", { method: "POST", body: JSON.stringify(data) }),
   updateUserRole: (userId, role) => apiCall(`/users/${userId}/role`, { method: "PUT", body: JSON.stringify({ role }) }),
   deleteUser: (userId) => criticalApiCall(`/users/${userId}`, { method: "DELETE" }),
@@ -934,10 +944,36 @@ window.FinfitAPI = {
 
   fetchTimeframeData: (period) => apiCall(`/analytics/timeframe?period=${period}`),
 
-  fetchServices: () => apiCall("/services"),
+  fetchServices: async () => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const { data, error } = await sb.from("service")
+        .select("id, name, description, isActive, createdAt")
+        .order("createdAt", { ascending: false });
+      if (!error && data) {
+        const mapped = data.map(s => ({ ...s, price: 1999 }));
+        return { success: true, data: mapped };
+      }
+      console.error("fetchServices failed:", error);
+    }
+    return apiCall("/services");
+  },
   createService: (data) => apiCall("/services", { method: "POST", body: JSON.stringify(data) }),
   
-  fetchDocumentTypes: () => apiCall("/document-types"),
+  fetchDocumentTypes: async () => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const { data, error } = await sb.from("document_type")
+        .select("id, name, description, createdAt")
+        .order("createdAt", { ascending: false });
+      if (!error && data) {
+        const mapped = data.map(d => ({ ...d, isRequired: true, fields: [] }));
+        return { success: true, data: mapped };
+      }
+      console.error("fetchDocumentTypes failed:", error);
+    }
+    return apiCall("/document-types");
+  },
   createDocumentType: (data) => apiCall("/document-types", { method: "POST", body: JSON.stringify(data) }),
 
   fetchRequests: async () => {
@@ -978,16 +1014,75 @@ window.FinfitAPI = {
   reviewDocument: (docId, status, reviewNote) => apiCall(`/service-request-documents/${docId}/review`, { method: "PUT", body: JSON.stringify({ status, reviewNote }) }),
   uploadDeliverable: (requestId, fileData) => apiCall(`/service-requests/${requestId}/deliverables`, { method: "POST", body: JSON.stringify(fileData) }),
 
-  fetchKiosks: () => apiCall("/kiosks"),
+  fetchKiosks: async () => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const { data, error } = await sb.from("kiosk")
+        .select(`
+          id, city, address, latitude, longitude, createdAt,
+          agent:agentId(name)
+        `)
+        .order("createdAt", { ascending: false });
+      if (!error && data) {
+        const mapped = data.map(k => ({
+          id: k.id,
+          agentName: k.agent?.name || "Kiosk Center",
+          city: k.city || "Branch",
+          address: k.address || "Main Location",
+          latitude: k.latitude || "0.000",
+          longitude: k.longitude || "0.000",
+          customerCount: 0,
+          createdAt: k.createdAt
+        }));
+        return { success: true, data: mapped };
+      }
+      console.error("fetchKiosks failed:", error);
+    }
+    return apiCall("/kiosks");
+  },
   createKiosk: (data) => apiCall("/kiosks", { method: "POST", body: JSON.stringify(data) }),
-  fetchLeads: () => apiCall("/leads"),
+  
+  fetchLeads: async () => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const { data, error } = await sb.from("lead")
+        .select("id, name, email, phone, status, createdAt")
+        .order("createdAt", { ascending: false });
+      if (!error && data) return { success: true, data };
+      console.error("fetchLeads failed:", error);
+    }
+    return apiCall("/leads");
+  },
   createLead: (data) => apiCall("/leads", { method: "POST", body: JSON.stringify(data) }),
 
-  fetchOffers: () => apiCall("/offers"),
+  fetchOffers: async () => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const { data, error } = await sb.from("offer")
+        .select("id, name, code, discountType, discountValue, description, isActive")
+        .order("createdAt", { ascending: false });
+      if (!error && data) {
+        const mapped = data.map(o => ({ ...o, value: Number(o.discountValue || 10) }));
+        return { success: true, data: mapped };
+      }
+      console.error("fetchOffers failed:", error);
+    }
+    return apiCall("/offers");
+  },
   createOffer: (data) => apiCall("/offers", { method: "POST", body: JSON.stringify(data) }),
   validateOffer: (code, amount) => apiCall("/offers/validate", { method: "POST", body: JSON.stringify({ code, amount }) }),
 
-  fetchCommissions: () => apiCall("/commissions"),
+  fetchCommissions: async () => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const { data, error } = await sb.from("commission")
+        .select("id, amount, status, role, createdAt")
+        .order("createdAt", { ascending: false });
+      if (!error && data) return { success: true, data };
+      console.error("fetchCommissions failed:", error);
+    }
+    return apiCall("/commissions");
+  },
   approveCommission: (id) => apiCall("/commissions/approve", { method: "POST", body: JSON.stringify({ id }) }),
   requestWalletWithdrawal: (amount) => apiCall("/commissions/agent-wallet/withdraw", { method: "POST", body: JSON.stringify({ amount }) })
 };
