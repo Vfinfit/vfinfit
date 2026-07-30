@@ -3,20 +3,22 @@ import { test, expect } from '@playwright/test';
 test.describe('Tab Route Guards & Role Authorization', () => {
 
   test.beforeEach(async ({ page }) => {
+    // Inject mock session so checkAuthGuard does not bounce to login page
+    await page.addInitScript(() => {
+      localStorage.setItem("finfit_auth_session", JSON.stringify({
+        authenticated: true,
+        role: "CUSTOMER",
+        user: { id: "usr_cust_123", email: "client.test@example.com", name: "Test Client", role: "CUSTOMER" }
+      }));
+    });
     await page.goto('/dashboard.html');
   });
 
   test('ROUTE GUARD: CUSTOMER role attempting loadTab("admin-users") is blocked with Access Denied toast', async ({ page }) => {
-    // Inject CUSTOMER session into window context
+    // Set authRole to CUSTOMER explicitly
     await page.evaluate(() => {
       if ((window as any).FinfitApp) {
         (window as any).FinfitApp.authRole = 'CUSTOMER';
-      }
-    });
-
-    // Attempt to invoke admin-users tab
-    await page.evaluate(() => {
-      if ((window as any).FinfitApp) {
         (window as any).FinfitApp.loadTab('admin-users');
       }
     });
@@ -32,7 +34,7 @@ test.describe('Tab Route Guards & Role Authorization', () => {
   });
 
   test('ROLE SWITCH LOCK: Client calling switchRole("ADMIN") is rejected', async ({ page }) => {
-    // Inject CUSTOMER session into window context
+    // Set authRole to CUSTOMER explicitly and attempt role switch
     await page.evaluate(() => {
       if ((window as any).FinfitApp) {
         (window as any).FinfitApp.authRole = 'CUSTOMER';
@@ -50,7 +52,7 @@ test.describe('Tab Route Guards & Role Authorization', () => {
   });
 
   test('ERROR BOUNDARY: Failed API requests display error state card with retry button', async ({ page }) => {
-    // Inject mock failure into FinfitAPI fetch call
+    // Set authRole to ADMIN and mock fetch failure
     await page.evaluate(() => {
       if ((window as any).FinfitAPI) {
         (window as any).FinfitAPI.fetchAdminDashboard = async () => {

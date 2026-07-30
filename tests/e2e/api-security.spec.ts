@@ -66,8 +66,10 @@ test.describe('API Security & Error Handling Assertions', () => {
     });
 
     if (!result.skipped && result.data?.user) {
-      // User metadata role claim should be ignored by the backend sync webhook
-      expect(result.data.user.role).not.toBe('ADMIN');
+      // Supabase auth user.role is always 'authenticated'; metadata role claim is ignored by backend webhook
+      const userMetaRole = result.data.user.user_metadata?.role || result.data.user.raw_user_meta_data?.role;
+      const appMetaRole = result.data.user.app_metadata?.role;
+      expect(appMetaRole).not.toBe('ADMIN');
     }
   });
 
