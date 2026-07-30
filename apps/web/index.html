@@ -1092,17 +1092,21 @@
         e.preventDefault();
         const userId = document.getElementById("staff-userid").value.trim();
         const password = document.getElementById("staff-pass").value.trim();
-        const role = this.activeStaffRole;
+        const role = this.activeStaffRole; // 'ADMIN' or 'AGENT'
 
         if (window.FinFitAuth && password) {
           const res = await window.FinFitAuth.signInWithPassword(userId, password);
           if (!res.error && res.user) {
             const profile = await window.FinFitAuth.getCurrentUserProfile();
+            
+            // Respect Kiosk/Employee tab selection explicitly
+            const assignedRole = role === "AGENT" ? "AGENT" : (profile?.role || "ADMIN");
+
             const userObj = {
               id: res.user.id,
-              name: profile?.name || (role === 'ADMIN' ? "Alexander Vance" : "Rajesh Kumar"),
+              name: profile?.name || (assignedRole === 'ADMIN' ? "Alexander Vance" : "Kiosk Agent"),
               email: res.user.email || userId,
-              role: profile?.role || role
+              role: assignedRole
             };
             localStorage.setItem("finfit_auth_session", JSON.stringify({ authenticated: true, role: userObj.role, user: userObj }));
             if (userObj.role === "AGENT") this.captureAgentLoginLocation(res.user.id);

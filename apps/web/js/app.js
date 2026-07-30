@@ -54,6 +54,26 @@ const FinfitApp = {
     const me = await FinfitAPI.fetchCurrentUser();
     if (me?.success && me.data?.role) profile.role = me.data.role;
 
+    // Respect Kiosk/Agent role if user logged in via Kiosk portal or is a registered kiosk agent
+    try {
+      const savedSession = JSON.parse(localStorage.getItem("finfit_auth_session") || "{}");
+      if (savedSession.role === "AGENT") {
+        profile.role = "AGENT";
+      }
+    } catch (e) {}
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const { data: dbUser } = await sb.from("user").select("role").eq("id", session.user.id).maybeSingle();
+      if (dbUser?.role === "AGENT") {
+        profile.role = "AGENT";
+      }
+      const { data: kioskRow } = await sb.from("kiosk").select("id").eq("agentId", session.user.id).maybeSingle();
+      if (kioskRow) {
+        profile.role = "AGENT";
+      }
+    }
+
     FinfitAPI.setCurrentUser(profile);
     this.authRole = profile.role || "CUSTOMER";
     this.setupRoleSelector(this.authRole);

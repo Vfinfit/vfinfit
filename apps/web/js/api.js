@@ -1194,7 +1194,20 @@ window.FinfitAPI = {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
       try {
+        let agentUserId = null;
+        if (data.email) {
+          const { data: userData } = await sb.from("user").upsert({
+            name: data.agentName || "Kiosk Agent",
+            email: data.email,
+            phone: data.phone || null,
+            role: "AGENT",
+            updatedAt: new Date().toISOString()
+          }, { onConflict: "email" }).select("id").maybeSingle();
+          if (userData?.id) agentUserId = userData.id;
+        }
+
         await sb.from("kiosk").insert({
+          agentId: agentUserId,
           city: data.city || null,
           address: data.address || null,
           updatedAt: new Date().toISOString()
