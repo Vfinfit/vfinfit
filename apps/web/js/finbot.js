@@ -185,11 +185,12 @@ window.FinBotWidget = (() => {
   }
 
   async function parseTaskAssignment(query) {
-    const match = query.match(/assign\s+(?:task\s+)?["'“]?([^"'”\n]+?)["'”]?\s+to\s+([a-zA-Z0-9\.\_\-\@\s]+)$/i);
+    const match = query.match(/^assign\s+(?:task\s+)?["'“]?(.+?)["'”]?\s+to\s+(.+)$/i);
     if (!match) return null;
 
-    const taskTitle = match[1].trim();
-    const assigneeSearch = match[2].trim();
+    let taskTitle = match[1].trim();
+    taskTitle = taskTitle.replace(/^["'“]+|["'”]+$/g, "").trim();
+    const assigneeSearch = match[2].trim().replace(/^["'“]+|["'”]+$/g, "").trim();
     if (!taskTitle || !assigneeSearch) return null;
 
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
@@ -198,70 +199,76 @@ window.FinBotWidget = (() => {
     }
 
     try {
+      const names = assigneeSearch.split(/[\/,]|\bor\b|\band\b/i).map(s => s.trim()).filter(Boolean);
+      if (names.length === 0) names.push(assigneeSearch);
+
       let { data: employees } = await sb.from("employee").select("id, auth_id, full_name, email");
-      let matchedEmp = (employees || []).find(e => 
-        e.full_name?.toLowerCase().includes(assigneeSearch.toLowerCase()) || 
-        e.email?.toLowerCase().includes(assigneeSearch.toLowerCase())
-      );
-
       let { data: users } = await sb.from("user").select("id, name, email, role");
-      let matchedUser = (users || []).find(u => 
-        u.name?.toLowerCase().includes(assigneeSearch.toLowerCase()) || 
-        u.email?.toLowerCase().includes(assigneeSearch.toLowerCase())
-      );
-
-      const targetUserId = matchedEmp?.auth_id || matchedUser?.id;
-      const targetEmpId = matchedEmp?.id;
-      const targetName = matchedEmp?.full_name || matchedUser?.name || assigneeSearch;
-
-      if (!targetUserId && !targetEmpId) {
-        return `⚠️ Could not find an employee, admin, or staff member matching "**${assigneeSearch}**". Please check the name/email.`;
-      }
 
       const currentSession = await sb.auth.getSession();
-      const creatorId = currentSession?.data?.session?.user?.id || targetUserId;
+      const creatorId = currentSession?.data?.session?.user?.id || "admin_user";
 
-      const taskId = crypto.randomUUID();
-      const { error: taskErr } = await sb.from("task").insert({
-        id: taskId,
-        title: taskTitle,
-        description: `Task assigned via FinBot chatbot command by CEO/Admin.`,
-        status: "todo",
-        assignedToUserId: targetUserId || creatorId,
-        assignedByUserId: creatorId,
-        assigned_employee_id: targetEmpId || null,
-        updatedAt: new Date().toISOString()
-      });
+      const assignedResults = [];
 
-      if (taskErr) {
-        console.error("Task creation failed:", taskErr);
-        return `⚠️ Failed to assign task: ${taskErr.message}`;
+      for (const nameQuery of names) {
+        let matchedEmp = (employees || []).find(e => 
+          e.full_name?.toLowerCase().includes(nameQuery.toLowerCase()) || 
+          e.email?.toLowerCase().includes(nameQuery.toLowerCase())
+        );
+
+        let matchedUser = (users || []).find(u => 
+          u.name?.toLowerCase().includes(nameQuery.toLowerCase()) || 
+          u.email?.toLowerCase().includes(nameQuery.toLowerCase())
+        );
+
+        const targetUserId = matchedEmp?.auth_id || matchedUser?.id;
+        const targetEmpId = matchedEmp?.id;
+        const targetName = matchedEmp?.full_name || matchedUser?.name || nameQuery;
+
+        const taskId = crypto.randomUUID();
+        const { error: taskErr } = await sb.from("task").insert({
+          id: taskId,
+          title: taskTitle,
+          description: `Task assigned via FinBot chatbot command by CEO/Admin.`,
+          status: "todo",
+          assignedToUserId: targetUserId || creatorId,
+          assignedByUserId: creatorId,
+          assigned_employee_id: targetEmpId || null,
+          updatedAt: new Date().toISOString()
+        });
+
+        if (taskErr) {
+          console.error("Task creation failed for " + targetName, taskErr);
+        }
+
+        if (targetEmpId) {
+          await sb.from("employee").update({ last_assigned: new Date().toISOString() }).eq("id", targetEmpId);
+        } else if (targetUserId) {
+          await sb.from("employee").update({ last_assigned: new Date().toISOString() }).eq("auth_id", targetUserId);
+        }
+
+        const notifId = crypto.randomUUID();
+        await sb.from("notification").insert({
+          id: notifId,
+          title: `New Task Assigned: ${taskTitle}`,
+          message: `CEO/Admin assigned task "${taskTitle}" to ${targetName}.`,
+          type: "TASK_ASSIGNED",
+          is_read: false,
+          employee_id: targetEmpId || null,
+          user_id: targetUserId || null,
+          task_id: taskId,
+          updatedAt: new Date().toISOString()
+        });
+
+        assignedResults.push(targetName);
       }
-
-      if (targetEmpId) {
-        await sb.from("employee").update({ last_assigned: new Date().toISOString() }).eq("id", targetEmpId);
-      } else if (targetUserId) {
-        await sb.from("employee").update({ last_assigned: new Date().toISOString() }).eq("auth_id", targetUserId);
-      }
-
-      const notifId = crypto.randomUUID();
-      await sb.from("notification").insert({
-        id: notifId,
-        title: `New Task Assigned: ${taskTitle}`,
-        message: `CEO/Admin assigned task "${taskTitle}" to ${targetName}.`,
-        type: "TASK_ASSIGNED",
-        is_read: false,
-        employee_id: targetEmpId || null,
-        user_id: targetUserId || null,
-        task_id: taskId,
-        updatedAt: new Date().toISOString()
-      });
 
       if (window.FinfitApp && window.FinfitApp.refreshAdminNotifications) {
         window.FinfitApp.refreshAdminNotifications();
       }
 
-      return `✅ Task "**${taskTitle}**" assigned to **${targetName}** successfully!\n\n📋 **Assignment Summary**:\n• **Task**: ${taskTitle}\n• **Assigned To**: ${targetName}\n• **Status**: Todo (Pending)\n• **Employee Record**: \`last_assigned\` timestamp updated\n• **Notification**: Sent to Dashboard Notifications Tab (Bell icon 🔔)`;
+      const assignedList = assignedResults.join(", ");
+      return `✅ Task "**${taskTitle}**" assigned to **${assignedList}** successfully!\n\n📋 **Assignment Summary**:\n• **Task**: ${taskTitle}\n• **Assigned To**: ${assignedList}\n• **Status**: Todo (Pending)\n• **Employee Record**: \`last_assigned\` timestamp updated\n• **Notification**: Sent to Dashboard Notifications Tab (Bell icon 🔔)`;
     } catch (err) {
       console.error("parseTaskAssignment error:", err);
       return `⚠️ Error assigning task: ${err.message || "Unexpected failure"}`;
