@@ -217,6 +217,20 @@ async function criticalApiCall(endpoint, options = {}) {
   return attempt(false);
 }
 
+// apiCall() throws on any non-success response, so an authorization denial can
+// never be mistaken for data. But the mutation call sites in app.js are plain
+// onclick/onsubmit handlers — a rejection there has nowhere to go and shows the
+// user nothing at all, which is how "the button does nothing" happens. Those
+// call sites consume this instead: same request, failures returned as
+// { success: false, error } for the caller to surface.
+async function mutateCall(endpoint, options) {
+  try {
+    return await apiCall(endpoint, options);
+  } catch (err) {
+    return { success: false, error: err.message || "Request failed" };
+  }
+}
+
 function syncMockDBFromStorage() {
   try {
     const stored = localStorage.getItem("finfit_mockDB");
@@ -641,9 +655,12 @@ window.FinfitAPI = {
         if (data.phone) updateData.phone = data.phone;
         if (data.email) updateData.email = data.email;
 
-        // 1. Update Supabase 'user' table
+        // 1. Update Supabase 'user' table. A rejection here (RLS, or the
+        // role-immutability trigger) means the edit did not persist — report
+        // it instead of warning to the console and returning success, which is
+        // how name/phone/photo changes used to vanish without a message.
         const { error: userErr } = await sb.from("user").update(updateData).eq("id", currentAuthUser.id);
-        if (userErr) console.warn("Supabase user table update warning:", userErr);
+        if (userErr) return { success: false, error: userErr.message };
 
         // 2. Update Supabase 'customer' table if customer record exists
         await sb.from("customer").update(updateData).eq("userId", currentAuthUser.id);
@@ -669,7 +686,7 @@ window.FinfitAPI = {
         console.error("updateProfile Supabase error:", err);
       }
     }
-    return apiCall("/users/me", { method: "PUT", body: JSON.stringify(data) });
+    return mutateCall("/users/me", { method: "PUT", body: JSON.stringify(data) });
   },
 
   // Real Supabase data, mirroring the mobile admin overview query
@@ -725,8 +742,8 @@ window.FinfitAPI = {
     }
     return apiCall("/users");
   },
-  createUser: (data) => apiCall("/users", { method: "POST", body: JSON.stringify(data) }),
-  updateUserRole: (userId, role) => apiCall(`/users/${userId}/role`, { method: "PUT", body: JSON.stringify({ role }) }),
+  createUser: (data) => mutateCall("/users", { method: "POST", body: JSON.stringify(data) }),
+  updateUserRole: (userId, role) => mutateCall(`/users/${userId}/role`, { method: "PUT", body: JSON.stringify({ role }) }),
   deleteUser: (userId) => criticalApiCall(`/users/${userId}`, { method: "DELETE" }),
 
   // Real Supabase data (populated by the public "Apply Now" form + admin's
@@ -988,113 +1005,59 @@ window.FinfitAPI = {
   updateCustomerAttribution: (customerId, data) => apiCall(`/customers/${customerId}`, { method: "PUT", body: JSON.stringify(data) }),
 
   fetchInvoices: (customerId) => apiCall(`/invoices${customerId ? '?customerId=' + customerId : ''}`),
-  createInvoice: (data) => apiCall("/invoices", { method: "POST", body: JSON.stringify(data) }),
+  createInvoice: (data) => mutateCall("/invoices", { method: "POST", body: JSON.stringify(data) }),
 
   fetchTimeframeData: (period) => apiCall(`/analytics/timeframe?period=${period}`),
 
   fetchServices: async () => {
-    const localServices = (function() { try { return JSON.parse(localStorage.getItem("finfit_created_services")) || []; } catch(e) { return []; } })();
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    let result = [];
-    if (sb) {
-      const { data, error } = await sb.from("service")
-        .select("id, name, description, isActive, createdAt")
-        .order("createdAt", { ascending: false });
-      if (!error && data) {
-        result = data.map(s => ({ ...s, price: 1999 }));
-      } else {
-        console.error("fetchServices failed:", error);
-      }
-    }
+    if (!sb) return { success: false, error: "Auth client unavailable" };
 
-    const merged = [...localServices];
-    for (const item of (result.length > 0 ? result : mockDB.services)) {
-      if (!merged.find(m => m.id === item.id)) {
-        merged.push(item);
-      }
-    }
-    return { success: true, data: merged };
+    const { data, error } = await sb.from("service")
+      .select("id, name, description, isActive, createdAt")
+      .order("createdAt", { ascending: false });
+
+    if (error) return { success: false, error: error.message };
+    return { success: true, data: (data || []).map(s => ({ ...s, price: 1999 })) };
   },
   createService: async (data) => {
-    const newService = {
-      id: "srv_" + Date.now(),
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) return { success: false, error: "Auth client unavailable" };
+
+    const { data: created, error } = await sb.from("service").insert({
       name: data.name,
       description: data.description,
-      price: Number(data.price || 1999),
       isActive: true,
-      createdAt: new Date().toISOString()
-    };
-    try {
-      const existing = JSON.parse(localStorage.getItem("finfit_created_services")) || [];
-      existing.unshift(newService);
-      localStorage.setItem("finfit_created_services", JSON.stringify(existing));
-    } catch (e) {}
-    mockDB.services.unshift(newService);
+      updatedAt: new Date().toISOString()
+    }).select("id, name, description, isActive, createdAt").maybeSingle();
 
-    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    if (sb) {
-      try {
-        await sb.from("service").insert({
-          name: data.name,
-          description: data.description,
-          isActive: true,
-          updatedAt: new Date().toISOString()
-        });
-      } catch (e) {}
-    }
-    return { success: true, data: newService };
+    if (error) return { success: false, error: error.message };
+    return { success: true, data: { ...created, price: Number(data.price || 1999) } };
   },
   
   fetchDocumentTypes: async () => {
-    const localDocTypes = (function() { try { return JSON.parse(localStorage.getItem("finfit_created_doc_types")) || []; } catch(e) { return []; } })();
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    let result = [];
-    if (sb) {
-      const { data, error } = await sb.from("document_type")
-        .select("id, name, description, createdAt")
-        .order("createdAt", { ascending: false });
-      if (!error && data) {
-        result = data.map(d => ({ ...d, isRequired: true, fields: [] }));
-      } else {
-        console.error("fetchDocumentTypes failed:", error);
-      }
-    }
+    if (!sb) return { success: false, error: "Auth client unavailable" };
 
-    const merged = [...localDocTypes];
-    for (const item of (result.length > 0 ? result : mockDB.documentTypes)) {
-      if (!merged.find(m => m.id === item.id)) {
-        merged.push(item);
-      }
-    }
-    return { success: true, data: merged };
+    const { data, error } = await sb.from("document_type")
+      .select("id, name, description, createdAt")
+      .order("createdAt", { ascending: false });
+
+    if (error) return { success: false, error: error.message };
+    return { success: true, data: (data || []).map(d => ({ ...d, isRequired: true, fields: [] })) };
   },
   createDocumentType: async (data) => {
-    const newDocType = {
-      id: "doc_" + Date.now(),
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) return { success: false, error: "Auth client unavailable" };
+
+    const { data: created, error } = await sb.from("document_type").insert({
       name: data.name,
       description: data.description,
-      isRequired: data.isRequired ?? true,
-      fields: [],
-      createdAt: new Date().toISOString()
-    };
-    try {
-      const existing = JSON.parse(localStorage.getItem("finfit_created_doc_types")) || [];
-      existing.unshift(newDocType);
-      localStorage.setItem("finfit_created_doc_types", JSON.stringify(existing));
-    } catch (e) {}
-    mockDB.documentTypes.unshift(newDocType);
+      updatedAt: new Date().toISOString()
+    }).select("id, name, description, createdAt").maybeSingle();
 
-    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    if (sb) {
-      try {
-        await sb.from("document_type").insert({
-          name: data.name,
-          description: data.description,
-          updatedAt: new Date().toISOString()
-        });
-      } catch (e) {}
-    }
-    return { success: true, data: newDocType };
+    if (error) return { success: false, error: error.message };
+    return { success: true, data: { ...created, isRequired: data.isRequired ?? true, fields: [] } };
   },
 
   fetchRequests: async () => {
@@ -1131,202 +1094,151 @@ window.FinfitAPI = {
   getRequestById: (id) => apiCall(`/service-requests/${id}`),
   updateRequestStatus: (id, status, reason, refundAmount) => apiCall(`/service-requests/${id}/status`, { method: "PUT", body: JSON.stringify({ status, reason, refundAmount }) }),
   updateRequestNotes: (id, notes) => apiCall(`/service-requests/${id}/notes`, { method: "PUT", body: JSON.stringify({ notes }) }),
-  createRequest: (data) => apiCall("/service-requests", { method: "POST", body: JSON.stringify(data) }),
+  createRequest: (data) => mutateCall("/service-requests", { method: "POST", body: JSON.stringify(data) }),
   reviewDocument: (docId, status, reviewNote) => apiCall(`/service-request-documents/${docId}/review`, { method: "PUT", body: JSON.stringify({ status, reviewNote }) }),
   uploadDeliverable: (requestId, fileData) => apiCall(`/service-requests/${requestId}/deliverables`, { method: "POST", body: JSON.stringify(fileData) }),
 
   fetchKiosks: async () => {
-    const localKiosks = (function() { try { return JSON.parse(localStorage.getItem("finfit_created_kiosks")) || []; } catch(e) { return []; } })();
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    let result = [];
-    if (sb) {
-      const { data, error } = await sb.from("kiosk")
-        .select(`
-          id, city, address, latitude, longitude, createdAt,
-          lastLoginLat, lastLoginLng, lastLoginAt,
-          agent:agentId(name, email, phone)
-        `)
-        .order("createdAt", { ascending: false });
-      if (!error && data) {
-        result = data.map(k => ({
-          id: k.id,
-          agentName: k.agent?.name || k.agentName || "Kiosk Center",
-          email: k.email || k.agent?.email || "",
-          phone: k.phone || k.agent?.phone || "",
-          city: k.city || "Branch",
-          address: k.address || "Main Location",
-          latitude: k.latitude || "0.000",
-          longitude: k.longitude || "0.000",
-          lastLoginLat: k.lastLoginLat || null,
-          lastLoginLng: k.lastLoginLng || null,
-          lastLoginAt: k.lastLoginAt || null,
-          customerCount: 0,
-          createdAt: k.createdAt
-        }));
-      } else {
-        console.error("fetchKiosks failed:", error);
-      }
-    }
+    if (!sb) return { success: false, error: "Auth client unavailable" };
 
-    const merged = [...localKiosks];
-    for (const item of (result.length > 0 ? result : mockDB.kiosks)) {
-      if (!merged.find(m => m.id === item.id)) {
-        merged.push(item);
-      }
-    }
-    return { success: true, data: merged };
-  },
-  createKiosk: async (data) => {
-    const newKiosk = {
-      id: "ksk_" + Date.now(),
-      agentName: data.agentName || "Kiosk Center",
-      email: data.email || "",
-      phone: data.phone || "",
-      city: data.city || "Branch",
-      address: data.address || "Main Location",
-      latitude: "28.6139",
-      longitude: "77.2090",
-      customerCount: 0,
-      createdAt: new Date().toISOString().split("T")[0]
+    const { data, error } = await sb.from("kiosk")
+      .select(`
+        id, city, address, latitude, longitude, createdAt,
+        lastLoginLat, lastLoginLng, lastLoginAt,
+        agent:agentId(name, email, phone)
+      `)
+      .order("createdAt", { ascending: false });
+
+    if (error) return { success: false, error: error.message };
+
+    return {
+      success: true,
+      data: (data || []).map(k => ({
+        id: k.id,
+        agentName: k.agent?.name || "Kiosk Center",
+        email: k.agent?.email || "",
+        phone: k.agent?.phone || "",
+        city: k.city || "Branch",
+        address: k.address || "Main Location",
+        latitude: k.latitude || "0.000",
+        longitude: k.longitude || "0.000",
+        lastLoginLat: k.lastLoginLat || null,
+        lastLoginLng: k.lastLoginLng || null,
+        lastLoginAt: k.lastLoginAt || null,
+        customerCount: 0,
+        createdAt: k.createdAt
+      }))
     };
+  },
+  // Kiosk registration goes through the backend, not a browser-side Supabase
+  // write. Two reasons the old client-side version could never have worked:
+  //
+  //   1. It upserted a `user` row carrying role "AGENT" directly. The
+  //      enforce_client_role_immutable trigger fires for authenticated
+  //      requests and rewrites role to CUSTOMER on insert (or raises on
+  //      update), so the agent never actually received the AGENT role — which
+  //      is what commits ed01abf and f80b8c4 were chasing from the other end.
+  //   2. That upsert wrote a `user` row with no matching auth.users account,
+  //      leaving the agent no credentials to log in with. The two orphaned
+  //      user rows sitting in production came from this path.
+  //
+  // POST /users runs as ADMIN through Prisma (bypassing both RLS and the
+  // trigger) and provisions a real Supabase auth account; POST /kiosks then
+  // links the kiosk to it.
+  createKiosk: async (data) => {
+    if (!data.password) {
+      return { success: false, error: "A login password is required to create the agent account" };
+    }
 
     try {
-      const existing = JSON.parse(localStorage.getItem("finfit_created_kiosks")) || [];
-      existing.unshift(newKiosk);
-      localStorage.setItem("finfit_created_kiosks", JSON.stringify(existing));
-    } catch (e) {}
-    mockDB.kiosks.unshift(newKiosk);
+      const userRes = await apiCall("/users", {
+        method: "POST",
+        body: JSON.stringify({
+          name: data.agentName,
+          email: data.email,
+          phone: data.phone || null,
+          password: data.password,
+          role: "AGENT",
+        }),
+      });
 
-    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    if (sb) {
-      try {
-        let agentUserId = null;
-        if (data.email) {
-          const { data: userData } = await sb.from("user").upsert({
-            name: data.agentName || "Kiosk Agent",
-            email: data.email,
-            phone: data.phone || null,
-            role: "AGENT",
-            updatedAt: new Date().toISOString()
-          }, { onConflict: "email" }).select("id").maybeSingle();
-          if (userData?.id) agentUserId = userData.id;
-        }
+      const agentId = userRes?.data?.id;
+      if (!agentId) return { success: false, error: "Agent account created but no id was returned" };
 
-        await sb.from("kiosk").insert({
-          agentId: agentUserId,
+      // Not atomic with the call above: if this fails the agent account
+      // survives without a kiosk. Reported honestly so it can be retried or
+      // cleaned up from Users & Roles rather than silently half-applied.
+      const kioskRes = await apiCall("/kiosks", {
+        method: "POST",
+        body: JSON.stringify({
+          agentId,
           city: data.city || null,
           address: data.address || null,
-          updatedAt: new Date().toISOString()
-        });
-      } catch (err) {
-        console.warn("Supabase kiosk insert warning:", err);
-      }
+          latitude: data.latitude || "0.000",
+          longitude: data.longitude || "0.000",
+        }),
+      });
+
+      return { success: true, data: kioskRes?.data };
+    } catch (err) {
+      return { success: false, error: err.message || "Kiosk registration failed" };
     }
-    return { success: true, data: newKiosk };
   },
   
   fetchLeads: async () => {
-    const localLeads = (function() { try { return JSON.parse(localStorage.getItem("finfit_created_leads")) || []; } catch(e) { return []; } })();
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    let result = [];
-    if (sb) {
-      const { data, error } = await sb.from("lead")
-        .select("id, name, email, phone, status, createdAt")
-        .order("createdAt", { ascending: false });
-      if (!error && data) result = data;
-    }
+    if (!sb) return { success: false, error: "Auth client unavailable" };
 
-    const merged = [...localLeads];
-    for (const item of (result.length > 0 ? result : mockDB.leads)) {
-      if (!merged.find(m => m.id === item.id)) {
-        merged.push(item);
-      }
-    }
-    return { success: true, data: merged };
+    const { data, error } = await sb.from("lead")
+      .select("id, name, email, phone, status, createdAt")
+      .order("createdAt", { ascending: false });
+
+    if (error) return { success: false, error: error.message };
+    return { success: true, data: data || [] };
   },
   createLead: async (data) => {
-    const newLead = {
-      id: "ld_" + Date.now(),
-      clientName: data.clientName || data.name,
-      clientPhone: data.clientPhone || data.phone,
-      serviceInterest: data.serviceInterest || "General Inquiry",
-      status: "PENDING",
-      createdAt: new Date().toISOString().split("T")[0]
-    };
-    try {
-      const existing = JSON.parse(localStorage.getItem("finfit_created_leads")) || [];
-      existing.unshift(newLead);
-      localStorage.setItem("finfit_created_leads", JSON.stringify(existing));
-    } catch (e) {}
-    mockDB.leads.unshift(newLead);
-
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    if (sb) {
-      try {
-        await sb.from("lead").insert({
-          name: data.name || data.clientName,
-          phone: data.phone || data.clientPhone,
-          email: data.email || null,
-          status: "PENDING",
-          updatedAt: new Date().toISOString()
-        });
-      } catch (e) {}
-    }
-    return { success: true, data: newLead };
+    if (!sb) return { success: false, error: "Auth client unavailable" };
+
+    const { data: created, error } = await sb.from("lead").insert({
+      name: data.name || data.clientName,
+      phone: data.phone || data.clientPhone,
+      email: data.email || null,
+      status: "PENDING",
+      updatedAt: new Date().toISOString()
+    }).select("id, name, email, phone, status, createdAt").maybeSingle();
+
+    if (error) return { success: false, error: error.message };
+    return { success: true, data: created };
   },
 
   fetchOffers: async () => {
-    const localOffers = (function() { try { return JSON.parse(localStorage.getItem("finfit_created_offers")) || []; } catch(e) { return []; } })();
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    let result = [];
-    if (sb) {
-      const { data, error } = await sb.from("offer")
-        .select("id, name, code, discountType, discountValue, description, isActive")
-        .order("createdAt", { ascending: false });
-      if (!error && data) {
-        result = data.map(o => ({ ...o, value: Number(o.discountValue || 10) }));
-      }
-    }
+    if (!sb) return { success: false, error: "Auth client unavailable" };
 
-    const merged = [...localOffers];
-    for (const item of (result.length > 0 ? result : mockDB.offers)) {
-      if (!merged.find(m => m.id === item.id)) {
-        merged.push(item);
-      }
-    }
-    return { success: true, data: merged };
+    const { data, error } = await sb.from("offer")
+      .select("id, name, code, discountType, discountValue, description, isActive")
+      .order("createdAt", { ascending: false });
+
+    if (error) return { success: false, error: error.message };
+    return { success: true, data: (data || []).map(o => ({ ...o, value: Number(o.discountValue || 10) })) };
   },
   createOffer: async (data) => {
-    const newOffer = {
-      id: "off_" + Date.now(),
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) return { success: false, error: "Auth client unavailable" };
+
+    const { data: created, error } = await sb.from("offer").insert({
       code: data.code.toUpperCase(),
       discountType: data.discountType,
-      value: Number(data.value),
+      discountValue: Number(data.value),
       description: data.description,
       isActive: true,
-      createdAt: new Date().toISOString()
-    };
-    try {
-      const existing = JSON.parse(localStorage.getItem("finfit_created_offers")) || [];
-      existing.unshift(newOffer);
-      localStorage.setItem("finfit_created_offers", JSON.stringify(existing));
-    } catch (e) {}
-    mockDB.offers.unshift(newOffer);
+      updatedAt: new Date().toISOString()
+    }).select("id, name, code, discountType, discountValue, description, isActive").maybeSingle();
 
-    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    if (sb) {
-      try {
-        await sb.from("offer").insert({
-          code: data.code.toUpperCase(),
-          discountType: data.discountType,
-          discountValue: Number(data.value),
-          description: data.description,
-          isActive: true,
-          updatedAt: new Date().toISOString()
-        });
-      } catch (e) {}
-    }
-    return { success: true, data: newOffer };
+    if (error) return { success: false, error: error.message };
+    return { success: true, data: { ...created, value: Number(created?.discountValue ?? data.value) } };
   },
   validateOffer: (code, amount) => apiCall("/offers/validate", { method: "POST", body: JSON.stringify({ code, amount }) }),
 
@@ -1341,6 +1253,13 @@ window.FinfitAPI = {
     }
     return apiCall("/commissions");
   },
-  approveCommission: (id) => apiCall("/commissions/approve", { method: "POST", body: JSON.stringify({ id }) }),
+  approveCommission: (id) => mutateCall("/commissions/approve", { method: "POST", body: JSON.stringify({ id }) }),
+
+  // Real wallet balances. The agent wallet screen previously read
+  // mockDB.agentWallet — a hardcoded object — so every agent saw the same
+  // fabricated ₹3,450 available / ₹18,900 earned regardless of their actual
+  // commissions. AGENT-only endpoint: an admin previewing the tab gets a
+  // denial, which surfaces as an error card rather than invented figures.
+  fetchAgentWallet: () => apiCall("/agent/wallet"),
   requestWalletWithdrawal: (amount) => apiCall("/commissions/agent-wallet/withdraw", { method: "POST", body: JSON.stringify({ amount }) })
 };

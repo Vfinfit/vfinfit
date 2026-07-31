@@ -2,8 +2,11 @@ node_modules/
 .env
 .env.local
 *.tar.xz
+*.zip
 dist/
 .vercel/
 
 .vercel
 .env*
+playwright-report/
+test-results/

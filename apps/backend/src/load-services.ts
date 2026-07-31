@@ -50,5 +50,8 @@ import "./modules/commissions/agent-wallet.service"
 // Dashboard & Analytics
 import "./modules/dashboard/dashboard.service"
 
+// Tasks
+import "./modules/tasks/task.service"
+
 // Health
 import "./modules/health/health.service"

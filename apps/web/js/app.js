@@ -48,26 +48,40 @@ const FinfitApp = {
     document.body.classList.remove("auth-pending");
     await this.linkCustomerRecord(session, profile);
 
-    // HIGH 4, 5, 6 FIX: Server-authoritative role resolution.
-    // Never trust client localStorage or tabs for role elevation.
-    let serverRole = "CUSTOMER";
+    // Server-authoritative role resolution. Never trust client localStorage or
+    // which login tab was used.
+    //
+    // Deliberately starts as null, not "CUSTOMER". Defaulting to CUSTOMER
+    // meant that a failed lookup silently downgraded an admin into the client
+    // portal — indistinguishable from the original routing bug, and it would
+    // have hidden exactly the failure we needed to see. Unresolved is an error
+    // state, not a role.
+    let serverRole = null;
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
 
-    if (sb) {
-      const { data: dbUser } = await sb.from("user")
-        .select("role")
-        .eq("id", session.user.id)
-        .maybeSingle();
+    try {
+      if (sb) {
+        const { data: dbUser, error: dbErr } = await sb.from("user")
+          .select("role")
+          .eq("id", session.user.id)
+          .maybeSingle();
+        if (dbErr) console.warn("Role lookup via Supabase failed, falling back to /users/me:", dbErr);
+        if (dbUser?.role) serverRole = dbUser.role;
+      }
 
-      if (dbUser?.role) {
-        serverRole = dbUser.role;
-      } else {
+      if (!serverRole) {
+        // apiCall throws on a denial rather than faking data, so this needs to
+        // be inside the try.
         const me = await FinfitAPI.fetchCurrentUser();
         if (me?.success && me.data?.role) serverRole = me.data.role;
       }
-    } else {
-      const me = await FinfitAPI.fetchCurrentUser();
-      if (me?.success && me.data?.role) serverRole = me.data.role;
+    } catch (err) {
+      console.error("Role resolution failed:", err);
+    }
+
+    if (!serverRole) {
+      this.renderAuthFailure("We couldn't confirm your account permissions. This is a server or connection problem, not a password problem.");
+      return;
     }
 
     profile.role = serverRole;
@@ -81,6 +95,60 @@ const FinfitApp = {
     });
   },
 
+  // Shown when authentication succeeded but the account's role could not be
+  // resolved. Renders an explicit dead end rather than leaving a blank
+  // dashboard with authRole still null (which silently blocks every tab).
+  renderAuthFailure(message) {
+    document.body.classList.remove("auth-pending");
+    const viewContainer = document.getElementById("view-container");
+    if (viewContainer) {
+      viewContainer.innerHTML = `
+        <div class="card-panel p-12 text-center my-8">
+          <div class="w-16 h-16 bg-red-500/10 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+          </div>
+          <h3 class="text-xl font-bold mb-2">Couldn't Load Your Account</h3>
+          <p class="text-secondary max-w-md mx-auto text-sm mb-6">${message}</p>
+          <div class="flex gap-3 justify-center">
+            <button onclick="window.location.reload()" class="btn btn-primary btn-md">
+              <i class="fa-solid fa-rotate-right mr-2"></i> Retry
+            </button>
+            <button onclick="FinfitApp.handleLogout()" class="btn btn-md">Sign Out</button>
+          </div>
+        </div>
+      `;
+    }
+    this.showToast(message, "danger");
+  },
+
+  // Resolves the `customer` row belonging to the signed-in user.
+  //
+  // The invoice and vault screens used to look this up in mockDB.customers —
+  // a hardcoded array a real user can never appear in — so `cust` was always
+  // undefined and both screens quietly rendered as if the customer had no
+  // records. Reads the real table instead, gated by the
+  // "user can read own customer row" RLS policy (userId = auth.uid()).
+  async resolveMyCustomer() {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) return null;
+
+    const user = FinfitAPI.getCurrentUser();
+    if (!user?.id) return null;
+
+    const { data, error } = await sb.from("customer")
+      .select("id, name, email, phone")
+      .eq("userId", user.id)
+      .order("createdAt", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      console.warn("resolveMyCustomer failed:", error);
+      return null;
+    }
+    return data || null;
+  },
+
   // Links this Supabase Auth login to any pre-registered `customer` row
   // matching the same email (created when they filled out the public
   // "Apply Now" form) — then pulls that record's name/phone into the
@@ -91,8 +159,6 @@ const FinfitApp = {
     if (!sb) return;
 
     try {
-      const userEmail = (session.user?.email || profile.email || "").toLowerCase();
-
       // 1. Check localStorage cache for saved profile
       try {
         const cached = localStorage.getItem(`finfit_profile_${session.user.id}`);
@@ -103,10 +169,13 @@ const FinfitApp = {
         }
       } catch (e) {}
 
-      // 2. Read the real user row FIRST (by ID or email)
+      // 2. Read the real user row. Keyed on id alone: the RLS policy
+      // ("user can read own row") is id = auth.uid(), so an email branch could
+      // never have matched a different row — it only interpolated an
+      // unescaped value into a PostgREST filter expression.
       const { data: existing } = await sb.from("user")
         .select("name, phone, image, role")
-        .or(`id.eq.${session.user.id},email.eq.${userEmail}`)
+        .eq("id", session.user.id)
         .maybeSingle();
 
       if (existing) {
@@ -221,10 +290,20 @@ const FinfitApp = {
   // dropdown and any direct call (devtools, stray code) from switching a
   // CUSTOMER/AGENT into a higher-privilege view.
   switchRole(role, saveSession = true) {
-    if (this.authRole && this.authRole !== "ADMIN" && role !== this.authRole) {
+    // Refuse every switch until the server has said what this account is.
+    // authRole is null during boot, and the old guard was `if (this.authRole
+    // && ...)` — so a call arriving before checkAuthGuard resolved skipped the
+    // check entirely and was treated as authorized. checkAuthGuard sets
+    // authRole before it calls this, so the legitimate path is unaffected.
+    if (!this.authRole) {
+      this.showToast("Not authorized: still verifying your account", "danger");
+      return;
+    }
+
+    if (this.authRole !== "ADMIN" && role !== this.authRole) {
       const roleSelector = document.getElementById("role-selector");
       if (roleSelector) roleSelector.value = this.authRole;
-      this.showToast("Only admins can switch portal views", "danger");
+      this.showToast("Not authorized: only admins can switch portal views", "danger");
       return;
     }
 
@@ -367,6 +446,14 @@ const FinfitApp = {
     }
 
     const res = await FinfitAPI.updateProfile({ name, email, phone });
+    if (!res.success) {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerText = "Save Changes";
+      }
+      this.showToast(`Couldn't save profile: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
 
     const currentUser = FinfitAPI.getCurrentUser();
     currentUser.name = name;
@@ -1061,7 +1148,11 @@ const FinfitApp = {
     const stateCode = document.getElementById("cust-state-code").value;
     const stateName = document.getElementById("cust-state-name").value;
 
-    await FinfitAPI.createCustomer({ name, email, phone, referralSource, serviceId, address, city, pincode, stateCode, stateName });
+    const res = await FinfitAPI.createCustomer({ name, email, phone, referralSource, serviceId, address, city, pincode, stateCode, stateName });
+    if (!res.success) {
+      this.showToast(`Couldn't add customer: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
     this.closeModal();
     this.showToast(`Customer ${name} added to directory!`, "success");
     this.renderAdminCustomers();
@@ -1368,7 +1459,12 @@ const FinfitApp = {
       issuedDate: today
     });
 
-    this.showToast(`Invoice ${res.data.id} sent to ${name}! Displayed in Client Panel.`, "success");
+    if (!res.success) {
+      this.showToast(`Couldn't create invoice: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
+
+    this.showToast(`Invoice ${res.data?.id || invNo} sent to ${name}! Displayed in Client Panel.`, "success");
 
     if (!email) return;
     this.showToast("Emailing invoice PDF to client...", "info");
@@ -1455,47 +1551,6 @@ const FinfitApp = {
   },
 
   /* ==================== CUSTOMER INVOICES VIEW & PRINTABLE PAPER MODAL ==================== */
-
-  async renderCustomerInvoices() {
-    const user = FinfitAPI.getCurrentUser();
-    const custRes = await FinfitAPI.fetchCustomers();
-    const customers = custRes.data.items || custRes.data;
-    const matchingCust = customers.find(c => c.email === user.email) || customers[0];
-
-    const res = await FinfitAPI.fetchInvoices(matchingCust.id);
-    const invoices = res.data;
-
-    const viewContainer = document.getElementById("view-container");
-    viewContainer.innerHTML = `
-      <div class="space-y-4">
-        <div class="flex justify-between items-center">
-          <h2 class="text-xl font-medium text-white">Invoices & Receipts</h2>
-          <span class="text-xs text-[#6B6B70]">Total ${invoices.length} Invoices Logged</span>
-        </div>
-        <div class="card-panel p-0 overflow-hidden">
-          <div class="divide-y divide-[rgba(255,255,255,0.04)]">
-            ${invoices.map(inv => `
-              <div class="p-4 flex items-center justify-between hover:bg-[#171719] transition">
-                <div>
-                  <div class="flex items-center gap-2">
-                    <span class="text-sm font-bold text-white font-mono">${inv.id}</span>
-                    <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${inv.status === 'PAID' ? 'bg-[#00B774]/20 text-[#4BB279]' : 'bg-[#FB8222]/20 text-[#FB8222]'}">${inv.status}</span>
-                  </div>
-                  <div class="text-xs text-[#6B6B70] mt-0.5">${inv.serviceName} • Issued ${inv.issuedDate}</div>
-                </div>
-                <div class="flex items-center gap-4">
-                  <span class="text-sm font-bold text-white font-mono">₹${inv.totalAmount.toLocaleString()}</span>
-                  <button onclick="FinfitApp.openViewInvoiceModal('${inv.id}')" class="px-3.5 py-1.5 bg-[#6DA4F8]/20 text-[#6DA4F8] hover:bg-[#6DA4F8]/30 rounded-lg text-xs font-bold transition">
-                    <i class="fa-solid fa-file-pdf mr-1"></i> Download PDF / View
-                  </button>
-                </div>
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      </div>
-    `;
-  },
 
   async openViewInvoiceModal(invoiceId) {
     const res = await FinfitAPI.fetchInvoices();
@@ -1678,30 +1733,6 @@ const FinfitApp = {
     return `<div class="card-panel p-5 text-xs text-[#A8A8AD]">Detail tab content.</div>`;
   },
 
-  async renderCustomerMarketplace() {
-    const res = await FinfitAPI.fetchServices();
-    const services = res.data;
-
-    const viewContainer = document.getElementById("view-container");
-    viewContainer.innerHTML = `
-      <div class="space-y-6">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          ${services.map(s => `
-            <div class="card-panel p-6 flex flex-col justify-between space-y-4">
-              <div>
-                <div class="flex justify-between items-start"><h3 class="text-lg font-medium text-white">${s.name}</h3><span class="text-xl font-bold text-[#6DA4F8] font-mono">₹${s.price || 1999}</span></div>
-                <p class="text-xs text-[#6B6B70] mt-2">${s.description || 'Service.'}</p>
-              </div>
-              <button onclick="FinfitApp.openServiceApplicationModal('${s.id}', '${s.name}', ${s.price || 1999})" class="w-full py-2.5 bg-white text-[#0A0A0A] rounded-full font-bold text-xs hover:bg-gray-200">
-                Apply Now
-              </button>
-            </div>
-          `).join('')}
-        </div>
-      </div>
-    `;
-  },
-
   openServiceApplicationModal(serviceId, serviceName, price) {
     const modalContent = document.getElementById("modal-content");
     modalContent.innerHTML = `
@@ -1720,22 +1751,16 @@ const FinfitApp = {
 
   async handleServiceApplicationSubmit(e, serviceId, price) {
     e.preventDefault();
-    await FinfitAPI.createRequest({ serviceId, amount: price });
+    const res = await FinfitAPI.createRequest({ serviceId, amount: price });
+    if (!res.success) {
+      this.showToast(`Submission failed: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
     this.closeModal();
     this.showToast("Application submitted successfully!", "success");
     this.loadTab("customer-requests");
   },
 
-  async renderCustomerRequests() {
-    const res = await FinfitAPI.fetchRequests();
-    const viewContainer = document.getElementById("view-container");
-    viewContainer.innerHTML = `<div class="card-panel p-5"><h2 class="text-xl font-medium text-white">My Applications</h2></div>`;
-  },
-
-  renderCustomerVault() {
-    const viewContainer = document.getElementById("view-container");
-    viewContainer.innerHTML = `<div class="card-panel p-5"><h2 class="text-xl font-medium text-white">Deliverables Vault</h2></div>`;
-  },
 
   /* ==================== ADMIN MANAGEMENT SECTIONS & MODALS ==================== */
 
@@ -1830,7 +1855,12 @@ const FinfitApp = {
   },
 
   async handleRoleChange(userId, newRole) {
-    await FinfitAPI.updateUserRole(userId, newRole);
+    const res = await FinfitAPI.updateUserRole(userId, newRole);
+    if (!res.success) {
+      this.showToast(`Couldn't update role: ${res.error || "unknown error"}`, "danger");
+      this.renderAdminUsers();
+      return;
+    }
     this.showToast(`Updated user role to ${newRole}`, "success");
     this.renderAdminUsers();
   },
@@ -1875,6 +1905,11 @@ const FinfitApp = {
             <input type="tel" id="usr-phone" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="+91 9876543210" required />
           </div>
           <div>
+            <label class="text-xs text-[#A8A8AD]">Temporary Password</label>
+            <input type="password" id="usr-password" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="Minimum 8 characters" minlength="8" required />
+            <p class="text-[10px] text-[#6B6B70] mt-1">Required — the account is created with this password and the user signs in with it.</p>
+          </div>
+          <div>
             <label class="text-xs text-[#A8A8AD]">Assign Role</label>
             <select id="usr-role" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none">
               <option value="CUSTOMER">CUSTOMER</option>
@@ -1894,9 +1929,17 @@ const FinfitApp = {
     const name = document.getElementById("usr-name").value;
     const email = document.getElementById("usr-email").value;
     const phone = document.getElementById("usr-phone").value;
+    const password = document.getElementById("usr-password").value;
     const role = document.getElementById("usr-role").value;
 
-    await FinfitAPI.createUser({ name, email, phone, role });
+    // POST /users requires a password — it provisions the Supabase auth
+    // account as well as the Prisma row. Without it the endpoint returns 400
+    // and no account is created.
+    const res = await FinfitAPI.createUser({ name, email, phone, password, role });
+    if (!res.success) {
+      this.showToast(`Couldn't create user: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
     this.closeModal();
     this.showToast(`User ${name} created successfully!`, "success");
     this.renderAdminUsers();
@@ -2033,6 +2076,11 @@ const FinfitApp = {
             <label class="text-xs text-[#A8A8AD]">Full Physical Address</label>
             <input type="text" id="ksk-addr" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="Shop #12, Maurya Lok Complex" required />
           </div>
+          <div>
+            <label class="text-xs text-[#A8A8AD]">Login Password</label>
+            <input type="password" id="ksk-password" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="Minimum 8 characters" minlength="8" required />
+            <p class="text-[10px] text-[#6B6B70] mt-1">The agent signs in to the Kiosk portal with the email above and this password.</p>
+          </div>
           <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 mt-2">Register Kiosk & Login Credentials</button>
         </form>
       </div>
@@ -2047,8 +2095,13 @@ const FinfitApp = {
     const phone = document.getElementById("ksk-phone").value.trim();
     const city = document.getElementById("ksk-city").value.trim();
     const address = document.getElementById("ksk-addr").value.trim();
+    const password = document.getElementById("ksk-password").value;
 
-    await FinfitAPI.createKiosk({ agentName, email, phone, city, address });
+    const res = await FinfitAPI.createKiosk({ agentName, email, phone, city, address, password });
+    if (!res.success) {
+      this.showToast(`Kiosk registration failed: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
     this.closeModal();
     this.showToast(`Kiosk ${agentName} registered successfully!`, "success");
     this.renderAdminKiosks();
@@ -2161,7 +2214,11 @@ const FinfitApp = {
     const price = Number(document.getElementById("srv-price").value);
     const description = document.getElementById("srv-desc").value;
 
-    await FinfitAPI.createService({ name, price, description });
+    const res = await FinfitAPI.createService({ name, price, description });
+    if (!res.success) {
+      this.showToast(`Couldn't add service: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
     this.closeModal();
     this.showToast(`Service "${name}" added to catalogue!`, "success");
     this.renderAdminServices();
@@ -2277,7 +2334,11 @@ const FinfitApp = {
     const description = document.getElementById("doc-desc").value;
     const isRequired = document.getElementById("doc-required").checked;
 
-    await FinfitAPI.createDocumentType({ name, description, isRequired });
+    const res = await FinfitAPI.createDocumentType({ name, description, isRequired });
+    if (!res.success) {
+      this.showToast(`Couldn't create schema: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
     this.closeModal();
     this.showToast(`Document Schema "${name}" created!`, "success");
     this.renderAdminDocuments();
@@ -2400,7 +2461,11 @@ const FinfitApp = {
     const value = document.getElementById("off-val").value;
     const description = document.getElementById("off-desc").value;
 
-    await FinfitAPI.createOffer({ code, discountType, value, description });
+    const res = await FinfitAPI.createOffer({ code, discountType, value, description });
+    if (!res.success) {
+      this.showToast(`Couldn't create coupon: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
     this.closeModal();
     this.showToast(`Coupon ${code.toUpperCase()} created!`, "success");
     this.renderAdminOffers();
@@ -2478,30 +2543,15 @@ const FinfitApp = {
   },
 
   async handleApproveCommission(id) {
-    await FinfitAPI.approveCommission(id);
+    const res = await FinfitAPI.approveCommission(id);
+    if (!res.success) {
+      this.showToast(`Payout approval failed: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
     this.showToast("Commission payout approved!", "success");
     this.renderAdminWallet();
   },
 
-  async renderAgentWorkstation() {
-    const viewContainer = document.getElementById("view-container");
-    viewContainer.innerHTML = `<div class="card-panel p-6"><h2 class="text-xl font-bold text-white">Kiosk Workstation</h2></div>`;
-  },
-
-  async renderAgentLeads() {
-    const viewContainer = document.getElementById("view-container");
-    viewContainer.innerHTML = `<div class="card-panel p-5"><h2 class="text-xl font-medium text-white">Walk-in Leads</h2></div>`;
-  },
-
-  async renderNewRequestForm() {
-    const viewContainer = document.getElementById("view-container");
-    viewContainer.innerHTML = `<div class="card-panel p-5"><h2 class="text-xl font-medium text-white">Submit Request</h2></div>`;
-  },
-
-  async renderAgentWallet() {
-    const viewContainer = document.getElementById("view-container");
-    viewContainer.innerHTML = `<div class="card-panel p-6"><h2 class="text-xl font-bold text-white">Commission Wallet</h2></div>`;
-  },
 
 
 
@@ -2529,7 +2579,17 @@ const FinfitApp = {
 
   executeCommand(role, tab) {
     FinfitAnimations.toggleCommandMenu(false);
-    document.getElementById("role-selector").value = role;
+
+    // Only switch portals if this account is actually allowed to. Calling
+    // switchRole() and then loadTab() unconditionally produced two stacked
+    // denial toasts for the same rejection.
+    if (this.authRole !== "ADMIN" && role !== this.authRole) {
+      this.showToast("Not authorized: only admins can switch portal views", "danger");
+      return;
+    }
+
+    const roleSelector = document.getElementById("role-selector");
+    if (roleSelector) roleSelector.value = role;
     this.switchRole(role);
     this.loadTab(tab);
   },
@@ -2682,7 +2742,11 @@ const FinfitApp = {
     const phone = document.getElementById("lead-phone").value.trim();
     const email = document.getElementById("lead-email").value.trim();
     if (!name || !phone) return this.showToast("Name and phone are required", "info");
-    await FinfitAPI.createCustomer({ name, phone, email: email || `${name.toLowerCase().replace(/\s+/g, ".")}@finfit.io`, referralSource: "AGENT" });
+    const res = await FinfitAPI.createCustomer({ name, phone, email: email || `${name.toLowerCase().replace(/\s+/g, ".")}@finfit.io`, referralSource: "AGENT" });
+    if (!res.success) {
+      this.showToast(`Couldn't register client: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
     this.closeModal();
     this.showToast(`Client "${name}" registered successfully!`, "success");
     this.loadTab("agent-leads");
@@ -2748,7 +2812,7 @@ const FinfitApp = {
     if (!customerSel.value || !serviceSel.value) return this.showToast("Select a client and service", "info");
 
     const opt = customerSel.options[customerSel.selectedIndex];
-    await FinfitAPI.createRequest({
+    const res = await FinfitAPI.createRequest({
       serviceId: serviceSel.value,
       customerName: opt.dataset.name,
       customerPhone: opt.dataset.phone,
@@ -2756,14 +2820,29 @@ const FinfitApp = {
       aadhaarFileName: document.getElementById("req-aadhaar").value.trim() || null,
       panFileName: document.getElementById("req-pan").value.trim() || null
     });
+    if (!res.success) {
+      this.showToast(`Request failed: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
     this.showToast("Service request submitted successfully!", "success");
     this.loadTab("agent-workstation");
   },
 
   async renderAgentWallet() {
-    const w = mockDB.agentWallet;
+    const walletRes = await FinfitAPI.fetchAgentWallet();
+    const wallet = walletRes.data || {};
     const comRes = await FinfitAPI.fetchCommissions();
     const commissions = comRes.data || [];
+
+    // "Pending" is commission earned but not yet approved for payout — derived
+    // from the commission rows themselves, not stored on the wallet.
+    const w = {
+      availableBalance: Number(wallet.balance ?? 0),
+      totalEarned: Number(wallet.totalEarned ?? 0),
+      pendingEarnings: commissions
+        .filter(c => c.status === "PENDING")
+        .reduce((sum, c) => sum + Number(c.amount || 0), 0),
+    };
 
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
@@ -2843,6 +2922,10 @@ const FinfitApp = {
 
   async handleCustomerApply(serviceId, serviceName, price) {
     const res = await FinfitAPI.createRequest({ serviceId, customerName: FinfitAPI.getCurrentUser().name, dob: "1995-01-01" });
+    if (!res.success) {
+      this.showToast(`Application failed: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
     this.showToast(`Application for "${serviceName}" submitted! (₹${price.toLocaleString()})`, "success");
     this.loadTab("customer-requests");
   },
@@ -2881,8 +2964,7 @@ const FinfitApp = {
   },
 
   async renderCustomerInvoices() {
-    const user = FinfitAPI.getCurrentUser();
-    const cust = mockDB.customers.find(c => c.name === user.name || c.email === user.email);
+    const cust = await this.resolveMyCustomer();
     const invRes = await FinfitAPI.fetchInvoices(cust ? cust.id : null);
     const invoices = invRes.data || [];
 
@@ -2929,8 +3011,7 @@ const FinfitApp = {
   },
 
   async renderCustomerVault() {
-    const user = FinfitAPI.getCurrentUser();
-    const cust = mockDB.customers.find(c => c.name === user.name || c.email === user.email);
+    const cust = await this.resolveMyCustomer();
     let deliverables = [];
     if (cust) {
       const reqRes = await FinfitAPI.fetchRequests();
@@ -2986,4 +3067,12 @@ const FinfitApp = {
     }, 2800);
   }
 };
+
+// `const` at the top level of a classic script creates a global lexical
+// binding, not a property of `window` — so inline onclick="FinfitApp.…"
+// handlers resolve fine, but `window.FinfitApp` was undefined. Any test or
+// console check written as `window.FinfitApp?.loadTab(…)` silently did nothing
+// and passed vacuously. Exposed explicitly, matching window.FinfitAPI in
+// api.js.
+window.FinfitApp = FinfitApp;
 

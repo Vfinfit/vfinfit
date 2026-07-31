@@ -46,9 +46,17 @@ window.FinFitAuth = {
 
   /**
    * Sign up a new user with email + password.
-   * Additional fields (name, phone, role) go into user_metadata.
+   * Additional fields (name, phone) go into user_metadata.
+   *
+   * `role` is deliberately NOT accepted or forwarded. user_metadata is
+   * writable by the account holder, so anything placed here is attacker
+   * controlled — passing a role through would have been read straight into
+   * the Prisma `user` row by the auth webhook. That webhook now hardcodes
+   * CUSTOMER (modules/auth/index.ts); this signature matches it so the
+   * escalation path cannot be reopened from the client side either.
+   * Role assignment happens only through the admin API.
    */
-  async signUp({ email, password, name, phone, role }) {
+  async signUp({ email, password, name, phone }) {
     const sb = getSupabase();
     if (!sb) return { error: "Supabase not initialised" };
 
@@ -61,7 +69,6 @@ window.FinFitAuth = {
           name: name || "",
           full_name: name || "",
           phone: phone || "",
-          role: role || "CUSTOMER",
         },
       },
     });
@@ -95,7 +102,10 @@ window.FinFitAuth = {
       return { error: "Only email sign-in is available right now." };
     }
 
-    const { data, error } = await sb.auth.signInWithOtp({ email: destination });
+    const { data, error } = await sb.auth.signInWithOtp({
+      email: destination,
+      options: { shouldCreateUser: false }
+    });
     if (error) return { error: error.message };
     return { data, channel: "email" };
   },
@@ -190,23 +200,28 @@ window.FinFitAuth = {
   },
 
   /**
-   * Extract user metadata into the shape the dashboard expects.
+   * Extract display metadata into the shape the dashboard expects.
+   *
+   * Intentionally returns NO role. This used to hand back
+   * `app_metadata.role || "CUSTOMER"`, but nothing has ever written
+   * app_metadata.role except one manually-patched account — so for every
+   * other admin it silently returned "CUSTOMER", which is what made an Admin
+   * Portal login land in the client dashboard. Callers that need a role must
+   * resolve it server-side (the Prisma `user` row, directly or via
+   * /users/me); that is the only source both requireRole() and every RLS
+   * policy agree on. Leaving a plausible-looking `role` here just invites the
+   * same bug back.
    */
   async getCurrentUserProfile() {
     const user = await this.getUser();
     if (!user) return null;
 
     const meta = user.user_metadata ?? {};
-    // Role must come from app_metadata — it's server-write-only. user_metadata
-    // is editable by the user themselves via updateUser(), so it can never be
-    // trusted for authorization (RLS policies check app_metadata too).
-    const appMeta = user.app_metadata ?? {};
     return {
       id: user.id,
       name: meta.name || meta.full_name || "",
       email: user.email || "",
       phone: user.phone || meta.phone || "",
-      role: appMeta.role || "CUSTOMER",
       emailVerified: !!user.email_confirmed_at,
       phoneNumberVerified: !!user.phone_confirmed_at,
     };

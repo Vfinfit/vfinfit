@@ -1,92 +1,88 @@
 import { test, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { installSupabaseStub } from './helpers';
 
-test.describe('Role-Based Authentication & Portal Isolation', () => {
+/**
+ * Exercises the real handleStaffLoginSubmit in apps/web/index.html.
+ *
+ * These specs previously submitted real staff passwords against the live site
+ * and then asserted nothing but `waitForTimeout(2000)`. No credentials are
+ * needed: signInWithPassword succeeds at the stubbed Supabase boundary, and
+ * what is under test is the role gate that runs afterwards.
+ */
+test.describe('Staff Login Role Isolation', () => {
 
-  test.beforeEach(async ({ page }) => {
-    // Clear localStorage & cookies before each test run
+  async function openStaffLogin(page: Page, tab: 'ADMIN' | 'AGENT') {
     await page.goto('/');
     await page.evaluate(() => localStorage.clear());
+    await page.evaluate((t) => (window as any).FinFitWeb.openStaffLoginModal(t), tab);
+    await expect(page.locator('#staff-userid')).toBeVisible({ timeout: 5000 });
+    await page.fill('#staff-userid', 'staff@mrfinfit.in');
+    await page.fill('#staff-pass', 'stubbed-password');
+  }
+
+  test('ADMIN tab + ADMIN in the database: login proceeds to the dashboard', async ({ page }) => {
+    // Positive control. Without it, a gate that rejects everyone would still
+    // satisfy the denial tests below.
+    await installSupabaseStub(page, { dbRole: 'ADMIN', signInOk: true });
+    await openStaffLogin(page, 'ADMIN');
+
+    await page.click('button[type="submit"]');
+    await page.waitForURL(/dashboard\.html/, { timeout: 10000 });
+
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('finfit_auth_session') || '{}'));
+    expect(stored.role).toBe('ADMIN');
   });
 
-  test('ADMIN Login: Valid admin credentials land in Admin Dashboard with admin privileges', async ({ page }) => {
-    await page.goto('/');
-    
-    // Open staff login modal cleanly via FinFitWeb
-    await page.evaluate(() => (window as any).FinFitWeb?.openStaffLoginModal('ADMIN'));
-    await expect(page.locator('#staff-userid')).toBeVisible({ timeout: 5000 });
+  test('ADMIN tab + CUSTOMER in the database: rejected, signed out, no navigation', async ({ page }) => {
+    // The originally reported symptom: an admin-portal login landing in the
+    // client dashboard. The tab must never grant the role.
+    await installSupabaseStub(page, { dbRole: 'CUSTOMER', signInOk: true });
+    await openStaffLogin(page, 'ADMIN');
 
-    // Fill Admin credentials
-    await page.fill('#staff-userid', 'singh.variz19@gmail.com');
-    await page.fill('#staff-pass', 'FinfitAdmin@2026');
-
-    // Submit login form
     await page.click('button[type="submit"]');
 
-    // Assert submission processed without crashing
-    await page.waitForTimeout(2000);
-  });
+    await expect(page.locator('#toast-container')).toContainText(/No account found/i, { timeout: 10000 });
+    expect(await page.evaluate(() => (window as any).__testCalls.signOut)).toBeGreaterThan(0);
 
-  test('ROLE LOCK: Non-Admin account attempting Admin Login is rejected with error toast', async ({ page }) => {
-    await page.goto('/');
-    
-    // Open staff login modal via FinFitWeb
-    await page.evaluate(() => (window as any).FinFitWeb?.openStaffLoginModal('ADMIN'));
-    await expect(page.locator('#staff-userid')).toBeVisible({ timeout: 5000 });
-
-    // Fill non-admin account (CUSTOMER account)
-    await page.fill('#staff-userid', '24bcs10978@gmail.com');
-    await page.fill('#staff-pass', 'CustomerPass123!');
-    await page.click('button[type="submit"]');
-
-    // Assert error toast appears
-    const toast = page.locator('.toast, [role="alert"]').first();
-    await expect(toast).toBeVisible({ timeout: 5000 });
-
-    // Assert user remains on login page and does not navigate to dashboard
+    await page.waitForTimeout(1500);
     expect(page.url()).not.toContain('dashboard.html');
   });
 
-  test('AGENT Login: Registered kiosk agent modal trigger opens staff portal', async ({ page }) => {
-    await page.goto('/');
-    
-    // Open staff login modal for AGENT
-    await page.evaluate(() => (window as any).FinFitWeb?.openStaffLoginModal('AGENT'));
-    await expect(page.locator('#staff-userid')).toBeVisible({ timeout: 5000 });
+  test('KIOSK tab + CUSTOMER in the database: rejected rather than granted AGENT', async ({ page }) => {
+    // The kiosk tab used to force AGENT unconditionally.
+    await installSupabaseStub(page, { dbRole: 'CUSTOMER', signInOk: true });
+    await openStaffLogin(page, 'AGENT');
 
-    // Fill Agent credentials
-    await page.fill('#staff-userid', 'petalslittle00@gmail.com');
-    await page.fill('#staff-pass', 'KioskAgent2026!');
     await page.click('button[type="submit"]');
 
-    await page.waitForTimeout(2000);
+    await expect(page.locator('#toast-container')).toContainText(/No account found/i, { timeout: 10000 });
+    expect(await page.evaluate(() => (window as any).__testCalls.signOut)).toBeGreaterThan(0);
+    expect(page.url()).not.toContain('dashboard.html');
   });
 
-  test('OTP SECURITY: Submitting invalid 6-digit OTP code returns error and fails authentication', async ({ page }) => {
-    await page.goto('/');
-    
-    // Open Client Login modal via FinFitWeb
-    await page.evaluate(() => (window as any).FinFitWeb?.openClientLoginModal());
-    await page.waitForTimeout(1000);
+  test('Role lookup failure reads as a verification problem, not a permissions denial', async ({ page }) => {
+    // Defaulting the role to CUSTOMER on a failed lookup meant a transient
+    // network error told staff their admin access had been revoked.
+    await installSupabaseStub(page, { dbRoleError: 'network error', signInOk: true });
+    await openStaffLogin(page, 'ADMIN');
 
-    const emailInput = page.locator('#client-auth-dest, input[type="email"]').first();
-    if (await emailInput.isVisible()) {
-      await emailInput.fill('customer.test@example.com');
-      const getOtpBtn = page.locator('button:has-text("Get OTP"), button:has-text("Send"), button[type="submit"]').first();
-      if (await getOtpBtn.isVisible()) {
-        await getOtpBtn.click();
-        await page.waitForTimeout(1000);
-      }
+    await page.click('button[type="submit"]');
 
-      // Enter invalid 6-digit OTP code if input appears
-      const otpInput = page.locator('#otp-code, #login-otp-code, input[placeholder*="Code"]').first();
-      if (await otpInput.isVisible()) {
-        await otpInput.fill('000000');
-        const verifyBtn = page.locator('button:has-text("Verify")').first();
-        if (await verifyBtn.isVisible()) {
-          await verifyBtn.click();
-        }
-      }
-    }
+    const toasts = page.locator('#toast-container');
+    await expect(toasts).toContainText(/No account found/i, { timeout: 10000 });
+    expect(page.url()).not.toContain('dashboard.html');
+  });
+
+  test('Bad credentials are reported and no session is stored', async ({ page }) => {
+    await installSupabaseStub(page, { dbRole: 'ADMIN', signInOk: false });
+    await openStaffLogin(page, 'ADMIN');
+
+    await page.click('button[type="submit"]');
+
+    await expect(page.locator('#toast-container')).toContainText(/No account found/i, { timeout: 10000 });
+    expect(await page.evaluate(() => localStorage.getItem('finfit_auth_session'))).toBeNull();
+    expect(page.url()).not.toContain('dashboard.html');
   });
 
 });

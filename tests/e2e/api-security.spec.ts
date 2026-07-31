@@ -1,76 +1,143 @@
 import { test, expect } from '@playwright/test';
+import { openDashboardAs, installSupabaseStub, mockUsersMe } from './helpers';
 
-test.describe('API Security & Error Handling Assertions', () => {
+test.describe('API Security & Error Handling', () => {
 
-  test('401/403 NO MOCK DATA: Unauthenticated API calls throw errors instead of returning fake revenue metrics', async ({ request }) => {
-    // Make unauthenticated call to admin users backend endpoint
-    const response = await request.get('/api/v1/users', {
-      headers: { 'Accept': 'application/json' }
-    });
+  test('NO MOCK ON DENIAL: a 403 from the backend rejects instead of returning fabricated revenue', async ({ page }) => {
+    await openDashboardAs(page, 'ADMIN');
 
-    // Verify backend returns 401 Unauthorized or 403 Forbidden status
-    expect([401, 403, 404]).toContain(response.status());
-
-    // Verify response body does NOT return fake mock success
-    const body = await response.json().catch(() => null);
-    if (body) {
-      expect(body.success).not.toBe(true);
-      expect(body.totalRevenue).toBeUndefined();
-    }
-  });
-
-  test('CRITICAL API HEADERS: Delete endpoints preserve Authorization Bearer token', async ({ page }) => {
-    await page.goto('/dashboard.html');
-
-    // Intercept fetch requests to /api/v1/customers/*
-    let capturedAuthHeader: string | null = null;
-    await page.route('**/api/v1/customers/*', route => {
-      capturedAuthHeader = route.request().headers()['authorization'] || null;
+    await page.route('**/api/v1/dashboard/admin', route =>
       route.fulfill({
-        status: 401,
+        status: 403,
         contentType: 'application/json',
-        body: JSON.stringify({ success: false, error: 'Unauthorized' })
-      });
-    });
+        body: JSON.stringify({ success: false, error: 'Forbidden' }),
+      })
+    );
 
-    // Execute criticalApiCall with custom options header
-    await page.evaluate(async () => {
-      if ((window as any).FinfitAPI) {
-        try {
-          await (window as any).FinfitAPI.deleteCustomer('cust_test_123');
-        } catch (e) {}
+    const outcome = await page.evaluate(async () => {
+      // Force the direct-Supabase branch of fetchAdminDashboard to fail so the
+      // call falls through to apiCall("/dashboard/admin"). Mutating the
+      // stubbed client, not the application.
+      const sb = (window as any).FinFitAuth.getClient();
+      sb.from = () => {
+        const chain: any = {
+          select: () => chain,
+          eq: () => chain,
+          order: () => chain,
+          then: (res: any) => Promise.resolve({ data: null, error: { message: 'permission denied' } }).then(res),
+        };
+        return chain;
+      };
+
+      try {
+        const res = await (window as any).FinfitAPI.fetchAdminDashboard();
+        return { threw: false, body: JSON.stringify(res) };
+      } catch (e: any) {
+        return { threw: true, message: String(e && e.message) };
       }
     });
 
-    // Verify Authorization header was attached (if user was signed in) or route intercepted
-    expect(capturedAuthHeader).toBeDefined();
+    // The old catch block answered any failure with resolveMock(), which
+    // returned totalRevenue: 128450 as a successful envelope.
+    expect(outcome.threw).toBe(true);
+    expect(outcome.body ?? '').not.toContain('128450');
   });
 
-  test('SIGNUP ROLE SANITIZATION: Client metadata role="ADMIN" cannot elevate DB role', async ({ page }) => {
-    await page.goto('/');
+  test('BEARER TOKEN SURVIVES: criticalApiCall sends Authorization even with caller options', async ({ page }) => {
+    await openDashboardAs(page, 'ADMIN');
 
-    // Evaluate signup with metadata role injection
-    const result = await page.evaluate(async () => {
-      const sb = (window as any).FinFitAuth?.getClient();
-      if (!sb) return { skipped: true };
-      
-      const testEmail = `test_inject_${Date.now()}@example.com`;
-      const { data, error } = await sb.auth.signUp({
-        email: testEmail,
-        password: 'TestPassword123!',
-        options: {
-          data: { role: 'ADMIN' } // Attempt privilege escalation
-        }
+    let capturedAuth: string | undefined;
+    let sawRequest = false;
+    await page.route('**/api/v1/customers/*', route => {
+      sawRequest = true;
+      capturedAuth = route.request().headers()['authorization'];
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true }),
       });
-      return { data, error };
     });
 
-    if (!result.skipped && result.data?.user) {
-      // Supabase auth user.role is always 'authenticated'; metadata role claim is ignored by backend webhook
-      const userMetaRole = result.data.user.user_metadata?.role || result.data.user.raw_user_meta_data?.role;
-      const appMetaRole = result.data.user.app_metadata?.role;
-      expect(appMetaRole).not.toBe('ADMIN');
-    }
+    await page.evaluate(() => (window as any).FinfitAPI.deleteCustomer('cust_test_123'));
+
+    // criticalApiCall used to spread ...options AFTER headers, so any caller
+    // supplying options.headers wiped the Bearer token.
+    expect(sawRequest).toBe(true);
+    expect(capturedAuth).toBe('Bearer mock-access-token');
+  });
+
+  test('OTP CANNOT BE BYPASSED: a rejected 6-digit code returns an error, not a fabricated session', async ({ page }) => {
+    // Exercises the real js/supabase-auth.js verifyOtp against a client whose
+    // verifyOtp always fails. The removed fallback ended in
+    // `token.length >= 6`, so every wrong 6-digit code returned a mock user.
+    await installSupabaseStub(page, { verifyOtpOk: false, hasSession: false });
+    await page.goto('/');
+
+    const result = await page.evaluate(async () => {
+      const res = await (window as any).FinFitAuth.verifyOtp('victim@example.com', '000000');
+      return { res, attempts: (window as any).__testCalls.verifyOtp };
+    });
+
+    expect(result.res.error).toBeTruthy();
+    expect(result.res.user).toBeUndefined();
+    expect(result.res.session).toBeUndefined();
+    // All three type variants tried, then a real failure returned.
+    expect(result.attempts).toBeGreaterThanOrEqual(1);
+  });
+
+  test('SIGNUP METADATA IS NOT A ROLE: the client never sends a role the webhook would trust', async ({ page }) => {
+    // The escalation path was the backend webhook reading
+    // raw_user_meta_data.role. That is now hard-coded to CUSTOMER server-side
+    // (apps/backend/src/modules/auth/index.ts). What is assertable from the
+    // browser is that no client path receives an elevated role back.
+    await installSupabaseStub(page, { hasSession: false });
+    await page.goto('/');
+
+    const result = await page.evaluate(async () =>
+      await (window as any).FinFitAuth.signUp({
+        email: `inject_${Date.now()}@example.com`,
+        password: 'TestPassword123!',
+        name: 'Injector',
+        role: 'ADMIN',
+      })
+    );
+
+    expect(result.user?.app_metadata?.role).toBeUndefined();
+    expect(result.user?.role).not.toBe('ADMIN');
+  });
+
+  test('AGENT WALLET IS REAL: balances come from the API, not the hardcoded mock', async ({ page }) => {
+    await installSupabaseStub(page, { dbRole: 'ADMIN', hasSession: true });
+    await mockUsersMe(page, 'ADMIN');
+    await page.route('**/api/v1/agent/wallet', route =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: { balance: 777, totalEarned: 999, totalWithdrawn: 0 } }),
+      })
+    );
+    // renderAgentWallet also reads commissions to derive the pending figure.
+    // Leaving it unrouted makes the tab fail honestly into the error card —
+    // correct behaviour, but it would mask what this test is checking.
+    await page.route('**/api/v1/commissions', route =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: [] }),
+      })
+    );
+    await page.goto('/dashboard.html');
+    await page.waitForFunction(() => (window as any).FinfitApp?.authRole === 'ADMIN', undefined, { timeout: 10000 });
+
+    await page.evaluate(() => (window as any).FinfitApp.loadTab('agent-wallet'));
+
+    const vc = page.locator('#view-container');
+    await expect(vc).toContainText('777', { timeout: 10000 });
+
+    // mockDB.agentWallet was availableBalance 3450 / totalEarned 18900.
+    const content = await vc.textContent();
+    expect(content).not.toContain('3,450');
+    expect(content).not.toContain('18,900');
   });
 
 });

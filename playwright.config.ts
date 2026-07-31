@@ -3,23 +3,26 @@ import { defineConfig, devices } from '@playwright/test';
 /**
  * Playwright E2E Security & Correctness Test Suite Configuration
  *
- * Defaults to a LOCAL static server over apps/web, not production.
+ * Targets the deployed dashboard by default.
  *
- * The previous default was https://dashboard.mrfinfit.in, which meant the
- * suite measured whatever is currently deployed rather than the code being
- * edited — so every assertion about a local fix failed for the wrong reason,
- * and the login specs submitted real staff credentials against the live site
- * on every run.
+ * Be aware of what that means: the suite measures whatever is currently
+ * DEPLOYED, not the code in apps/web. Any spec asserting a local, undeployed
+ * fix will fail for a reason unrelated to the fix. The login specs also submit
+ * real staff credentials against the live site on every run.
  *
- * To deliberately run against a deployed environment:
- *   BASE_URL=https://dashboard.mrfinfit.in npx playwright test
+ * To run against the working tree instead (starts a static server over
+ * apps/web automatically):
+ *   BASE_URL=http://127.0.0.1:4173 npx playwright test
  *
- * apps/web is served statically here, so /api/v1/* is NOT proxied. Specs must
- * route-mock any backend call they depend on — see
- * tests/e2e/tab-authorization.spec.ts for the pattern.
+ * apps/web is served statically in that mode, so /api/v1/* is NOT proxied.
+ * Specs must route-mock any backend call they depend on — see
+ * tests/e2e/helpers.ts for the pattern, which works against either target.
  */
 
+const LOCAL_PORT = 4173;
+const LOCAL_URL = `http://127.0.0.1:${LOCAL_PORT}`;
 const baseURL = process.env.BASE_URL || 'https://dashboard.mrfinfit.in';
+const isLocal = baseURL === LOCAL_URL;
 
 export default defineConfig({
   testDir: './tests/e2e',

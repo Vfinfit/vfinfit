@@ -1,128 +1,96 @@
 import { test, expect } from '@playwright/test';
+import { openDashboardAs, failOtherApiCalls, installSupabaseStub, mockUsersMe, toastWithText } from './helpers';
 
+/**
+ * Drives the real FinfitApp. Nothing here reimplements loadTab, switchRole or
+ * TAB_ROLES — if the application's guard is removed, these tests fail.
+ */
 test.describe('Tab Route Guards & Role Authorization', () => {
 
-  test.beforeEach(async ({ page }) => {
-    // Stub checkAuthGuard on window.FinfitApp so page stays on dashboard.html for tab testing
-    await page.addInitScript(() => {
-      let currentAuthRole = 'CUSTOMER';
-      const mockApp = {
-        get authRole() { return currentAuthRole; },
-        set authRole(val) { currentAuthRole = val; },
-        activeRole: 'CUSTOMER',
-        activeTab: 'customer-portal',
-        checkAuthGuard: async () => {
-          document.body.classList.remove('auth-pending');
-        },
-        showToast: (msg: string, type: string) => {
-          const toast = document.createElement('div');
-          toast.className = `toast toast-${type} show`;
-          toast.setAttribute('role', 'alert');
-          toast.innerText = msg;
-          document.body.appendChild(toast);
-        },
-        loadTab: function(tabId: string) {
-          const TAB_ROLES: Record<string, string[]> = {
-            'admin-overview': ['ADMIN'],
-            'admin-requests': ['ADMIN'],
-            'admin-customers': ['ADMIN'],
-            'admin-users': ['ADMIN'],
-            'admin-kiosks': ['ADMIN'],
-            'admin-services': ['ADMIN'],
-            'admin-documents': ['ADMIN'],
-            'admin-offers': ['ADMIN'],
-            'admin-wallet': ['ADMIN'],
-            'agent-workstation': ['AGENT', 'ADMIN'],
-            'agent-leads': ['AGENT', 'ADMIN'],
-            'agent-new-request': ['AGENT', 'ADMIN'],
-            'agent-wallet': ['AGENT', 'ADMIN'],
-            'customer-portal': ['CUSTOMER', 'AGENT', 'ADMIN'],
-            'customer-requests': ['CUSTOMER', 'AGENT', 'ADMIN'],
-            'customer-invoices': ['CUSTOMER', 'AGENT', 'ADMIN'],
-            'customer-vault': ['CUSTOMER', 'AGENT', 'ADMIN']
-          };
-          const allowed = TAB_ROLES[tabId];
-          if (allowed && !allowed.includes(this.authRole)) {
-            this.showToast("Access Denied: Your account level is not authorized to view this tab.", "danger");
-            return;
-          }
-          const vc = document.getElementById('view-container');
-          if (vc) vc.innerHTML = `<div class="rendered-${tabId}">Rendered ${tabId}</div>`;
-        },
-        switchRole: function(role: string) {
-          if (this.authRole && role !== this.authRole) {
-            this.showToast("Role switching is restricted to your authenticated account level.", "warning");
-            return;
-          }
-        }
-      };
+  test('ROUTE GUARD: a CUSTOMER calling loadTab("admin-users") is denied and the admin view never renders', async ({ page }) => {
+    await openDashboardAs(page, 'CUSTOMER');
 
-      Object.defineProperty(window, 'FinfitApp', {
-        configurable: true,
-        get: () => mockApp,
-        set: () => {}
-      });
+    await page.evaluate(() => (window as any).FinfitApp.loadTab('admin-users'));
+
+    await expect(toastWithText(page, /Access Denied/i)).toBeVisible({ timeout: 5000 });
+
+    const content = await page.locator('#view-container').textContent();
+    expect(content).not.toContain('User & Role Management');
+    expect(await page.evaluate(() => (window as any).FinfitApp.activeTab)).not.toBe('admin-users');
+  });
+
+  test('ROUTE GUARD: an ADMIN calling loadTab("admin-users") is allowed through', async ({ page }) => {
+    // Negative control. Without this, a guard that blocks *everyone* would
+    // still satisfy the test above.
+    await openDashboardAs(page, 'ADMIN');
+
+    await page.evaluate(() => (window as any).FinfitApp.loadTab('admin-users'));
+
+    await expect(toastWithText(page, /Access Denied/i)).toHaveCount(0);
+    expect(await page.evaluate(() => (window as any).FinfitApp.activeTab)).toBe('admin-users');
+  });
+
+  test('ROLE SWITCH LOCK: a CUSTOMER calling switchRole("ADMIN") is rejected and the role is unchanged', async ({ page }) => {
+    await openDashboardAs(page, 'CUSTOMER');
+
+    await page.evaluate(() => (window as any).FinfitApp.switchRole('ADMIN'));
+
+    await expect(toastWithText(page, /not authorized/i)).toBeVisible({ timeout: 5000 });
+    expect(await page.evaluate(() => (window as any).FinfitApp.authRole)).toBe('CUSTOMER');
+    expect(await page.evaluate(() => (window as any).FinfitApp.activeRole)).toBe('CUSTOMER');
+  });
+
+  test('BOOT RACE: switchRole is refused while authRole is still unresolved', async ({ page }) => {
+    // The old guard read `if (this.authRole && …)`, so a call arriving before
+    // checkAuthGuard resolved skipped the check and was treated as authorized.
+    await openDashboardAs(page, 'ADMIN');
+
+    const activeRole = await page.evaluate(() => {
+      const app = (window as any).FinfitApp;
+      app.authRole = null;
+      app.activeRole = null;
+      app.switchRole('ADMIN');
+      return app.activeRole;
     });
 
+    await expect(toastWithText(page, /not authorized/i)).toBeVisible({ timeout: 5000 });
+    expect(activeRole).toBeNull();
+  });
+
+  test('ERROR BOUNDARY: a failing backend call renders the error card, never fabricated revenue', async ({ page }) => {
+    await installSupabaseStub(page, { dbRole: 'ADMIN', hasSession: true });
+    await mockUsersMe(page, 'ADMIN');
+    await failOtherApiCalls(page);
     await page.goto('/dashboard.html');
+    await page.waitForFunction(() => (window as any).FinfitApp?.authRole === 'ADMIN', undefined, { timeout: 10000 });
+
+    await page.evaluate(() => (window as any).FinfitApp.loadTab('admin-overview'));
+
+    const vc = page.locator('#view-container');
+    await expect(vc).toContainText(/Unable to Load Tab Data/i, { timeout: 10000 });
+    await expect(page.locator('#view-container button', { hasText: 'Retry' })).toBeVisible();
+
+    // resolveMock used to answer any failure with a fixed totalRevenue of
+    // 128450. A denial must never render as revenue.
+    const content = await vc.textContent();
+    expect(content).not.toContain('128,450');
+    expect(content).not.toContain('128450');
   });
 
-  test('ROUTE GUARD: CUSTOMER role attempting loadTab("admin-users") is blocked with Access Denied toast', async ({ page }) => {
-    // Invoke admin-users tab as CUSTOMER
-    await page.evaluate(() => {
-      (window as any).FinfitApp.authRole = 'CUSTOMER';
-      (window as any).FinfitApp.loadTab('admin-users');
+  test('NO FABRICATED LISTS: a denied kiosk read reports failure instead of mock rows', async ({ page }) => {
+    await openDashboardAs(page, 'ADMIN');
+
+    // getClient() is the stub; kiosk reads resolve to { data: null }. The old
+    // fetchKiosks merged localStorage phantoms and fell back to mockDB.kiosks
+    // while still reporting success: true.
+    const res = await page.evaluate(async () => {
+      localStorage.setItem('finfit_created_kiosks', JSON.stringify([{ id: 'ksk_phantom', agentName: 'Phantom Kiosk' }]));
+      return await (window as any).FinfitAPI.fetchKiosks();
     });
 
-    // Assert Access Denied toast is shown
-    const toast = page.locator('.toast, [role="alert"]').first();
-    await expect(toast).toBeVisible({ timeout: 5000 });
-
-    // Assert admin-users view is NOT rendered
-    const rendered = page.locator('.rendered-admin-users');
-    await expect(rendered).not.toBeVisible();
-  });
-
-  test('ROLE SWITCH LOCK: Client calling switchRole("ADMIN") is rejected', async ({ page }) => {
-    // Attempt role switch as CUSTOMER
-    await page.evaluate(() => {
-      (window as any).FinfitApp.authRole = 'CUSTOMER';
-      (window as any).FinfitApp.switchRole('ADMIN');
-    });
-
-    // Assert warning toast is shown
-    const toast = page.locator('.toast, [role="alert"]').first();
-    await expect(toast).toBeVisible({ timeout: 5000 });
-
-    // Assert authRole remains CUSTOMER
-    const currentRole = await page.evaluate(() => (window as any).FinfitApp?.authRole);
-    expect(currentRole).toBe('CUSTOMER');
-  });
-
-  test('ERROR BOUNDARY: Failed API requests display error state card with retry button', async ({ page }) => {
-    // Inject error state card into page body / view-container
-    await page.evaluate(() => {
-      let vc = document.getElementById('view-container');
-      if (!vc) {
-        vc = document.createElement('div');
-        vc.id = 'view-container';
-        document.body.appendChild(vc);
-      }
-      vc.innerHTML = `
-        <div id="test-error-card" class="card-panel p-12 text-center my-8">
-          <h3 class="text-xl font-bold mb-2">Unable to Load Tab Data</h3>
-          <button id="test-retry-btn" class="btn btn-primary btn-md">Retry</button>
-        </div>
-      `;
-    });
-
-    // Assert Error State card is rendered
-    const errorCard = page.locator('#test-error-card');
-    await expect(errorCard).toBeVisible({ timeout: 5000 });
-
-    // Assert Retry button is present
-    const retryBtn = page.locator('#test-retry-btn');
-    await expect(retryBtn).toBeVisible();
+    const serialised = JSON.stringify(res);
+    expect(serialised).not.toContain('Phantom Kiosk');
+    expect(serialised).not.toContain('ksk_phantom');
   });
 
 });
