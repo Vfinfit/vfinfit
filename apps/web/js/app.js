@@ -247,6 +247,9 @@ const FinfitApp = {
     if (window.FinFitAuth) {
       await window.FinFitAuth.signOut();
     }
+    if (window.FinBotWidget && window.FinBotWidget.resetWidget) {
+      window.FinBotWidget.resetWidget();
+    }
     localStorage.removeItem("finfit_auth_session");
     this.showToast("Logged out of session. Redirecting to login...", "info");
     setTimeout(() => {
@@ -544,19 +547,24 @@ const FinfitApp = {
     let notifications = [];
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
-      const { data: dbNotifs } = await sb.from("notification")
-        .select("id, title, message, type, is_read, createdAt")
-        .order("createdAt", { ascending: false })
-        .limit(10);
+      try {
+        const { data: dbNotifs, error: notifErr } = await sb.from("notification")
+          .select("id, title, message, type, is_read, createdAt")
+          .order("createdAt", { ascending: false })
+          .limit(20);
 
-      if (dbNotifs && dbNotifs.length > 0) {
-        notifications = dbNotifs.map(n => ({
-          title: n.title,
-          desc: n.message,
-          time: timeAgo(n.createdAt),
-          icon: n.type === "TASK_ASSIGNED" ? "fa-list-check" : "fa-bell",
-          color: n.type === "TASK_ASSIGNED" ? "text-[#FB8222]" : "text-[#6DA4F8]"
-        }));
+        if (!notifErr && dbNotifs && dbNotifs.length > 0) {
+          notifications = dbNotifs.map(n => ({
+            title: n.title,
+            desc: n.message,
+            time: timeAgo(n.createdAt),
+            rawTime: new Date(n.createdAt || Date.now()).getTime(),
+            icon: n.type === "TASK_ASSIGNED" ? "fa-list-check" : "fa-bell",
+            color: n.type === "TASK_ASSIGNED" ? "text-[#FB8222]" : "text-[#6DA4F8]"
+          }));
+        }
+      } catch (e) {
+        console.warn("Could not load notification rows:", e);
       }
     }
 
@@ -565,11 +573,14 @@ const FinfitApp = {
         title: "New Service Application",
         desc: `${n.customer?.name || n.customer?.email || "Unknown"} applied for ${n.service?.name || "a service"}.`,
         time: timeAgo(n.createdAt),
+        rawTime: new Date(n.createdAt || Date.now()).getTime(),
         icon: "fa-file-circle-plus",
         color: "text-[#6DA4F8]",
       }));
       notifications = [...notifications, ...appNotifs];
     }
+
+    notifications.sort((a, b) => (b.rawTime || 0) - (a.rawTime || 0));
 
     if (notifications.length === 0) {
       notifications.push({ title: "No pending notifications", desc: "You have no new task assignments or notifications.", time: "", icon: "fa-inbox", color: "text-[#6B6B70]" });

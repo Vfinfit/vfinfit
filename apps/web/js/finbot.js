@@ -176,8 +176,6 @@ window.FinBotWidget = (() => {
     return `⚠️ Couldn't reach FinBot's backend to answer that. Check the connection status above (⚙ Settings) and try again — I won't guess at an answer.`;
   }
 
-  // Wrap fetch with a timeout so a hung connection can't leave the widget
-  // stuck showing "typing…" forever — it always resolves into a clear error.
   function fetchWithTimeout(url, opts = {}, ms = 20000) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), ms);
@@ -208,7 +206,7 @@ window.FinBotWidget = (() => {
       const currentSession = await sb.auth.getSession();
       const creatorId = currentSession?.data?.session?.user?.id || "admin_user";
 
-      const assignedResults = [];
+      const matchedMap = new Map();
 
       for (const nameQuery of names) {
         let matchedEmp = (employees || []).find(e => 
@@ -225,6 +223,15 @@ window.FinBotWidget = (() => {
         const targetEmpId = matchedEmp?.id;
         const targetName = matchedEmp?.full_name || matchedUser?.name || nameQuery;
 
+        const key = targetEmpId || targetUserId || targetName.toLowerCase();
+        if (!matchedMap.has(key)) {
+          matchedMap.set(key, { targetUserId, targetEmpId, targetName });
+        }
+      }
+
+      const assignedResults = [];
+
+      for (const { targetUserId, targetEmpId, targetName } of matchedMap.values()) {
         const taskId = crypto.randomUUID();
         const { error: taskErr } = await sb.from("task").insert({
           id: taskId,
@@ -239,6 +246,7 @@ window.FinBotWidget = (() => {
 
         if (taskErr) {
           console.error("Task creation failed for " + targetName, taskErr);
+          continue;
         }
 
         if (targetEmpId) {
@@ -491,6 +499,11 @@ window.FinBotWidget = (() => {
     if (upSend) upSend.addEventListener("click", uploadFile);
   }
 
+  function resetWidget() {
+    history = [];
+    renderHistory();
+  }
+
   function mount() {
     if (healthTimer) clearInterval(healthTimer);
     renderHistory();
@@ -499,5 +512,5 @@ window.FinBotWidget = (() => {
     healthTimer = setInterval(checkHealth, 15000);
   }
 
-  return { mount };
+  return { mount, resetWidget, renderHistory };
 })();
