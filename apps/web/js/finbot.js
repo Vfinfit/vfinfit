@@ -184,6 +184,90 @@ window.FinBotWidget = (() => {
     return fetch(url, { ...opts, signal: controller.signal }).finally(() => clearTimeout(timer));
   }
 
+  async function parseTaskAssignment(query) {
+    const match = query.match(/assign\s+(?:task\s+)?["'“]?([^"'”\n]+?)["'”]?\s+to\s+([a-zA-Z0-9\.\_\-\@\s]+)$/i);
+    if (!match) return null;
+
+    const taskTitle = match[1].trim();
+    const assigneeSearch = match[2].trim();
+    if (!taskTitle || !assigneeSearch) return null;
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) {
+      return `⚠️ Unable to connect to Supabase client to assign task.`;
+    }
+
+    try {
+      let { data: employees } = await sb.from("employee").select("id, auth_id, full_name, email");
+      let matchedEmp = (employees || []).find(e => 
+        e.full_name?.toLowerCase().includes(assigneeSearch.toLowerCase()) || 
+        e.email?.toLowerCase().includes(assigneeSearch.toLowerCase())
+      );
+
+      let { data: users } = await sb.from("user").select("id, name, email, role");
+      let matchedUser = (users || []).find(u => 
+        u.name?.toLowerCase().includes(assigneeSearch.toLowerCase()) || 
+        u.email?.toLowerCase().includes(assigneeSearch.toLowerCase())
+      );
+
+      const targetUserId = matchedEmp?.auth_id || matchedUser?.id;
+      const targetEmpId = matchedEmp?.id;
+      const targetName = matchedEmp?.full_name || matchedUser?.name || assigneeSearch;
+
+      if (!targetUserId && !targetEmpId) {
+        return `⚠️ Could not find an employee, admin, or staff member matching "**${assigneeSearch}**". Please check the name/email.`;
+      }
+
+      const currentSession = await sb.auth.getSession();
+      const creatorId = currentSession?.data?.session?.user?.id || targetUserId;
+
+      const taskId = crypto.randomUUID();
+      const { error: taskErr } = await sb.from("task").insert({
+        id: taskId,
+        title: taskTitle,
+        description: `Task assigned via FinBot chatbot command by CEO/Admin.`,
+        status: "todo",
+        assignedToUserId: targetUserId || creatorId,
+        assignedByUserId: creatorId,
+        assigned_employee_id: targetEmpId || null,
+        updatedAt: new Date().toISOString()
+      });
+
+      if (taskErr) {
+        console.error("Task creation failed:", taskErr);
+        return `⚠️ Failed to assign task: ${taskErr.message}`;
+      }
+
+      if (targetEmpId) {
+        await sb.from("employee").update({ last_assigned: new Date().toISOString() }).eq("id", targetEmpId);
+      } else if (targetUserId) {
+        await sb.from("employee").update({ last_assigned: new Date().toISOString() }).eq("auth_id", targetUserId);
+      }
+
+      const notifId = crypto.randomUUID();
+      await sb.from("notification").insert({
+        id: notifId,
+        title: `New Task Assigned: ${taskTitle}`,
+        message: `CEO/Admin assigned task "${taskTitle}" to ${targetName}.`,
+        type: "TASK_ASSIGNED",
+        is_read: false,
+        employee_id: targetEmpId || null,
+        user_id: targetUserId || null,
+        task_id: taskId,
+        updatedAt: new Date().toISOString()
+      });
+
+      if (window.FinfitApp && window.FinfitApp.refreshAdminNotifications) {
+        window.FinfitApp.refreshAdminNotifications();
+      }
+
+      return `✅ Task "**${taskTitle}**" assigned to **${targetName}** successfully!\n\n📋 **Assignment Summary**:\n• **Task**: ${taskTitle}\n• **Assigned To**: ${targetName}\n• **Status**: Todo (Pending)\n• **Employee Record**: \`last_assigned\` timestamp updated\n• **Notification**: Sent to Dashboard Notifications Tab (Bell icon 🔔)`;
+    } catch (err) {
+      console.error("parseTaskAssignment error:", err);
+      return `⚠️ Error assigning task: ${err.message || "Unexpected failure"}`;
+    }
+  }
+
   async function send(text) {
     const inputEl = $("finbot-input");
     const sendBtn = $("finbot-send");
@@ -197,6 +281,18 @@ window.FinBotWidget = (() => {
     history.push({ role: "user", content: q });
     saveHistory();
     const typing = addTyping();
+
+    const taskResult = await parseTaskAssignment(q);
+    if (taskResult) {
+      if (typing) typing.remove();
+      addMsg("bot", taskResult);
+      history.push({ role: "assistant", content: taskResult });
+      saveHistory();
+      busy = false;
+      if (sendBtn) sendBtn.disabled = false;
+      if (inputEl) inputEl.focus();
+      return;
+    }
 
     try {
       const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;

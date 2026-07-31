@@ -529,7 +529,7 @@ const FinfitApp = {
     });
   },
 
-  openNotificationsModal() {
+  async openNotificationsModal() {
     const modalContent = document.getElementById("modal-content");
     modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-lg overflow-hidden shadow-2xl p-6";
 
@@ -541,18 +541,38 @@ const FinfitApp = {
       return `${Math.floor(mins / 1440)}d ago`;
     };
 
-    const notifications = this.activeRole === "ADMIN"
-      ? this.pendingNotifications.map(n => ({
-          title: "New Service Application",
-          desc: `${n.customer?.name || n.customer?.email || "Unknown"} applied for ${n.service?.name || "a service"}.`,
+    let notifications = [];
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const { data: dbNotifs } = await sb.from("notification")
+        .select("id, title, message, type, is_read, createdAt")
+        .order("createdAt", { ascending: false })
+        .limit(10);
+
+      if (dbNotifs && dbNotifs.length > 0) {
+        notifications = dbNotifs.map(n => ({
+          title: n.title,
+          desc: n.message,
           time: timeAgo(n.createdAt),
-          icon: "fa-file-circle-plus",
-          color: "text-[#6DA4F8]",
-        }))
-      : [];
+          icon: n.type === "TASK_ASSIGNED" ? "fa-list-check" : "fa-bell",
+          color: n.type === "TASK_ASSIGNED" ? "text-[#FB8222]" : "text-[#6DA4F8]"
+        }));
+      }
+    }
+
+    if (this.activeRole === "ADMIN" && this.pendingNotifications.length > 0) {
+      const appNotifs = this.pendingNotifications.map(n => ({
+        title: "New Service Application",
+        desc: `${n.customer?.name || n.customer?.email || "Unknown"} applied for ${n.service?.name || "a service"}.`,
+        time: timeAgo(n.createdAt),
+        icon: "fa-file-circle-plus",
+        color: "text-[#6DA4F8]",
+      }));
+      notifications = [...notifications, ...appNotifs];
+    }
 
     if (notifications.length === 0) {
-      notifications.push({ title: "No pending applications", desc: this.activeRole === "ADMIN" ? "New website submissions will show up here." : "Nothing to show here yet.", time: "", icon: "fa-inbox", color: "text-[#6B6B70]" });
+      notifications.push({ title: "No pending notifications", desc: "You have no new task assignments or notifications.", time: "", icon: "fa-inbox", color: "text-[#6B6B70]" });
     }
 
     modalContent.innerHTML = `
