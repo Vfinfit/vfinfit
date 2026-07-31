@@ -1,6 +1,6 @@
 -- Create Employee Table
 CREATE TABLE IF NOT EXISTS "public"."employee" (
-    "id" TEXT NOT NULL,
+    "id" TEXT NOT NULL DEFAULT gen_random_uuid()::text,
     "auth_id" TEXT NOT NULL,
     "full_name" TEXT NOT NULL,
     "email" TEXT NOT NULL,
@@ -23,7 +23,7 @@ CREATE INDEX IF NOT EXISTS "employee_auth_id_idx" ON "public"."employee"("auth_i
 
 -- Create Notification Table
 CREATE TABLE IF NOT EXISTS "public"."notification" (
-    "id" TEXT NOT NULL,
+    "id" TEXT NOT NULL DEFAULT gen_random_uuid()::text,
     "title" TEXT NOT NULL,
     "message" TEXT NOT NULL,
     "type" TEXT NOT NULL DEFAULT 'TASK_ASSIGNED',
@@ -121,17 +121,17 @@ BEGIN
     )
     VALUES (
         gen_random_uuid()::text,
-        NEW.id,
-        NEW.name,
-        NEW.email,
-        NEW.phone,
-        CASE WHEN NEW.role = 'ADMIN' THEN 'Executive' WHEN NEW.role = 'AGENT' THEN 'Operations' ELSE 'General' END,
-        CASE WHEN NEW.role = 'ADMIN' THEN 'Administrator' WHEN NEW.role = 'AGENT' THEN 'Kiosk Agent' ELSE 'Staff' END,
-        NEW.image,
+        NEW."id",
+        NEW."name",
+        NEW."email",
+        NEW."phone",
+        CASE WHEN NEW."role" = 'ADMIN' THEN 'Executive' WHEN NEW."role" = 'AGENT' THEN 'Operations' ELSE 'General' END,
+        CASE WHEN NEW."role" = 'ADMIN' THEN 'Administrator' WHEN NEW."role" = 'AGENT' THEN 'Kiosk Agent' ELSE 'Staff' END,
+        NEW."image",
         true,
-        NEW.createdAt,
-        NEW.createdAt,
-        NEW.updatedAt,
+        NEW."createdAt",
+        NEW."createdAt",
+        NEW."updatedAt",
         NULL
     )
     ON CONFLICT (email) DO UPDATE SET
@@ -170,17 +170,17 @@ BEGIN
             'TASK_ASSIGNED',
             false,
             NEW.assigned_employee_id,
-            NEW.assignedToUserId,
+            NEW."assignedToUserId",
             NEW.id,
             CURRENT_TIMESTAMP,
             CURRENT_TIMESTAMP
         );
     -- Case 2: Assigned via assignedToUserId (matches employee.auth_id or user.id)
-    ELSIF NEW.assignedToUserId IS NOT NULL THEN
+    ELSIF NEW."assignedToUserId" IS NOT NULL THEN
         UPDATE public.employee
         SET last_assigned = CURRENT_TIMESTAMP,
             updated_at = CURRENT_TIMESTAMP
-        WHERE auth_id = NEW.assignedToUserId;
+        WHERE auth_id = NEW."assignedToUserId";
 
         INSERT INTO public.notification (id, title, message, type, is_read, employee_id, user_id, task_id, created_at, updated_at)
         SELECT
@@ -190,12 +190,12 @@ BEGIN
             'TASK_ASSIGNED',
             false,
             e.id,
-            NEW.assignedToUserId,
+            NEW."assignedToUserId",
             NEW.id,
             CURRENT_TIMESTAMP,
             CURRENT_TIMESTAMP
         FROM public.employee e
-        WHERE e.auth_id = NEW.assignedToUserId
+        WHERE e.auth_id = NEW."assignedToUserId"
         LIMIT 1;
     END IF;
 
@@ -205,6 +205,6 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 DROP TRIGGER IF EXISTS trg_task_assignment_notification ON public.task;
 CREATE TRIGGER trg_task_assignment_notification
-AFTER INSERT OR UPDATE OF assignedToUserId, assigned_employee_id ON public.task
+AFTER INSERT OR UPDATE ON public.task
 FOR EACH ROW
 EXECUTE FUNCTION public.handle_task_assignment_notification();
