@@ -66,6 +66,91 @@ GRANT SELECT ON TABLE "public"."employee" TO "authenticated";
 GRANT ALL ON TABLE "public"."notification" TO "service_role";
 GRANT SELECT, UPDATE ON TABLE "public"."notification" TO "authenticated";
 
+-- Seed Employee Table from existing User Table rows
+INSERT INTO "public"."employee" (
+    "id",
+    "auth_id",
+    "full_name",
+    "email",
+    "phone",
+    "department",
+    "designation",
+    "profile_image",
+    "active",
+    "joining_date",
+    "created_at",
+    "updated_at",
+    "last_assigned"
+)
+SELECT
+    gen_random_uuid()::text AS "id",
+    u."id" AS "auth_id",
+    u."name" AS "full_name",
+    u."email" AS "email",
+    u."phone" AS "phone",
+    CASE
+        WHEN u."role" = 'ADMIN' THEN 'Executive'
+        WHEN u."role" = 'AGENT' THEN 'Operations'
+        ELSE 'General'
+    END AS "department",
+    CASE
+        WHEN u."role" = 'ADMIN' THEN 'Administrator'
+        WHEN u."role" = 'AGENT' THEN 'Kiosk Agent'
+        ELSE 'Staff'
+    END AS "designation",
+    u."image" AS "profile_image",
+    true AS "active",
+    u."createdAt" AS "joining_date",
+    u."createdAt" AS "created_at",
+    u."updatedAt" AS "updated_at",
+    NULL AS "last_assigned"
+FROM "public"."user" u
+ON CONFLICT ("email") DO UPDATE SET
+    "auth_id" = EXCLUDED."auth_id",
+    "full_name" = EXCLUDED."full_name",
+    "phone" = EXCLUDED."phone",
+    "profile_image" = EXCLUDED."profile_image",
+    "updated_at" = CURRENT_TIMESTAMP;
+
+-- Trigger Function: Auto-sync new/updated users into employee table
+CREATE OR REPLACE FUNCTION public.handle_user_employee_sync()
+RETURNS TRIGGER AS $$
+BEGIN
+    INSERT INTO public.employee (
+        id, auth_id, full_name, email, phone, department, designation, profile_image, active, joining_date, created_at, updated_at, last_assigned
+    )
+    VALUES (
+        gen_random_uuid()::text,
+        NEW.id,
+        NEW.name,
+        NEW.email,
+        NEW.phone,
+        CASE WHEN NEW.role = 'ADMIN' THEN 'Executive' WHEN NEW.role = 'AGENT' THEN 'Operations' ELSE 'General' END,
+        CASE WHEN NEW.role = 'ADMIN' THEN 'Administrator' WHEN NEW.role = 'AGENT' THEN 'Kiosk Agent' ELSE 'Staff' END,
+        NEW.image,
+        true,
+        NEW.createdAt,
+        NEW.createdAt,
+        NEW.updatedAt,
+        NULL
+    )
+    ON CONFLICT (email) DO UPDATE SET
+        auth_id = EXCLUDED.auth_id,
+        full_name = EXCLUDED.full_name,
+        phone = EXCLUDED.phone,
+        profile_image = EXCLUDED.profile_image,
+        updated_at = CURRENT_TIMESTAMP;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DROP TRIGGER IF EXISTS trg_sync_user_to_employee ON public.user;
+CREATE TRIGGER trg_sync_user_to_employee
+AFTER INSERT OR UPDATE OF name, email, phone, role, image ON public.user
+FOR EACH ROW
+EXECUTE FUNCTION public.handle_user_employee_sync();
+
 -- Trigger Function: Auto-update employee.last_assigned and insert notification on task assignment
 CREATE OR REPLACE FUNCTION public.handle_task_assignment_notification()
 RETURNS TRIGGER AS $$
