@@ -845,11 +845,17 @@ model Task {
   assignedByUserId String
   assignedBy       User   @relation("TaskAssigner", fields: [assignedByUserId], references: [id], onDelete: Cascade)
 
+  assignedEmployeeId String?   @map("assigned_employee_id")
+  assignedEmployee   Employee? @relation("EmployeeAssignedTasks", fields: [assignedEmployeeId], references: [id], onDelete: SetNull)
+
+  notifications Notification[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([assignedToUserId])
   @@index([assignedByUserId])
+  @@index([assignedEmployeeId])
   @@map("task")
 }
 
@@ -881,3 +887,57 @@ model AuditLog {
   @@index([action])
   @@map("audit_log")
 }
+
+// ─────────────────────────────────────────
+// EMPLOYEE
+// ─────────────────────────────────────────
+
+model Employee {
+  id           String    @id @default(uuid())
+  authId       String    @map("auth_id")
+  fullName     String    @map("full_name")
+  email        String    @unique
+  phone        String?
+  department   String
+  designation  String
+  profileImage String?   @map("profile_image")
+  active       Boolean   @default(true)
+  joiningDate  DateTime? @map("joining_date")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at")
+  lastAssigned DateTime? @map("last_assigned")
+
+  notifications Notification[]
+  tasks         Task[]         @relation("EmployeeAssignedTasks")
+
+  @@index([authId])
+  @@map("employee")
+}
+
+// ─────────────────────────────────────────
+// NOTIFICATION
+// ─────────────────────────────────────────
+
+model Notification {
+  id         String    @id @default(uuid())
+  title      String
+  message    String
+  type       String    @default("TASK_ASSIGNED")
+  isRead     Boolean   @default(false) @map("is_read")
+
+  employeeId String?   @map("employee_id")
+  employee   Employee? @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  userId     String?   @map("user_id")
+  taskId     String?   @map("task_id")
+  task       Task?     @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  @@index([employeeId])
+  @@index([userId])
+  @@index([taskId])
+  @@map("notification")
+}
+
