@@ -1,0 +1,335 @@
+================================================================================
+                  FINFIT CRM — COMPLETE FEATURES LIST
+================================================================================
+Project      : FinFit / Mr Finfit — Finance, Tax & Compliance Platform
+Domain       : ITR filing, GST registration, PAN services, balance sheets
+Main Live    : https://dashboard.mrfinfit.in  (Main Production Dashboard)
+Manual Live  : https://manual-tawny-nine.vercel.app  (Interactive Manuals Showcase)
+Dashboard Repo: https://github.com/VARIZ19/dashboard (branch: master)
+Manuals Repo : https://github.com/VARIZ19/manual (branch: master)
+Local Manual : readme_bundle/manuals.html (or index.html)
+Generated    : 2026-08-01
+
+--------------------------------------------------------------------------------
+0. SYSTEM AT A GLANCE
+--------------------------------------------------------------------------------
+5 deployable applications:
+  1. apps/web            — Public website + role-based CRM dashboard (vanilla JS)
+  2. apps/backend        — REST API (Fastify + TypeScript + Prisma + Supabase)
+  3. apps/mobile         — React Native / Expo app (Admin, Kiosk, Customer)
+  4. apps/agent          — FinBot AI assistant (Node server + Chrome extension)
+  5. apps/invoice-deploy — Standalone invoice generator page
+
+Scale of implementation:
+  - 137 API endpoints across 16 backend modules
+  - 31 database models, 15 enums
+  - 3 roles: ADMIN, AGENT (kiosk), CUSTOMER
+  - 17 dashboard tabs, all role-gated
+  - Playwright E2E suite: auth flow, tab authorization, API security
+
+================================================================================
+1. AUTHENTICATION & ACCESS CONTROL
+================================================================================
+
+1.1 Sign-in methods
+  - Email + password login (Supabase Auth)
+  - OTP login — 6-digit code, 5-minute expiry
+      * Email OTP delivered via Resend
+      * SMS OTP delivered via MSG91
+  - Registration with OTP verification (name, email, phone)
+  - Forgot password / password reset via OTP
+  - Separate entry points for staff portal vs client portal
+
+1.2 Roles & permissions
+  - Three roles: ADMIN, AGENT, CUSTOMER
+  - New signups are hard-locked to CUSTOMER — role cannot be elevated through
+    client-supplied metadata; promotion only via admin API (PUT /users/:id/role)
+  - Role selector lets ADMIN view the app as AGENT/CUSTOMER for support work
+  - Frontend route guard: every tab declares its permitted roles; wrong role
+    gets "Access Denied" toast instead of the tab
+  - Backend guard: requireRole() on each protected endpoint
+  - Ownership checks: agents only reach their own kiosk's customers/commissions
+  - Supabase Row Level Security as the final data-layer gate
+
+1.3 Session & account
+  - Session persistence with fresh role resolution on load (no stale role)
+  - Logout with full session teardown
+  - Supabase auth webhook auto-provisions a Customer record on user creation
+  - Pending-customer linking: agent-created stub accounts merge into the real
+    account when that person later signs up with the same email/phone
+  - Lead attribution: signup is matched back to the agent/kiosk that referred it
+
+================================================================================
+2. PUBLIC WEBSITE  (apps/web/index.html, finfit-website.html)
+================================================================================
+  - Marketing landing page for financial, tax and compliance services
+  - Services catalogue grid, loaded live from the backend
+  - Public service application form — name, email, phone, DOB, file attachments,
+    drag-and-drop dropzone, attached-files list
+  - Income tax estimator / calculator
+      * Old regime vs new regime side-by-side comparison
+      * Income slider, deductions slider, TDS slider
+      * Live taxable income, tax payable, net tax and "you save" message
+      * Recommended-regime badge
+  - Kiosk / agent network locator section
+  - Contact section
+  - Portal toggle — jump to staff or client login
+  - Mobile bottom navigation + desktop sidebar navigation
+  - Application success screen with reset
+
+================================================================================
+3. ADMIN DASHBOARD  (9 tabs)
+================================================================================
+
+3.1 Dashboard / Overview
+  - Revenue bar chart with weekly breakdown and timeframe switcher
+  - Service Requests breakdown donut (completed vs processing)
+  - Payout calendar — click a date to see that day's payouts and % change
+  - Live KPI counters with count-up animation
+  - Quick Actions panel (add service, view all requests)
+  - Embedded FinBot AI assistant card
+
+3.2 Service Requests
+  - Full request queue with filters
+  - Request detail view with sub-tabs
+  - Status workflow: PENDING, IN_REVIEW, DOCUMENTS_REQUIRED, PROCESSING,
+    COMPLETED, REJECTED, CANCELLED
+  - Status updates with reason and refund amount capture
+  - Internal notes per request
+  - Request timeline / audit history
+  - Per-request document review — approve or reject with review note
+  - Deliverable upload (finished filings returned to the client)
+  - Dynamic document field values captured per document type
+
+3.3 Customers & Invoices
+  - Customer directory with search and pagination
+  - Add customer manually
+  - Delete customer with confirmation
+  - Customer finance info panel
+  - Customer document vault — upload, rename, preview (PDF/image), safe blob URLs
+  - Per-customer service request history
+  - Invoice generation
+      * Full invoice generator modal
+      * Branded official PDF invoice with Download PDF button
+      * Email invoice PDF directly to the client
+      * View existing invoice
+  - Real payment record creation against an invoice
+
+3.4 Users & Roles
+  - User directory
+  - Create user
+  - Change user role (CUSTOMER / AGENT / ADMIN)
+  - Delete user
+
+3.5 Kiosks & Agents
+  - Kiosk directory with per-kiosk stats and lifetime revenue
+  - Register new kiosk
+  - Edit kiosk location — city, address, latitude, longitude
+  - Precise GPS detection for kiosk coordinates
+  - View customers belonging to a kiosk
+
+3.6 Catalogue / Services
+  - Service catalogue CRUD
+  - Per-service pricing tiers
+  - Required-document mapping per service
+  - Tax attachment per pricing tier
+
+3.7 Document Schemas
+  - Document type CRUD
+  - Custom fields per document type with typed inputs
+  - Field reordering
+  - Drives the dynamic upload forms clients see
+
+3.8 Taxes & Offers
+  - Tax master CRUD (rates applied to pricing)
+  - Offer / coupon CRUD with discount type (flat or percentage)
+  - Attach and detach offers on specific pricing tiers
+  - Offer validation endpoint (code + amount)
+
+3.9 Commissions & Payouts
+  - Commission ledger across all agents
+  - Approve / pay / cancel individual commissions
+  - Monthly commission summary
+  - Bulk pay and bulk pay-monthly
+  - Admin view of all agent wallets and withdrawal requests
+  - Commission rule engine (CRUD) driving automatic commission calculation
+
+================================================================================
+4. AGENT / KIOSK WORKSTATION  (4 tabs)
+================================================================================
+  - Kiosk Workstation — daily overview for the kiosk operator
+  - Clients & Leads
+      * Lead capture form
+      * Lead list with status tracking (LeadStatus enum)
+      * Register a pending customer stub (no signup needed) with global
+        duplicate detection on email and phone
+  - Submit Request — file a service request on a walk-in client's behalf,
+    with document upload and file-size validation
+  - Commissions Wallet
+      * Wallet balance and total earned
+      * Commission ledger for that agent only
+      * Fund-account registration (payout destination)
+      * Withdrawal request with status tracking
+      * Withdrawal history
+  - Agent geolocation capture for kiosk verification
+
+================================================================================
+5. CLIENT PORTAL  (4 tabs)
+================================================================================
+  - Marketplace — browse the service catalogue and Apply Now, which opens the
+    Submit Application form with the service preselected, then redirects to
+    My Applications with the request in PENDING
+  - My Applications — status tracking for every submitted request
+  - Invoices & Receipts — invoice list, view, and branded PDF download
+  - Deliverables Vault — download finished filings and documents delivered by
+    the team
+
+================================================================================
+6. FINBOT — AI ASSISTANT  (apps/agent)
+================================================================================
+
+6.1 Surfaces
+  - Embedded widget inside the admin dashboard overview
+  - Chrome extension side panel (Manifest V3), opens on any tab, Ctrl+Shift+F
+  - Mobile chat screens for admin and kiosk roles
+
+6.2 Capabilities
+  - Natural-language Q&A over live CRM data
+  - Model providers: OpenAI (gpt-4o-mini, current prod), Groq, or local Ollama
+  - Tool calling into the database:
+      get_company_overview, search_clients, get_client_details,
+      get_client_documents, get_pending_work, get_revenue_report,
+      get_revenue_for_period, get_missing_documents, get_employee_report,
+      mark_payment_received
+  - Live dashboard context injection — customers, requests, kiosks, wallet,
+    commissions and services are fetched and sent with each question
+  - Direct data parsers that answer common questions without an LLM round-trip
+    (requests breakdown, client directory, kiosk network, wallet/commissions,
+    services and pricing)
+  - Task assignment by chat command: "assign <task> to <person>" creates the
+    task, updates the employee record and fires a notification
+  - Document upload through chat — JPG/PNG/PDF up to 3 MB, optionally linked to
+    a named client and document type
+  - Quick-action chips: Overview, Pending filings, Dues, Revenue
+  - Chat history persisted locally, capped at 30 messages
+  - Backend health indicator with 15-second polling and configurable server URL
+  - Honest failure handling — when the backend is unreachable it says so
+    instead of inventing client names or revenue figures
+  - Invoice email sending endpoint
+
+================================================================================
+7. MOBILE APP  (apps/mobile — Expo / React Native / NativeWind)
+================================================================================
+  - Role-based navigation stacks: (admin), (kiosk), (customer)
+  - Login screen with Supabase auth
+  - Admin: overview, customers list, customer detail, tasks, FinBot chat
+  - Kiosk: overview, customers list, customer detail, tasks, FinBot chat
+  - Customer: overview, requests
+  - Components: gradient hero card, donut chart, floating tab bar,
+    quick menu grid, horizontal card row, notification bell, screen/detail
+    headers, pill buttons, list rows
+  - Add customer modal
+  - Upload document modal (document picker + image picker)
+  - Rename document modal
+  - Light/dark theme toggle with theme context
+  - Persistent auth context and async storage
+  - Android build included
+
+================================================================================
+8. PAYMENTS
+================================================================================
+  - PayU integration
+      * Payment initialization and calculation (subtotal, tax, discount, total)
+      * Hosted checkout initiate + Bolt verify
+      * Callback handler and webhook handler
+      * SHA-512 hash generation and verification on every inbound path
+      * Manual admin verify endpoint
+  - Payment methods and statuses: PENDING, PROCESSING, COMPLETED, FAILED,
+    REFUNDED, PARTIALLY_REFUNDED
+  - Manual refunds, full and partial, tied to service-request cancellation
+  - Payment dispute model
+  - Scheduled payment reconciliation job
+  - Agent payout webhook for withdrawal settlement
+
+================================================================================
+9. NOTIFICATIONS & MESSAGING
+================================================================================
+  - In-app notification centre with bell icon, unread badge, mark-as-read
+  - Notification records for task assignment and workflow events
+  - Email channel (Resend)
+  - SMS channel (MSG91)
+  - WhatsApp channel
+  - Invoice delivery by email with PDF attachment
+
+================================================================================
+10. FILES & DOCUMENTS
+================================================================================
+  - Presigned upload URLs
+  - Direct upload endpoint, download by key, delete by key
+  - Pluggable storage backends: Bunny CDN, S3, local disk
+  - Configurable max upload size (default 15 MB)
+  - MIME allowlist on client-facing uploads (JPG, PNG, PDF)
+  - Document rename and in-browser preview
+  - Deliverables separated from client-submitted documents
+
+================================================================================
+11. PLATFORM & ENGINEERING FEATURES
+================================================================================
+  - Decorator-based routing framework — @Service() and @Route(method, path)
+    auto-register 137 endpoints from plain service classes
+  - Consistent ok() / fail() response envelope
+  - Cursor/offset pagination helper with unit tests
+  - Audit log on sensitive mutations (actor id + actor role recorded)
+  - CORS origin allowlist from TRUSTED_ORIGINS
+  - Structured logging with redaction of authorization headers, cookies,
+    passwords, OTPs, tokens, card numbers, CVV, Aadhaar and PayU account details
+  - Sentry error capture with request id correlation
+  - Global error handler that never leaks internals to the client
+  - Health endpoints on both backend and agent server
+  - Vitest unit tests (payments, service requests, pagination)
+  - Playwright E2E suite: auth-flow, tab-authorization, api-security
+  - Vercel deploy config with domain redirects, clean URLs and API rewrites
+
+================================================================================
+12. DATA MODEL  (31 Prisma models)
+================================================================================
+  Auth & identity : User, Session, Account, Verification, Employee
+  Network         : Kiosk, Lead, Customer
+  Catalogue       : Service, ServiceDocument, DocumentType, DocumentField
+  Requests        : ServiceRequest, ServiceRequestDocument, DocumentFieldValue,
+                    ServiceDeliverable
+  Pricing         : ServicePricing, Tax, ServicePricingTax, Offer,
+                    ServicePricingOffer
+  Money           : Payment, PaymentDispute, CommissionRule, Commission,
+                    AgentWallet, WalletTransaction, WithdrawalRequest
+  Ops             : Task, AuditLog, Notification
+
+  Key enums       : Role, ReferralSource, LeadStatus, FieldType, DocumentStatus,
+                    ServiceRequestStatus, CommissionType, CommissionStatus,
+                    CommissionRole, TaskStatus, WithdrawalStatus, DiscountType,
+                    PaymentMethod, PaymentStatus, WalletTransactionType
+
+================================================================================
+13. DESIGN SYSTEM & UX
+================================================================================
+  - Neo-Dark Fintech visual language across web, mobile and FinBot
+  - Icon-only collapsible sidebar with tooltips
+  - Command palette for fast role/tab jumping
+  - Toast notification system (info, success, danger)
+  - Count-up number animations and chart transitions
+  - Profile modal with avatar upload and client-side image resizing
+  - Modal system for every create/edit flow
+  - Responsive layouts, mobile bottom nav on the public site
+  - Interactive system manuals page (manuals.html / index.html) with claymorphism
+    3D cards, kinetic grid canvas, GSAP animations and mobile preview:
+      * Live Manuals Site : https://manual-tawny-nine.vercel.app
+      * Main Dashboard Site: https://dashboard.mrfinfit.in
+      * Local File Bundle  : readme_bundle/manuals.html (and readme_bundle/index.html)
+      * Admin Manual      : docs/admin_manual.txt
+      * Client Manual     : docs/client_manual.txt
+      * Kiosk Manual      : docs/kiosk_manual.txt
+      * Component Specs   : docs/compont manual.md & detail.html
+
+================================================================================
+END OF FEATURES LIST
+================================================================================
