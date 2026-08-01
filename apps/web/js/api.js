@@ -842,14 +842,72 @@ window.FinfitAPI = {
   // "Add New Customer"), not the mock backend — that endpoint isn't deployed.
   fetchCustomers: async () => {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    let customersList = [];
     if (sb) {
       const { data, error } = await sb.from("customer")
         .select("id,name,email,phone,referralSource,createdAt")
         .order("createdAt", { ascending: false });
-      if (!error) return { success: true, data: data || [] };
-      console.error("fetchCustomers failed:", error);
+      if (!error && Array.isArray(data)) {
+        customersList = data;
+      }
+    } else {
+      try {
+        const res = await apiCall("/customers");
+        customersList = Array.isArray(res.data) ? res.data : (res.data?.items || []);
+      } catch (e) {
+        console.warn("fetchCustomers apiCall fallback:", e);
+      }
     }
-    return apiCall("/customers");
+
+    try {
+      const reqRes = await FinfitAPI.fetchRequests();
+      const requests = Array.isArray(reqRes.data) ? reqRes.data : (reqRes.data?.items || []);
+      
+      const existingNames = new Set(customersList.map(c => (c.name || '').toLowerCase().trim()));
+      const existingPhones = new Set(customersList.map(c => (c.phone || '').trim()).filter(Boolean));
+
+      for (const r of requests) {
+        const cName = r.customerName || r.customer?.name || r.customer?.user?.name;
+        const cPhone = r.customerPhone || r.customer?.phone || r.customer?.user?.phone;
+        const cEmail = r.customerEmail || r.customer?.email || r.customer?.user?.email || (cPhone ? `client_${cPhone.replace(/\D/g, '')}@finfit.in` : `client_${(r.id || '').slice(0, 6)}@finfit.in`);
+
+        if (cName && cName !== 'Direct Client' && cName !== 'Client') {
+          const normName = cName.toLowerCase().trim();
+          const normPhone = cPhone ? cPhone.trim() : '';
+
+          if (!existingNames.has(normName) && (!normPhone || !existingPhones.has(normPhone))) {
+            existingNames.add(normName);
+            if (normPhone) existingPhones.add(normPhone);
+            customersList.push({
+              id: r.customerId || `cust_${r.id}`,
+              name: cName,
+              email: cEmail,
+              phone: cPhone || 'N/A',
+              referralSource: 'AGENT_KIOSK',
+              createdAt: r.createdAt || new Date().toISOString()
+            });
+
+            if (sb && r.status && r.status !== 'REJECTED' && r.status !== 'CANCELLED') {
+              try {
+                const { data: newCust } = await sb.from("customer").insert({
+                  name: cName,
+                  email: cEmail,
+                  phone: cPhone || null,
+                  referralSource: 'AGENT_KIOSK'
+                }).select().single();
+                if (newCust?.id && r.id) {
+                  await sb.from("service_request").update({ customerId: newCust.id }).eq("id", r.id);
+                }
+              } catch (e) {}
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("Customer directory merge error:", err);
+    }
+
+    return { success: true, data: customersList };
   },
   createCustomer: async (data) => {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();

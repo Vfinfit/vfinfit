@@ -1640,12 +1640,37 @@ const FinfitApp = {
     if (sb) {
       try {
         await sb.from("service_request").update({ status: newStatus }).eq("id", requestId);
+        
+        // Auto-promote client to Customer Directory on Approval
+        if (newStatus === "COMPLETED" || newStatus === "APPROVED" || newStatus === "PROCESSING") {
+          const { data: sr } = await sb.from("service_request")
+            .select("id, customerId, customer:customerId(id, name, phone, email)")
+            .eq("id", requestId)
+            .maybeSingle();
+
+          if (sr && (!sr.customer || !sr.customer.name)) {
+            // Auto create customer row
+            const cName = sr.customer?.name || "Client";
+            const cPhone = sr.customer?.phone || null;
+            const cEmail = sr.customer?.email || `client_${requestId.slice(0, 6)}@finfit.in`;
+            const { data: newC } = await sb.from("customer").insert({
+              name: cName,
+              email: cEmail,
+              phone: cPhone,
+              referralSource: "AGENT_KIOSK"
+            }).select().single();
+            if (newC?.id) {
+              await sb.from("service_request").update({ customerId: newC.id }).eq("id", requestId);
+            }
+          }
+        }
       } catch (e) {
         console.warn("Supabase updateRequestStatus error:", e);
       }
     }
 
-    this.showToast(`Request #${(requestId || '').slice(0, 8)} status set to ${newStatus}!`, "success");
+    const actionLabel = (newStatus === "COMPLETED" || newStatus === "APPROVED") ? "Approved & Shifted to Customer Directory" : newStatus;
+    this.showToast(`Request #${(requestId || '').slice(0, 8)} ${actionLabel}!`, "success");
     this.renderAdminRequests();
     if (this.activeRole === "AGENT") this.renderAgentWorkstation();
   },
