@@ -3018,8 +3018,16 @@ const FinfitApp = {
   },
 
   async renderNewRequestForm() {
-    const srvRes = await FinfitAPI.fetchServices();
+    const srvRes = await FinfitAPI.fetchServices().catch(() => ({ data: [] }));
     const services = srvRes.data || [];
+    const user = FinfitAPI.getCurrentUser();
+    const cust = await this.resolveMyCustomer().catch(() => null);
+
+    const preselectedServiceId = this.selectedApplyServiceId || "";
+    this.selectedApplyServiceId = null;
+
+    const defaultName = (cust && cust.name) || (user && user.name) || "";
+    const defaultPhone = (cust && cust.phone) || (user && user.phone) || "";
 
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
@@ -3030,20 +3038,20 @@ const FinfitApp = {
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label class="text-xs text-[#A8A8AD]">Client Name *</label>
-                <input type="text" id="req-customer-name" placeholder="Enter full name of the client" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#6DA4F8]" required />
+                <input type="text" id="req-customer-name" value="${defaultName}" placeholder="Enter full name of the client" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#6DA4F8]" required />
               </div>
               <div>
                 <label class="text-xs text-[#A8A8AD]">Service *</label>
                 <select id="req-service" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#6DA4F8]" required>
                   <option value="">— Select service —</option>
-                  ${services.map(s => `<option value="${s.id}" data-name="${(s.name || '').replace(/'/g, "\\'")}" data-price="${s.price}">${s.name} — ₹${s.price.toLocaleString()}</option>`).join("")}
+                  ${services.map(s => `<option value="${s.id}" ${s.id === preselectedServiceId ? 'selected' : ''} data-name="${(s.name || '').replace(/'/g, "\\'")}" data-price="${s.price}">${s.name} — ₹${s.price.toLocaleString()}</option>`).join("")}
                 </select>
               </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label class="text-xs text-[#A8A8AD]">Client Phone Number</label>
-                <input type="tel" id="req-customer-phone" placeholder="e.g. +91 9876543210" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#6DA4F8]" />
+                <input type="tel" id="req-customer-phone" value="${defaultPhone}" placeholder="e.g. +91 9876543210" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#6DA4F8]" />
               </div>
               <div>
                 <label class="text-xs text-[#A8A8AD]">Client DOB</label>
@@ -3085,25 +3093,40 @@ const FinfitApp = {
     if (aadhaarInput && !this.validateFileSize(aadhaarInput, 300)) return;
     if (panInput && !this.validateFileSize(panInput, 300)) return;
 
+    const selectedOption = serviceSel.options[serviceSel.selectedIndex];
+    const serviceName = selectedOption?.dataset?.name || (selectedOption?.text || '').split("—")[0]?.trim() || "Service Request";
+    const amount = Number(selectedOption?.dataset?.price || 1999);
+
     const customerPhone = document.getElementById("req-customer-phone") ? document.getElementById("req-customer-phone").value.trim() : null;
     const aadhaarFileName = aadhaarInput?.files?.[0] ? aadhaarInput.files[0].name : null;
     const panFileName = panInput?.files?.[0] ? panInput.files[0].name : null;
 
     const res = await FinfitAPI.createRequest({
       serviceId: serviceSel.value,
+      serviceName,
       customerName,
       customerPhone,
-      dob: document.getElementById("req-dob").value || "1995-01-01",
+      amount,
+      dob: document.getElementById("req-dob")?.value || "1995-01-01",
       aadhaarFileName,
       panFileName
     });
 
-    if (!res.success) {
-      this.showToast(`Request failed: ${res.error || "unknown error"}`, "danger");
+    if (!res || (!res.success && !res.data)) {
+      this.showToast(`Request failed: ${res?.error || "unknown error"}`, "danger");
       return;
     }
-    this.showToast(`Service request submitted successfully for ${customerName}!`, "success");
-    this.loadTab("agent-workstation");
+
+    this.showToast(`Application for "${serviceName}" submitted! Status: PENDING awaiting Admin approval.`, "success");
+
+    const currentRole = this.getCurrentRole();
+    if (currentRole === "CUSTOMER") {
+      this.loadTab("customer-requests");
+    } else if (currentRole === "AGENT") {
+      this.loadTab("agent-workstation");
+    } else {
+      this.loadTab("admin-requests");
+    }
   },
 
   async renderAgentWallet() {
@@ -3229,21 +3252,9 @@ const FinfitApp = {
   },
 
   async handleCustomerApply(serviceId, serviceName, price) {
-    const user = FinfitAPI.getCurrentUser();
-    const res = await FinfitAPI.createRequest({
-      serviceId,
-      serviceName,
-      customerName: user ? user.name : "Client",
-      customerEmail: user ? user.email : "client@example.com",
-      dob: "1995-01-01",
-      amount: price
-    });
-    if (!res || (!res.success && !res.data)) {
-      this.showToast(`Application failed: ${res?.error || "unknown error"}`, "danger");
-      return;
-    }
-    this.showToast(`Application for "${serviceName}" submitted! (₹${price.toLocaleString()})`, "success");
-    this.loadTab("customer-requests");
+    this.selectedApplyServiceId = serviceId;
+    this.showToast(`Selected "${serviceName}". Fill out the application details to submit.`, "info");
+    this.loadTab("agent-new-request");
   },
 
   async renderCustomerRequests() {
