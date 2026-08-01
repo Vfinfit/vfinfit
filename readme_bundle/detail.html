@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FinFit CRM — Component Specification Manual</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            clay: {
+              bg: '#141416',
+              card: '#1B1B1E',
+              accent: '#6DA4F8',
+              success: '#4BB279',
+              warning: '#FB8222',
+              danger: '#DE4645',
+              purple: '#9B51E0'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Font Awesome Icons & Google Fonts -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+
+  <!-- GSAP Animation Library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #141416;
+      color: #E2E2E5;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .clay-card {
+      background: linear-gradient(145deg, #1D1D21, #161619);
+      border-radius: 28px;
+      box-shadow: 10px 10px 24px rgba(0,0,0,0.6), -8px -8px 20px rgba(255,255,255,0.025), inset 2px 2px 4px rgba(255,255,255,0.08), inset -3px -3px 8px rgba(0,0,0,0.5);
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+
+    .clay-badge {
+      background: linear-gradient(145deg, #25252A, #1A1A1D);
+      box-shadow: inset 2px 2px 4px rgba(0,0,0,0.5), inset -1px -1px 3px rgba(255,255,255,0.05);
+      border-radius: 14px;
+    }
+
+    .clay-pill-btn {
+      background: linear-gradient(145deg, #222226, #18181B);
+      box-shadow: 6px 6px 14px rgba(0,0,0,0.5), -4px -4px 10px rgba(255,255,255,0.03), inset 1px 1px 2px rgba(255,255,255,0.15);
+      border-radius: 9999px;
+      border: 1px solid rgba(255,255,255,0.06);
+      transition: all 0.25s ease;
+    }
+
+    .clay-pill-btn:hover {
+      color: #6DA4F8;
+      transform: translateY(-2px);
+    }
+  </style>
+</head>
+<body class="min-h-screen relative selection:bg-[#6DA4F8]/30 selection:text-white">
+
+  <!-- Interactive Kinetic Grid Canvas -->
+  <canvas id="kinetic-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-85"></canvas>
+
+  <!-- Main Container -->
+  <div class="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-20">
+    
+    <!-- Top Navigation Header -->
+    <header class="flex items-center justify-between py-4 mb-6 border-b border-white/5">
+      <a href="index.html" class="clay-pill-btn px-5 py-2.5 text-xs font-bold text-white flex items-center gap-2">
+        <i class="fa-solid fa-arrow-left"></i> <span>Back to All Manuals</span>
+      </a>
+      <span id="detail-tag" class="clay-badge px-3.5 py-1.5 text-xs font-mono text-[#6DA4F8] font-bold">MANUAL SPECIFICATION</span>
+    </header>
+
+    <!-- Component Content Wrapper -->
+    <main id="component-detail" class="space-y-6">
+      
+      <!-- Component Header Card -->
+      <div class="clay-card p-6 sm:p-8 relative overflow-hidden">
+        <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-white/5 pb-6 mb-6">
+          <div>
+            <div class="flex items-center gap-2 mb-2">
+              <span id="detail-module-badge" class="px-3 py-1 text-[11px] font-bold rounded-full bg-[#6DA4F8]/20 text-[#6DA4F8] border border-[#6DA4F8]/30 uppercase font-mono">KIOSK WORKSTATION</span>
+              <span id="detail-scope" class="text-xs text-gray-400">System Scope: Workstation Operations</span>
+            </div>
+            <h1 id="detail-title" class="text-2xl sm:text-4xl font-extrabold text-white">Component Specification Detail</h1>
+            <p id="detail-subtitle" class="text-xs sm:text-sm text-gray-400 mt-2 max-w-2xl leading-relaxed">
+              Detailed workflow description, database schemas, input validations, and operational guidelines extracted directly from system specification manuals.
+            </p>
+          </div>
+          <div class="flex items-center gap-3 flex-shrink-0">
+            <a id="raw-txt-link" href="kiosk_manual.txt" target="_blank" class="clay-pill-btn px-4 py-2.5 text-xs font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-file-lines"></i> Open Raw TXT
+            </a>
+          </div>
+        </div>
+
+        <!-- Featured Dashboard Screenshot / Visual Component Preview -->
+        <div class="mb-8">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider font-mono">Real UI Component Screenshot</h3>
+            <span class="text-[11px] text-[#4BB279] font-bold flex items-center gap-1.5"><i class="fa-solid fa-circle text-[8px] animate-pulse"></i> Live Dashboard Capture</span>
+          </div>
+          <div class="clay-card p-2 overflow-hidden bg-[#111113] border border-white/10 group">
+            <img id="detail-screenshot" src="assets/media__1785579397109.png" alt="Component UI Preview" class="w-full h-auto rounded-2xl object-cover shadow-2xl transition duration-300 group-hover:scale-[1.01]" />
+          </div>
+        </div>
+
+        <!-- Technical Specification & Workflow Breakdown -->
+        <div class="space-y-6 text-xs sm:text-sm leading-relaxed text-gray-300">
+          
+          <div class="clay-card p-6 bg-[#161619]/90 border border-white/5">
+            <h3 class="text-base font-bold text-white mb-3 flex items-center gap-2">
+              <i class="fa-solid fa-gears text-[#6DA4F8]"></i> 1. Core Workflow & Operational Description
+            </h3>
+            <div id="detail-workflow" class="space-y-2 text-gray-300">
+              <p>Loading component workflow description...</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="clay-card p-6 bg-[#161619]/90 border border-white/5">
+              <h3 class="text-base font-bold text-white mb-3 flex items-center gap-2">
+                <i class="fa-solid fa-database text-[#4BB279]"></i> 2. Database Schema & Tables
+              </h3>
+              <div id="detail-database" class="font-mono text-xs text-gray-400 space-y-1.5">
+                <p>Loading database schema mapping...</p>
+              </div>
+            </div>
+
+            <div class="clay-card p-6 bg-[#161619]/90 border border-white/5">
+              <h3 class="text-base font-bold text-white mb-3 flex items-center gap-2">
+                <i class="fa-solid fa-network-wired text-[#FB8222]"></i> 3. API Endpoints & Routes
+              </h3>
+              <div id="detail-endpoints" class="font-mono text-xs text-gray-400 space-y-1.5">
+                <p>Loading API endpoints...</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="clay-card p-6 bg-[#161619]/90 border border-white/5">
+            <h3 class="text-base font-bold text-white mb-3 flex items-center gap-2">
+              <i class="fa-solid fa-shield-halved text-[#9B51E0]"></i> 4. Validation Rules, Constraints & Edge Cases
+            </h3>
+            <div id="detail-validations" class="space-y-2 text-gray-300">
+              <p>Loading validation specifications...</p>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Next / Previous Component Navigation Buttons -->
+        <div class="flex items-center justify-between pt-8 border-t border-white/5 mt-8">
+          <button id="btn-prev" onclick="navigateComponent(-1)" class="clay-pill-btn px-5 py-2.5 text-xs font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-chevron-left"></i> <span>Previous Component</span>
+          </button>
+          <button id="btn-next" onclick="navigateComponent(1)" class="clay-pill-btn px-5 py-2.5 text-xs font-bold text-white flex items-center gap-2">
+            <span>Next Component</span> <i class="fa-solid fa-chevron-right"></i>
+          </button>
+        </div>
+
+      </div>
+
+    </main>
+
+  </div>
+
+  <!-- Component Data Dictionary -->
+  <script>
+    const COMPONENT_DATA = {
+      'kiosk-1': {
+        module: 'KIOSK & AGENT NETWORK',
+        badgeColor: '#6DA4F8',
+        scope: 'System Scope: User Provisioning & Kiosk Architecture',
+        title: '1:1 Architecture Synonymity & Provisioning',
+        subtitle: 'In FinFit CRM, Kiosks and Agents are 1:1 synonymous. Setting a user role to AGENT auto-provisions a linked Kiosk record and Agent Wallet in Prisma DB.',
+        screenshot: 'assets/media__1785578440062.png',
+        txtLink: 'kiosk_manual.txt',
+        workflow: `
+          <p>Every registered Agent operates a Kiosk station designed to extend financial, tax, compliance, and CA services directly to walk-in clients.</p>
+          <ul class="list-disc pl-5 space-y-1 mt-2">
+            <li><strong>Role Trigger:</strong> Setting user role to <code>AGENT</code> triggers automated database provisioning.</li>
+            <li><strong>Kiosk Record:</strong> Creates a row in the <code>kiosk</code> table linked via <code>agentId</code>.</li>
+            <li><strong>Agent Wallet:</strong> Initializes an <code>agent_wallet</code> record for tracking available balances, total earned, and pending payouts.</li>
+          </ul>
+        `,
+        database: `
+          <p>• Model <code>User</code> (id, name, email, role: AGENT)</p>
+          <p>• Model <code>Kiosk</code> (id, agentId, city, address, latitude, longitude)</p>
+          <p>• Model <code>AgentWallet</code> (id, agentId, balance, totalEarned, totalWithdrawn)</p>
+        `,
+        endpoints: `
+          <p>• POST /users (Create Agent Account)</p>
+          <p>• PUT /users/:id/role (Role Update Sync)</p>
+          <p>• GET /kiosks (Fetch Kiosk Directory)</p>
+        `,
+        validations: `
+          <p>• <strong>Agent Uniqueness:</strong> Each Agent can have exactly 1 active Kiosk record.</p>
+          <p>• <strong>Bootstrap Balance:</strong> If no wallet exists, balance is automatically bootstrapped from existing approved commissions.</p>
+        `
+      },
+      'kiosk-2': {
+        module: 'KIOSK & AGENT NETWORK',
+        badgeColor: '#FB8222',
+        scope: 'System Scope: Geolocation & Hardware GPS Capture',
+        title: 'Location Capture & Hardware GPS Pin Editor',
+        subtitle: 'Captures high-accuracy GPS coordinates on login and provides a pin editor to override ISP regional routing mislocations (e.g. Ludhiana node routing for Kharar Wi-Fi).',
+        screenshot: 'assets/media__1785578366232.png',
+        txtLink: 'kiosk_manual.txt',
+        workflow: `
+          <p>When an agent logs in, the browser requests <code>navigator.geolocation</code> permission to record high-accuracy coordinates.</p>
+          <ul class="list-disc pl-5 space-y-1 mt-2">
+            <li><strong>ISP Gateway Override:</strong> Telecom ISPs in Punjab route desktop traffic through Ludhiana. The pin editor allows manually setting physical addresses like "Kharar, Punjab".</li>
+            <li><strong>Hardware GPS Detect:</strong> Includes a button to force high-accuracy satellite GPS sampling (timeout 20s).</li>
+            <li><strong>Map Integration:</strong> Google Maps embeds use address-based geocoding (<code>q=Kharar, Punjab</code>) to center 100% accurately.</li>
+          </ul>
+        `,
+        database: `
+          <p>• Model <code>Kiosk</code> (latitude, longitude, lastLoginLat, lastLoginLng, lastLoginAt)</p>
+        `,
+        endpoints: `
+          <p>• PUT /kiosks/:id (Update Location & Pin)</p>
+          <p>• GET /kiosks (Fetch Location Pins)</p>
+        `,
+        validations: `
+          <p>• <strong>High Accuracy:</strong> <code>enableHighAccuracy: true</code> enabled for mobile GPS chips.</p>
+          <p>• <strong>Address Fallback:</strong> Defaults to city/address geocoding if GPS signal is unavailable.</p>
+        `
+      },
+      'kiosk-3': {
+        module: 'KIOSK & AGENT NETWORK',
+        badgeColor: '#4BB279',
+        scope: 'System Scope: Service Requests & Document Uploads',
+        title: 'Application Submission & 300KB File Validation',
+        subtitle: 'Enables Kiosk agents to submit financial filing requests with direct Client Name input and real-time Aadhaar/PAN file uploads under 300KB.',
+        screenshot: 'assets/media__1785579397109.png',
+        txtLink: 'kiosk_manual.txt',
+        workflow: `
+          <p>Kiosks submit filing applications directly on behalf of walk-in clients through the <code>agent-new-request</code> tab.</p>
+          <ul class="list-disc pl-5 space-y-1 mt-2">
+            <li><strong>Direct Client Entry:</strong> Input box for Client Name and Phone Number without requiring prior registration.</li>
+            <li><strong>Service Selection:</strong> Select filing service (ITR-1/4, GST, CA Audit) with transparent pricing (₹).</li>
+            <li><strong>300KB File Pickers:</strong> Aadhaar & PAN card file pickers with strict client-side validation enforcing file sizes &lt;300KB (JPG, PNG, PDF).</li>
+          </ul>
+        `,
+        database: `
+          <p>• Model <code>ServiceRequest</code> (id, serviceId, customerName, customerPhone, status: PENDING)</p>
+          <p>• Model <code>ServiceRequestDocument</code> (id, serviceRequestId, fileName, status)</p>
+        `,
+        endpoints: `
+          <p>• POST /service-requests (Submit Application)</p>
+          <p>• GET /services (Fetch Service Catalogue)</p>
+        `,
+        validations: `
+          <p>• <strong>Size Limit:</strong> Files exceeding 300KB are automatically blocked with a red toast alert.</p>
+          <p>• <strong>Supported Formats:</strong> JPG, JPEG, PNG, and PDF files accepted.</p>
+        `
+      },
+      'kiosk-4': {
+        module: 'KIOSK & AGENT NETWORK',
+        badgeColor: '#9B51E0',
+        scope: 'System Scope: Commission Ledger & PayU Payouts',
+        title: 'Earnings & Commission Wallet (10% Direct / 5% Ref)',
+        subtitle: 'Itemized Client Commission Ledger tracking Available Balance, Lifetime Earned, Pending Commissions, and PayU Payout withdrawals.',
+        screenshot: 'assets/media__1785578788605.png',
+        txtLink: 'kiosk_manual.txt',
+        workflow: `
+          <p>Agents track their earnings and commission records live inside the <code>agent-wallet</code> tab.</p>
+          <ul class="list-disc pl-5 space-y-1 mt-2">
+            <li><strong>Commission Rules:</strong> Primary Direct Kiosk rate (10%) vs Secondary Referral rate (5%).</li>
+            <li><strong>Client Ledger Table:</strong> Displays Client Name, Chosen Service, Total Amount (₹), Payment Status, Commission Type, and Your Income (+₹).</li>
+            <li><strong>PayU Withdrawals:</strong> Initiate instant balance transfers to registered UPI or Bank accounts.</li>
+          </ul>
+        `,
+        database: `
+          <p>• Model <code>AgentWallet</code> (id, agentId, balance, totalEarned, totalWithdrawn)</p>
+          <p>• Model <code>Commission</code> (id, agentId, requestId, amount, role, status)</p>
+        `,
+        endpoints: `
+          <p>• GET /agent/wallet (Fetch Balance)</p>
+          <p>• GET /commissions (Fetch Commission Ledger)</p>
+          <p>• POST /commissions/agent-wallet/withdraw (Request Payout)</p>
+        `,
+        validations: `
+          <p>• <strong>Role Access:</strong> Endpoint accessible by both ADMIN and AGENT roles without 403 Forbidden errors.</p>
+          <p>• <strong>Pending Balance:</strong> Derived directly from PENDING commission records.</p>
+        `
+      },
+      'kiosk-5': {
+        module: 'KIOSK & AGENT NETWORK',
+        badgeColor: '#DE4645',
+        scope: 'System Scope: Admin Approval Pipeline',
+        title: 'Admin Approval & Customer Directory Shift',
+        subtitle: 'When an Admin approves a service request, the client automatically shifts to the Customer Directory, and commissions are credited.',
+        screenshot: 'assets/media__1785579601358.png',
+        txtLink: 'kiosk_manual.txt',
+        workflow: `
+          <p>Submitted requests appear instantly on the Admin's Service Requests Manager list.</p>
+          <ul class="list-disc pl-5 space-y-1 mt-2">
+            <li><strong>Approval Action:</strong> Clicking Approve updates request status to COMPLETED / APPROVED.</li>
+            <li><strong>Auto Customer Shift:</strong> Creates/links the client record in the Customer Directory (<code>admin-customers</code>).</li>
+            <li><strong>Commission Credit:</strong> Credits the earned commission to the submitting Kiosk's Agent Wallet.</li>
+          </ul>
+        `,
+        database: `
+          <p>• Model <code>ServiceRequest</code> (status: PENDING -> COMPLETED)</p>
+          <p>• Model <code>Customer</code> (id, name, email, phone, referralSource: AGENT_KIOSK)</p>
+        `,
+        endpoints: `
+          <p>• PUT /service-requests/:id/status (Status Update)</p>
+          <p>• GET /customers (Fetch Directory)</p>
+        `,
+        validations: `
+          <p>• <strong>Live Sync:</strong> Approved status updates live across both Admin and Kiosk screens simultaneously.</p>
+        `
+      },
+      'kiosk-6': {
+        module: 'KIOSK & AGENT NETWORK',
+        badgeColor: '#6DA4F8',
+        scope: 'System Scope: FinFit AI Assistant Integration',
+        title: 'FinFit AI Assistant (FinBot) Integration',
+        subtitle: 'FinBot has full real-time access to Kiosk CRM data, allowing agents to query pending requests, wallet balances, and task assignments.',
+        screenshot: 'assets/media__1785583449203.png',
+        txtLink: 'kiosk_manual.txt',
+        workflow: `
+          <p>The embedded FinBot widget connects directly to dashboard APIs and Supabase data context.</p>
+          <ul class="list-disc pl-5 space-y-1 mt-2">
+            <li><strong>Live CRM Context:</strong> Gathers real-time requests, wallet balances, kiosk locations, and customer lists.</li>
+            <li><strong>Query Handling:</strong> Answers questions like "Show pending requests" or "What is my wallet balance?".</li>
+          </ul>
+        `,
+        database: `
+          <p>• Model <code>Task</code> (id, title, status, assignedToUserId)</p>
+        `,
+        endpoints: `
+          <p>• POST /api/chat (FinBot Chat Endpoint)</p>
+        `,
+        validations: `
+          <p>• <strong>Real-Time Data:</strong> Queries live dashboard state rather than mock answers.</p>
+        `
+      },
+      'client-1': {
+        module: 'CLIENT PORTAL',
+        badgeColor: '#9B51E0',
+        scope: 'System Scope: Self-Service Service Marketplace',
+        title: 'Service Marketplace & Transparent Pricing',
+        subtitle: 'Individual taxpayers and clients can browse financial filing services with clear fees and submit self-service applications.',
+        screenshot: 'assets/media__1785579397109.png',
+        txtLink: 'client_manual.txt',
+        workflow: `
+          <p>Clients browse filing services directly inside the <code>customer-marketplace</code> tab.</p>
+          <ul class="list-disc pl-5 space-y-1 mt-2">
+            <li><strong>Catalogue:</strong> Income Tax Filing (ITR-1/4), GST Registration, CA Audit, Company Incorporation.</li>
+            <li><strong>Pricing:</strong> Display of filing fees in Indian Rupees (₹).</li>
+            <li><strong>One-Click Apply:</strong> Creates a <code>service_request</code> linked to the client's session.</li>
+          </ul>
+        `,
+        database: `
+          <p>• Model <code>Service</code> (id, name, description, price, isActive: true)</p>
+        `,
+        endpoints: `
+          <p>• GET /services (Fetch Catalogue)</p>
+          <p>• POST /service-requests (Submit Application)</p>
+        `,
+        validations: `
+          <p>• <strong>Active Services Only:</strong> Only active services displayed in marketplace.</p>
+        `
+      },
+      'client-2': {
+        module: 'CLIENT PORTAL',
+        badgeColor: '#6DA4F8',
+        scope: 'System Scope: Application Progress Tracker',
+        title: 'Live Application Status Progress Tracker',
+        subtitle: 'Track application progress with live status badges: PENDING, PROCESSING, APPROVED, COMPLETED, or REJECTED with notes.',
+        screenshot: 'assets/media__1785578440062.png',
+        txtLink: 'client_manual.txt',
+        workflow: `
+          <p>Clients view all submitted applications under the <code>customer-requests</code> tab.</p>
+          <ul class="list-disc pl-5 space-y-1 mt-2">
+            <li><strong>Status Badges:</strong> PENDING (Orange), PROCESSING/APPROVED (Green), REJECTED (Red).</li>
+            <li><strong>Application History:</strong> Detailed history including Request ID, Service Name, Fee (₹), and Date.</li>
+          </ul>
+        `,
+        database: `
+          <p>• Model <code>ServiceRequest</code> (id, customerId, serviceId, status, createdAt)</p>
+        `,
+        endpoints: `
+          <p>• GET /service-requests (Fetch Customer Applications)</p>
+        `,
+        validations: `
+          <p>• <strong>Customer Scope:</strong> Scoped strictly to authenticated client's records.</p>
+        `
+      },
+      'client-3': {
+        module: 'CLIENT PORTAL',
+        badgeColor: '#4BB279',
+        scope: 'System Scope: Document Vault & Validation',
+        title: 'Document Vault & Compliance (<300KB Uploads)',
+        subtitle: 'Upload Aadhaar, PAN, Form 16, Bank Statements, and P&L files with strict client-side validation enforcing file size <300KB.',
+        screenshot: 'assets/media__1785579397109.png',
+        txtLink: 'client_manual.txt',
+        workflow: `
+          <p>Clients upload personal and business financial documents under <code>customer-documents</code> tab.</p>
+          <ul class="list-disc pl-5 space-y-1 mt-2">
+            <li><strong>Formats:</strong> JPG, PNG, PDF supported.</li>
+            <li><strong>300KB Enforcement:</strong> Browser blocks files over 300KB to ensure fast server processing.</li>
+            <li><strong>Status Tracking:</strong> Document review statuses: Pending Review, Approved, Rejected.</li>
+          </ul>
+        `,
+        database: `
+          <p>• Model <code>ServiceRequestDocument</code> (id, serviceRequestId, fileName, status)</p>
+        `,
+        endpoints: `
+          <p>• POST /service-request-documents (Upload Document)</p>
+        `,
+        validations: `
+          <p>• <strong>Strict Limit:</strong> Max 300KB file size per uploaded document.</p>
+        `
+      },
+      'client-4': {
+        module: 'CLIENT PORTAL',
+        badgeColor: '#FB8222',
+        scope: 'System Scope: Invoices & PayU Online Payments',
+        title: 'Invoices & PayU Online Payments',
+        subtitle: 'Review itemized billing invoices, GST (18%) tax breakdowns, and process online payments via PayU UPI and cards.',
+        screenshot: 'assets/media__1785578788605.png',
+        txtLink: 'client_manual.txt',
+        workflow: `
+          <p>Billing invoices generated by Admins appear inside <code>customer-payments</code> tab.</p>
+          <ul class="list-disc pl-5 space-y-1 mt-2">
+            <li><strong>Invoice Details:</strong> Base filing fee, GST 18%, discounts, and total amount due.</li>
+            <li><strong>PayU Integration:</strong> Secure checkout for UPI, Debit/Credit Cards, and Netbanking.</li>
+          </ul>
+        `,
+        database: `
+          <p>• Model <code>Payment</code> (id, serviceRequestId, totalAmount, status)</p>
+        `,
+        endpoints: `
+          <p>• GET /payments (Fetch Customer Invoices)</p>
+          <p>• POST /payments/checkout (Initiate PayU Checkout)</p>
+        `,
+        validations: `
+          <p>• <strong>Payment Status:</strong> Updates automatically upon PayU webhook confirmation.</p>
+        `
+      },
+      'client-5': {
+        module: 'CLIENT PORTAL',
+        badgeColor: '#6DA4F8',
+        scope: 'System Scope: Tax Filing Deliverables',
+        title: 'Completed Tax Filing Deliverables',
+        subtitle: 'Securely access and download finished tax return acknowledgment receipts (ITR-V), GST confirmations, and certified CA certificates.',
+        screenshot: 'assets/media__1785579601358.png',
+        txtLink: 'client_manual.txt',
+        workflow: `
+          <p>Once Admin completes filing work, deliverables appear inside <code>customer-deliverables</code> tab.</p>
+          <ul class="list-disc pl-5 space-y-1 mt-2">
+            <li><strong>Deliverables:</strong> ITR-V receipts, GSTR-1/3B filings, CA Audit balance sheets.</li>
+            <li><strong>Secure Download:</strong> Authenticated PDF download links.</li>
+          </ul>
+        `,
+        database: `
+          <p>• Model <code>ServiceDeliverable</code> (id, serviceRequestId, fileUrl, title)</p>
+        `,
+        endpoints: `
+          <p>• GET /service-requests/:id/deliverables (Fetch Deliverables)</p>
+        `,
+        validations: `
+          <p>• <strong>Security:</strong> Scoped strictly to authenticated client's records.</p>
+        `
+      },
+      'client-6': {
+        module: 'CLIENT PORTAL',
+        badgeColor: '#9B51E0',
+        scope: 'System Scope: Client AI Support Assistant',
+        title: 'FinBot Client AI Support Assistant',
+        subtitle: 'Embedded AI assistant providing instant answers regarding required filing documents, service costs, and application status checks.',
+        screenshot: 'assets/media__1785583449203.png',
+        txtLink: 'client_manual.txt',
+        workflow: `
+          <p>Clients can ask FinBot questions like "What documents are needed for GST?" or "What is my filing status?".</p>
+        `,
+        database: `
+          <p>• Contextual CRM query engine</p>
+        `,
+        endpoints: `
+          <p>• POST /api/chat (FinBot Chat Endpoint)</p>
+        `,
+        validations: `
+          <p>• <strong>Client Scoped:</strong> Answers tailored to client's applications.</p>
+        `
+      },
+      'admin-1': {
+        module: 'ADMIN CONTROL TOWER',
+        badgeColor: '#4BB279',
+        scope: 'System Scope: Financial Analytics & Timeframe Controls',
+        title: 'Revenue Analytics & Timeframe Overview',
+        subtitle: 'Real-time revenue metrics with interactive weekly, monthly, and yearly timeframe controls, growth percentage badges, and calendar navigation.',
+        screenshot: 'assets/media__1785579601358.png',
+        txtLink: 'admin_manual.txt',
+        workflow: `
+          <p>High-level financial analytics dashboard inside <code>admin-overview</code> tab.</p>
+          <ul class="list-disc pl-5 space-y-1 mt-2">
+            <li><strong>Segmented Control:</strong> Switch between Weekly, Monthly, and Yearly revenue charts.</li>
+            <li><strong>Hero Metrics:</strong> Gross Revenue (₹), Total Clients, Active Kiosks, and Completed Filings.</li>
+          </ul>
+        `,
+        database: `
+          <p>• Aggregated calculations over <code>Payment</code> and <code>ServiceRequest</code> tables</p>
+        `,
+        endpoints: `
+          <p>• GET /dashboard/admin (Fetch Admin Overview)</p>
+        `,
+        validations: `
+          <p>• <strong>Role Restriction:</strong> Accessible strictly by ADMIN role.</p>
+        `
+      },
+      'admin-2': {
+        module: 'ADMIN CONTROL TOWER',
+        badgeColor: '#6DA4F8',
+        scope: 'System Scope: Service Requests Approval Pipeline',
+        title: 'Service Requests Manager & Direct Approve/Reject',
+        subtitle: 'Review all client service applications with direct Approve (Green) and Reject (Red) action buttons on every request row.',
+        screenshot: 'assets/media__1785579601358.png',
+        txtLink: 'admin_manual.txt',
+        workflow: `
+          <p>Unified request management feed inside <code>admin-requests</code> tab.</p>
+          <ul class="list-disc pl-5 space-y-1 mt-2">
+            <li><strong>Approve Button:</strong> Sets status to COMPLETED/APPROVED, auto-shifts client to Customer Directory, and credits agent commission.</li>
+            <li><strong>Reject Button:</strong> Sets status to REJECTED and notifies Kiosk live.</li>
+            <li><strong>Process Request Modal:</strong> Inspect uploaded Aadhaar/PAN files (<300KB) and upload final deliverables.</li>
+          </ul>
+        `,
+        database: `
+          <p>• Model <code>ServiceRequest</code> (status: PENDING -> COMPLETED / REJECTED)</p>
+        `,
+        endpoints: `
+          <p>• PUT /service-requests/:id/status (Update Request Status)</p>
+        `,
+        validations: `
+          <p>• <strong>Instant Live Sync:</strong> Status updates refresh live across Admin & Kiosk screens.</p>
+        `
+      },
+      'admin-3': {
+        module: 'ADMIN CONTROL TOWER',
+        badgeColor: '#9B51E0',
+        scope: 'System Scope: Customer Directory & Billing Invoices',
+        title: 'Customer Directory & Invoice Generator',
+        subtitle: 'Auto-shifted customer directory. Generate itemized billing invoices (GST 18%), send invoices to clients, and review documents.',
+        screenshot: 'assets/media__1785579601358.png',
+        txtLink: 'admin_manual.txt',
+        workflow: `
+          <p>Manage customers and billing inside <code>admin-customers</code> tab.</p>
+          <ul class="list-disc pl-5 space-y-1 mt-2">
+            <li><strong>Auto Customer Shift:</strong> Approving a service request automatically promotes the client here.</li>
+            <li><strong>Invoice Generator:</strong> Calculate base fee, GST 18%, discounts, and send invoice to client.</li>
+          </ul>
+        `,
+        database: `
+          <p>• Model <code>Customer</code> (id, name, email, phone, referralSource)</p>
+        `,
+        endpoints: `
+          <p>• GET /customers (Fetch Customer Directory)</p>
+          <p>• POST /customers (Add Customer)</p>
+        `,
+        validations: `
+          <p>• <strong>Automated Shift:</strong> Clients auto-added upon request approval.</p>
+        `
+      },
+      'admin-4': {
+        module: 'ADMIN CONTROL TOWER',
+        badgeColor: '#FB8222',
+        scope: 'System Scope: Kiosks Network & Map Pins',
+        title: 'Kiosks Map Pin Editor & Hardware GPS',
+        subtitle: 'Monitor Kiosk revenues and override ISP gateway mislocations using the "Set Precise Location Pin" editor (e.g. Kharar, Punjab).',
+        screenshot: 'assets/media__1785578366232.png',
+        txtLink: 'admin_manual.txt',
+        workflow: `
+          <p>Manage franchise kiosks inside <code>admin-kiosks</code> tab.</p>
+          <ul class="list-disc pl-5 space-y-1 mt-2">
+            <li><strong>Location Pin Editor:</strong> Fine-tune physical address ("Kharar, Punjab") and coordinates.</li>
+            <li><strong>Detect Hardware GPS:</strong> Trigger high-accuracy satellite sampling.</li>
+          </ul>
+        `,
+        database: `
+          <p>• Model <code>Kiosk</code> (id, agentId, city, address, latitude, longitude)</p>
+        `,
+        endpoints: `
+          <p>• GET /kiosks (Fetch Kiosks)</p>
+          <p>• PUT /kiosks/:id (Update Location Pin)</p>
+        `,
+        validations: `
+          <p>• <strong>Geocoding:</strong> Address geocoding used to center Google Maps 100% accurately.</p>
+        `
+      },
+      'admin-5': {
+        module: 'ADMIN CONTROL TOWER',
+        badgeColor: '#DE4645',
+        scope: 'System Scope: 13-Table Transactional Cascade Delete',
+        title: '13-Table Transactional Cascade Deletion',
+        subtitle: 'Executes a strict 13-table transactional cascade delete to remove user, agent, or customer accounts without Postgres P2003 foreign key errors.',
+        screenshot: 'assets/media__1785578440062.png',
+        txtLink: 'admin_manual.txt',
+        workflow: `
+          <p>Cascading delete sequence to safely remove dependent records:</p>
+          <p class="font-mono text-xs text-gray-400 mt-2">
+            1. Commission -> 2. WalletTransaction -> 3. WithdrawalRequest -> 4. AgentWallet -> 5. Lead -> 6. Kiosk -> 7. PaymentDispute -> 8. Payment -> 9. DocumentFieldValue -> 10. ServiceRequestDocument -> 11. ServiceDeliverable -> 12. ServiceRequest -> 13. Customer -> User DB & Supabase Auth.
+          </p>
+        `,
+        database: `
+          <p>• Transactional multi-model delete in Prisma DB</p>
+        `,
+        endpoints: `
+          <p>• DELETE /users/:id (Cascading User Delete)</p>
+          <p>• DELETE /customers/:id (Cascading Customer Delete)</p>
+        `,
+        validations: `
+          <p>• <strong>Data Integrity:</strong> Prevents orphaned foreign key references.</p>
+        `
+      },
+      'admin-6': {
+        module: 'ADMIN CONTROL TOWER',
+        badgeColor: '#4BB279',
+        scope: 'System Scope: AI Task Assignment Engine',
+        title: 'FinBot AI Task Assignment Engine',
+        subtitle: 'Admins can instruct FinBot to query live CRM metrics or assign tasks directly to staff members (e.g. Assign task "Verify ITR" to Tanishka).',
+        screenshot: 'assets/media__1785583449203.png',
+        txtLink: 'admin_manual.txt',
+        workflow: `
+          <p>Command: <code>Assign task "Verify ITR Documents" to Tanishka</code></p>
+          <ul class="list-disc pl-5 space-y-1 mt-2">
+            <li><strong>Task Creation:</strong> Creates record in <code>task</code> table.</li>
+            <li><strong>Employee Timestamp:</strong> Updates employee <code>last_assigned</code>.</li>
+            <li><strong>Notification:</strong> Sends notification to staff member's bell icon 🔔.</li>
+          </ul>
+        `,
+        database: `
+          <p>• Model <code>Task</code> & <code>Notification</code></p>
+        `,
+        endpoints: `
+          <p>• POST /api/chat (Task Engine Command)</p>
+        `,
+        validations: `
+          <p>• <strong>Live Notification:</strong> Triggers UI notification sound & bell badge.</p>
+        `
+      }
+    };
+
+    const componentIds = Object.keys(COMPONENT_DATA);
+    let currentId = 'kiosk-1';
+
+    function getParam(param) {
+      const urlParams = new URLSearchParams(window.location.search);
+      return urlParams.get(param);
+    }
+
+    function renderComponentDetail(id) {
+      const data = COMPONENT_DATA[id] || COMPONENT_DATA['kiosk-1'];
+      currentId = id;
+
+      document.getElementById('detail-module-badge').textContent = data.module;
+      document.getElementById('detail-module-badge').style.backgroundColor = `${data.badgeColor}20`;
+      document.getElementById('detail-module-badge').style.color = data.badgeColor;
+      document.getElementById('detail-[#6DA4F8]');
+      document.getElementById('detail-scope').textContent = data.scope;
+      document.getElementById('detail-title').textContent = data.title;
+      document.getElementById('detail-subtitle').textContent = data.subtitle;
+      document.getElementById('detail-screenshot').src = data.screenshot;
+      document.getElementById('raw-txt-link').href = data.txtLink;
+      
+      document.getElementById('detail-workflow').innerHTML = data.workflow;
+      document.getElementById('detail-database').innerHTML = data.database;
+      document.getElementById('detail-endpoints').innerHTML = data.endpoints;
+      document.getElementById('detail-validations').innerHTML = data.validations;
+
+      gsap.fromTo('#component-detail', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" });
+    }
+
+    function navigateComponent(direction) {
+      const currentIndex = componentIds.indexOf(currentId);
+      let nextIndex = currentIndex + direction;
+      if (nextIndex < 0) nextIndex = componentIds.length - 1;
+      if (nextIndex >= componentIds.length) nextIndex = 0;
+      
+      const nextId = componentIds[nextIndex];
+      window.history.pushState({}, '', `detail.html?id=${nextId}`);
+      renderComponentDetail(nextId);
+    }
+
+    // Initialize on Page Load
+    const initialId = getParam('id') || 'kiosk-1';
+    renderComponentDetail(initialId);
+  </script>
+
+  <!-- Kinetic Canvas Script -->
+  <script>
+    (function initKineticGrid() {
+      const canvas = document.getElementById('kinetic-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      let W = window.innerWidth, H = window.innerHeight;
+      canvas.width = W; canvas.height = H;
+      window.addEventListener('resize', () => { W = window.innerWidth; H = window.innerHeight; canvas.width = W; canvas.height = H; });
+
+      let mouse = { x: -9999, y: -9999 }, targetMouse = { x: -9999, y: -9999 };
+      window.addEventListener('mousemove', (e) => { targetMouse.x = e.clientX; targetMouse.y = e.clientY; });
+
+      function animate() {
+        mouse.x += (targetMouse.x - mouse.x) * 0.08;
+        mouse.y += (targetMouse.y - mouse.y) * 0.08;
+        ctx.clearRect(0, 0, W, H);
+        
+        ctx.fillStyle = "rgba(255,255,255,0.03)";
+        for (let x = 14; x < W; x += 28) {
+          for (let y = 14; y < H; y += 28) {
+            ctx.beginPath();
+            ctx.arc(x, y, 0.7, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        requestAnimationFrame(animate);
+      }
+      animate();
+    })();
+  </script>
+</body>
+</html>

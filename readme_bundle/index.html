@@ -208,86 +208,110 @@
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         
         <!-- Section 1 -->
-        <div class="clay-card p-6 flex flex-col justify-between">
+        <div onclick="location.href='detail.html?id=kiosk-1'" class="clay-card p-6 flex flex-col justify-between cursor-pointer hover:border-[#6DA4F8]/50 transition group">
           <div>
-            <div class="w-10 h-10 rounded-2xl bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center font-bold text-base mb-4">1</div>
-            <h3 class="text-base font-bold text-white mb-2">1:1 Architecture & Provisioning</h3>
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-10 h-10 rounded-2xl bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center font-bold text-base">1</div>
+              <span class="text-[11px] font-bold text-[#6DA4F8] group-hover:translate-x-1 transition flex items-center gap-1">Open Manual <i class="fa-solid fa-arrow-right"></i></span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2 group-hover:text-[#6DA4F8] transition">1:1 Architecture & Provisioning</h3>
             <p class="text-xs text-gray-400 leading-relaxed mb-4">
               Setting a user role to <code class="text-[#6DA4F8] font-mono">AGENT</code> auto-provisions a linked Kiosk record (<code class="text-gray-300 font-mono">kiosk</code> table) and an Agent Wallet (<code class="text-gray-300 font-mono">agent_wallet</code> table) in Prisma DB.
             </p>
           </div>
-          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300">
-            Auto-created: User + Kiosk + Wallet
+          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300 flex items-center justify-between">
+            <span>Auto-created: User + Kiosk + Wallet</span>
+            <i class="fa-solid fa-up-right-from-square text-[10px] text-gray-500"></i>
           </div>
         </div>
 
         <!-- Section 2 -->
-        <div class="clay-card p-6 flex flex-col justify-between">
+        <div onclick="location.href='detail.html?id=kiosk-2'" class="clay-card p-6 flex flex-col justify-between cursor-pointer hover:border-[#FB8222]/50 transition group">
           <div>
-            <div class="w-10 h-10 rounded-2xl bg-[#FB8222]/15 text-[#FB8222] flex items-center justify-center font-bold text-base mb-4">2</div>
-            <h3 class="text-base font-bold text-white mb-2">Location & Hardware GPS</h3>
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-10 h-10 rounded-2xl bg-[#FB8222]/15 text-[#FB8222] flex items-center justify-center font-bold text-base">2</div>
+              <span class="text-[11px] font-bold text-[#FB8222] group-hover:translate-x-1 transition flex items-center gap-1">Open Manual <i class="fa-solid fa-arrow-right"></i></span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2 group-hover:text-[#FB8222] transition">Location & Hardware GPS</h3>
             <p class="text-xs text-gray-400 leading-relaxed mb-4">
               Fixes ISP regional routing (e.g. Ludhiana node routing for Kharar hotspot Wi-Fi). Supports hardware GPS detection + manual physical city/address geocoding (<code class="text-gray-300 font-mono">Kharar, Punjab</code>).
             </p>
           </div>
-          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300">
-            q=Kharar, Punjab geocoding
+          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300 flex items-center justify-between">
+            <span>q=Kharar, Punjab geocoding</span>
+            <i class="fa-solid fa-up-right-from-square text-[10px] text-gray-500"></i>
           </div>
         </div>
 
         <!-- Section 3 -->
-        <div class="clay-card p-6 flex flex-col justify-between">
+        <div onclick="location.href='detail.html?id=kiosk-3'" class="clay-card p-6 flex flex-col justify-between cursor-pointer hover:border-[#4BB279]/50 transition group">
           <div>
-            <div class="w-10 h-10 rounded-2xl bg-[#4BB279]/15 text-[#4BB279] flex items-center justify-center font-bold text-base mb-4">3</div>
-            <h3 class="text-base font-bold text-white mb-2">Application Submission & Uploads</h3>
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-10 h-10 rounded-2xl bg-[#4BB279]/15 text-[#4BB279] flex items-center justify-center font-bold text-base">3</div>
+              <span class="text-[11px] font-bold text-[#4BB279] group-hover:translate-x-1 transition flex items-center gap-1">Open Manual <i class="fa-solid fa-arrow-right"></i></span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2 group-hover:text-[#4BB279] transition">Application Submission & Uploads</h3>
             <p class="text-xs text-gray-400 leading-relaxed mb-4">
               Allows direct Client Name entry, service selection with pricing, DOB, and file pickers for Aadhaar/PAN cards with strict client-side validation enforcing file size &lt;300KB.
             </p>
           </div>
-          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300">
-            Validation: JPG/PNG/PDF &lt; 300KB
+          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300 flex items-center justify-between">
+            <span>Validation: JPG/PNG/PDF &lt; 300KB</span>
+            <i class="fa-solid fa-up-right-from-square text-[10px] text-gray-500"></i>
           </div>
         </div>
 
         <!-- Section 4 -->
-        <div class="clay-card p-6 flex flex-col justify-between">
+        <div onclick="location.href='detail.html?id=kiosk-4'" class="clay-card p-6 flex flex-col justify-between cursor-pointer hover:border-[#9B51E0]/50 transition group">
           <div>
-            <div class="w-10 h-10 rounded-2xl bg-[#9B51E0]/15 text-[#9B51E0] flex items-center justify-center font-bold text-base mb-4">4</div>
-            <h3 class="text-base font-bold text-white mb-2">Earnings & Commission Ledger</h3>
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-10 h-10 rounded-2xl bg-[#9B51E0]/15 text-[#9B51E0] flex items-center justify-center font-bold text-base">4</div>
+              <span class="text-[11px] font-bold text-[#9B51E0] group-hover:translate-x-1 transition flex items-center gap-1">Open Manual <i class="fa-solid fa-arrow-right"></i></span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2 group-hover:text-[#9B51E0] transition">Earnings & Commission Ledger</h3>
             <p class="text-xs text-gray-400 leading-relaxed mb-4">
               Tracks Available Balance, Total Earned, and Pending Earnings. Features an itemized Client Commission Ledger table breaking down Client Name, Service, Payment Status, and Net Income (+₹).
             </p>
           </div>
-          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300">
-            PayU Payouts withdrawal gateway
+          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300 flex items-center justify-between">
+            <span>PayU Payouts withdrawal gateway</span>
+            <i class="fa-solid fa-up-right-from-square text-[10px] text-gray-500"></i>
           </div>
         </div>
 
         <!-- Section 5 -->
-        <div class="clay-card p-6 flex flex-col justify-between">
+        <div onclick="location.href='detail.html?id=kiosk-5'" class="clay-card p-6 flex flex-col justify-between cursor-pointer hover:border-[#DE4645]/50 transition group">
           <div>
-            <div class="w-10 h-10 rounded-2xl bg-[#DE4645]/15 text-[#DE4645] flex items-center justify-center font-bold text-base mb-4">5</div>
-            <h3 class="text-base font-bold text-white mb-2">Admin Approval & Auto-Shift</h3>
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-10 h-10 rounded-2xl bg-[#DE4645]/15 text-[#DE4645] flex items-center justify-center font-bold text-base">5</div>
+              <span class="text-[11px] font-bold text-[#DE4645] group-hover:translate-x-1 transition flex items-center gap-1">Open Manual <i class="fa-solid fa-arrow-right"></i></span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2 group-hover:text-[#DE4645] transition">Admin Approval & Auto-Shift</h3>
             <p class="text-xs text-gray-400 leading-relaxed mb-4">
               When an Admin approves a request, the system automatically shifts and registers the client into the Customer Directory, credits the agent wallet, and refreshes counters live.
             </p>
           </div>
-          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300">
-            Live Status: PENDING / APPROVED
+          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300 flex items-center justify-between">
+            <span>Live Status: PENDING / APPROVED</span>
+            <i class="fa-solid fa-up-right-from-square text-[10px] text-gray-500"></i>
           </div>
         </div>
 
         <!-- Section 6 -->
-        <div class="clay-card p-6 flex flex-col justify-between">
+        <div onclick="location.href='detail.html?id=kiosk-6'" class="clay-card p-6 flex flex-col justify-between cursor-pointer hover:border-[#6DA4F8]/50 transition group">
           <div>
-            <div class="w-10 h-10 rounded-2xl bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center font-bold text-base mb-4">6</div>
-            <h3 class="text-base font-bold text-white mb-2">FinFit AI Assistant (FinBot)</h3>
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-10 h-10 rounded-2xl bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center font-bold text-base">6</div>
+              <span class="text-[11px] font-bold text-[#6DA4F8] group-hover:translate-x-1 transition flex items-center gap-1">Open Manual <i class="fa-solid fa-arrow-right"></i></span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2 group-hover:text-[#6DA4F8] transition">FinFit AI Assistant (FinBot)</h3>
             <p class="text-xs text-gray-400 leading-relaxed mb-4">
               FinBot has full real-time access to all Kiosk CRM data. Agents can query pending requests, wallet balances, client lists, or task assignments directly through the chat widget.
             </p>
           </div>
-          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300">
-            Context: Live requests + wallet
+          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300 flex items-center justify-between">
+            <span>Context: Live requests + wallet</span>
+            <i class="fa-solid fa-up-right-from-square text-[10px] text-gray-500"></i>
           </div>
         </div>
 
@@ -340,81 +364,105 @@
       <!-- Detailed Sections Grid -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         
-        <div class="clay-card p-6 flex flex-col justify-between">
+        <div onclick="location.href='detail.html?id=client-1'" class="clay-card p-6 flex flex-col justify-between cursor-pointer hover:border-[#9B51E0]/50 transition group">
           <div>
-            <div class="w-10 h-10 rounded-2xl bg-[#9B51E0]/15 text-[#9B51E0] flex items-center justify-center font-bold text-base mb-4">1</div>
-            <h3 class="text-base font-bold text-white mb-2">Service Marketplace</h3>
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-10 h-10 rounded-2xl bg-[#9B51E0]/15 text-[#9B51E0] flex items-center justify-center font-bold text-base">1</div>
+              <span class="text-[11px] font-bold text-[#9B51E0] group-hover:translate-x-1 transition flex items-center gap-1">Open Manual <i class="fa-solid fa-arrow-right"></i></span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2 group-hover:text-[#9B51E0] transition">Service Marketplace</h3>
             <p class="text-xs text-gray-400 leading-relaxed mb-4">
               Browse filing services (ITR-1/4, GST Returns, CA Audits, Company Incorporation) with transparent filing fees (₹) and submit one-click applications.
             </p>
           </div>
-          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300">
-            Tab: customer-marketplace
+          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300 flex items-center justify-between">
+            <span>Tab: customer-marketplace</span>
+            <i class="fa-solid fa-up-right-from-square text-[10px] text-gray-500"></i>
           </div>
         </div>
 
-        <div class="clay-card p-6 flex flex-col justify-between">
+        <div onclick="location.href='detail.html?id=client-2'" class="clay-card p-6 flex flex-col justify-between cursor-pointer hover:border-[#6DA4F8]/50 transition group">
           <div>
-            <div class="w-10 h-10 rounded-2xl bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center font-bold text-base mb-4">2</div>
-            <h3 class="text-base font-bold text-white mb-2">Live Application Progress</h3>
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-10 h-10 rounded-2xl bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center font-bold text-base">2</div>
+              <span class="text-[11px] font-bold text-[#6DA4F8] group-hover:translate-x-1 transition flex items-center gap-1">Open Manual <i class="fa-solid fa-arrow-right"></i></span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2 group-hover:text-[#6DA4F8] transition">Live Application Progress</h3>
             <p class="text-xs text-gray-400 leading-relaxed mb-4">
               Track real-time status badges: <span class="text-[#FB8222]">PENDING</span>, <span class="text-[#4BB279]">PROCESSING / APPROVED</span>, <span class="text-[#4BB279]">COMPLETED</span>, or <span class="text-[#DE4645]">REJECTED</span> with admin notes.
             </p>
           </div>
-          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300">
-            Tab: customer-requests
+          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300 flex items-center justify-between">
+            <span>Tab: customer-requests</span>
+            <i class="fa-solid fa-up-right-from-square text-[10px] text-gray-500"></i>
           </div>
         </div>
 
-        <div class="clay-card p-6 flex flex-col justify-between">
+        <div onclick="location.href='detail.html?id=client-3'" class="clay-card p-6 flex flex-col justify-between cursor-pointer hover:border-[#4BB279]/50 transition group">
           <div>
-            <div class="w-10 h-10 rounded-2xl bg-[#4BB279]/15 text-[#4BB279] flex items-center justify-center font-bold text-base mb-4">3</div>
-            <h3 class="text-base font-bold text-white mb-2">Document Vault & Compliance</h3>
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-10 h-10 rounded-2xl bg-[#4BB279]/15 text-[#4BB279] flex items-center justify-center font-bold text-base">3</div>
+              <span class="text-[11px] font-bold text-[#4BB279] group-hover:translate-x-1 transition flex items-center gap-1">Open Manual <i class="fa-solid fa-arrow-right"></i></span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2 group-hover:text-[#4BB279] transition">Document Vault & Compliance</h3>
             <p class="text-xs text-gray-400 leading-relaxed mb-4">
               Upload Aadhaar, PAN, Form 16, Bank Statements, and P&L files. Client-side validation ensures files stay under 300KB for fast processing.
             </p>
           </div>
-          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300">
-            Formats: JPG, PNG, PDF &lt; 300KB
+          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300 flex items-center justify-between">
+            <span>Formats: JPG, PNG, PDF &lt; 300KB</span>
+            <i class="fa-solid fa-up-right-from-square text-[10px] text-gray-500"></i>
           </div>
         </div>
 
-        <div class="clay-card p-6 flex flex-col justify-between">
+        <div onclick="location.href='detail.html?id=client-4'" class="clay-card p-6 flex flex-col justify-between cursor-pointer hover:border-[#FB8222]/50 transition group">
           <div>
-            <div class="w-10 h-10 rounded-2xl bg-[#FB8222]/15 text-[#FB8222] flex items-center justify-center font-bold text-base mb-4">4</div>
-            <h3 class="text-base font-bold text-white mb-2">Invoices & Online Payments</h3>
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-10 h-10 rounded-2xl bg-[#FB8222]/15 text-[#FB8222] flex items-center justify-center font-bold text-base">4</div>
+              <span class="text-[11px] font-bold text-[#FB8222] group-hover:translate-x-1 transition flex items-center gap-1">Open Manual <i class="fa-solid fa-arrow-right"></i></span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2 group-hover:text-[#FB8222] transition">Invoices & Online Payments</h3>
             <p class="text-xs text-gray-400 leading-relaxed mb-4">
               View itemized billing invoices, GST (18%) calculations, total dues, and pay securely via PayU UPI, Credit/Debit cards, or Netbanking.
             </p>
           </div>
-          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300">
-            Tab: customer-payments
+          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300 flex items-center justify-between">
+            <span>Tab: customer-payments</span>
+            <i class="fa-solid fa-up-right-from-square text-[10px] text-gray-500"></i>
           </div>
         </div>
 
-        <div class="clay-card p-6 flex flex-col justify-between">
+        <div onclick="location.href='detail.html?id=client-5'" class="clay-card p-6 flex flex-col justify-between cursor-pointer hover:border-[#6DA4F8]/50 transition group">
           <div>
-            <div class="w-10 h-10 rounded-2xl bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center font-bold text-base mb-4">5</div>
-            <h3 class="text-base font-bold text-white mb-2">Completed Filing Deliverables</h3>
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-10 h-10 rounded-2xl bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center font-bold text-base">5</div>
+              <span class="text-[11px] font-bold text-[#6DA4F8] group-hover:translate-x-1 transition flex items-center gap-1">Open Manual <i class="fa-solid fa-arrow-right"></i></span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2 group-hover:text-[#6DA4F8] transition">Completed Tax Filing Deliverables</h3>
             <p class="text-xs text-gray-400 leading-relaxed mb-4">
               Download final tax return acknowledgment receipts (ITR-V), GST filing confirmations (GSTR-1/3B), and certified CA audit balance sheets.
             </p>
           </div>
-          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300">
-            Tab: customer-deliverables
+          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300 flex items-center justify-between">
+            <span>Tab: customer-deliverables</span>
+            <i class="fa-solid fa-up-right-from-square text-[10px] text-gray-500"></i>
           </div>
         </div>
 
-        <div class="clay-card p-6 flex flex-col justify-between">
+        <div onclick="location.href='detail.html?id=client-6'" class="clay-card p-6 flex flex-col justify-between cursor-pointer hover:border-[#9B51E0]/50 transition group">
           <div>
-            <div class="w-10 h-10 rounded-2xl bg-[#9B51E0]/15 text-[#9B51E0] flex items-center justify-center font-bold text-base mb-4">6</div>
-            <h3 class="text-base font-bold text-white mb-2">FinBot Client Assistant</h3>
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-10 h-10 rounded-2xl bg-[#9B51E0]/15 text-[#9B51E0] flex items-center justify-center font-bold text-base">6</div>
+              <span class="text-[11px] font-bold text-[#9B51E0] group-hover:translate-x-1 transition flex items-center gap-1">Open Manual <i class="fa-solid fa-arrow-right"></i></span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2 group-hover:text-[#9B51E0] transition">FinBot Client Assistant</h3>
             <p class="text-xs text-gray-400 leading-relaxed mb-4">
               Embedded AI assistant providing instant answers regarding required filing documents, service costs, and application status checks.
             </p>
           </div>
-          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300">
-            Client AI Chat Support
+          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300 flex items-center justify-between">
+            <span>Client AI Chat Support</span>
+            <i class="fa-solid fa-up-right-from-square text-[10px] text-gray-500"></i>
           </div>
         </div>
 
@@ -467,81 +515,105 @@
       <!-- Detailed Sections Grid -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         
-        <div class="clay-card p-6 flex flex-col justify-between">
+        <div onclick="location.href='detail.html?id=admin-1'" class="clay-card p-6 flex flex-col justify-between cursor-pointer hover:border-[#4BB279]/50 transition group">
           <div>
-            <div class="w-10 h-10 rounded-2xl bg-[#4BB279]/15 text-[#4BB279] flex items-center justify-center font-bold text-base mb-4">1</div>
-            <h3 class="text-base font-bold text-white mb-2">Revenue Analytics Overview</h3>
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-10 h-10 rounded-2xl bg-[#4BB279]/15 text-[#4BB279] flex items-center justify-center font-bold text-base">1</div>
+              <span class="text-[11px] font-bold text-[#4BB279] group-hover:translate-x-1 transition flex items-center gap-1">Open Manual <i class="fa-solid fa-arrow-right"></i></span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2 group-hover:text-[#4BB279] transition">Revenue Analytics Overview</h3>
             <p class="text-xs text-gray-400 leading-relaxed mb-4">
               Real-time revenue metrics with interactive weekly/monthly/yearly segmented controls, growth badges, and month calendar navigation.
             </p>
           </div>
-          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300">
-            Tab: admin-overview
+          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300 flex items-center justify-between">
+            <span>Tab: admin-overview</span>
+            <i class="fa-solid fa-up-right-from-square text-[10px] text-gray-500"></i>
           </div>
         </div>
 
-        <div class="clay-card p-6 flex flex-col justify-between">
+        <div onclick="location.href='detail.html?id=admin-2'" class="clay-card p-6 flex flex-col justify-between cursor-pointer hover:border-[#6DA4F8]/50 transition group">
           <div>
-            <div class="w-10 h-10 rounded-2xl bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center font-bold text-base mb-4">2</div>
-            <h3 class="text-base font-bold text-white mb-2">Approve / Reject Pipeline</h3>
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-10 h-10 rounded-2xl bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center font-bold text-base">2</div>
+              <span class="text-[11px] font-bold text-[#6DA4F8] group-hover:translate-x-1 transition flex items-center gap-1">Open Manual <i class="fa-solid fa-arrow-right"></i></span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2 group-hover:text-[#6DA4F8] transition">Approve / Reject Pipeline</h3>
             <p class="text-xs text-gray-400 leading-relaxed mb-4">
               Unified service request manager with direct <strong class="text-[#4BB279]">Approve</strong> and <strong class="text-[#DE4645]">Reject</strong> action buttons on every row.
             </p>
           </div>
-          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300">
-            Tab: admin-requests
+          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300 flex items-center justify-between">
+            <span>Tab: admin-requests</span>
+            <i class="fa-solid fa-up-right-from-square text-[10px] text-gray-500"></i>
           </div>
         </div>
 
-        <div class="clay-card p-6 flex flex-col justify-between">
+        <div onclick="location.href='detail.html?id=admin-3'" class="clay-card p-6 flex flex-col justify-between cursor-pointer hover:border-[#9B51E0]/50 transition group">
           <div>
-            <div class="w-10 h-10 rounded-2xl bg-[#9B51E0]/15 text-[#9B51E0] flex items-center justify-center font-bold text-base mb-4">3</div>
-            <h3 class="text-base font-bold text-white mb-2">Customer Directory Shift</h3>
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-10 h-10 rounded-2xl bg-[#9B51E0]/15 text-[#9B51E0] flex items-center justify-center font-bold text-base">3</div>
+              <span class="text-[11px] font-bold text-[#9B51E0] group-hover:translate-x-1 transition flex items-center gap-1">Open Manual <i class="fa-solid fa-arrow-right"></i></span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2 group-hover:text-[#9B51E0] transition">Customer Directory Shift</h3>
             <p class="text-xs text-gray-400 leading-relaxed mb-4">
               Approving a request automatically promotes and registers the client into the Customer Directory. Features invoice generation (GST 18%) and client delivery.
             </p>
           </div>
-          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300">
-            Tab: admin-customers
+          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300 flex items-center justify-between">
+            <span>Tab: admin-customers</span>
+            <i class="fa-solid fa-up-right-from-square text-[10px] text-gray-500"></i>
           </div>
         </div>
 
-        <div class="clay-card p-6 flex flex-col justify-between">
+        <div onclick="location.href='detail.html?id=admin-4'" class="clay-card p-6 flex flex-col justify-between cursor-pointer hover:border-[#FB8222]/50 transition group">
           <div>
-            <div class="w-10 h-10 rounded-2xl bg-[#FB8222]/15 text-[#FB8222] flex items-center justify-center font-bold text-base mb-4">4</div>
-            <h3 class="text-base font-bold text-white mb-2">Kiosks Map Pin Editor</h3>
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-10 h-10 rounded-2xl bg-[#FB8222]/15 text-[#FB8222] flex items-center justify-center font-bold text-base">4</div>
+              <span class="text-[11px] font-bold text-[#FB8222] group-hover:translate-x-1 transition flex items-center gap-1">Open Manual <i class="fa-solid fa-arrow-right"></i></span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2 group-hover:text-[#FB8222] transition">Kiosks Map Pin Editor</h3>
             <p class="text-xs text-gray-400 leading-relaxed mb-4">
               Monitor Kiosk revenues and override ISP gateway mislocations using the "Set Precise Location Pin" editor (e.g. <code class="text-gray-300 font-mono">Kharar, Punjab</code>) and hardware GPS.
             </p>
           </div>
-          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300">
-            Tab: admin-kiosks
+          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300 flex items-center justify-between">
+            <span>Tab: admin-kiosks</span>
+            <i class="fa-solid fa-up-right-from-square text-[10px] text-gray-500"></i>
           </div>
         </div>
 
-        <div class="clay-card p-6 flex flex-col justify-between">
+        <div onclick="location.href='detail.html?id=admin-5'" class="clay-card p-6 flex flex-col justify-between cursor-pointer hover:border-[#DE4645]/50 transition group">
           <div>
-            <div class="w-10 h-10 rounded-2xl bg-[#DE4645]/15 text-[#DE4645] flex items-center justify-center font-bold text-base mb-4">5</div>
-            <h3 class="text-base font-bold text-white mb-2">13-Table Cascade Deletion</h3>
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-10 h-10 rounded-2xl bg-[#DE4645]/15 text-[#DE4645] flex items-center justify-center font-bold text-base">5</div>
+              <span class="text-[11px] font-bold text-[#DE4645] group-hover:translate-x-1 transition flex items-center gap-1">Open Manual <i class="fa-solid fa-arrow-right"></i></span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2 group-hover:text-[#DE4645] transition">13-Table Cascade Deletion</h3>
             <p class="text-xs text-gray-400 leading-relaxed mb-4">
-              Deletes users/agents cleanly across 13 relational tables (Commissions, Wallets, Requests, Documents, Sessions, User DB, Supabase Auth) without Postgres P2003 errors.
+              Executes a strict 13-table transactional cascade delete to remove user, agent, or customer accounts without Postgres P2003 foreign key errors.
             </p>
           </div>
-          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300">
-            13-Table Transactional Delete
+          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300 flex items-center justify-between">
+            <span>13-Table Transactional Delete</span>
+            <i class="fa-solid fa-up-right-from-square text-[10px] text-gray-500"></i>
           </div>
         </div>
 
-        <div class="clay-card p-6 flex flex-col justify-between">
+        <div onclick="location.href='detail.html?id=admin-6'" class="clay-card p-6 flex flex-col justify-between cursor-pointer hover:border-[#4BB279]/50 transition group">
           <div>
-            <div class="w-10 h-10 rounded-2xl bg-[#4BB279]/15 text-[#4BB279] flex items-center justify-center font-bold text-base mb-4">6</div>
-            <h3 class="text-base font-bold text-white mb-2">FinBot AI Task Assignment Engine</h3>
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-10 h-10 rounded-2xl bg-[#4BB279]/15 text-[#4BB279] flex items-center justify-center font-bold text-base">6</div>
+              <span class="text-[11px] font-bold text-[#4BB279] group-hover:translate-x-1 transition flex items-center gap-1">Open Manual <i class="fa-solid fa-arrow-right"></i></span>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2 group-hover:text-[#4BB279] transition">FinBot AI Task Assignment Engine</h3>
             <p class="text-xs text-gray-400 leading-relaxed mb-4">
               Admins can instruct FinBot to query live CRM context or assign tasks directly to staff members (e.g. <code class="text-gray-300 font-mono">Assign task "Verify ITR" to Tanishka</code>).
             </p>
           </div>
-          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300">
-            FinBot Task Engine
+          <div class="clay-badge p-3 text-[11px] font-mono text-gray-300 flex items-center justify-between">
+            <span>FinBot Task Engine</span>
+            <i class="fa-solid fa-up-right-from-square text-[10px] text-gray-500"></i>
           </div>
         </div>
 
