@@ -1,0 +1,132 @@
+================================================================================
+FINFIT CRM — COMPLETE ADMIN PORTAL OPERATIONAL MANUAL
+================================================================================
+Document Title : Admin Portal Workflow, Architecture & Governance Guide
+File Name      : admin_manual.txt
+System Scope   : Admin Control Tower, Service Requests, Kiosks, Customer Directory
+Target Audience: System Administrators, Super Users, Operations Managers
+================================================================================
+
+
+1. SYSTEM ARCHITECTURE & ADMIN SCOPE
+--------------------------------------------------------------------------------
+The FinFit Admin Portal serves as the central command tower of the entire FinFit CRM ecosystem. It provides comprehensive governance over client applications, kiosk networks, financial services, billing invoices, agent wallets, and user role access.
+
+Authorized Users: Accounts assigned the `ADMIN` role in Supabase Auth and Prisma DB (e.g., Milli, Variz Singh, and designated operations managers).
+
+Core Governance Capabilities:
+  - Reviewing, approving, and rejecting client service requests.
+  - Auto-promoting approved clients into the Customer Directory.
+  - Tracking live Kiosk locations and setting precise map pins.
+  - Managing service catalogues, pricing, and commission rules.
+  - Processing agent wallet payout withdrawals.
+  - Executing 13-table transactional cascading account deletions.
+  - Assigning tasks and querying live CRM metrics via FinFit AI Bot.
+
+
+2. ADMIN PORTAL TABS & OPERATIONAL WORKFLOWS
+--------------------------------------------------------------------------------
+The Admin Portal consists of seven comprehensive operational tabs:
+
+[TAB 1] DASHBOARD OVERVIEW (`admin-overview`)
+--------------------------------------------
+- Purpose: High-level financial analytics and operational metrics.
+- Revenue Analytics:
+  - Live revenue counters with timeframe switching: Weekly, Monthly, Yearly.
+  - Interactive bar charts displaying period revenue trends and percentage growth badges.
+  - Month calendar navigator and period labels.
+- Hero Metrics: Lifetime Gross Revenue, Total Clients, Active Kiosks, and Total Processed Filings.
+
+[TAB 2] SERVICE REQUESTS MANAGER (`admin-requests`)
+---------------------------------------------------
+- Purpose: Review and process all client service applications pushed by Kiosk Agents or submitted online.
+- Unified Request List:
+  - Displays Request ID (#b0045a6d), Client Name, Service Name, Contact Phone, Date Created, and Filing Fee (₹).
+  - Status Badges: PENDING (Orange), APPROVED / COMPLETED (Green), REJECTED (Red).
+- Direct Action Buttons on Each Row:
+  1. "Approve" Button (Green Checkmark):
+     - Sets request status to `COMPLETED` / `APPROVED`.
+     - AUTO-PROMOTES CLIENT: Automatically creates/links the client record in the Customer Directory (`admin-customers`).
+     - CREDITS COMMISSION: Calculates and deposits the earned commission (e.g. 10% or 5%) into the submitting Kiosk Agent's Wallet (`commission` table).
+     - UPDATES COUNTERS: Live request counters refresh across Admin and Kiosk dashboards.
+  2. "Reject" Button (Red Crossmark):
+     - Sets request status to `REJECTED`.
+     - Instantly notifies the Kiosk workstation.
+  3. "Process Request" Button:
+     - Opens full modal to inspect uploaded Aadhaar/PAN documents (<300KB), verify document fields, add administrative notes, and upload final completed filing deliverables (ITR receipts, CA certificates).
+
+[TAB 3] CUSTOMER DIRECTORY & INVOICE MANAGER (`admin-customers`)
+---------------------------------------------------------------
+- Purpose: Manage registered customers, generate billing invoices, and review client documents.
+- Features:
+  - Live Customer List: Displays client photo/avatar, full name, email, phone number, and referral source (`AGENT_KIOSK` vs `SELF`).
+  - Automatic Customer Shift: Clients are automatically added to this directory the moment their service request is approved by an Admin.
+- Action Buttons per Customer:
+  1. "Generate Invoice": Opens invoice generator to calculate base service fee, GST (18%), discounts, and total amount due.
+  2. "Send to Client": Delivers generated invoice directly to client portal and registered email.
+  3. "View Docs": Opens document viewer to inspect uploaded Aadhaar, PAN, and Form 16 files.
+  4. "Total / Paid / Dues": Financial modal displaying total billed, payments received, and outstanding balance.
+  5. "Remove Customer": Initiates cascading deletion of the customer record.
+
+[TAB 4] KIOSKS & AGENT NETWORK (`admin-kiosks`)
+-----------------------------------------------
+- Purpose: Monitor, manage, and pinpoint local Kiosk Agents.
+- Kiosk Cards: Displays Agent Name, Email, Phone, City, Address, Operational Status, and Lifetime Revenue generated.
+- Location Tracking & Precise Pin Editor:
+  - Fixes ISP Gateway Mislocation: Desktop browsers in Punjab often default to Ludhiana ISP gateways.
+  - "Set Precise Location Pin" Modal: Admins can update the exact City/District (e.g. "Kharar, Punjab"), Street Address, and exact Latitude/Longitude coordinates.
+  - "Detect Hardware GPS" Button: Triggers high-accuracy satellite GPS sampling.
+  - Google Maps Integration: Embedded map uses address-based geocoding (`q=Kharar, Punjab`) to center accurately.
+
+[TAB 5] SERVICES CATALOGUE (`admin-services`)
+---------------------------------------------
+- Purpose: Manage financial services offered across the platform.
+- Capabilities:
+  - Add New Service: Set service title, description, base filing price (₹), and required document types.
+  - Edit / Toggle Status: Activate or deactivate services from the public marketplace and Kiosk selection list.
+
+[TAB 6] COMMISSION & WALLET GOVERNANCE (`admin-wallet`)
+-------------------------------------------------------
+- Purpose: Manage agent commissions and process withdrawal requests.
+- Commission Rules:
+  - Primary Direct Kiosk Rate: 10% of service filing fee.
+  - Secondary Referral Rate: 5% of service filing fee.
+- Payout Management: Review pending withdrawal requests submitted by Kiosk Agents and execute payouts via PayU Payouts.
+
+[TAB 7] USER & ROLE MANAGEMENT (`admin-users`)
+----------------------------------------------
+- Purpose: Platform-wide user directory and role governance.
+- User List: Displays all registered accounts, emails, roles (`ADMIN`, `AGENT`, `CUSTOMER`), and registration dates.
+- Role Updates:
+  - Changing a user's role to `AGENT` automatically provisions a linked Kiosk record (`kiosk` table) and Agent Wallet (`agent_wallet` table).
+
+
+3. TRANSACTIONAL CASCADING ACCOUNT DELETION ARCHITECTURE
+--------------------------------------------------------------------------------
+To delete a User, Kiosk Agent, or Customer without foreign key integrity violations (Postgres error `P2003`), the Admin Panel executes a strict 13-table transactional cascade delete:
+
+  Order of Execution:
+  1. `Commission` (Delete agent and customer commission records)
+  2. `WalletTransaction` & `WithdrawalRequest` & `AgentWallet`
+  3. `Lead` & `Kiosk` (Set `submittedByKioskId` / `referredByKioskId` to null on dependent records)
+  4. `PaymentDispute` & `Payment` & `DocumentFieldValue` & `ServiceRequestDocument` & `ServiceDeliverable` & `ServiceRequest` & `Customer`
+  5. `Session` & `Account`
+  6. `User` (Prisma DB record)
+  7. `auth.users` (Supabase Auth admin deletion)
+
+
+4. FINFIT AI BOT ("FINBOT") ADMIN INTEGRATION
+--------------------------------------------------------------------------------
+Administrators can interact with FinBot directly inside the dashboard:
+- Real-Time Querying:
+  - "Show pending requests" -> Returns itemized list of pending applications.
+  - "Show kiosks in Kharar" -> Lists active Kiosks, locations, and revenue.
+  - "Who are the clients?" -> Displays registered Customer Directory.
+- Task Assignment Engine:
+  - Command: `Assign task "Verify ITR Documents" to Tanishka`
+  - Outcome: Creates a task in `task` table, updates employee `last_assigned` timestamp, and sends a notification to the staff member's notification bell 🔔.
+
+
+================================================================================
+END OF MANUAL — FINFIT ADMIN PORTAL SYSTEM SPECIFICATION
+================================================================================
