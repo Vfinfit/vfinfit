@@ -297,6 +297,136 @@ window.FinBotWidget = (() => {
     saveHistory();
     const typing = addTyping();
 
+  async function getLiveDashboardContext() {
+    const ctx = {
+      user: window.FinfitAPI ? window.FinfitAPI.getCurrentUser() : null,
+      customers: [],
+      requests: [],
+      kiosks: [],
+      commissions: [],
+      services: [],
+      wallet: {}
+    };
+
+    if (window.FinfitAPI) {
+      try {
+        const [cRes, rRes, kRes, wRes, comRes, sRes] = await Promise.allSettled([
+          window.FinfitAPI.fetchCustomers(),
+          window.FinfitAPI.fetchRequests(),
+          window.FinfitAPI.fetchKiosks(),
+          window.FinfitAPI.fetchAgentWallet(),
+          window.FinfitAPI.fetchCommissions(),
+          window.FinfitAPI.fetchServices()
+        ]);
+
+        if (cRes.status === "fulfilled") ctx.customers = Array.isArray(cRes.value?.data) ? cRes.value.data : (cRes.value?.data?.items || []);
+        if (rRes.status === "fulfilled") ctx.requests = Array.isArray(rRes.value?.data) ? rRes.value.data : (rRes.value?.data?.items || []);
+        if (kRes.status === "fulfilled") ctx.kiosks = Array.isArray(kRes.value?.data) ? kRes.value.data : (kRes.value?.data?.items || []);
+        if (wRes.status === "fulfilled") ctx.wallet = wRes.value?.data || {};
+        if (comRes.status === "fulfilled") ctx.commissions = Array.isArray(comRes.value?.data) ? comRes.value.data : (comRes.value?.data?.items || []);
+        if (sRes.status === "fulfilled") ctx.services = Array.isArray(sRes.value?.data) ? sRes.value.data : (sRes.value?.data?.items || []);
+      } catch (err) {
+        console.warn("getLiveDashboardContext error:", err);
+      }
+    }
+    return ctx;
+  }
+
+  async function parseDirectDataQueries(query, ctx) {
+    const q = query.toLowerCase();
+
+    // 1. Service Requests & Statuses
+    if (/request|application|status|pending|approved|rejected/i.test(q) && ctx.requests.length > 0) {
+      const pendingCount = ctx.requests.filter(r => (r.status || 'PENDING') === 'PENDING').length;
+      const approvedCount = ctx.requests.filter(r => r.status === 'APPROVED' || r.status === 'COMPLETED').length;
+      const rejectedCount = ctx.requests.filter(r => r.status === 'REJECTED' || r.status === 'CANCELLED').length;
+
+      let reply = `📋 **Service Requests Breakdown** (Total ${ctx.requests.length}):\n` +
+        `• **Pending**: ${pendingCount}\n` +
+        `• **Approved / Completed**: ${approvedCount}\n` +
+        `• **Rejected**: ${rejectedCount}\n\n` +
+        `**Recent Applications**:\n`;
+
+      const sample = ctx.requests.slice(0, 7);
+      sample.forEach(r => {
+        const cName = r.customerName || r.customer?.name || r.customer?.user?.name || "Client";
+        const sName = r.serviceName || r.service?.name || "Service";
+        const amt = Number(r.totalAmount || r.amount || 1500);
+        reply += `• **#${(r.id || '').slice(0, 8)}** — ${cName} (${sName}) — Status: **${r.status || 'PENDING'}** — ₹${amt.toLocaleString()}\n`;
+      });
+      return reply;
+    }
+
+    // 2. Customers & Client Directory
+    if (/client|customer|directory|who\s+are\s+the\s+clients|user/i.test(q) && ctx.customers.length > 0) {
+      let reply = `👥 **Customer Directory** (Total ${ctx.customers.length} Registered Clients):\n\n`;
+      const sample = ctx.customers.slice(0, 10);
+      sample.forEach(c => {
+        reply += `• **${c.name}** — Phone: \`${c.phone || 'N/A'}\` — Email: \`${c.email || 'N/A'}\` (Source: ${c.referralSource || 'DIRECT'})\n`;
+      });
+      return reply;
+    }
+
+    // 3. Kiosks & Agent Network Locations
+    if (/kiosk|agent|location|kharar|branch|network/i.test(q) && ctx.kiosks.length > 0) {
+      let reply = `🏪 **Kiosk & Agent Network** (Total ${ctx.kiosks.length} Agents):\n\n`;
+      ctx.kiosks.forEach(k => {
+        const loc = k.city || k.address || "Kharar, Punjab";
+        reply += `• **${k.agentName || 'Agent Kiosk'}** — Location: **${loc}** — Status: **${k.status || 'Active'}** — Lifetime Revenue: **₹${Number(k.totalRevenue || 0).toLocaleString()}**\n`;
+      });
+      return reply;
+    }
+
+    // 4. Wallet, Earnings & Commissions
+    if (/wallet|earning|commission|balance|income|payout/i.test(q)) {
+      const bal = Number(ctx.wallet.balance ?? 0);
+      const earned = Number(ctx.wallet.totalEarned ?? 0);
+      const pendingComms = ctx.commissions.filter(c => c.status === "PENDING").reduce((sum, c) => sum + Number(c.amount || 0), 0);
+
+      let reply = `💰 **Earnings & Wallet Summary**:\n` +
+        `• **Available Balance**: ₹${bal.toLocaleString()}\n` +
+        `• **Total Earned**: ₹${earned.toLocaleString()}\n` +
+        `• **Pending Commissions**: ₹${pendingComms.toLocaleString()}\n\n` +
+        `**Recent Commission Ledger**:\n`;
+
+      if (ctx.commissions.length === 0) {
+        reply += `• No commission records generated yet.`;
+      } else {
+        ctx.commissions.slice(0, 5).forEach(c => {
+          const clientName = c.customer?.user?.name || c.customer?.name || c.clientName || 'Direct Client';
+          reply += `• **${clientName}** — Commission: **+₹${Number(c.amount || 0).toLocaleString()}** (${c.status})\n`;
+        });
+      }
+      return reply;
+    }
+
+    // 5. Services Catalogue & Pricing
+    if (/service|catalogue|pricing|price|cost|filing\s+fee/i.test(q) && ctx.services.length > 0) {
+      let reply = `📑 **FinFit Services Catalogue & Pricing**:\n\n`;
+      ctx.services.forEach(s => {
+        reply += `• **${s.name}**: ₹${Number(s.price || 0).toLocaleString()} — ${s.description || 'Professional financial service'}\n`;
+      });
+      return reply;
+    }
+
+    return null;
+  }
+
+  async function send(text) {
+    const inputEl = $("finbot-input");
+    const sendBtn = $("finbot-send");
+    const q = (text || (inputEl ? inputEl.value : "")).trim();
+    if (!q || busy) return;
+    busy = true;
+    if (sendBtn) sendBtn.disabled = true;
+    if (inputEl) { inputEl.value = ""; inputEl.style.height = "auto"; }
+
+    addMsg("user", q);
+    history.push({ role: "user", content: q });
+    saveHistory();
+    const typing = addTyping();
+
+    // 1. Task assignment parsing
     const taskResult = await parseTaskAssignment(q);
     if (taskResult) {
       if (typing) typing.remove();
@@ -309,34 +439,42 @@ window.FinBotWidget = (() => {
       return;
     }
 
-    if (/company\s+overview|give\s+me\s+a\s+quick\s+company\s+overview|overview/i.test(q)) {
-      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-      if (sb) {
-        try {
-          const { count: clientCount } = await sb.from("user").select("id", { count: "exact", head: true });
-          const { count: empCount } = await sb.from("employee").select("id", { count: "exact", head: true });
-          const { count: taskCount } = await sb.from("task").select("id", { count: "exact", head: true });
+    // 2. Fetch live CRM context across all modules
+    const liveCtx = await getLiveDashboardContext();
 
-          const summary = `📊 **Company Overview**:\n\n` +
-            `• **Total Clients**: ${clientCount ?? 'N/A'}\n` +
-            `• **Total Employees & Staff**: ${empCount ?? 'N/A'}\n` +
-            `• **Total Active Tasks**: ${taskCount ?? 'N/A'}\n` +
-            `• **Status**: Dashboard live & fully operational 🚀`;
-
-          if (typing) typing.remove();
-          addMsg("bot", summary);
-          history.push({ role: "assistant", content: summary });
-          saveHistory();
-          busy = false;
-          if (sendBtn) sendBtn.disabled = false;
-          if (inputEl) inputEl.focus();
-          return;
-        } catch (e) {
-          console.warn("Client side overview fallback error:", e);
-        }
-      }
+    // 3. Direct CRM Data Queries Parser
+    const directReply = await parseDirectDataQueries(q, liveCtx);
+    if (directReply) {
+      if (typing) typing.remove();
+      addMsg("bot", directReply);
+      history.push({ role: "assistant", content: directReply });
+      saveHistory();
+      busy = false;
+      if (sendBtn) sendBtn.disabled = false;
+      if (inputEl) inputEl.focus();
+      return;
     }
 
+    // 4. Company Overview Fallback
+    if (/company\s+overview|give\s+me\s+a\s+quick\s+company\s+overview|overview/i.test(q)) {
+      const summary = `📊 **Company Overview**:\n\n` +
+        `• **Total Clients**: ${liveCtx.customers.length}\n` +
+        `• **Total Service Requests**: ${liveCtx.requests.length}\n` +
+        `• **Active Kiosks & Agents**: ${liveCtx.kiosks.length}\n` +
+        `• **Available Wallet Balance**: ₹${Number(liveCtx.wallet.balance || 0).toLocaleString()}\n` +
+        `• **Status**: Dashboard live & fully operational 🚀`;
+
+      if (typing) typing.remove();
+      addMsg("bot", summary);
+      history.push({ role: "assistant", content: summary });
+      saveHistory();
+      busy = false;
+      if (sendBtn) sendBtn.disabled = false;
+      if (inputEl) inputEl.focus();
+      return;
+    }
+
+    // 5. Send query + live CRM context payload to backend LLM
     try {
       const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
       const r = await fetchWithTimeout(`${API}/api/chat`, {
@@ -345,7 +483,19 @@ window.FinBotWidget = (() => {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ messages: history })
+        body: JSON.stringify({
+          messages: history,
+          context: {
+            currentUser: liveCtx.user,
+            totalCustomers: liveCtx.customers.length,
+            totalRequests: liveCtx.requests.length,
+            sampleRequests: liveCtx.requests.slice(0, 10),
+            sampleCustomers: liveCtx.customers.slice(0, 10),
+            kiosks: liveCtx.kiosks,
+            wallet: liveCtx.wallet,
+            services: liveCtx.services
+          }
+        })
       });
       let d;
       try { d = await r.json(); } catch { d = null; }
