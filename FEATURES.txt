@@ -1,14 +1,17 @@
 ================================================================================
+  MAIN DASHBOARD LINK : https://dashboard.mrfinfit.in
+  MANUAL HTML LINK    : https://manual-tawny-nine.vercel.app
+================================================================================
                   FINFIT CRM — COMPLETE FEATURES LIST
 ================================================================================
-Project      : FinFit / Mr Finfit — Finance, Tax & Compliance Platform
-Domain       : ITR filing, GST registration, PAN services, balance sheets
-Main Live    : https://dashboard.mrfinfit.in  (Main Production Dashboard)
-Manual Live  : https://manual-tawny-nine.vercel.app  (Interactive Manuals Showcase)
+Project       : FinFit / Mr Finfit — Finance, Tax & Compliance Platform
+Domain        : ITR filing, GST registration, PAN services, balance sheets
+Main Dashboard: https://dashboard.mrfinfit.in  (Main Production App)
+Manuals Webpage: https://manual-tawny-nine.vercel.app  (Claymorphic Manuals Showcase)
 Dashboard Repo: https://github.com/VARIZ19/dashboard (branch: master)
-Manuals Repo : https://github.com/VARIZ19/manual (branch: master)
-Local Manual : readme_bundle/manuals.html (or index.html)
-Generated    : 2026-08-01
+Manuals Repo  : https://github.com/VARIZ19/manual (branch: master)
+Local Manual  : readme_bundle/manuals.html (or index.html)
+Generated     : 2026-08-01
 
 --------------------------------------------------------------------------------
 0. SYSTEM AT A GLANCE
