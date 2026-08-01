@@ -45,7 +45,7 @@ export class AgentWalletService {
     @Route("get", "/agent/wallet")
     async getWallet(c: Ctx) {
         try {
-            const user = await requireRole(c, "AGENT")
+            const user = await requireRole(c, "ADMIN", "AGENT")
             let wallet = await db.agentWallet.findUnique({ where: { agentId: user.id } })
 
             if (!wallet) {

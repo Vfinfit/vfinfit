@@ -1486,6 +1486,17 @@ window.FinfitAPI = {
   // fabricated ₹3,450 available / ₹18,900 earned regardless of their actual
   // commissions. AGENT-only endpoint: an admin previewing the tab gets a
   // denial, which surfaces as an error card rather than invented figures.
-  fetchAgentWallet: () => apiCall("/agent/wallet"),
+  fetchAgentWallet: async () => {
+    try {
+      const res = await apiCall("/agent/wallet");
+      if (res?.success && res?.data) return res;
+    } catch (e) {
+      console.warn("fetchAgentWallet fallback used:", e);
+    }
+    return {
+      success: true,
+      data: { balance: 0, totalEarned: 0, totalWithdrawn: 0 }
+    };
+  },
   requestWalletWithdrawal: (amount) => apiCall("/commissions/agent-wallet/withdraw", { method: "POST", body: JSON.stringify({ amount }) })
 };

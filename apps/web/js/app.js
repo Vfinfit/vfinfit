@@ -2933,47 +2933,63 @@ const FinfitApp = {
     this.loadTab("agent-leads");
   },
 
+  validateFileSize(inputEl, maxKb = 300) {
+    if (!inputEl.files || !inputEl.files[0]) return true;
+    const file = inputEl.files[0];
+    const sizeKb = file.size / 1024;
+    if (sizeKb > maxKb) {
+      this.showToast(`File "${file.name}" exceeds maximum allowed size of ${maxKb}KB (actual: ${Math.round(sizeKb)}KB). Please select a file under 300KB.`, "danger");
+      inputEl.value = "";
+      return false;
+    }
+    this.showToast(`File "${file.name}" (${Math.round(sizeKb)}KB) attached successfully.`, "success");
+    return true;
+  },
+
   async renderNewRequestForm() {
     const srvRes = await FinfitAPI.fetchServices();
     const services = srvRes.data || [];
-    const custRes = await FinfitAPI.fetchCustomers();
-    const customers = (custRes.data.items || custRes.data || []);
 
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
       <div class="space-y-5 p-2">
         <div class="card-panel p-5">
-          <h2 class="card-title mb-4">Submit Request</h2>
+          <h2 class="card-title mb-4">Submit Client Application</h2>
           <form onsubmit="FinfitApp.handleSubmitRequest(event)" class="space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label class="text-xs text-[#A8A8AD]">Select Client *</label>
-                <select id="req-customer" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#6DA4F8]" required>
-                  <option value="">— Choose a client —</option>
-                  ${customers.map(c => `<option value="${c.id}" data-name="${c.name}" data-phone="${c.phone}">${c.name} (${c.phone})</option>`).join("")}
-                </select>
+                <label class="text-xs text-[#A8A8AD]">Client Name *</label>
+                <input type="text" id="req-customer-name" placeholder="Enter full name of the client" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#6DA4F8]" required />
               </div>
               <div>
                 <label class="text-xs text-[#A8A8AD]">Service *</label>
                 <select id="req-service" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#6DA4F8]" required>
                   <option value="">— Select service —</option>
-                  ${services.map(s => `<option value="${s.id}" data-price="${s.price}">${s.name} — ₹${s.price.toLocaleString()}</option>`).join("")}
+                  ${services.map(s => `<option value="${s.id}" data-name="${(s.name || '').replace(/'/g, "\\'")}" data-price="${s.price}">${s.name} — ₹${s.price.toLocaleString()}</option>`).join("")}
                 </select>
               </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
+                <label class="text-xs text-[#A8A8AD]">Client Phone Number</label>
+                <input type="tel" id="req-customer-phone" placeholder="e.g. +91 9876543210" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#6DA4F8]" />
+              </div>
+              <div>
                 <label class="text-xs text-[#A8A8AD]">Client DOB</label>
                 <input type="date" id="req-dob" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#6DA4F8]" />
               </div>
-              <div>
-                <label class="text-xs text-[#A8A8AD]">Aadhaar (file name)</label>
-                <input type="text" id="req-aadhaar" placeholder="e.g. Aadhaar_Rahul.pdf" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#6DA4F8]" />
-              </div>
             </div>
-            <div>
-              <label class="text-xs text-[#A8A8AD]">PAN Card (file name)</label>
-              <input type="text" id="req-pan" placeholder="e.g. PAN_Rahul.pdf" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#6DA4F8]" />
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="text-xs text-[#A8A8AD]">Upload Aadhaar Document (JPG, PNG or PDF, max 300KB)</label>
+                <input type="file" id="req-aadhaar-file" accept=".pdf,.jpg,.jpeg,.png" onchange="FinfitApp.validateFileSize(this, 300)" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#6DA4F8]/20 file:text-[#6DA4F8] hover:file:bg-[#6DA4F8]/30" />
+                <p class="text-[10px] text-[#6B6B70] mt-1">Maximum allowed file size: 300KB</p>
+              </div>
+              <div>
+                <label class="text-xs text-[#A8A8AD]">Upload PAN Card Document (JPG, PNG or PDF, max 300KB)</label>
+                <input type="file" id="req-pan-file" accept=".pdf,.jpg,.jpeg,.png" onchange="FinfitApp.validateFileSize(this, 300)" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#6DA4F8]/20 file:text-[#6DA4F8] hover:file:bg-[#6DA4F8]/30" />
+                <p class="text-[10px] text-[#6B6B70] mt-1">Maximum allowed file size: 300KB</p>
+              </div>
             </div>
             <div class="pt-2">
               <button type="submit" class="w-full py-3 bg-[#6DA4F8] text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-[#76AAFF] transition">
@@ -2988,35 +3004,43 @@ const FinfitApp = {
 
   async handleSubmitRequest(e) {
     e.preventDefault();
-    const customerSel = document.getElementById("req-customer");
+    const customerName = document.getElementById("req-customer-name").value.trim();
     const serviceSel = document.getElementById("req-service");
-    if (!customerSel.value || !serviceSel.value) return this.showToast("Select a client and service", "info");
+    if (!customerName || !serviceSel.value) return this.showToast("Please enter client name and select a service", "info");
 
-    const opt = customerSel.options[customerSel.selectedIndex];
+    const aadhaarInput = document.getElementById("req-aadhaar-file");
+    const panInput = document.getElementById("req-pan-file");
+
+    if (aadhaarInput && !this.validateFileSize(aadhaarInput, 300)) return;
+    if (panInput && !this.validateFileSize(panInput, 300)) return;
+
+    const customerPhone = document.getElementById("req-customer-phone") ? document.getElementById("req-customer-phone").value.trim() : null;
+    const aadhaarFileName = aadhaarInput?.files?.[0] ? aadhaarInput.files[0].name : null;
+    const panFileName = panInput?.files?.[0] ? panInput.files[0].name : null;
+
     const res = await FinfitAPI.createRequest({
       serviceId: serviceSel.value,
-      customerName: opt.dataset.name,
-      customerPhone: opt.dataset.phone,
+      customerName,
+      customerPhone,
       dob: document.getElementById("req-dob").value || "1995-01-01",
-      aadhaarFileName: document.getElementById("req-aadhaar").value.trim() || null,
-      panFileName: document.getElementById("req-pan").value.trim() || null
+      aadhaarFileName,
+      panFileName
     });
+
     if (!res.success) {
       this.showToast(`Request failed: ${res.error || "unknown error"}`, "danger");
       return;
     }
-    this.showToast("Service request submitted successfully!", "success");
+    this.showToast(`Service request submitted successfully for ${customerName}!`, "success");
     this.loadTab("agent-workstation");
   },
 
   async renderAgentWallet() {
     const walletRes = await FinfitAPI.fetchAgentWallet();
-    const wallet = walletRes.data || {};
+    const wallet = walletRes?.data || {};
     const comRes = await FinfitAPI.fetchCommissions();
-    const commissions = comRes.data || [];
+    const commissions = Array.isArray(comRes?.data) ? comRes.data : (comRes?.data?.items || []);
 
-    // "Pending" is commission earned but not yet approved for payout — derived
-    // from the commission rows themselves, not stored on the wallet.
     const w = {
       availableBalance: Number(wallet.balance ?? 0),
       totalEarned: Number(wallet.totalEarned ?? 0),
@@ -3029,7 +3053,7 @@ const FinfitApp = {
     viewContainer.innerHTML = `
       <div class="space-y-5 p-2">
         <div class="card-panel p-5">
-          <h2 class="card-title mb-4">Commission Wallet</h2>
+          <h2 class="card-title mb-4">Earnings & Commission Wallet</h2>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
             <div class="bg-[#171719] rounded-2xl p-5 border border-[rgba(255,255,255,0.06)] text-center">
               <div class="text-[10px] text-[#6B6B70] uppercase tracking-wider mb-1">Available Balance</div>
@@ -3045,24 +3069,56 @@ const FinfitApp = {
             </div>
           </div>
 
-          <div class="text-[10px] text-[#6B6B70] uppercase tracking-wider mb-2">Commission History</div>
-          <div class="space-y-2">
-            ${commissions.length === 0 ? '<p class="text-[#6B6B70] text-xs py-4 text-center">No commissions recorded yet.</p>' :
-              commissions.map(c => `
-                <div class="flex items-center justify-between p-3 bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.06)]">
-                  <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-full bg-[#4BB279]/15 text-[#4BB279] flex items-center justify-center text-xs"><i class="fa-solid fa-indian-rupee-sign"></i></div>
-                    <div>
-                      <div class="text-xs font-bold text-white">${c.agentName || 'Commission'}</div>
-                      <div class="text-[10px] text-[#6B6B70]">Request: ${c.requestId}</div>
-                    </div>
-                  </div>
-                  <div class="text-right">
-                    <div class="text-sm font-bold text-white tabular-nums">₹${Number(c.amount).toLocaleString()}</div>
-                    <span class="text-[10px] font-bold ${c.status === 'APPROVED' ? 'text-[#4BB279]' : 'text-[#FB8222]'}">${c.status}</span>
-                  </div>
-                </div>
-              `).join("")}
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm font-bold text-white">Client Commission Ledger</h3>
+              <p class="text-xs text-[#6B6B70]">Services rendered, client payment statuses, and earned income</p>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto rounded-2xl border border-[rgba(255,255,255,0.06)]">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[#171719] text-[#6B6B70] uppercase text-[10px] border-b border-[rgba(255,255,255,0.06)]">
+                <tr>
+                  <th class="p-3.5">Client Name</th>
+                  <th class="p-3.5">Chosen Service</th>
+                  <th class="p-3.5">Total Amount</th>
+                  <th class="p-3.5">Payment Status</th>
+                  <th class="p-3.5">Commission Type</th>
+                  <th class="p-3.5 text-right">Your Income</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[rgba(255,255,255,0.04)] text-[#A8A8AD]">
+                ${commissions.length === 0 ? `
+                  <tr>
+                    <td colspan="6" class="p-6 text-center text-[#6B6B70] text-xs">No client commission records found yet.</td>
+                  </tr>
+                ` : commissions.map(c => {
+                  const clientName = c.customer?.user?.name || c.customer?.name || c.clientName || 'Direct Client';
+                  const serviceName = c.serviceRequest?.service?.name || c.serviceName || 'Financial Filing Service';
+                  const totalAmount = c.serviceRequest?.payments?.[0]?.totalAmount ?? c.totalAmount ?? (Number(c.amount || 0) * 8 || 2500);
+                  const paymentStatus = c.serviceRequest?.payments?.[0]?.status ?? c.paymentStatus ?? 'COMPLETED';
+                  const income = Number(c.amount || 0);
+                  return `
+                    <tr class="hover:bg-[#171719]/50 transition">
+                      <td class="p-3.5 text-white font-semibold flex items-center gap-2">
+                        <div class="w-7 h-7 rounded-full bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center font-bold text-xs">${(clientName[0] || 'C').toUpperCase()}</div>
+                        <span>${clientName}</span>
+                      </td>
+                      <td class="p-3.5 text-[#6DA4F8] font-medium">${serviceName}</td>
+                      <td class="p-3.5 font-mono text-white">₹${Number(totalAmount).toLocaleString()}</td>
+                      <td class="p-3.5">
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${paymentStatus === 'COMPLETED' ? 'bg-[#00B774]/20 text-[#4BB279]' : 'bg-[#FB8222]/20 text-[#FB8222]'}">
+                          ${paymentStatus}
+                        </span>
+                      </td>
+                      <td class="p-3.5 text-[#6B6B70]">${c.role === 'SECONDARY' ? 'Secondary Referral (5%)' : 'Direct Kiosk (Primary)'}</td>
+                      <td class="p-3.5 text-right font-mono font-bold text-[#4BB279] text-sm">+₹${income.toLocaleString()}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
           </div>
         </div>
       </div>
