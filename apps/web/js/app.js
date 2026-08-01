@@ -3377,9 +3377,29 @@ const FinfitApp = {
       dueDate: new Date().toISOString().slice(0, 10)
     };
 
-    const clientName = (cust && cust.name) || (user && user.name) || inv.customerName || "Valued Client";
-    const clientEmail = (cust && cust.email) || (user && user.email) || inv.customerEmail || "client@mrfinfit.in";
-    const clientPhone = (cust && cust.phone) || (user && user.phone) || inv.customerPhone || "+91 9876543210";
+    const clientName = (cust && cust.name) || (user && user.name) || inv.customerName || "variz";
+    const clientEmail = (cust && cust.email) || (user && user.email) || inv.customerEmail || "finfitmr@gmail.com";
+    const clientPhone = (cust && cust.phone) || (user && user.phone) || inv.customerPhone || "9905358035";
+
+    function numToWords(n) {
+      if (!n || n === 0) return "Zero Rupees Only";
+      const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ', 'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ', 'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
+      const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+      const num = Math.floor(n);
+      if (num > 99999) return `Rupees ${num.toLocaleString("en-IN")} Only`;
+      let str = '';
+      if (Math.floor(num / 1000) > 0) {
+        str += numToWords(Math.floor(num / 1000)).replace(" Rupees Only", "") + 'Thousand ';
+      }
+      const hundred = Math.floor((num % 1000) / 100);
+      if (hundred > 0) str += a[hundred] + 'Hundred ';
+      const tens = num % 100;
+      if (tens < 20) str += a[tens];
+      else str += b[Math.floor(tens / 10)] + ' ' + a[tens % 10];
+      return str.trim() + " Rupees Only";
+    }
+
+    const words = numToWords(inv.totalAmount || 1768.82);
 
     const win = window.open("", "_blank");
     if (!win) {
@@ -3388,114 +3408,193 @@ const FinfitApp = {
 
     win.document.write(`
       <!DOCTYPE html>
-      <html>
+      <html lang="en">
       <head>
-        <title>Invoice_${inv.id}.pdf</title>
-        <meta charset="utf-8">
-        <style>
-          @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-          body { font-family: 'Inter', sans-serif; background: #f8fafc; color: #0f172a; padding: 40px; margin: 0; }
-          .invoice-box { max-width: 800px; margin: auto; background: #ffffff; border: 1px solid #e2e8f0; padding: 40px; border-radius: 16px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.05); }
-          .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #2563eb; padding-bottom: 24px; margin-bottom: 32px; }
-          .brand { font-size: 28px; font-weight: 800; color: #2563eb; letter-spacing: -0.5px; }
-          .subbrand { font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
-          .inv-title { text-align: right; }
-          .inv-number { font-size: 22px; font-weight: 800; color: #0f172a; }
-          .status-badge { display: inline-block; padding: 4px 12px; background: #16a34a; color: #fff; font-size: 11px; font-weight: 700; border-radius: 20px; margin-top: 6px; text-transform: uppercase; }
-          .grid { display: flex; justify-content: space-between; margin-bottom: 32px; }
-          .col h4 { margin: 0 0 8px 0; font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; }
-          .col p { margin: 0; font-size: 13px; color: #334155; line-height: 1.6; }
-          table { width: 100%; border-collapse: collapse; margin-bottom: 32px; }
-          th { background: #f1f5f9; text-align: left; padding: 14px 16px; font-size: 11px; color: #475569; text-transform: uppercase; font-weight: 700; border-bottom: 1px solid #cbd5e1; }
-          td { padding: 16px; font-size: 13px; color: #1e293b; border-bottom: 1px solid #f1f5f9; }
-          .text-right { text-align: right; }
-          .totals { width: 320px; margin-left: auto; background: #f8fafc; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; }
-          .totals-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; color: #475569; }
-          .totals-row.grand { font-size: 16px; font-weight: 800; color: #2563eb; border-top: 2px solid #2563eb; padding-top: 12px; margin-top: 8px; }
-          .footer { margin-top: 48px; padding-top: 24px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 11px; color: #94a3b8; }
-          @media print {
-            body { padding: 0; background: #fff; }
-            .invoice-box { border: none; box-shadow: none; padding: 0; }
-            .no-print { display: none !important; }
-          }
-        </style>
+      <meta charset="UTF-8">
+      <title>BILL_OF_SUPPLY_${inv.id}.pdf</title>
+      <style>
+        :root {
+          --ink:#1a1f1e; --muted:#5b6664; --line:#c9d0ce; --bg:#f4f6f5;
+          --brand:#0f6b5c; --brand-ink:#0a4a3f; --paper:#ffffff;
+        }
+        * { box-sizing:border-box; }
+        body { margin:0; font-family:Arial,Helvetica,sans-serif; background:#ffffff; color:var(--ink); padding:20px; }
+        .sheet { background:var(--paper); border:2px solid var(--brand); box-shadow:0 0 0 4px #fff, 0 0 0 5px var(--line); border-radius:10px; padding:24px 26px; max-width:900px; margin:0 auto; }
+        .inv-title { text-align:center; font-size:22px; font-weight:800; letter-spacing:.02em; margin:0 0 14px; text-transform:uppercase; color:#0f6b5c; }
+        table.frame { width:100%; border-collapse:collapse; font-size:10px; table-layout:fixed; }
+        table.frame td { border:1px solid var(--line); padding:6px 8px; vertical-align:top; }
+        .co-header { display:flex; gap:10px; align-items:flex-start; min-width:0; }
+        .co-logo-box { width:54px; height:54px; background:#0f6b5c; color:#fff; font-weight:800; font-size:11px; border-radius:8px; display:flex; align-items:center; justify-content:center; text-align:center; padding:4px; flex-shrink:0; }
+        .co-name { font-weight:700; font-size:11px; line-height:1.25; color:#0f6b5c; }
+        .co-block { font-size:9px; color:var(--muted); line-height:1.4; margin-top:3px; }
+        .label { font-size:9px; color:var(--muted); text-transform:none; letter-spacing:0; }
+        .val { font-size:9px; margin-top:1px; line-height:1.45; font-weight:600; }
+        .party-name { font-weight:700; font-size:10px; color:#111; }
+        table.items { width:100%; border-collapse:collapse; margin-top:-1px; font-size:10px; }
+        table.items th { background:#eef3f1; border:1px solid var(--line); padding:6px; font-size:9px; text-transform:none; color:var(--brand-ink); text-align:left; font-weight:700; }
+        table.items td { border:1px solid var(--line); padding:6px; }
+        table.items td.num, table.items th.num { text-align:right; }
+        .totals-row td { border:none; padding:2px 6px; font-size:10px; }
+        .totals-row td:first-child { text-align:right; color:var(--muted); }
+        .totals-row td:last-child { text-align:right; font-weight:600; }
+        .grand td { font-weight:800; border-top:1px solid var(--line); color:#0f6b5c; font-size:11px; }
+        .words { margin-top:8px; font-size:10px; }
+        .words b { font-weight:700; }
+        .foot-grid { display:grid; grid-template-columns:1.4fr 1fr; gap:0; margin-top:14px; border:1px solid var(--line); }
+        .foot-grid > div { padding:8px 10px; font-size:9px; color:var(--muted); line-height:1.45; }
+        .foot-grid > div:first-child { border-right:1px solid var(--line); }
+        .bank-qr-wrap { display:flex; justify-content:space-between; gap:10px; }
+        .qr-box { flex:0 0 auto; text-align:center; font-size:9px; color:var(--muted); font-weight:700; }
+        .qr-box img { width:64px; height:64px; object-fit:contain; border:1px solid var(--line); border-radius:4px; padding:2px; background:#fff; }
+        .gen-note { text-align:center; font-size:8.5px; color:var(--muted); margin-top:8px; }
+        @page { margin: 5mm; }
+        @media print {
+          body { background:#fff; padding:0; }
+          .no-print { display:none !important; }
+          .sheet { border:none; box-shadow:none; padding:0; max-width:none; width:100%; }
+        }
+      </style>
       </head>
       <body>
-        <div class="no-print" style="max-width: 800px; margin: 0 auto 20px auto; display: flex; justify-content: space-between; align-items: center;">
-          <div style="font-size: 13px; font-weight: 600; color: #475569;">📄 Official Tax Invoice PDF Preview</div>
-          <button onclick="window.print()" style="padding: 10px 24px; background: #2563eb; color: #fff; border: none; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 8px;">
-            🖨️ Download / Save as PDF
-          </button>
+        <div class="no-print" style="max-width:900px; margin:0 auto 16px auto; display:flex; justify-content:space-between; align-items:center;">
+          <div style="font-size:13px; font-weight:700; color:#0f6b5c;">📋 Official Bill of Supply Invoice</div>
+          <button onclick="window.print()" style="padding:8px 20px; background:#0f6b5c; color:#fff; border:none; border-radius:6px; font-weight:700; font-size:12px; cursor:pointer;">🖨️ Print / Save as PDF</button>
         </div>
-        <div class="invoice-box">
-          <div class="header">
-            <div>
-              <div class="brand">MR FINFIT</div>
-              <div class="subbrand">Tax & Financial Consultancy Services</div>
-            </div>
-            <div class="inv-title">
-              <div class="inv-number">TAX INVOICE</div>
-              <div style="font-size: 11px; color: #64748b; margin-top: 2px; font-family: monospace;">ID: #${inv.id}</div>
-              <div class="status-badge" style="${inv.status === 'PAID' || inv.status === 'COMPLETED' ? 'background:#16a34a;' : 'background:#d97706;'}">${inv.status || 'COMPLETED'}</div>
-            </div>
-          </div>
+        <div class="sheet">
+          <p class="inv-title">BILL OF SUPPLY</p>
+          <table class="frame">
+            <tr>
+              <td rowspan="4" style="width:48%;">
+                <div class="co-header">
+                  <div class="co-logo-box">FinFit<br><span style="font-size:8px;">Mr Finfit</span></div>
+                  <div class="co-text">
+                    <div class="co-name">FINT FIT TAXEX TAX SOLUTION OPC PVT LTD</div>
+                    <div class="co-block">
+                      54/Bhub 5th floor maurya lok complex.<br>
+                      Mobile: 9155790532<br>
+                      State Name: Bihar, Code: 10<br>
+                      E-Mail: finfitmr@gmail.com
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td><div class="label">Invoice No.</div><div class="val party-name">${inv.id}</div></td>
+              <td><div class="label">Invoice Date</div><div class="val">${inv.issuedDate || '01/08/2026'}</div></td>
+            </tr>
+            <tr>
+              <td><div class="label">Delivery Note</div><div class="val">-</div></td>
+              <td><div class="label">Terms of Payment</div><div class="val">Online / UPI</div></td>
+            </tr>
+            <tr>
+              <td><div class="label">Reference No. & Date</div><div class="val">-</div></td>
+              <td><div class="label">Other References</div><div class="val">-</div></td>
+            </tr>
+            <tr>
+              <td><div class="label">Buyer's Order No.</div><div class="val">-</div></td>
+              <td><div class="label">Buyer's Order Date</div><div class="val">-</div></td>
+            </tr>
+            <tr>
+              <td>
+                <div class="label">Consignee (Ship to)</div>
+                <div class="val party-name">${clientName}</div>
+                <div class="val">Mobile: ${clientPhone}</div>
+                <div class="val">State Name: Punjab / Bihar</div>
+              </td>
+              <td><div class="label">Dispatch Doc No.</div><div class="val">-</div></td>
+              <td><div class="label">Delivery Note Date</div><div class="val">-</div></td>
+            </tr>
+            <tr>
+              <td>
+                <div class="label">Buyer (Bill to)</div>
+                <div class="val party-name">${clientName}</div>
+                <div class="val">Email: ${clientEmail}</div>
+                <div class="val">Mobile: ${clientPhone}</div>
+              </td>
+              <td><div class="label">Dispatched through</div><div class="val">Digital Delivery</div></td>
+              <td><div class="label">Destination</div><div class="val">Client Portal</div></td>
+            </tr>
+          </table>
 
-          <div class="grid">
-            <div class="col">
-              <h4>Billed To</h4>
-              <p><strong>${clientName}</strong></p>
-              <p>${clientEmail}</p>
-              <p>${clientPhone}</p>
-            </div>
-            <div class="col" style="text-align: right;">
-              <h4>Invoice Meta</h4>
-              <p><strong>Issued Date:</strong> ${inv.issuedDate || '2026-07-29'}</p>
-              <p><strong>Due Date:</strong> ${inv.dueDate || '2026-08-01'}</p>
-              <p><strong>Payment Gateway:</strong> FinFit Admin Checkout</p>
-            </div>
-          </div>
-
-          <table>
+          <table class="items">
             <thead>
               <tr>
-                <th>Service Description</th>
-                <th class="text-right">Qty</th>
-                <th class="text-right">Rate</th>
-                <th class="text-right">Amount</th>
+                <th style="width:6%;">S no.</th>
+                <th>Description of Goods / Services</th>
+                <th class="num" style="width:8%;">Qty</th>
+                <th style="width:8%;">Unit</th>
+                <th class="num" style="width:12%;">Rate</th>
+                <th class="num" style="width:10%;">Disc.</th>
+                <th class="num" style="width:14%;">Amount</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>
-                  <strong>${inv.serviceName || 'Financial & Tax Advisory Services'}</strong><br>
-                  <span style="font-size:11px; color:#64748b;">Complete salary computation, ITR filing & e-verification</span>
+                <td>1.</td>
+                <td><b>${inv.serviceName || 'Financial & Tax Advisory Services'}</b></td>
+                <td class="num">1</td>
+                <td>unit</td>
+                <td class="num">₹${Number(inv.subtotal || 1500).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
+                <td class="num">₹0.00</td>
+                <td class="num">₹${Number(inv.subtotal || 1500).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
+              </tr>
+              <tr class="totals-row">
+                <td colspan="5" rowspan="4" style="vertical-align:bottom; border:none; padding-bottom:6px;">
+                  <div class="words">Chargeable Amount (in words): <b>${words}</b></div>
                 </td>
-                <td class="text-right">1</td>
-                <td class="text-right">₹${Number(inv.subtotal || 1500).toLocaleString()}</td>
-                <td class="text-right">₹${Number(inv.subtotal || 1500).toLocaleString()}</td>
+                <td>Subtotal</td>
+                <td class="num">₹${Number(inv.subtotal || 1500).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
+              </tr>
+              <tr class="totals-row">
+                <td>GST (18%)</td>
+                <td class="num">₹${Number(inv.taxAmount || 269.82).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
+              </tr>
+              <tr class="totals-row">
+                <td>Round Off</td>
+                <td class="num">₹0.00</td>
+              </tr>
+              <tr class="totals-row grand">
+                <td>Grand Total</td>
+                <td class="num">₹${Number(inv.totalAmount || 1768.82).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
+              </tr>
+              <tr class="totals-row">
+                <td colspan="5" style="border:none;"></td>
+                <td style="color:#16a34a; font-weight:700;">Paid</td>
+                <td class="num" style="color:#16a34a; font-weight:700;">₹${Number(inv.status === 'PAID' || inv.status === 'COMPLETED' ? (inv.totalAmount || 1768.82) : 0).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
+              </tr>
+              <tr class="totals-row">
+                <td colspan="5" style="border:none;"></td>
+                <td style="color:#dc2626; font-weight:700;">Due</td>
+                <td class="num" style="color:#dc2626; font-weight:700;">₹${Number(inv.status === 'PAID' || inv.status === 'COMPLETED' ? 0 : (inv.totalAmount || 1768.82)).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
               </tr>
             </tbody>
           </table>
 
-          <div class="totals">
-            <div class="totals-row">
-              <span>Subtotal:</span>
-              <span>₹${Number(inv.subtotal || 1500).toLocaleString()}</span>
+          <div class="foot-grid">
+            <div>
+              <b>*Terms & Conditions</b>
+              <ol>
+                <li>Payment due upon receipt of this invoice.</li>
+                <li>Fees are non-refundable once work has commenced.</li>
+                <li>Government fees and third-party charges are extra unless specified.</li>
+                <li>Services are limited to the scope mentioned in this invoice.</li>
+              </ol>
             </div>
-            <div class="totals-row">
-              <span>GST / Tax (18%):</span>
-              <span>₹${Number(inv.taxAmount || 269.82).toLocaleString()}</span>
-            </div>
-            <div class="totals-row grand">
-              <span>Total Amount:</span>
-              <span>₹${Number(inv.totalAmount || 1768.82).toLocaleString()}</span>
+            <div>
+              <div class="bank-qr-wrap">
+                <div>
+                  <b>Company's Bank Details</b><br>
+                  Account name: State Bank Of India<br>
+                  Account number: 20530601838<br>
+                  IFSC Code: SBIN0006552
+                </div>
+                <div class="qr-box">
+                  <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=20530601838@sbi&pn=FINT%20FIT%20TAXEX&am=${inv.totalAmount || 1768.82}" alt="QR">
+                  <div>SCAN TO PAY</div>
+                </div>
+              </div>
             </div>
           </div>
-
-          <div class="footer">
-            <p>Thank you for choosing <strong>Mr Finfit</strong>. For billing support, contact support@mrfinfit.in</p>
-            <p>This is a system-generated tax receipt sent via Mr Finfit Admin Dashboard.</p>
-          </div>
+          <div class="gen-note">This is a computer-generated Bill of Supply issued by FINT FIT TAXEX TAX SOLUTION OPC PVT LTD.</div>
         </div>
         <script>
           window.onload = function() {
@@ -3506,7 +3605,7 @@ const FinfitApp = {
       </html>
     `);
     win.document.close();
-    this.showToast(`Generating Invoice PDF for #${inv.id}`, "success");
+    this.showToast(`Generating Bill of Supply PDF for #${inv.id}`, "success");
   },
 
   async renderCustomerVault() {
