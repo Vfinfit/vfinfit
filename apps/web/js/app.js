@@ -2627,11 +2627,78 @@ const FinfitApp = {
 
   /* ==================== AGENT VIEWS ==================== */
 
+  captureAgentLocation() {
+    if (!navigator.geolocation) return;
+    const user = FinfitAPI.getCurrentUser();
+    const agentId = user?.id;
+    if (!agentId) return;
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = String(pos.coords.latitude);
+        const lng = String(pos.coords.longitude);
+        const now = new Date().toISOString();
+
+        try {
+          localStorage.setItem(`agent_loc_${agentId}`, JSON.stringify({ lat, lng, time: now }));
+        } catch (e) {}
+
+        const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+        if (sb) {
+          try {
+            const { data: existingKiosk } = await sb.from("kiosk")
+              .select("id")
+              .eq("agentId", agentId)
+              .maybeSingle();
+
+            if (existingKiosk) {
+              await sb.from("kiosk").update({
+                lastLoginLat: lat,
+                lastLoginLng: lng,
+                lastLoginAt: now,
+                latitude: lat,
+                longitude: lng,
+              }).eq("agentId", agentId);
+            } else {
+              await sb.from("kiosk").insert({
+                agentId: agentId,
+                city: "Kiosk Center",
+                address: "Kiosk Login Location",
+                latitude: lat,
+                longitude: lng,
+                lastLoginLat: lat,
+                lastLoginLng: lng,
+                lastLoginAt: now
+              });
+            }
+          } catch (err) {
+            console.warn("captureAgentLocation error:", err);
+          }
+        }
+      },
+      (err) => console.warn("Geolocation permission error/denied:", err.message),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  },
+
   async renderAgentWorkstation() {
+    this.captureAgentLocation();
     const res = await FinfitAPI.fetchAgentDashboard();
-    const d = res.data;
-    const reqRes = await FinfitAPI.fetchRequests();
-    const requests = (reqRes.data.items || reqRes.data || []);
+    const d = res?.data || {};
+    const totalClients = d.totalClients || 0;
+    const linkedClients = d.linkedClients || 0;
+    const pendingClients = d.pendingClients || 0;
+    const totalServiceRequests = d.totalServiceRequests || 0;
+
+    let requests = [];
+    try {
+      const reqRes = await FinfitAPI.fetchRequests();
+      if (reqRes?.data) {
+        requests = reqRes.data.items || reqRes.data || [];
+      }
+    } catch (e) {
+      console.warn("fetchRequests fallback used:", e);
+    }
 
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
@@ -2641,19 +2708,19 @@ const FinfitApp = {
           <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div class="bg-[#171719] rounded-2xl p-4 border border-[rgba(255,255,255,0.06)]">
               <div class="text-[10px] text-[#6B6B70] uppercase tracking-wider mb-1">Total Clients</div>
-              <div class="text-2xl font-bold text-white tabular-nums">${d.totalClients}</div>
+              <div class="text-2xl font-bold text-white tabular-nums">${totalClients}</div>
             </div>
             <div class="bg-[#171719] rounded-2xl p-4 border border-[rgba(255,255,255,0.06)]">
               <div class="text-[10px] text-[#6B6B70] uppercase tracking-wider mb-1">Linked</div>
-              <div class="text-2xl font-bold text-[#4BB279] tabular-nums">${d.linkedClients}</div>
+              <div class="text-2xl font-bold text-[#4BB279] tabular-nums">${linkedClients}</div>
             </div>
             <div class="bg-[#171719] rounded-2xl p-4 border border-[rgba(255,255,255,0.06)]">
               <div class="text-[10px] text-[#6B6B70] uppercase tracking-wider mb-1">Pending</div>
-              <div class="text-2xl font-bold text-[#FB8222] tabular-nums">${d.pendingClients}</div>
+              <div class="text-2xl font-bold text-[#FB8222] tabular-nums">${pendingClients}</div>
             </div>
             <div class="bg-[#171719] rounded-2xl p-4 border border-[rgba(255,255,255,0.06)]">
               <div class="text-[10px] text-[#6B6B70] uppercase tracking-wider mb-1">Total Requests</div>
-              <div class="text-2xl font-bold text-[#6DA4F8] tabular-nums">${d.totalServiceRequests}</div>
+              <div class="text-2xl font-bold text-[#6DA4F8] tabular-nums">${totalServiceRequests}</div>
             </div>
           </div>
         </div>

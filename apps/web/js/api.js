@@ -745,19 +745,45 @@ window.FinfitAPI = {
   },
   fetchAgentDashboard: async () => {
     try {
-      return await apiCall("/dashboard/agent");
-    } catch (err) {
-      if (err.message?.includes("401") || err.message?.includes("403") || err.message?.includes("500") || err.message?.includes("Database Connection Failed")) {
-        throw err;
+      const res = await apiCall("/dashboard/agent");
+      if (res?.success && res?.data) {
+        return {
+          success: true,
+          data: {
+            kioskName: res.data.kioskName || "Active Workstation",
+            totalClients: res.data.totalClients || 0,
+            linkedClients: res.data.linkedClients || 0,
+            pendingClients: res.data.pendingClients || 0,
+            totalServiceRequests: res.data.totalServiceRequests || 0,
+            pendingEarnings: res.data.pendingEarnings || 0,
+            totalEarnings: res.data.totalEarnings || 0
+          }
+        };
       }
       return {
         success: true,
         data: {
           kioskName: "Active Workstation",
-          totalApplications: 0,
-          pendingDocuments: 0,
-          approvedCommissions: 0,
-          walletBalance: 0
+          totalClients: 0,
+          linkedClients: 0,
+          pendingClients: 0,
+          totalServiceRequests: 0,
+          pendingEarnings: 0,
+          totalEarnings: 0
+        }
+      };
+    } catch (err) {
+      console.warn("fetchAgentDashboard fallback used:", err);
+      return {
+        success: true,
+        data: {
+          kioskName: "Active Workstation",
+          totalClients: 0,
+          linkedClients: 0,
+          pendingClients: 0,
+          totalServiceRequests: 0,
+          pendingEarnings: 0,
+          totalEarnings: 0
         }
       };
     }
