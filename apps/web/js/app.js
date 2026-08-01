@@ -2033,31 +2033,29 @@ const FinfitApp = {
                     ${k.email ? `<div class="flex items-center gap-2 text-white font-medium"><i class="fa-solid fa-envelope text-[#6DA4F8]"></i><span class="font-mono text-xs">${k.email}</span></div>` : ''}
                     ${k.phone ? `<div class="flex items-center gap-2 text-[#A8A8AD]"><i class="fa-solid fa-phone text-[#00B774]"></i><span class="font-mono text-xs">${k.phone}</span></div>` : ''}
                     <div class="flex items-center gap-2 text-[#6B6B70] ${k.email || k.phone ? 'pt-1 border-t border-[rgba(255,255,255,0.04)]' : ''}">
-                      <i class="fa-solid fa-location-dot"></i>
+                      <i class="fa-solid fa-location-dot text-[#6DA4F8]"></i>
                       <span>${k.address || 'Physical Center'}</span>
                     </div>
                   </div>
                 </div>
                 <div class="flex justify-between items-center pt-2 border-t border-[rgba(255,255,255,0.06)] text-xs text-[#6B6B70]">
-                  <span>Registered Clients: <b class="text-white font-mono">${k.customerCount || 0}</b></span>
-                  <span>Coordinates: <span class="font-mono text-[#A8A8AD]">${k.latitude || '0.00'}, ${k.longitude || '0.00'}</span></span>
+                  <span>Clients: <b class="text-white font-mono">${k.customerCount || 0}</b></span>
+                  <button onclick="FinfitApp.openEditKioskLocationModal('${k.id}', '${k.agentId}', '${(k.agentName || '').replace(/'/g, "\\'")}', '${(k.city || '').replace(/'/g, "\\'")}', '${(k.address || '').replace(/'/g, "\\'")}', '${k.latitude || ''}', '${k.longitude || ''}')" class="px-2.5 py-1 bg-[#6DA4F8]/10 text-[#6DA4F8] hover:bg-[#6DA4F8]/20 rounded-lg font-semibold text-[11px] flex items-center gap-1 transition">
+                    <i class="fa-solid fa-location-dot"></i> Set Precise Location
+                  </button>
                 </div>
-                ${k.lastLoginLat && k.lastLoginLng ? `
-                  <div class="space-y-1">
-                    <div class="text-[10px] text-[#6B6B70] flex items-center gap-1.5">
-                      <i class="fa-solid fa-location-crosshairs text-[#00B774]"></i>
-                      Last agent login: ${k.lastLoginAt ? new Date(k.lastLoginAt).toLocaleString() : 'Unknown time'}
-                    </div>
-                    <iframe
-                      class="w-full h-40 rounded-xl border border-[rgba(255,255,255,0.06)]"
-                      loading="lazy"
-                      referrerpolicy="no-referrer-when-downgrade"
-                      src="https://www.google.com/maps?q=${k.lastLoginLat},${k.lastLoginLng}&z=15&output=embed">
-                    </iframe>
+                <div class="space-y-1">
+                  <div class="text-[10px] text-[#6B6B70] flex items-center gap-1.5">
+                    <i class="fa-solid fa-location-crosshairs text-[#00B774]"></i>
+                    Map Location: ${k.address && k.address !== 'Main Location' && k.address !== 'Registered Agent Location' ? k.address : (k.city || 'Kharar, Punjab')}
                   </div>
-                ` : `
-                  <div class="text-[10px] text-[#6B6B70] italic">No agent login location recorded yet.</div>
-                `}
+                  <iframe
+                    class="w-full h-40 rounded-xl border border-[rgba(255,255,255,0.06)]"
+                    loading="lazy"
+                    referrerpolicy="no-referrer-when-downgrade"
+                    src="https://www.google.com/maps?q=${encodeURIComponent(k.address && k.address !== 'Main Location' && k.address !== 'Registered Agent Location' ? (k.address + ', ' + (k.city || '')) : (k.lastLoginLat && k.lastLoginLng ? (k.lastLoginLat + ',' + k.lastLoginLng) : (k.city || 'Kharar, Punjab')))}&z=15&output=embed">
+                  </iframe>
+                </div>
               </div>
             `).join('')}
           </div>
@@ -2136,6 +2134,91 @@ const FinfitApp = {
     this.closeModal();
     this.showToast(`Kiosk ${agentName} registered successfully!`, "success");
     this.renderAdminKiosks();
+  },
+
+  openEditKioskLocationModal(kioskId, agentId, agentName, currentCity, currentAddr, currentLat, currentLng) {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-md overflow-hidden shadow-2xl p-6";
+
+    modalContent.innerHTML = `
+      <div class="space-y-4">
+        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
+          <div>
+            <h3 class="text-base font-bold text-white">Set Precise Location Pin</h3>
+            <p class="text-xs text-[#6B6B70]">${agentName || 'Agent Kiosk'}</p>
+          </div>
+          <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <form onsubmit="FinfitApp.handleSaveKioskLocation(event, '${agentId}')" class="space-y-3">
+          <div>
+            <label class="text-xs text-[#A8A8AD]">City / District</label>
+            <input type="text" id="edit-ksk-city" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="e.g. Kharar, Sahibzada Ajit Singh Nagar" value="${currentCity === 'Branch' || currentCity === 'Agent Center' ? 'Kharar, Punjab' : (currentCity || '')}" required />
+          </div>
+          <div>
+            <label class="text-xs text-[#A8A8AD]">Full Street Address / Landmark</label>
+            <input type="text" id="edit-ksk-addr" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="e.g. Landran Road, Kharar, Punjab 140301" value="${currentAddr === 'Main Location' || currentAddr === 'Registered Agent Location' ? 'Kharar, Punjab' : (currentAddr || '')}" required />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-xs text-[#A8A8AD]">Latitude</label>
+              <input type="text" id="edit-ksk-lat" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 font-mono" placeholder="30.7460" value="${currentLat || ''}" />
+            </div>
+            <div>
+              <label class="text-xs text-[#A8A8AD]">Longitude</label>
+              <input type="text" id="edit-ksk-lng" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 font-mono" placeholder="76.6473" value="${currentLng || ''}" />
+            </div>
+          </div>
+          <button type="button" onclick="FinfitApp.detectPreciseGps('${agentId}')" class="w-full py-2 bg-[#6DA4F8]/10 text-[#6DA4F8] hover:bg-[#6DA4F8]/20 font-bold text-xs rounded-xl transition flex items-center justify-center gap-1.5 mt-1">
+            <i class="fa-solid fa-location-crosshairs"></i> Detect Hardware GPS
+          </button>
+          <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 mt-2">Save Location Pin</button>
+        </form>
+      </div>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  async detectPreciseGps() {
+    if (!navigator.geolocation) {
+      this.showToast("Geolocation not supported by this browser", "danger");
+      return;
+    }
+    this.showToast("Requesting high-accuracy GPS coordinates...", "info");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+        const latInput = document.getElementById("edit-ksk-lat");
+        const lngInput = document.getElementById("edit-ksk-lng");
+        if (latInput) latInput.value = lat;
+        if (lngInput) lngInput.value = lng;
+        this.showToast(`Hardware GPS detected: ${lat}, ${lng}`, "success");
+      },
+      (err) => {
+        this.showToast(`GPS detection error: ${err.message}`, "danger");
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+    );
+  },
+
+  async handleSaveKioskLocation(e, agentId) {
+    e.preventDefault();
+    const city = document.getElementById("edit-ksk-city").value.trim();
+    const address = document.getElementById("edit-ksk-addr").value.trim();
+    const lat = document.getElementById("edit-ksk-lat").value.trim();
+    const lng = document.getElementById("edit-ksk-lng").value.trim();
+
+    const res = await FinfitAPI.updateKioskLocation(agentId, { city, address, latitude: lat, longitude: lng, lat, lng, now: new Date().toISOString() });
+    if (res.success) {
+      try {
+        localStorage.setItem(`agent_loc_${agentId}`, JSON.stringify({ lat, lng, time: new Date().toISOString() }));
+      } catch (err) {}
+      this.closeModal();
+      this.showToast("Precise Kiosk location updated successfully!", "success");
+      this.renderAdminKiosks();
+    } else {
+      this.showToast(`Failed to update location: ${res.error || "unknown error"}`, "danger");
+    }
   },
 
   async renderAdminServices() {

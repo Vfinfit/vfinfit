@@ -1376,6 +1376,41 @@ window.FinfitAPI = {
       return { success: false, error: err.message || "Kiosk registration failed" };
     }
   },
+  updateKioskLocation: async (agentId, data) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        const { data: existing } = await sb.from("kiosk").select("id").eq("agentId", agentId).maybeSingle();
+        if (existing) {
+          await sb.from("kiosk").update({
+            city: data.city !== undefined ? data.city : undefined,
+            address: data.address !== undefined ? data.address : undefined,
+            latitude: data.latitude || data.lat || undefined,
+            longitude: data.longitude || data.lng || undefined,
+            lastLoginLat: data.lat || data.latitude || undefined,
+            lastLoginLng: data.lng || data.longitude || undefined,
+            lastLoginAt: data.now || new Date().toISOString()
+          }).eq("agentId", agentId);
+          return { success: true };
+        } else {
+          await sb.from("kiosk").insert({
+            agentId,
+            city: data.city || "Kiosk Center",
+            address: data.address || "Kiosk Location",
+            latitude: data.latitude || data.lat || "0.000",
+            longitude: data.longitude || data.lng || "0.000",
+            lastLoginLat: data.lat || data.latitude || "0.000",
+            lastLoginLng: data.lng || data.longitude || "0.000",
+            lastLoginAt: data.now || new Date().toISOString()
+          });
+          return { success: true };
+        }
+      } catch (e) {
+        console.warn("updateKioskLocation error:", e);
+      }
+    }
+    return { success: false };
+  },
   
   fetchLeads: async () => {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();

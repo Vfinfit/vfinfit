@@ -133,7 +133,7 @@ export class KioskService {
                 assertOwnership(c, ownKiosk?.id === id)
             }
             const body = await c.req.json()
-            const { longitude, latitude, city, address } = body
+            const { longitude, latitude, city, address, lastLoginLat, lastLoginLng, lastLoginAt } = body
             const updated = await db.kiosk.update({
                 where: { id },
                 data: {
@@ -141,6 +141,9 @@ export class KioskService {
                     ...(latitude && { latitude }),
                     ...(city !== undefined && { city }),
                     ...(address !== undefined && { address }),
+                    ...(lastLoginLat !== undefined && { lastLoginLat }),
+                    ...(lastLoginLng !== undefined && { lastLoginLng }),
+                    ...(lastLoginAt !== undefined && { lastLoginAt }),
                 }
             })
             return ok(c, updated)
