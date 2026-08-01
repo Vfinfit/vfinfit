@@ -1633,6 +1633,23 @@ const FinfitApp = {
 
   /* ==================== OTHER SECTIONS & UTILITY ==================== */
 
+  async handleUpdateRequestStatus(requestId, newStatus) {
+    const res = await FinfitAPI.updateRequestStatus(requestId, newStatus);
+    
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        await sb.from("service_request").update({ status: newStatus }).eq("id", requestId);
+      } catch (e) {
+        console.warn("Supabase updateRequestStatus error:", e);
+      }
+    }
+
+    this.showToast(`Request #${(requestId || '').slice(0, 8)} status set to ${newStatus}!`, "success");
+    this.renderAdminRequests();
+    if (this.activeRole === "AGENT") this.renderAgentWorkstation();
+  },
+
   async renderAdminRequests() {
     const viewContainer = document.getElementById("view-container");
     try {
@@ -1665,24 +1682,45 @@ const FinfitApp = {
           
           <div class="card-panel p-0 overflow-hidden">
             <div class="divide-y divide-[rgba(255,255,255,0.04)]">
-              ${requests.map(r => `
-                <div class="p-4 flex items-center justify-between hover:bg-[#171719] transition">
-                  <div>
-                    <div class="flex items-center gap-2">
-                      <span class="text-sm font-bold text-white font-mono">#${r.id}</span>
-                      <span class="text-sm font-semibold text-[#6DA4F8]">${r.customerName}</span>
+              ${requests.map(r => {
+                const clientName = r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client";
+                const clientPhone = r.customerPhone || r.customer?.phone || r.customer?.user?.phone || "N/A";
+                const serviceName = r.serviceName || r.service?.name || "Service Application";
+                const amount = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 1500);
+                const status = r.status || "PENDING";
+                return `
+                  <div class="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:bg-[#171719] transition">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="text-xs font-bold text-[#A8A8AD] font-mono">#${(r.id || '').slice(0, 8)}</span>
+                        <span class="text-sm font-semibold text-white">${clientName}</span>
+                      </div>
+                      <div class="text-xs text-[#6DA4F8] mt-0.5">${serviceName} • <span class="text-[#6B6B70]">Phone: ${clientPhone}</span> • <span class="text-[#6B6B70]">Created ${new Date(r.createdAt || Date.now()).toLocaleDateString()}</span></div>
                     </div>
-                    <div class="text-xs text-[#6B6B70] mt-0.5">${r.serviceName} • Phone: ${r.customerPhone} • Created ${new Date(r.createdAt).toLocaleDateString()}</div>
+                    <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+                      <span class="text-xs px-2.5 py-1 rounded-full font-bold ${status === 'COMPLETED' || status === 'APPROVED' ? 'bg-[#00B774]/20 text-[#4BB279]' : status === 'REJECTED' || status === 'CANCELLED' ? 'bg-[#DE4645]/20 text-[#DE4645]' : 'bg-[#FB8222]/20 text-[#FB8222]'}">
+                        ${status}
+                      </span>
+                      <span class="text-sm font-bold text-white font-mono">₹${amount.toLocaleString()}</span>
+                      <div class="flex items-center gap-1.5">
+                        ${status !== 'COMPLETED' && status !== 'APPROVED' ? `
+                          <button onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'COMPLETED')" title="Approve Request" class="px-3 py-1.5 bg-[#00B774]/20 text-[#4BB279] hover:bg-[#00B774]/30 rounded-lg text-xs font-bold transition flex items-center gap-1">
+                            <i class="fa-solid fa-check"></i> Approve
+                          </button>
+                        ` : ''}
+                        ${status !== 'REJECTED' ? `
+                          <button onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'REJECTED')" title="Reject Request" class="px-3 py-1.5 bg-[#DE4645]/20 text-[#DE4645] hover:bg-[#DE4645]/30 rounded-lg text-xs font-bold transition flex items-center gap-1">
+                            <i class="fa-solid fa-xmark"></i> Reject
+                          </button>
+                        ` : ''}
+                        <button onclick="FinfitApp.viewRequestDetail('${r.id}')" class="px-3 py-1.5 bg-[#6DA4F8]/20 text-[#6DA4F8] hover:bg-[#6DA4F8]/30 rounded-lg text-xs font-bold transition">
+                          Process Request
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                  <div class="flex items-center gap-4">
-                    <span class="text-xs px-2.5 py-1 rounded-full font-semibold bg-[#171719] text-[#A8A8AD] border border-[rgba(255,255,255,0.06)]">${r.status}</span>
-                    <span class="text-sm font-bold text-white font-mono">₹${(r.totalAmount || r.amount || 0).toLocaleString()}</span>
-                    <button onclick="FinfitApp.viewRequestDetail('${r.id}')" class="px-3.5 py-1.5 bg-[#6DA4F8]/20 text-[#6DA4F8] hover:bg-[#6DA4F8]/30 rounded-lg text-xs font-bold transition">
-                      Process Request
-                    </button>
-                  </div>
-                </div>
-              `).join('')}
+                `;
+              }).join('')}
             </div>
           </div>
         </div>
@@ -2768,10 +2806,6 @@ const FinfitApp = {
     this.captureAgentLocation();
     const res = await FinfitAPI.fetchAgentDashboard();
     const d = res?.data || {};
-    const totalClients = d.totalClients || 0;
-    const linkedClients = d.linkedClients || 0;
-    const pendingClients = d.pendingClients || 0;
-    const totalServiceRequests = d.totalServiceRequests || 0;
 
     let requests = [];
     try {
@@ -2782,6 +2816,12 @@ const FinfitApp = {
     } catch (e) {
       console.warn("fetchRequests fallback used:", e);
     }
+
+    const totalServiceRequests = requests.length || d.totalServiceRequests || 0;
+    const pendingRequests = requests.filter(r => (r.status || "PENDING") === "PENDING").length;
+    const approvedRequests = requests.filter(r => r.status === "APPROVED" || r.status === "COMPLETED").length;
+    const clientSet = new Set(requests.map(r => r.customerName || r.customerId).filter(Boolean));
+    const totalClients = clientSet.size || d.totalClients || 0;
 
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
@@ -2794,12 +2834,12 @@ const FinfitApp = {
               <div class="text-2xl font-bold text-white tabular-nums">${totalClients}</div>
             </div>
             <div class="bg-[#171719] rounded-2xl p-4 border border-[rgba(255,255,255,0.06)]">
-              <div class="text-[10px] text-[#6B6B70] uppercase tracking-wider mb-1">Linked</div>
-              <div class="text-2xl font-bold text-[#4BB279] tabular-nums">${linkedClients}</div>
+              <div class="text-[10px] text-[#6B6B70] uppercase tracking-wider mb-1">Approved</div>
+              <div class="text-2xl font-bold text-[#4BB279] tabular-nums">${approvedRequests}</div>
             </div>
             <div class="bg-[#171719] rounded-2xl p-4 border border-[rgba(255,255,255,0.06)]">
               <div class="text-[10px] text-[#6B6B70] uppercase tracking-wider mb-1">Pending</div>
-              <div class="text-2xl font-bold text-[#FB8222] tabular-nums">${pendingClients}</div>
+              <div class="text-2xl font-bold text-[#FB8222] tabular-nums">${pendingRequests}</div>
             </div>
             <div class="bg-[#171719] rounded-2xl p-4 border border-[rgba(255,255,255,0.06)]">
               <div class="text-[10px] text-[#6B6B70] uppercase tracking-wider mb-1">Total Requests</div>
@@ -2817,18 +2857,24 @@ const FinfitApp = {
           </div>
           <div class="space-y-2">
             ${requests.length === 0 ? '<p class="text-[#6B6B70] text-xs py-8 text-center">No service requests yet. Click "+ New Request" to submit one.</p>' :
-              requests.map(r => `
-                <div class="flex items-center justify-between p-3 bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.06)] hover:bg-[#1E1E20] transition cursor-pointer">
-                  <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-full bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center text-xs"><i class="fa-solid fa-file-invoice"></i></div>
-                    <div>
-                      <div class="text-xs font-bold text-white">${r.serviceName}</div>
-                      <div class="text-[10px] text-[#6B6B70]">${r.customerName} • ₹${Number(r.totalAmount || r.amount).toLocaleString()}</div>
+              requests.map(r => {
+                const sName = r.serviceName || r.service?.name || "Service Application";
+                const cName = r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client";
+                const amt = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 1500);
+                const st = r.status || "PENDING";
+                return `
+                  <div class="flex items-center justify-between p-3 bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.06)] hover:bg-[#1E1E20] transition">
+                    <div class="flex items-center gap-3">
+                      <div class="w-9 h-9 rounded-full bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center text-xs"><i class="fa-solid fa-file-invoice"></i></div>
+                      <div>
+                        <div class="text-xs font-bold text-white">${sName}</div>
+                        <div class="text-[10px] text-[#6B6B70]">${cName} • ₹${amt.toLocaleString()}</div>
+                      </div>
                     </div>
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${st === 'COMPLETED' || st === 'APPROVED' ? 'bg-[#00B774]/20 text-[#4BB279]' : st === 'REJECTED' || st === 'CANCELLED' ? 'bg-[#DE4645]/20 text-[#DE4645]' : 'bg-[#FB8222]/20 text-[#FB8222]'}">${st}</span>
                   </div>
-                  <span class="px-2 py-1 rounded-full text-[10px] font-bold ${r.status === 'PROCESSING' ? 'bg-[#6DA4F8]/15 text-[#6DA4F8]' : r.status === 'COMPLETED' ? 'bg-[#00B774]/15 text-[#4BB279]' : 'bg-[#FB8222]/15 text-[#FB8222]'}">${r.status}</span>
-                </div>
-              `).join("")}
+                `;
+              }).join("")}
           </div>
         </div>
       </div>

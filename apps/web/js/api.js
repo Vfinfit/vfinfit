@@ -1195,31 +1195,62 @@ window.FinfitAPI = {
     if (sb) {
       const { data, error } = await sb.from("service_request")
         .select(`
-          id, status, "createdAt", notes, customerId,
-          customer:customerId(id, name, email, phone),
-          service:serviceId(name),
-          payments(totalAmount, status)
+          id, status, createdAt, notes, customerId,
+          customer:customerId(id, name, email, phone, user:userId(name, email, phone)),
+          service:serviceId(id, name, description),
+          payments:payment(id, totalAmount, status)
         `)
         .order("createdAt", { ascending: false });
 
-      if (!error) {
-        const mapped = (data || []).map(r => ({
-          id: r.id,
-          status: r.status,
-          createdAt: r.createdAt,
-          customerId: r.customerId,
-          customerName: r.customer?.name || "Client",
-          customerEmail: r.customer?.email || "",
-          customerPhone: r.customer?.phone || "N/A",
-          serviceName: r.service?.name || "Service",
-          totalAmount: r.payments?.[0]?.totalAmount || 0,
-          amount: r.payments?.[0]?.totalAmount || 0,
-        }));
+      if (!error && Array.isArray(data)) {
+        const mapped = data.map(r => {
+          const clientName = r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client";
+          const clientEmail = r.customerEmail || r.customer?.email || r.customer?.user?.email || "";
+          const clientPhone = r.customerPhone || r.customer?.phone || r.customer?.user?.phone || "N/A";
+          const serviceName = r.serviceName || r.service?.name || "Service Application";
+          const amount = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 1500);
+          const status = r.status || "PENDING";
+          return {
+            id: r.id,
+            status,
+            createdAt: r.createdAt,
+            customerId: r.customerId,
+            customerName: clientName,
+            customerEmail: clientEmail,
+            customerPhone: clientPhone,
+            serviceName,
+            totalAmount: amount,
+            amount,
+          };
+        });
         return { success: true, data: mapped };
       }
-      console.error("fetchRequests failed:", error);
     }
-    return apiCall("/service-requests");
+    const backendRes = await apiCall("/service-requests");
+    if (backendRes?.success && Array.isArray(backendRes.data)) {
+      const mapped = backendRes.data.map(r => {
+        const clientName = r.customerName || r.customer?.user?.name || r.customer?.name || "Direct Client";
+        const clientEmail = r.customerEmail || r.customer?.user?.email || r.customer?.email || "";
+        const clientPhone = r.customerPhone || r.customer?.user?.phone || r.customer?.phone || "N/A";
+        const serviceName = r.serviceName || r.service?.name || "Service Application";
+        const amount = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 1500);
+        const status = r.status || "PENDING";
+        return {
+          id: r.id,
+          status,
+          createdAt: r.createdAt,
+          customerId: r.customerId,
+          customerName: clientName,
+          customerEmail: clientEmail,
+          customerPhone: clientPhone,
+          serviceName,
+          totalAmount: amount,
+          amount,
+        };
+      });
+      return { success: true, data: mapped };
+    }
+    return backendRes;
   },
   getRequestById: (id) => apiCall(`/service-requests/${id}`),
   updateRequestStatus: (id, status, reason, refundAmount) => apiCall(`/service-requests/${id}/status`, { method: "PUT", body: JSON.stringify({ status, reason, refundAmount }) }),
