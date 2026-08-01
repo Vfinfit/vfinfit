@@ -3272,9 +3272,16 @@ const FinfitApp = {
   },
 
   async renderCustomerInvoices() {
-    const cust = await this.resolveMyCustomer();
-    const invRes = await FinfitAPI.fetchInvoices(cust ? cust.id : null);
-    const invoices = invRes.data || [];
+    let invoices = [];
+    try {
+      const cust = await this.resolveMyCustomer();
+      const invRes = await FinfitAPI.fetchInvoices(cust ? cust.id : null).catch(() => ({ data: [] }));
+      invoices = (invRes && (invRes.data?.items || invRes.data)) || [];
+      if (!Array.isArray(invoices)) invoices = [];
+    } catch (err) {
+      console.warn("renderCustomerInvoices error:", err);
+      invoices = [];
+    }
 
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
@@ -3295,20 +3302,20 @@ const FinfitApp = {
                   <div class="grid grid-cols-3 gap-2 text-center">
                     <div>
                       <div class="text-[10px] text-[#6B6B70]">Subtotal</div>
-                      <div class="text-xs font-bold text-white tabular-nums">₹${Number(inv.subtotal).toLocaleString()}</div>
+                      <div class="text-xs font-bold text-white tabular-nums">₹${Number(inv.subtotal || 0).toLocaleString()}</div>
                     </div>
                     <div>
                       <div class="text-[10px] text-[#6B6B70]">Tax</div>
-                      <div class="text-xs font-bold text-white tabular-nums">₹${Number(inv.taxAmount).toLocaleString()}</div>
+                      <div class="text-xs font-bold text-white tabular-nums">₹${Number(inv.taxAmount || 0).toLocaleString()}</div>
                     </div>
                     <div>
                       <div class="text-[10px] text-[#6B6B70]">Total</div>
-                      <div class="text-xs font-bold text-[#4BB279] tabular-nums">₹${Number(inv.totalAmount).toLocaleString()}</div>
+                      <div class="text-xs font-bold text-[#4BB279] tabular-nums">₹${Number(inv.totalAmount || 0).toLocaleString()}</div>
                     </div>
                   </div>
                   <div class="flex justify-between items-center mt-3 pt-2 border-t border-[rgba(255,255,255,0.06)] text-[10px] text-[#6B6B70]">
-                    <span>Issued: ${inv.issuedDate}</span>
-                    <span>Due: ${inv.dueDate}</span>
+                    <span>Issued: ${inv.issuedDate || 'N/A'}</span>
+                    <span>Due: ${inv.dueDate || 'N/A'}</span>
                   </div>
                 </div>
               `).join("")}
@@ -3319,13 +3326,19 @@ const FinfitApp = {
   },
 
   async renderCustomerVault() {
-    const cust = await this.resolveMyCustomer();
     let deliverables = [];
-    if (cust) {
-      const reqRes = await FinfitAPI.fetchRequests();
-      const allReqs = (reqRes.data.items || reqRes.data || []);
-      const myReqs = allReqs.filter(r => r.customerName === user.name || r.customerEmail === user.email);
-      deliverables = myReqs.flatMap(r => (r.deliverables || []).map(d => ({ ...d, serviceName: r.serviceName, requestId: r.id })));
+    try {
+      const user = FinfitAPI.getCurrentUser();
+      const cust = await this.resolveMyCustomer();
+      const reqRes = await FinfitAPI.fetchRequests().catch(() => ({ data: [] }));
+      const allReqs = (reqRes && (reqRes.data?.items || reqRes.data)) || [];
+      if (Array.isArray(allReqs)) {
+        const myReqs = allReqs.filter(r => (user && (r.customerName === user.name || r.customerEmail === user.email)) || (cust && r.customerId === cust.id));
+        deliverables = myReqs.flatMap(r => (r.deliverables || []).map(d => ({ ...d, serviceName: r.serviceName, requestId: r.id })));
+      }
+    } catch (err) {
+      console.warn("renderCustomerVault error:", err);
+      deliverables = [];
     }
 
     const viewContainer = document.getElementById("view-container");
