@@ -1,0 +1,12 @@
+node_modules
+.git
+.vercel
+playwright-report
+test-results
+apps/mobile
+manual
+readme_bundle/assets
+apps/web/assets
+docs/*.png
+docs/*.mp4
+*.log

@@ -286,20 +286,6 @@ window.FinBotWidget = (() => {
     }
   }
 
-  async function send(text) {
-    const inputEl = $("finbot-input");
-    const sendBtn = $("finbot-send");
-    const q = (text || (inputEl ? inputEl.value : "")).trim();
-    if (!q || busy) return;
-    busy = true;
-    if (sendBtn) sendBtn.disabled = true;
-    if (inputEl) { inputEl.value = ""; inputEl.style.height = "auto"; }
-
-    addMsg("user", q);
-    history.push({ role: "user", content: q });
-    saveHistory();
-    const typing = addTyping();
-
   async function getLiveDashboardContext() {
     const ctx = {
       user: window.FinfitAPI ? window.FinfitAPI.getCurrentUser() : null,
