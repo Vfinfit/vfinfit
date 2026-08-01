@@ -1436,17 +1436,29 @@ const FinfitApp = {
   // Renders the exact same invoice-generator.html page into a hidden offscreen iframe,
   // waits for it to finish drawing, then rasterizes it (html2canvas) into a single-page
   // PDF (jsPDF) — a byte-for-byte visual snapshot, since the file itself is never touched.
-  snapshotIframeToPdfBase64(iframeDoc) {
+  snapshotIframeToPdfBase64(iframeDoc, scale = 2) {
+    if (typeof html2canvas === "undefined" || !window.jspdf) {
+      return Promise.reject(new Error("PDF libraries (html2canvas/jsPDF) failed to load — check the network tab."));
+    }
     return new Promise((resolve, reject) => {
       // .sheet is the actual invoice paper (invoice-generator.html's own print stylesheet
       // hides everything else — .panel/.actions/.no-print — for the same reason: this is
       // the one element that IS just the invoice, not its editor controls).
       const target = iframeDoc.querySelector(".sheet") || iframeDoc.body;
-      html2canvas(target, { scale: 2, useCORS: true }).then((canvas) => {
+      html2canvas(target, { scale, useCORS: true }).then((canvas) => {
         const { jsPDF } = window.jspdf;
         const pdf = new jsPDF({ unit: "px", format: [canvas.width, canvas.height] });
         pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, canvas.width, canvas.height);
-        resolve(pdf.output("datauristring").split(",")[1]);
+        const b64 = pdf.output("datauristring").split(",")[1];
+        // The email endpoint runs as a Vercel serverless function, which rejects
+        // request bodies over ~4.5 MB outright — a scale-2 raster of a long
+        // invoice can cross that, and the send fails with nothing useful shown.
+        // Re-render once at a smaller scale rather than losing the email.
+        if (b64.length > 3_200_000 && scale > 1) {
+          console.warn(`Invoice PDF too large at scale ${scale} (${Math.round(b64.length / 1024)} KB) — re-rendering smaller.`);
+          return this.snapshotIframeToPdfBase64(iframeDoc, 1).then(resolve, reject);
+        }
+        resolve(b64);
       }).catch(reject);
     });
   },
@@ -1490,14 +1502,19 @@ const FinfitApp = {
       issuedDate: today
     });
 
-    if (!res.success) {
-      this.showToast(`Couldn't create invoice: ${res.error || "unknown error"}`, "danger");
-      return;
+    // A failed panel record must not silently swallow the email too — that is one
+    // action to the user ("send this invoice to the client"), and the PDF below is
+    // built from the customer's real billed totals either way.
+    if (res.success) {
+      this.showToast(`Invoice ${res.data?.id || invNo} sent to ${name}! Displayed in Client Panel.`, "success");
+    } else {
+      this.showToast(`Invoice record failed to save (${res.error || "unknown error"}) — still trying to email the PDF.`, "danger");
     }
 
-    this.showToast(`Invoice ${res.data?.id || invNo} sent to ${name}! Displayed in Client Panel.`, "success");
-
-    if (!email) return;
+    if (!email) {
+      this.showToast(`${name} has no email address on file, so nothing could be emailed.`, "danger");
+      return;
+    }
     this.showToast("Emailing invoice PDF to client...", "info");
     let hiddenIframe;
     try {
@@ -1539,27 +1556,28 @@ const FinfitApp = {
 
     const iframeUrl = await this.buildInvoiceIframeUrl(customerId, name, email, phone, invNo, today);
 
-    // Auto save invoice record into backend for customer portal
-    FinfitAPI.createInvoice({
-      id: invNo,
-      customerId,
-      customerName: name,
-      customerEmail: email,
-      customerPhone: phone,
-      serviceName: "Income Tax Filing (ITR-1/4) Consultancy & Compliance",
-      subtotal: 1499,
-      taxAmount: 269.82,
-      discountAmount: 0,
-      totalAmount: 1768.82,
-      issuedDate: today
-    });
-
-    // Also persist a real `payment` row so FinBot's "mark payment received" can find and
-    // update it later. Best-effort — must never block the invoice iframe from opening.
+    // Auto-save the invoice record for the customer portal. This writes the same
+    // real `payment` row FinBot's "mark payment received" later looks for, so the
+    // separate createRealPaymentForInvoice() call that used to follow is gone —
+    // running both un-awaited raced each other into duplicate payment rows.
+    // Best-effort: must never block the invoice iframe from opening.
     try {
-      await FinfitAPI.createRealPaymentForInvoice(customerId);
+      const saved = await FinfitAPI.createInvoice({
+        id: invNo,
+        customerId,
+        customerName: name,
+        customerEmail: email,
+        customerPhone: phone,
+        serviceName: "Income Tax Filing (ITR-1/4) Consultancy & Compliance",
+        subtotal: 1499,
+        taxAmount: 269.82,
+        discountAmount: 0,
+        totalAmount: 1768.82,
+        issuedDate: today
+      });
+      if (!saved.success) console.warn("Could not save invoice/payment record (non-fatal):", saved.error);
     } catch (err) {
-      console.warn("Could not create real payment record for invoice (non-fatal):", err);
+      console.warn("Could not save invoice/payment record (non-fatal):", err);
     }
 
     modalContent.innerHTML = `

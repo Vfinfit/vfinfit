@@ -54,7 +54,12 @@ app.get("/api/health", wrap(async (req, res) => {
       if (r.ok) llm = "online";
     } catch { /* ignore */ }
   }
-  res.json({ status: "ok", provider: agent.PROVIDER, model: agent.MODEL, db: db.MODE, llm });
+  // Both the invoice email and the payment receipt go through Resend. Without
+  // RESEND_API_KEY sendEmail() no-ops and returns false, which looks identical
+  // to "the button did nothing" from the dashboard — report it here so the
+  // cause is visible without shell access to the deployment.
+  const email = process.env.RESEND_API_KEY ? "configured" : "no-api-key";
+  res.json({ status: "ok", provider: agent.PROVIDER, model: agent.MODEL, db: db.MODE, llm, email, emailFrom: process.env.EMAIL_FROM || null });
 }));
 
 // READ

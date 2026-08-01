@@ -1079,16 +1079,31 @@ window.FinfitAPI = {
   /* Persists a real `payment` row (status PENDING, placeholder method) for an admin-generated
      invoice, so FinBot's "mark payment received" tool has something real to find and update.
      Best-effort: caller treats failure as non-fatal, the invoice display itself never depends on this. */
-  createRealPaymentForInvoice: async (customerId) => {
+  /* There is no /invoices route and no Invoice model on the backend — in this
+     system an invoice IS a `payment` row, which is exactly what fetchInvoices
+     reads back for the client's "Invoices & Receipts" tab. This persists one.
+
+     Idempotent on purpose: both createInvoice() and createRealPaymentForInvoice()
+     land here, and the DB enforces a single non-terminal payment per service
+     request, so a second call updates the open payment instead of failing on
+     that partial unique index. */
+  persistInvoiceAsPayment: async (customerId, inv = {}) => {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (!sb) return { success: false, error: "Supabase client not loaded" };
+    if (!customerId) return { success: false, error: "Missing customerId" };
 
-    const SERVICE_NAME = "Income Tax Filing (ITR-1/4) Consultancy & Compliance";
+    const SERVICE_NAME = inv.serviceName || "Income Tax Filing (ITR-1/4) Consultancy & Compliance";
+    const amounts = {
+      baseAmount: Number(inv.subtotal ?? 1499),
+      taxAmount: Number(inv.taxAmount ?? 269.82),
+      discountAmount: Number(inv.discountAmount ?? 0),
+      totalAmount: Number(inv.totalAmount ?? 1768.82),
+    };
 
     let { data: svc } = await sb.from("service").select("id").ilike("name", "Income Tax Filing%").maybeSingle();
     if (!svc) {
       const newSvcId = crypto.randomUUID();
-      const { error: svcErr } = await sb.from("service").insert({ id: newSvcId, name: SERVICE_NAME, isActive: true });
+      const { error: svcErr } = await sb.from("service").insert({ id: newSvcId, name: SERVICE_NAME, isActive: true, updatedAt: new Date().toISOString() });
       if (svcErr) return { success: false, error: svcErr.message };
       svc = { id: newSvcId };
     }
@@ -1110,27 +1125,45 @@ window.FinfitAPI = {
         serviceId: svc.id,
         status: "PENDING",
         notes: "Auto-created from Generate Invoice",
+        updatedAt: new Date().toISOString(),
       });
       if (reqErr) return { success: false, error: reqErr.message };
       req = { id: newReqId };
     }
 
+    // Reuse the request's existing open payment rather than stacking duplicates.
+    const { data: openPay } = await sb.from("payment")
+      .select("id")
+      .eq("serviceRequestId", req.id)
+      .in("status", ["PENDING", "PROCESSING"])
+      .limit(1)
+      .maybeSingle();
+
+    if (openPay) {
+      const { error: updErr } = await sb.from("payment")
+        .update({ ...amounts, updatedAt: new Date().toISOString() })
+        .eq("id", openPay.id);
+      if (updErr) return { success: false, error: updErr.message };
+      return { success: true, data: { id: inv.id || openPay.id, paymentId: openPay.id } };
+    }
+
+    const payId = crypto.randomUUID();
     const { error: payErr } = await sb.from("payment").insert({
-      id: crypto.randomUUID(),
+      id: payId,
       serviceRequestId: req.id,
       customerId,
-      baseAmount: 1499,
-      taxAmount: 269.82,
-      discountAmount: 0,
-      totalAmount: 1768.82,
+      ...amounts,
       currency: "INR",
       method: "UPI",
       status: "PENDING",
+      updatedAt: new Date().toISOString(),
     });
     if (payErr) return { success: false, error: payErr.message };
 
-    return { success: true };
+    return { success: true, data: { id: inv.id || payId, paymentId: payId } };
   },
+
+  createRealPaymentForInvoice: async (customerId) => window.FinfitAPI.persistInvoiceAsPayment(customerId),
   /* Persists the logged-in user's profile picture as a data URL directly on `user.image`
      (already-resized/compressed by the caller) — no storage bucket involved, so it doesn't
      depend on any bucket's public-read policy. */
@@ -1190,7 +1223,17 @@ window.FinfitAPI = {
     const filtered = customerId ? mockInvoices.filter(i => i.customerId === customerId) : mockInvoices;
     return { success: true, data: filtered };
   },
-  createInvoice: (data) => mutateCall("/invoices", { method: "POST", body: JSON.stringify(data) }),
+  /* POST /invoices does not exist on the backend (404 — there is no Invoice
+     model), so this used to hand every caller back { success: false }, which is
+     what stopped "Send to Client" before it ever reached the email step. Try the
+     REST route anyway in case one is added later, then fall back to the payment
+     row that fetchInvoices already reads. */
+  createInvoice: async (data) => {
+    const res = await mutateCall("/invoices", { method: "POST", body: JSON.stringify(data) });
+    if (res && res.success) return res;
+    console.warn("createInvoice: /invoices unavailable, persisting invoice as a payment row instead —", res && res.error);
+    return window.FinfitAPI.persistInvoiceAsPayment(data.customerId, data);
+  },
 
   fetchTimeframeData: async (period) => {
     try {
