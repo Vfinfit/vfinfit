@@ -100,16 +100,18 @@ async function resolveCustomer(idOrName) {
 // ============================================================
 
 async function liveCompanyOverview() {
-  const [customers, requests, payments] = await Promise.all([
+  const [customers, requests, payments, employees] = await Promise.all([
     sb("customer?select=id"),
     sb("service_request?select=id,status"),
-    sb("payment?select=totalAmount,status")
+    sb('payment?select="totalAmount",status'),
+    sb('user?select=id&role=in.(ADMIN,AGENT)')
   ]);
   const totalBilled = payments.reduce((s, p) => s + Number(p.totalAmount || 0), 0);
   const totalCollected = payments.filter(p => p.status === "COMPLETED").reduce((s, p) => s + Number(p.totalAmount || 0), 0);
   const openStatuses = ["PENDING", "IN_REVIEW", "DOCUMENTS_REQUIRED", "PROCESSING"];
   return {
     totalClients: customers.length,
+    totalEmployees: employees.length,
     requests: {
       total: requests.length,
       new: requests.filter(r => r.status === "PENDING").length,
@@ -471,4 +473,9 @@ module.exports = {
   getRevenueForPeriod: async (m) => LIVE ? liveRevenueForPeriod(m)  : { error: "Revenue-by-month needs Supabase live mode." },
   getMissingDocuments: async (t) => LIVE ? liveMissingDocuments(t)  : { error: "Document tracking needs Supabase live mode." },
   markPaymentReceived: async (args) => LIVE ? liveMarkPaymentReceived(args) : { error: "Marking payments as received needs Supabase live mode." },
+  listTasks:           async (q) => ({ tasks: [] }),
+  createClient:        async (b) => ({ error: "Client creation is handled via dashboard/auth flow." }),
+  updateClient:        async (b) => ({ error: "Client updates are handled via dashboard." }),
+  deleteClient:        async (b) => ({ error: "Client deletion is handled via admin dashboard." }),
+  assignTask:          async (b) => ({ error: "Task assignment is handled via dashboard." }),
 };

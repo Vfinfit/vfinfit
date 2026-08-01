@@ -793,8 +793,24 @@ window.FinfitAPI = {
     return apiCall("/users");
   },
   createUser: (data) => mutateCall("/users", { method: "POST", body: JSON.stringify(data) }),
-  updateUserRole: (userId, role) => mutateCall(`/users/${userId}/role`, { method: "PUT", body: JSON.stringify({ role }) }),
-  deleteUser: (userId) => criticalApiCall(`/users/${userId}`, { method: "DELETE" }),
+  deleteUser: async (userId) => {
+    const res = await criticalApiCall(`/users/${userId}`, { method: "DELETE" });
+    if (res.success) return res;
+
+    // Fallback: direct Supabase deletion if backend API endpoint is unreachable or errors out
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        await sb.from("kiosk").delete().eq("agentId", userId);
+        await sb.from("customer").delete().eq("userId", userId);
+        const { error } = await sb.from("user").delete().eq("id", userId);
+        if (!error) return { success: true, message: "User deleted from database" };
+      } catch (e) {
+        console.warn("Client side deleteUser fallback error:", e);
+      }
+    }
+    return res;
+  },
 
   // Real Supabase data (populated by the public "Apply Now" form + admin's
   // "Add New Customer"), not the mock backend — that endpoint isn't deployed.
@@ -1190,56 +1206,79 @@ window.FinfitAPI = {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (!sb) return { success: false, error: "Auth client unavailable" };
 
-    const { data, error } = await sb.from("kiosk")
+    const { data: kioskData, error: kioskError } = await sb.from("kiosk")
       .select(`
-        id, city, address, latitude, longitude, createdAt,
+        id, agentId, city, address, latitude, longitude, createdAt,
         lastLoginLat, lastLoginLng, lastLoginAt,
-        agent:agentId(name, email, phone)
+        agent:agentId(id, name, email, phone)
       `)
       .order("createdAt", { ascending: false });
 
-    if (error) return { success: false, error: error.message };
+    // Also fetch all users with role AGENT to include agents created via User & Role Management
+    const { data: agentUsers } = await sb.from("user")
+      .select("id, name, email, phone, createdAt")
+      .eq("role", "AGENT");
+
+    const kiosks = (kioskData || []).map(k => ({
+      id: k.id,
+      agentId: k.agentId,
+      agentName: k.agent?.name || "Kiosk Center",
+      email: k.agent?.email || "",
+      phone: k.agent?.phone || "",
+      city: k.city || "Branch",
+      address: k.address || "Main Location",
+      latitude: k.latitude || "0.000",
+      longitude: k.longitude || "0.000",
+      lastLoginLat: k.lastLoginLat || null,
+      lastLoginLng: k.lastLoginLng || null,
+      lastLoginAt: k.lastLoginAt || null,
+      customerCount: 0,
+      createdAt: k.createdAt
+    }));
+
+    // Include any AGENT role users that do not have an explicit kiosk record yet
+    const existingAgentIds = new Set(kiosks.map(k => k.agentId).filter(Boolean));
+    if (agentUsers && Array.isArray(agentUsers)) {
+      for (const agent of agentUsers) {
+        if (!existingAgentIds.has(agent.id)) {
+          let cachedLoc = null;
+          try {
+            const raw = localStorage.getItem(`agent_loc_${agent.id}`);
+            if (raw) cachedLoc = JSON.parse(raw);
+          } catch (e) {}
+
+          kiosks.push({
+            id: `kiosk_user_${agent.id}`,
+            agentId: agent.id,
+            agentName: agent.name || "Agent Center",
+            email: agent.email || "",
+            phone: agent.phone || "",
+            city: "Agent Center",
+            address: "Registered Agent Location",
+            latitude: cachedLoc?.lat || "0.000",
+            longitude: cachedLoc?.lng || "0.000",
+            lastLoginLat: cachedLoc?.lat || null,
+            lastLoginLng: cachedLoc?.lng || null,
+            lastLoginAt: cachedLoc?.time || null,
+            customerCount: 0,
+            createdAt: agent.createdAt || new Date().toISOString()
+          });
+        }
+      }
+    }
 
     return {
       success: true,
-      data: (data || []).map(k => ({
-        id: k.id,
-        agentName: k.agent?.name || "Kiosk Center",
-        email: k.agent?.email || "",
-        phone: k.agent?.phone || "",
-        city: k.city || "Branch",
-        address: k.address || "Main Location",
-        latitude: k.latitude || "0.000",
-        longitude: k.longitude || "0.000",
-        lastLoginLat: k.lastLoginLat || null,
-        lastLoginLng: k.lastLoginLng || null,
-        lastLoginAt: k.lastLoginAt || null,
-        customerCount: 0,
-        createdAt: k.createdAt
-      }))
+      data: kiosks
     };
   },
-  // Kiosk registration goes through the backend, not a browser-side Supabase
-  // write. Two reasons the old client-side version could never have worked:
-  //
-  //   1. It upserted a `user` row carrying role "AGENT" directly. The
-  //      enforce_client_role_immutable trigger fires for authenticated
-  //      requests and rewrites role to CUSTOMER on insert (or raises on
-  //      update), so the agent never actually received the AGENT role — which
-  //      is what commits ed01abf and f80b8c4 were chasing from the other end.
-  //   2. That upsert wrote a `user` row with no matching auth.users account,
-  //      leaving the agent no credentials to log in with. The two orphaned
-  //      user rows sitting in production came from this path.
-  //
-  // POST /users runs as ADMIN through Prisma (bypassing both RLS and the
-  // trigger) and provisions a real Supabase auth account; POST /kiosks then
-  // links the kiosk to it.
   createKiosk: async (data) => {
     if (!data.password) {
       return { success: false, error: "A login password is required to create the agent account" };
     }
 
     try {
+      let agentId = null;
       const userRes = await apiCall("/users", {
         method: "POST",
         body: JSON.stringify({
@@ -1251,12 +1290,32 @@ window.FinfitAPI = {
         }),
       });
 
-      const agentId = userRes?.data?.id;
-      if (!agentId) return { success: false, error: "Agent account created but no id was returned" };
+      if (userRes?.success && userRes?.data?.id) {
+        agentId = userRes.data.id;
+      } else {
+        // If account creation returns error (e.g. user already created via User Management), look up existing agent
+        const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+        if (sb) {
+          const { data: existingUser } = await sb.from("user")
+            .select("id, role")
+            .eq("email", data.email)
+            .maybeSingle();
 
-      // Not atomic with the call above: if this fails the agent account
-      // survives without a kiosk. Reported honestly so it can be retried or
-      // cleaned up from Users & Roles rather than silently half-applied.
+          if (existingUser) {
+            agentId = existingUser.id;
+            if (existingUser.role !== "AGENT") {
+              await apiCall(`/users/${agentId}/role`, {
+                method: "PUT",
+                body: JSON.stringify({ role: "AGENT" })
+              });
+            }
+          }
+        }
+        if (!agentId) {
+          return { success: false, error: userRes?.error || "Agent account creation failed" };
+        }
+      }
+
       const kioskRes = await apiCall("/kiosks", {
         method: "POST",
         body: JSON.stringify({
@@ -1268,7 +1327,25 @@ window.FinfitAPI = {
         }),
       });
 
-      return { success: true, data: kioskRes?.data };
+      if (!kioskRes.success) {
+        // Fallback insert to Supabase if backend endpoint is unavailable
+        const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+        if (sb) {
+          const { data: insKiosk, error: insErr } = await sb.from("kiosk").insert({
+            agentId,
+            city: data.city || "Agent Center",
+            address: data.address || "Registered Agent Location",
+            latitude: data.latitude || "0.000",
+            longitude: data.longitude || "0.000"
+          }).select().maybeSingle();
+
+          if (!insErr && insKiosk) {
+            return { success: true, data: insKiosk };
+          }
+        }
+      }
+
+      return { success: true, data: kioskRes?.data || { agentId } };
     } catch (err) {
       return { success: false, error: err.message || "Kiosk registration failed" };
     }

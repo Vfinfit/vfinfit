@@ -55,6 +55,19 @@ export class UserService {
 
             if (created.role === "CUSTOMER") {
                 await db.customer.create({ data: { userId: created.id, referralSource: "SELF" } })
+            } else if (created.role === "AGENT") {
+                await db.kiosk.create({
+                    data: {
+                        agentId: created.id,
+                        city: "Agent Center",
+                        address: "Registered Agent Location",
+                        latitude: "0.000",
+                        longitude: "0.000",
+                    }
+                }).catch(e => console.warn("Auto kiosk creation on user create:", e))
+                await db.agentWallet.create({
+                    data: { agentId: created.id }
+                }).catch(e => console.warn("Auto agent wallet creation on user create:", e))
             }
 
             return ok(c, created)
@@ -227,8 +240,27 @@ export class UserService {
                 } else if (updated.role !== "CUSTOMER" && hadCustomer) {
                     await db.customer.delete({ where: { userId: id } })
                 }
+
+                if (updated.role === "AGENT") {
+                    const hadKiosk = await db.kiosk.findUnique({ where: { agentId: id } })
+                    if (!hadKiosk) {
+                        await db.kiosk.create({
+                            data: {
+                                agentId: id,
+                                city: "Agent Center",
+                                address: "Registered Agent Location",
+                                latitude: "0.000",
+                                longitude: "0.000",
+                            }
+                        })
+                    }
+                    const hadWallet = await db.agentWallet.findUnique({ where: { agentId: id } })
+                    if (!hadWallet) {
+                        await db.agentWallet.create({ data: { agentId: id } })
+                    }
+                }
             } catch (syncErr) {
-                console.error("Customer sync after role change failed (non-fatal):", syncErr)
+                console.error("Customer/Kiosk sync after role change failed (non-fatal):", syncErr)
             }
 
             return ok(c, updated)
@@ -252,11 +284,18 @@ export class UserService {
             const admin = await requireRole(c, "ADMIN")
             const id = c.req.param("id")
             const user = await db.user.findUnique({ where: { id } })
-            if (!user) return fail(c, "User not found", 404)
+            if (!user) {
+                try {
+                    const sbAdmin = getSupabaseAdmin()
+                    if (sbAdmin) await sbAdmin.auth.admin.deleteUser(id)
+                } catch (_) {}
+                return ok(c, { message: "User and all associated records deleted" })
+            }
 
-            const [customer, wallet] = await Promise.all([
+            const [customer, wallet, kiosk] = await Promise.all([
                 db.customer.findUnique({ where: { userId: id } }),
                 db.agentWallet.findUnique({ where: { agentId: id } }),
+                db.kiosk.findUnique({ where: { agentId: id } }),
             ])
 
             await db.$transaction(async (tx) => {
@@ -266,45 +305,66 @@ export class UserService {
                     entity: "User", entityId: id,
                     before: {
                         name: user.name, email: user.email, role: user.role,
-                        hadCustomerProfile: !!customer, hadAgentWallet: !!wallet,
+                        hadCustomerProfile: !!customer, hadAgentWallet: !!wallet, hadKiosk: !!kiosk,
                     },
                 })
 
-                // Commission.agentId and AgentWallet.agentId (+ its
-                // WithdrawalRequests) aren't cascading — same as
-                // Payment/Commission.customerId in DELETE /customers/:id.
+                // 1. Commissions where this user is the agent
                 await tx.commission.deleteMany({ where: { agentId: id } })
+
+                // 2. Agent Wallet & Wallet Transactions & Withdrawals
                 if (wallet) {
+                    await tx.walletTransaction.deleteMany({ where: { agentWalletId: wallet.id } })
                     await tx.withdrawalRequest.deleteMany({ where: { agentWalletId: wallet.id } })
-                    await tx.agentWallet.delete({ where: { id: wallet.id } })
-                }
-                // This user's own customer profile (if any): its
-                // commissions/payments/service-requests have the same
-                // non-cascading FKs as a standalone customer delete.
-                if (customer) {
-                    await tx.commission.deleteMany({ where: { customerId: customer.id } })
-                    await tx.payment.deleteMany({ where: { customerId: customer.id } })
-                    await tx.serviceRequest.deleteMany({ where: { customerId: customer.id } })
+                    await tx.agentWallet.deleteMany({ where: { agentId: id } })
                 }
 
-                // Everything else cascades automatically: sessions, accounts,
-                // kiosk, the customer row itself, assigned/created tasks
-                // (Cascade); document reviews and uploaded deliverables
-                // (SetNull).
-                await tx.user.delete({ where: { id } })
+                // 3. Kiosk & Leads & Kiosk Referrals
+                if (kiosk) {
+                    await tx.lead.deleteMany({ where: { kioskId: kiosk.id } })
+                    await tx.customer.updateMany({ where: { referredByKioskId: kiosk.id }, data: { referredByKioskId: null } })
+                    await tx.serviceRequest.updateMany({ where: { submittedByKioskId: kiosk.id }, data: { submittedByKioskId: null } })
+                    await tx.kiosk.deleteMany({ where: { agentId: id } })
+                }
+
+                // 4. Customer profile & associated payments/requests
+                if (customer) {
+                    await tx.commission.deleteMany({ where: { customerId: customer.id } })
+                    await tx.paymentDispute.deleteMany({ where: { payment: { customerId: customer.id } } })
+                    await tx.payment.deleteMany({ where: { customerId: customer.id } })
+                    await tx.documentFieldValue.deleteMany({ where: { serviceRequestDocument: { serviceRequest: { customerId: customer.id } } } })
+                    await tx.serviceRequestDocument.deleteMany({ where: { serviceRequest: { customerId: customer.id } } })
+                    await tx.serviceDeliverable.deleteMany({ where: { serviceRequest: { customerId: customer.id } } })
+                    await tx.serviceRequest.deleteMany({ where: { customerId: customer.id } })
+                    await tx.customer.deleteMany({ where: { userId: id } })
+                }
+
+                // 5. Auth sessions & accounts
+                await tx.session.deleteMany({ where: { userId: id } })
+                await tx.account.deleteMany({ where: { userId: id } })
+
+                // 6. Delete User record
+                await tx.user.deleteMany({ where: { id } })
             })
+
+            // 7. Delete from Supabase Auth admin
+            try {
+                const sbAdmin = getSupabaseAdmin()
+                if (sbAdmin) {
+                    await sbAdmin.auth.admin.deleteUser(id)
+                }
+            } catch (authErr) {
+                console.warn("Supabase auth admin deleteUser non-fatal error:", authErr)
+            }
+
             return ok(c, { message: "User and all associated records deleted" })
         } catch (e: any) {
             if (isAuthError(e)) return e.response
-            // Same reasoning as DELETE /customers/:id: an overlapping second
-            // delete request for the same user loses this race after the
-            // first already committed. The end state (user gone) is correct
-            // either way -- treat it as success, not a 500.
             if (e?.code === "P2025") {
                 return ok(c, { message: "User and all associated records deleted" })
             }
             console.error("deleteUser failed:", e)
-            return fail(c, "Internal server error", 500)
+            return fail(c, e?.message || "Internal server error", 500)
         }
     }
 }

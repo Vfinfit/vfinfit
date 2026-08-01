@@ -1147,7 +1147,7 @@
             };
 
             localStorage.setItem("finfit_auth_session", JSON.stringify({ authenticated: true, role: serverRole, user: userObj }));
-            if (serverRole === "AGENT") this.captureAgentLoginLocation(res.user.id);
+            if (selectedTabRole === "AGENT" || serverRole === "AGENT") this.captureAgentLoginLocation(res.user.id);
             this.closeModal();
             this.showToast(`Authenticated as ${serverRole}. Welcome to FinFit Dashboard.`, "success");
             setTimeout(() => { window.location.href = "dashboard.html"; }, 800);
@@ -1162,26 +1162,54 @@
         this.showToast("Authentication service offline", "danger");
       },
 
-      // Browser asks agent for permission; on grant, writes the fix to the
-      // agent's kiosk row so admins see the agent's last login location on map.
+      // Browser asks agent for location permission when logging in through the Kiosk/Agent portal.
+      // On grant, saves location data to the agent's kiosk record so admins can view live map in Admin Panel.
       captureAgentLoginLocation(agentId) {
         if (!navigator.geolocation) return;
         navigator.geolocation.getCurrentPosition(
           async (pos) => {
+            const lat = String(pos.coords.latitude);
+            const lng = String(pos.coords.longitude);
+            const now = new Date().toISOString();
+
+            try {
+              localStorage.setItem(`agent_loc_${agentId}`, JSON.stringify({ lat, lng, time: now }));
+            } catch (e) {}
+
             const sb = window.FinFitAuth && window.FinFitAuth.getClient();
             if (!sb) return;
             try {
-              await sb.from("kiosk").update({
-                lastLoginLat: String(pos.coords.latitude),
-                lastLoginLng: String(pos.coords.longitude),
-                lastLoginAt: new Date().toISOString(),
-              }).eq("agentId", agentId);
+              const { data: existingKiosk } = await sb.from("kiosk")
+                .select("id")
+                .eq("agentId", agentId)
+                .maybeSingle();
+
+              if (existingKiosk) {
+                await sb.from("kiosk").update({
+                  lastLoginLat: lat,
+                  lastLoginLng: lng,
+                  lastLoginAt: now,
+                  latitude: lat,
+                  longitude: lng,
+                }).eq("agentId", agentId);
+              } else {
+                await sb.from("kiosk").insert({
+                  agentId: agentId,
+                  city: "Kiosk Center",
+                  address: "Kiosk Login Location",
+                  latitude: lat,
+                  longitude: lng,
+                  lastLoginLat: lat,
+                  lastLoginLng: lng,
+                  lastLoginAt: now
+                });
+              }
             } catch (err) {
               console.warn("captureAgentLoginLocation update failed:", err);
             }
           },
-          (err) => console.warn("Geolocation denied/unavailable:", err.message),
-          { enableHighAccuracy: true, timeout: 10000 }
+          (err) => console.warn("Geolocation permission denied or unavailable:", err.message),
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
         );
       },
 

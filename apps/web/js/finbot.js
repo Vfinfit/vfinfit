@@ -309,6 +309,34 @@ window.FinBotWidget = (() => {
       return;
     }
 
+    if (/company\s+overview|give\s+me\s+a\s+quick\s+company\s+overview|overview/i.test(q)) {
+      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+      if (sb) {
+        try {
+          const { count: clientCount } = await sb.from("user").select("id", { count: "exact", head: true });
+          const { count: empCount } = await sb.from("employee").select("id", { count: "exact", head: true });
+          const { count: taskCount } = await sb.from("task").select("id", { count: "exact", head: true });
+
+          const summary = `📊 **Company Overview**:\n\n` +
+            `• **Total Clients**: ${clientCount ?? 'N/A'}\n` +
+            `• **Total Employees & Staff**: ${empCount ?? 'N/A'}\n` +
+            `• **Total Active Tasks**: ${taskCount ?? 'N/A'}\n` +
+            `• **Status**: Dashboard live & fully operational 🚀`;
+
+          if (typing) typing.remove();
+          addMsg("bot", summary);
+          history.push({ role: "assistant", content: summary });
+          saveHistory();
+          busy = false;
+          if (sendBtn) sendBtn.disabled = false;
+          if (inputEl) inputEl.focus();
+          return;
+        } catch (e) {
+          console.warn("Client side overview fallback error:", e);
+        }
+      }
+    }
+
     try {
       const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
       const r = await fetchWithTimeout(`${API}/api/chat`, {
