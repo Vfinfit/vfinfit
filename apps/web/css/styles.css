@@ -637,6 +637,8 @@ body {
 
 .finbot-settings { padding: 12px 22px; border-bottom: 1px solid var(--border-subtle); background-color: var(--surface-2); }
 .finbot-settings.hidden { display: none; }
+.finbot-settings { padding: 12px 22px; border-bottom: 1px solid var(--border-subtle); background-color: var(--surface-2); display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
+.finbot-settings.hidden { display: none !important; }
 .finbot-settings label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-tertiary); }
 .finbot-settings-row { display: flex; gap: 8px; margin-top: 6px; }
 .finbot-settings-row input {

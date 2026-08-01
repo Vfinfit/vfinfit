@@ -146,15 +146,18 @@ window.FinBotWidget = (() => {
     const statusEl = $("finbot-status");
     if (!statusEl) return;
     try {
-      const r = await fetchWithTimeout(`${API}/api/health`, {}, 8000);
-      const d = await r.json();
-      const ok = (d.llm || d.ollama) === "online";
-      statusEl.innerHTML = ok
-        ? `<span class="finbot-dot on"></span> connected · ${d.model || 'qwen2.5'}`
-        : `<span class="finbot-dot on"></span> server ok · ${d.provider || 'live'}`;
-    } catch {
-      // Say so honestly — claiming "connected" here (as this used to) hides a
-      // real outage from the person relying on this status dot.
+      const r = await fetchWithTimeout(`${API}/api/health`, {}, 6000);
+      let d = null;
+      try { d = await r.json(); } catch { d = null; }
+      if (r.ok && d) {
+        const ok = (d.llm || d.ollama) === "online" || d.status === "ok";
+        statusEl.innerHTML = ok
+          ? `<span class="finbot-dot on"></span> connected · ${d.model || d.provider || 'qwen2.5'}`
+          : `<span class="finbot-dot on"></span> server ok · ${d.provider || 'live'}`;
+      } else {
+        statusEl.innerHTML = `<span class="finbot-dot off"></span> server offline (${r.status || '500'})`;
+      }
+    } catch (err) {
       statusEl.innerHTML = `<span class="finbot-dot off"></span> backend unreachable`;
     }
   }
@@ -614,49 +617,110 @@ window.FinBotWidget = (() => {
     addMsg("bot", "Server URL updated to **" + esc(API) + "** ✅");
   }
 
+  let eventsBound = false;
+
   function bindEvents() {
-    const sendBtn = $("finbot-send");
-    const inputEl = $("finbot-input");
-    const gearBtn = $("finbot-gear");
-    const clearBtn = $("finbot-clear");
-    const apiSaveBtn = $("finbot-api-save");
-    const chipsEl = $("finbot-chips");
-    const attachBtn = $("finbot-attach");
-    const fileInput = $("finbot-file");
-    const upCancel = $("finbot-up-cancel");
-    const upSend = $("finbot-up-send");
+    if (eventsBound) return;
+    eventsBound = true;
 
-    if (sendBtn) sendBtn.addEventListener("click", () => send());
-    if (inputEl) {
-      inputEl.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
-      });
-      inputEl.addEventListener("input", () => {
-        inputEl.style.height = "auto";
-        inputEl.style.height = Math.min(inputEl.scrollHeight, 90) + "px";
-      });
-    }
-    if (gearBtn) gearBtn.addEventListener("click", () => {
-      const settingsEl = $("finbot-settings");
-      const apiUrlEl = $("finbot-api-url");
-      if (!settingsEl) return;
-      settingsEl.classList.toggle("hidden");
-      if (apiUrlEl) apiUrlEl.value = API;
-    });
-    if (apiSaveBtn) apiSaveBtn.addEventListener("click", saveApiUrl);
-    if (clearBtn) clearBtn.addEventListener("click", () => {
-      history = [];
-      localStorage.removeItem(HISTORY_KEY);
-      renderHistory();
-    });
-    if (chipsEl) chipsEl.addEventListener("click", (e) => {
-      const q = e.target.closest("button")?.dataset.q;
-      if (q) send(q);
+    // Document-level event delegation so re-rendered DOM elements always work
+    document.addEventListener("click", (e) => {
+      // 1. Settings Gear Button
+      const gearBtn = e.target.closest("#finbot-gear, .fa-gear");
+      if (gearBtn && $("finbot-card")?.contains(gearBtn)) {
+        e.preventDefault();
+        const settingsEl = $("finbot-settings");
+        const apiUrlEl = $("finbot-api-url");
+        if (settingsEl) {
+          settingsEl.classList.toggle("hidden");
+          if (apiUrlEl) apiUrlEl.value = API;
+        }
+        return;
+      }
+
+      // 2. Save API URL Button
+      const saveBtn = e.target.closest("#finbot-api-save");
+      if (saveBtn) {
+        e.preventDefault();
+        saveApiUrl();
+        return;
+      }
+
+      // 3. Reload / New Chat Button
+      const clearBtn = e.target.closest("#finbot-clear, .fa-rotate-left");
+      if (clearBtn && $("finbot-card")?.contains(clearBtn)) {
+        e.preventDefault();
+        history = [];
+        localStorage.removeItem(HISTORY_KEY);
+        busy = false;
+        const sendBtn = $("finbot-send");
+        if (sendBtn) sendBtn.disabled = false;
+        renderHistory();
+        const statusEl = $("finbot-status");
+        if (statusEl) statusEl.innerHTML = `<span class="finbot-dot on"></span> checking…`;
+        checkHealth();
+        return;
+      }
+
+      // 4. Send Message Button
+      const sendBtn = e.target.closest("#finbot-send, .fa-paper-plane");
+      if (sendBtn && $("finbot-card")?.contains(sendBtn)) {
+        e.preventDefault();
+        send();
+        return;
+      }
+
+      // 5. Quick Chips Suggestion Buttons
+      const chipBtn = e.target.closest("#finbot-chips button");
+      if (chipBtn) {
+        e.preventDefault();
+        const q = chipBtn.dataset.q;
+        if (q) send(q);
+        return;
+      }
+
+      // 6. Attach File Button
+      const attachBtn = e.target.closest("#finbot-attach, .fa-paperclip");
+      if (attachBtn) {
+        e.preventDefault();
+        const fileInput = $("finbot-file");
+        if (fileInput) fileInput.click();
+        return;
+      }
+
+      // 7. Cancel File Upload Button
+      const upCancel = e.target.closest("#finbot-up-cancel");
+      if (upCancel) {
+        e.preventDefault();
+        pickedFile = null;
+        const panel = $("finbot-upload-panel");
+        if (panel) panel.classList.add("hidden");
+        return;
+      }
+
+      // 8. Submit Upload Button
+      const upSend = e.target.closest("#finbot-up-send");
+      if (upSend) {
+        e.preventDefault();
+        uploadFile();
+        return;
+      }
     });
 
-    if (attachBtn && fileInput) {
-      attachBtn.addEventListener("click", () => fileInput.click());
-      fileInput.addEventListener("change", () => {
+    // Handle Enter keypress in textarea input
+    document.addEventListener("keydown", (e) => {
+      if (e.target && e.target.id === "finbot-input") {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          send();
+        }
+      }
+    });
+
+    // Handle file input selection change
+    document.addEventListener("change", (e) => {
+      if (e.target && e.target.id === "finbot-file") {
+        const fileInput = e.target;
         const f = fileInput.files[0];
         fileInput.value = "";
         if (!f) return;
@@ -667,14 +731,8 @@ window.FinBotWidget = (() => {
         if ($("finbot-up-name")) $("finbot-up-name").textContent = f.name;
         if ($("finbot-up-size")) $("finbot-up-size").textContent = fmtSize(f.size);
         if (panel) panel.classList.remove("hidden");
-      });
-    }
-    if (upCancel) upCancel.addEventListener("click", () => {
-      pickedFile = null;
-      const panel = $("finbot-upload-panel");
-      if (panel) panel.classList.add("hidden");
+      }
     });
-    if (upSend) upSend.addEventListener("click", uploadFile);
   }
 
   function resetWidget() {
