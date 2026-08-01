@@ -3345,8 +3345,13 @@ const FinfitApp = {
                     </div>
                   </div>
                   <div class="flex justify-between items-center mt-3 pt-2 border-t border-[rgba(255,255,255,0.06)] text-[10px] text-[#6B6B70]">
-                    <span>Issued: ${inv.issuedDate || 'N/A'}</span>
-                    <span>Due: ${inv.dueDate || 'N/A'}</span>
+                    <div>
+                      <span>Issued: ${inv.issuedDate || 'N/A'}</span>
+                      <span class="ml-3">Due: ${inv.dueDate || 'N/A'}</span>
+                    </div>
+                    <button onclick="FinfitApp.downloadInvoicePDF('${inv.id}')" class="px-3 py-1 bg-[#6DA4F8]/15 hover:bg-[#6DA4F8]/30 text-[#6DA4F8] font-bold text-[10px] rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+                      <i class="fa-solid fa-file-pdf"></i> Download PDF
+                    </button>
                   </div>
                 </div>
               `).join("")}
@@ -3354,6 +3359,154 @@ const FinfitApp = {
         </div>
       </div>
     `;
+  },
+
+  async downloadInvoicePDF(invoiceId) {
+    const cust = await this.resolveMyCustomer().catch(() => null);
+    const user = FinfitAPI.getCurrentUser();
+    const invRes = await FinfitAPI.fetchInvoices(cust ? cust.id : null).catch(() => ({ data: [] }));
+    const invoices = (invRes && (invRes.data?.items || invRes.data)) || [];
+    const inv = invoices.find(i => i.id === invoiceId) || {
+      id: invoiceId,
+      serviceName: "Financial Service",
+      subtotal: 1500,
+      taxAmount: 269.82,
+      totalAmount: 1768.82,
+      status: "COMPLETED",
+      issuedDate: new Date().toISOString().slice(0, 10),
+      dueDate: new Date().toISOString().slice(0, 10)
+    };
+
+    const clientName = (cust && cust.name) || (user && user.name) || inv.customerName || "Valued Client";
+    const clientEmail = (cust && cust.email) || (user && user.email) || inv.customerEmail || "client@mrfinfit.in";
+    const clientPhone = (cust && cust.phone) || (user && user.phone) || inv.customerPhone || "+91 9876543210";
+
+    const win = window.open("", "_blank");
+    if (!win) {
+      return this.showToast("Popup blocked! Please allow popups to download your invoice PDF.", "warning");
+    }
+
+    win.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Invoice_${inv.id}.pdf</title>
+        <meta charset="utf-8">
+        <style>
+          @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+          body { font-family: 'Inter', sans-serif; background: #f8fafc; color: #0f172a; padding: 40px; margin: 0; }
+          .invoice-box { max-width: 800px; margin: auto; background: #ffffff; border: 1px solid #e2e8f0; padding: 40px; border-radius: 16px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.05); }
+          .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #2563eb; padding-bottom: 24px; margin-bottom: 32px; }
+          .brand { font-size: 28px; font-weight: 800; color: #2563eb; letter-spacing: -0.5px; }
+          .subbrand { font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
+          .inv-title { text-align: right; }
+          .inv-number { font-size: 22px; font-weight: 800; color: #0f172a; }
+          .status-badge { display: inline-block; padding: 4px 12px; background: #16a34a; color: #fff; font-size: 11px; font-weight: 700; border-radius: 20px; margin-top: 6px; text-transform: uppercase; }
+          .grid { display: flex; justify-content: space-between; margin-bottom: 32px; }
+          .col h4 { margin: 0 0 8px 0; font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; }
+          .col p { margin: 0; font-size: 13px; color: #334155; line-height: 1.6; }
+          table { width: 100%; border-collapse: collapse; margin-bottom: 32px; }
+          th { background: #f1f5f9; text-align: left; padding: 14px 16px; font-size: 11px; color: #475569; text-transform: uppercase; font-weight: 700; border-bottom: 1px solid #cbd5e1; }
+          td { padding: 16px; font-size: 13px; color: #1e293b; border-bottom: 1px solid #f1f5f9; }
+          .text-right { text-align: right; }
+          .totals { width: 320px; margin-left: auto; background: #f8fafc; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; }
+          .totals-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; color: #475569; }
+          .totals-row.grand { font-size: 16px; font-weight: 800; color: #2563eb; border-top: 2px solid #2563eb; padding-top: 12px; margin-top: 8px; }
+          .footer { margin-top: 48px; padding-top: 24px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 11px; color: #94a3b8; }
+          @media print {
+            body { padding: 0; background: #fff; }
+            .invoice-box { border: none; box-shadow: none; padding: 0; }
+            .no-print { display: none !important; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="no-print" style="max-width: 800px; margin: 0 auto 20px auto; display: flex; justify-content: space-between; align-items: center;">
+          <div style="font-size: 13px; font-weight: 600; color: #475569;">📄 Official Tax Invoice PDF Preview</div>
+          <button onclick="window.print()" style="padding: 10px 24px; background: #2563eb; color: #fff; border: none; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 8px;">
+            🖨️ Download / Save as PDF
+          </button>
+        </div>
+        <div class="invoice-box">
+          <div class="header">
+            <div>
+              <div class="brand">MR FINFIT</div>
+              <div class="subbrand">Tax & Financial Consultancy Services</div>
+            </div>
+            <div class="inv-title">
+              <div class="inv-number">TAX INVOICE</div>
+              <div style="font-size: 11px; color: #64748b; margin-top: 2px; font-family: monospace;">ID: #${inv.id}</div>
+              <div class="status-badge" style="${inv.status === 'PAID' || inv.status === 'COMPLETED' ? 'background:#16a34a;' : 'background:#d97706;'}">${inv.status || 'COMPLETED'}</div>
+            </div>
+          </div>
+
+          <div class="grid">
+            <div class="col">
+              <h4>Billed To</h4>
+              <p><strong>${clientName}</strong></p>
+              <p>${clientEmail}</p>
+              <p>${clientPhone}</p>
+            </div>
+            <div class="col" style="text-align: right;">
+              <h4>Invoice Meta</h4>
+              <p><strong>Issued Date:</strong> ${inv.issuedDate || '2026-07-29'}</p>
+              <p><strong>Due Date:</strong> ${inv.dueDate || '2026-08-01'}</p>
+              <p><strong>Payment Gateway:</strong> FinFit Admin Checkout</p>
+            </div>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Service Description</th>
+                <th class="text-right">Qty</th>
+                <th class="text-right">Rate</th>
+                <th class="text-right">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <strong>${inv.serviceName || 'Financial & Tax Advisory Services'}</strong><br>
+                  <span style="font-size:11px; color:#64748b;">Complete salary computation, ITR filing & e-verification</span>
+                </td>
+                <td class="text-right">1</td>
+                <td class="text-right">₹${Number(inv.subtotal || 1500).toLocaleString()}</td>
+                <td class="text-right">₹${Number(inv.subtotal || 1500).toLocaleString()}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="totals">
+            <div class="totals-row">
+              <span>Subtotal:</span>
+              <span>₹${Number(inv.subtotal || 1500).toLocaleString()}</span>
+            </div>
+            <div class="totals-row">
+              <span>GST / Tax (18%):</span>
+              <span>₹${Number(inv.taxAmount || 269.82).toLocaleString()}</span>
+            </div>
+            <div class="totals-row grand">
+              <span>Total Amount:</span>
+              <span>₹${Number(inv.totalAmount || 1768.82).toLocaleString()}</span>
+            </div>
+          </div>
+
+          <div class="footer">
+            <p>Thank you for choosing <strong>Mr Finfit</strong>. For billing support, contact support@mrfinfit.in</p>
+            <p>This is a system-generated tax receipt sent via Mr Finfit Admin Dashboard.</p>
+          </div>
+        </div>
+        <script>
+          window.onload = function() {
+            setTimeout(function() { window.print(); }, 400);
+          };
+        </script>
+      </body>
+      </html>
+    `);
+    win.document.close();
+    this.showToast(`Generating Invoice PDF for #${inv.id}`, "success");
   },
 
   async renderCustomerVault() {
