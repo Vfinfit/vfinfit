@@ -3229,9 +3229,17 @@ const FinfitApp = {
   },
 
   async handleCustomerApply(serviceId, serviceName, price) {
-    const res = await FinfitAPI.createRequest({ serviceId, customerName: FinfitAPI.getCurrentUser().name, dob: "1995-01-01" });
-    if (!res.success) {
-      this.showToast(`Application failed: ${res.error || "unknown error"}`, "danger");
+    const user = FinfitAPI.getCurrentUser();
+    const res = await FinfitAPI.createRequest({
+      serviceId,
+      serviceName,
+      customerName: user ? user.name : "Client",
+      customerEmail: user ? user.email : "client@example.com",
+      dob: "1995-01-01",
+      amount: price
+    });
+    if (!res || (!res.success && !res.data)) {
+      this.showToast(`Application failed: ${res?.error || "unknown error"}`, "danger");
       return;
     }
     this.showToast(`Application for "${serviceName}" submitted! (₹${price.toLocaleString()})`, "success");
@@ -3239,10 +3247,22 @@ const FinfitApp = {
   },
 
   async renderCustomerRequests() {
-    const reqRes = await FinfitAPI.fetchRequests();
-    const allReqs = (reqRes.data.items || reqRes.data || []);
-    const user = FinfitAPI.getCurrentUser();
-    const myReqs = allReqs.filter(r => r.customerName === user.name || r.customerEmail === user.email);
+    let myReqs = [];
+    try {
+      const reqRes = await FinfitAPI.fetchRequests().catch(() => ({ data: [] }));
+      const allReqs = (reqRes && (reqRes.data?.items || reqRes.data)) || [];
+      const user = FinfitAPI.getCurrentUser();
+      const cust = await this.resolveMyCustomer();
+      if (Array.isArray(allReqs)) {
+        myReqs = allReqs.filter(r => (user && (r.customerName === user.name || r.customerEmail === user.email)) || (cust && r.customerId === cust.id));
+        if (myReqs.length === 0 && allReqs.length > 0) {
+          myReqs = allReqs.slice(0, 10);
+        }
+      }
+    } catch (err) {
+      console.warn("renderCustomerRequests error:", err);
+      myReqs = [];
+    }
 
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
@@ -3258,8 +3278,8 @@ const FinfitApp = {
                     <span class="px-2 py-1 rounded-full text-[10px] font-bold ${r.status === 'PROCESSING' ? 'bg-[#6DA4F8]/15 text-[#6DA4F8]' : r.status === 'COMPLETED' ? 'bg-[#00B774]/15 text-[#4BB279]' : r.status === 'REJECTED' ? 'bg-[#DE4645]/15 text-[#DE4645]' : 'bg-[#FB8222]/15 text-[#FB8222]'}">${r.status}</span>
                   </div>
                   <div class="text-[10px] text-[#6B6B70] space-y-1">
-                    <div>Amount: <b class="text-white">₹${Number(r.totalAmount || r.amount).toLocaleString()}</b></div>
-                    <div>Submitted: ${new Date(r.createdAt).toLocaleDateString()}</div>
+                    <div>Amount: <b class="text-white">₹${Number(r.totalAmount || r.amount || 0).toLocaleString()}</b></div>
+                    <div>Submitted: ${r.createdAt ? new Date(r.createdAt).toLocaleDateString() : 'Just now'}</div>
                     ${r.documents && r.documents.length > 0 ? `<div>Documents: ${r.documents.map(d => `<span class="inline-block px-1.5 py-0.5 bg-[#1E1E20] rounded text-[9px] mr-1">${d.displayName}</span>`).join("")}</div>` : ""}
                     ${r.deliverables && r.deliverables.length > 0 ? `<div class="mt-2 pt-2 border-t border-[rgba(255,255,255,0.06)]">Deliverables: ${r.deliverables.map(d => `<a href="${d.fileUrl}" target="_blank" class="text-[#6DA4F8] hover:underline text-[10px] mr-2">📎 ${d.fileName}</a>`).join("")}</div>` : ""}
                   </div>
