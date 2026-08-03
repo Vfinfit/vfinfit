@@ -838,7 +838,7 @@ const FinfitApp = {
       </div>
 
       <div class="grid-row-2">
-        <div class="card-panel finbot-card">
+        <div class="card-panel finbot-card" id="finbot-card">
           <div class="finbot-header">
             <div class="finbot-title-group">
               <i class="fa-solid fa-sparkles text-[#6DA4F8]"></i>
@@ -1654,18 +1654,26 @@ const FinfitApp = {
   async handleUpdateRequestStatus(requestId, newStatus) {
     const res = await FinfitAPI.updateRequestStatus(requestId, newStatus);
     
+    let clientEmail = null;
+    let clientName = null;
+
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
       try {
         await sb.from("service_request").update({ status: newStatus }).eq("id", requestId);
         
+        const { data: sr } = await sb.from("service_request")
+          .select("id, customerId, customer:customerId(id, name, phone, email)")
+          .eq("id", requestId)
+          .maybeSingle();
+
+        if (sr) {
+          clientEmail = sr.customer?.email;
+          clientName = sr.customer?.name;
+        }
+
         // Auto-promote client to Customer Directory on Approval
         if (newStatus === "COMPLETED" || newStatus === "APPROVED" || newStatus === "PROCESSING") {
-          const { data: sr } = await sb.from("service_request")
-            .select("id, customerId, customer:customerId(id, name, phone, email)")
-            .eq("id", requestId)
-            .maybeSingle();
-
           if (sr && (!sr.customer || !sr.customer.name)) {
             // Auto create customer row
             const cName = sr.customer?.name || "Client";
@@ -1680,10 +1688,46 @@ const FinfitApp = {
             if (newC?.id) {
               await sb.from("service_request").update({ customerId: newC.id }).eq("id", requestId);
             }
+            if (!clientEmail) clientEmail = cEmail;
+            if (!clientName) clientName = cName;
           }
         }
       } catch (e) {
         console.warn("Supabase updateRequestStatus error:", e);
+      }
+    }
+
+    // Fallback: try fetching from requests list if email not resolved yet
+    if (!clientEmail) {
+      try {
+        const reqRes = await FinfitAPI.fetchRequests();
+        const requests = Array.isArray(reqRes.data) ? reqRes.data : (reqRes.data?.items || []);
+        const target = requests.find(r => r.id === requestId);
+        if (target) {
+          clientEmail = target.customerEmail || target.customer?.email || target.customer?.user?.email;
+          clientName = target.customerName || target.customer?.name || target.customer?.user?.name;
+        }
+      } catch (e) {}
+    }
+
+    // Send email notification for APPROVAL or REJECTION
+    if (window.FinfitOTP && clientEmail) {
+      if (newStatus === "REJECTED") {
+        await window.FinfitOTP.sendNotificationEmail({
+          to: clientEmail,
+          clientName: clientName || "Client",
+          type: "REJECTED",
+          requestId
+        });
+        this.showToast(`Rejection email sent to ${clientEmail}`, "info");
+      } else if (newStatus === "COMPLETED" || newStatus === "APPROVED") {
+        await window.FinfitOTP.sendNotificationEmail({
+          to: clientEmail,
+          clientName: clientName || "Client",
+          type: "APPROVED",
+          requestId
+        });
+        this.showToast(`Approval email sent to ${clientEmail}`, "info");
       }
     }
 

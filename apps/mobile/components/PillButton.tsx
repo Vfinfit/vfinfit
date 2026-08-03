@@ -20,12 +20,12 @@ export function PillButton({
   icon?: React.ReactNode;
   accentColor?: string;
 }) {
-  const { accent, surface2, border, danger, text, mode } = useThemeColors();
-  const fill = accentColor || accent;
+  const { accentStrong, surface2, border, danger, text, onAccent } = useThemeColors();
+  const fill = accentColor || accentStrong;
   const isDisabled = disabled || busy;
 
   const bg = variant === "primary" ? fill : variant === "danger" ? danger : surface2;
-  const labelColor = variant === "secondary" ? text : mode === "light" ? "#FFFFFF" : "#0A0A0A";
+  const labelColor = variant === "secondary" ? text : onAccent;
   const borderColor = variant === "secondary" ? border : "transparent";
 
   return (

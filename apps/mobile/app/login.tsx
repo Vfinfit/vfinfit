@@ -10,7 +10,7 @@ type Mode = "staff" | "client";
 
 export default function Login() {
   const { session } = useAuth();
-  const { muted, mode: themeMode } = useThemeColors();
+  const { muted, subtle, accentStrong, onAccent } = useThemeColors();
   const [mode, setMode] = useState<Mode>("staff");
 
   // staff (password)
@@ -64,11 +64,31 @@ export default function Login() {
         </View>
 
         <View className="flex-row bg-surface2 dark:bg-surface2Dark p-1 rounded-full border border-border dark:border-borderDark mb-5">
-          <Pressable onPress={() => setMode("staff")} className={`flex-1 py-2.5 rounded-full items-center ${mode === "staff" ? (themeMode === "light" ? "bg-accent" : "bg-white") : ""}`}>
-            <Text className={`text-xs font-bold ${mode === "staff" ? (themeMode === "light" ? "text-white" : "text-black") : "text-subtle dark:text-subtleDark"}`}>Admin / Kiosk</Text>
+          <Pressable
+            onPress={() => setMode("staff")}
+            style={mode === "staff" ? { backgroundColor: accentStrong } : undefined}
+            className="flex-1 py-2.5 px-2 rounded-full items-center"
+          >
+            <Text
+              numberOfLines={1}
+              style={{ color: mode === "staff" ? onAccent : subtle }}
+              className="text-xs font-bold"
+            >
+              Admin / Kiosk
+            </Text>
           </Pressable>
-          <Pressable onPress={() => setMode("client")} className={`flex-1 py-2.5 rounded-full items-center ${mode === "client" ? (themeMode === "light" ? "bg-accent" : "bg-white") : ""}`}>
-            <Text className={`text-xs font-bold ${mode === "client" ? (themeMode === "light" ? "text-white" : "text-black") : "text-subtle dark:text-subtleDark"}`}>Client Portal</Text>
+          <Pressable
+            onPress={() => setMode("client")}
+            style={mode === "client" ? { backgroundColor: accentStrong } : undefined}
+            className="flex-1 py-2.5 px-2 rounded-full items-center"
+          >
+            <Text
+              numberOfLines={1}
+              style={{ color: mode === "client" ? onAccent : subtle }}
+              className="text-xs font-bold"
+            >
+              Client Portal
+            </Text>
           </Pressable>
         </View>
 

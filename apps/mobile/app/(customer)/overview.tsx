@@ -1,17 +1,17 @@
 import { useCallback, useState } from "react";
 import { View, Text, ScrollView, ActivityIndicator, Alert } from "react-native";
 import { useFocusEffect } from "expo-router";
-import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth-context";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { PillButton } from "../../components/PillButton";
-
-const ROLE_COLOR = "#FB8222";
+import { useRoleColor } from "../../lib/useThemeColors";
+import { BackendAPI } from "../../lib/api";
 
 type Service = { id: string; name: string; description: string | null };
 
 export default function CustomerOverview() {
   const { profile } = useAuth();
+  const ROLE_COLOR = useRoleColor("customer");
   const [services, setServices] = useState<Service[]>([]);
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -20,12 +20,14 @@ export default function CustomerOverview() {
   const load = useCallback(async () => {
     if (!profile) return;
     setLoading(true);
-    const [{ data: svcs }, { data: cust }] = await Promise.all([
-      supabase.from("service").select("id,name,description").eq("isActive", true).order("name"),
-      supabase.from("customer").select("id").eq("userId", profile.id).order("createdAt", { ascending: false }).limit(1).maybeSingle(),
+    const [svcs, custRes] = await Promise.all([
+      BackendAPI.fetchServices(),
+      BackendAPI.fetchCustomers({ search: profile.email }),
     ]);
     setServices(svcs || []);
-    setCustomerId(cust?.id || null);
+    // Find matching customer record for this user
+    const matched = custRes.items?.find((c: any) => c.email === profile.email);
+    setCustomerId(matched?.id || null);
     setLoading(false);
   }, [profile]);
 
@@ -37,14 +39,16 @@ export default function CustomerOverview() {
 
     let custId = customerId;
     if (!custId) {
-      // First-time customer with no pre-registered record — create one now, linked to them directly.
-      const { data: newCust, error: custErr } = await supabase
-        .from("customer")
-        .insert({ userId: profile.id, name: profile.name, email: profile.email, phone: profile.phone || null, referralSource: "SELF" })
-        .select("id")
-        .single();
-      if (custErr || !newCust) {
-        Alert.alert("Couldn't apply", custErr?.message || "Please try again.");
+      // First-time customer with no pre-registered record — create one now
+      const newCust = await BackendAPI.createCustomer({
+        userId: profile.id,
+        name: profile.name,
+        email: profile.email,
+        phone: profile.phone || null,
+        referralSource: "SELF"
+      });
+      if (!newCust) {
+        Alert.alert("Couldn't apply", "Please try again.");
         setApplyingId(null);
         return;
       }
@@ -52,9 +56,9 @@ export default function CustomerOverview() {
       setCustomerId(custId);
     }
 
-    const { error } = await supabase.from("service_request").insert({ customerId: custId, serviceId: service.id, status: "PENDING" });
+    const res = await BackendAPI.applyForService({ customerId: custId!, serviceId: service.id });
     setApplyingId(null);
-    if (error) Alert.alert("Couldn't apply", error.message);
+    if (!res) Alert.alert("Couldn't apply", "Network error");
     else Alert.alert("Applied!", `Your application for "${service.name}" has been submitted. Track it in My Requests.`);
   }
 

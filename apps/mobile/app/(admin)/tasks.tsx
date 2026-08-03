@@ -2,15 +2,13 @@ import { useCallback, useState } from "react";
 import { View, Text, FlatList, TextInput, Pressable, ActivityIndicator, Modal } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth-context";
-import { useThemeColors } from "../../lib/useThemeColors";
+import { useThemeColors, useRoleColor } from "../../lib/useThemeColors";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { PillButton } from "../../components/PillButton";
 import { ListRow } from "../../components/ListRow";
 import { HorizontalCardRow } from "../../components/HorizontalCardRow";
-
-const ROLE_COLOR = "#6DA4F8";
+import { BackendAPI } from "../../lib/api";
 
 type Employee = { id: string; name: string; email: string };
 type Task = {
@@ -27,7 +25,8 @@ const STATUS_LABEL: Record<string, string> = { todo: "To Do", in_progress: "In P
 export default function AdminTasks() {
   const { profile } = useAuth();
   const insets = useSafeAreaInsets();
-  const { warning, success, muted, surface2, border, text } = useThemeColors();
+  const { warning, success, muted, surface2, border, text, onAccent } = useThemeColors();
+  const ROLE_COLOR = useRoleColor("admin");
   const [tasks, setTasks] = useState<Task[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,13 +41,13 @@ export default function AdminTasks() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [{ data: taskRows }, { data: emps }] = await Promise.all([
-      supabase.from("task").select("id,title,description,status,createdAt,assignee:assignedToUserId(name,email)").order("createdAt", { ascending: false }),
-      supabase.from("user").select("id,name,email").eq("role", "AGENT"),
+    const [taskRows, userRes] = await Promise.all([
+      BackendAPI.fetchTasks(),
+      BackendAPI.fetchUsers({ role: "AGENT" }),
     ]);
     setTasks((taskRows as any) || []);
-    setEmployees(emps || []);
-    if (!assigneeId && emps && emps.length) setAssigneeId(emps[0].id);
+    setEmployees(userRes.items || []);
+    if (!assigneeId && userRes.items && userRes.items.length) setAssigneeId(userRes.items[0].id);
     setLoading(false);
   }, [assigneeId]);
 
@@ -57,14 +56,14 @@ export default function AdminTasks() {
   async function handleAssign() {
     if (!title.trim() || !assigneeId || !profile) return;
     setSubmitting(true);
-    const { error } = await supabase.from("task").insert({
+    const res = await BackendAPI.createTask({
       title: title.trim(),
       description: description.trim() || null,
       assignedToUserId: assigneeId,
       assignedByUserId: profile.id,
     });
     setSubmitting(false);
-    if (!error) {
+    if (res) {
       setTitle("");
       setDescription("");
       setModalOpen(false);
@@ -138,7 +137,7 @@ export default function AdminTasks() {
                     style={{ backgroundColor: assigneeId === e.id ? ROLE_COLOR : surface2, borderColor: assigneeId === e.id ? ROLE_COLOR : border }}
                     className="px-3 py-2 rounded-full border"
                   >
-                    <Text style={{ color: assigneeId === e.id ? "#FFFFFF" : text }} className="text-xs font-semibold">
+                    <Text style={{ color: assigneeId === e.id ? onAccent : text }} className="text-xs font-semibold">
                       {e.name}
                     </Text>
                   </Pressable>

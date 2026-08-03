@@ -2,15 +2,13 @@ import { useCallback, useState } from "react";
 import { View, Text, ScrollView, ActivityIndicator, Pressable, Linking } from "react-native";
 import { useLocalSearchParams, useFocusEffect, Stack } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { supabase } from "../../../lib/supabase";
 import { signDocumentUrl } from "../../../lib/storage";
-import { useThemeColors } from "../../../lib/useThemeColors";
+import { useThemeColors, useRoleColor } from "../../../lib/useThemeColors";
 import { DetailHeader } from "../../../components/DetailHeader";
 import { UploadDocumentModal } from "../../../components/UploadDocumentModal";
 import { RenameDocumentModal } from "../../../components/RenameDocumentModal";
 import { ListRow } from "../../../components/ListRow";
-
-const ROLE_COLOR = "#6DA4F8";
+import { BackendAPI } from "../../../lib/api";
 
 type Customer = { id: string; name: string | null; email: string | null; phone: string | null; referralSource: string; createdAt: string };
 type ServiceRequest = { id: string; status: string; notes: string | null; createdAt: string; service: { name: string } | null };
@@ -26,6 +24,7 @@ type DocRow = {
 export default function CustomerDetail() {
   const { id, name } = useLocalSearchParams<{ id: string; name: string }>();
   const { success, danger, warning, subtle } = useThemeColors();
+  const ROLE_COLOR = useRoleColor("admin");
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -36,20 +35,11 @@ export default function CustomerDetail() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [{ data: cust }, { data: reqs }, { data: pays }, { data: docRows }] = await Promise.all([
-      supabase.from("customer").select("*").eq("id", id).maybeSingle(),
-      supabase.from("service_request").select("id,status,notes,createdAt,service:serviceId(name)").eq("customerId", id).order("createdAt", { ascending: false }),
-      supabase.from("payment").select("id,totalAmount,status,method,createdAt").eq("customerId", id).order("createdAt", { ascending: false }),
-      supabase
-        .from("service_request_document")
-        .select("id,status,createdAt,documentType:documentTypeId(name),serviceRequest:serviceRequestId!inner(customerId),document_field_value(id,fileUrl,fileName,mimeType)")
-        .eq("serviceRequest.customerId", id)
-        .order("createdAt", { ascending: false }),
-    ]);
-    setCustomer(cust as Customer);
-    setRequests((reqs as any) || []);
-    setPayments(pays || []);
-    setDocs((docRows as any) || []);
+    const data = await BackendAPI.fetchCustomerDetail(id);
+    setCustomer(data.customer as Customer);
+    setRequests((data.requests as any) || []);
+    setPayments(data.payments || []);
+    setDocs((data.documents as any) || []);
     setLoading(false);
   }, [id]);
 

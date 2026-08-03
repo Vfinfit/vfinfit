@@ -17,7 +17,7 @@ export function AddCustomerModal({
   onCreated: () => void;
   accentColor?: string;
 }) {
-  const { muted, accent, mode } = useThemeColors();
+  const { muted, accent, onAccent } = useThemeColors();
   const fill = accentColor || accent;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -104,7 +104,7 @@ export function AddCustomerModal({
                 style={source === s ? { backgroundColor: fill } : undefined}
                 className="flex-1 py-2 rounded-lg items-center"
               >
-                <Text style={source === s ? { color: mode === "light" ? "#FFFFFF" : "#0A0A0A" } : undefined} className={source === s ? "text-xs font-bold" : "text-xs font-bold text-subtle dark:text-subtleDark"}>
+                <Text style={source === s ? { color: onAccent } : undefined} className={source === s ? "text-xs font-bold" : "text-xs font-bold text-subtle dark:text-subtleDark"}>
                   {s === "SELF" ? "Direct / Self" : "Agent Referral"}
                 </Text>
               </Pressable>

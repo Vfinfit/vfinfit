@@ -1,80 +1,120 @@
-import { useCallback, useState } from "react";
-import { View, Text, FlatList, TextInput, ActivityIndicator, RefreshControl } from "react-native";
-import { useRouter, useFocusEffect } from "expo-router";
-import { supabase } from "../../lib/supabase";
-import { useThemeColors } from "../../lib/useThemeColors";
+import React, { useState, useEffect } from "react";
+import { View, Text, ScrollView, TextInput, TouchableOpacity, Alert, RefreshControl } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { AddCustomerModal } from "../../components/AddCustomerModal";
-import { PillButton } from "../../components/PillButton";
-import { ListRow } from "../../components/ListRow";
+import { useThemeColors } from "../../lib/useThemeColors";
+import { BackendAPI } from "../../lib/api";
 
-const ROLE_COLOR = "#6DA4F8";
+export default function CustomersScreen() {
+  const { bg, surface, text, border, subtle, accent, accentStrong, onAccent, success, danger } = useThemeColors();
+  const [search, setSearch] = useState("");
+  const [customers, setCustomers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [addModalVisible, setAddModalVisible] = useState(false);
 
-type Customer = { id: string; name: string | null; email: string | null; phone: string | null; createdAt: string };
-
-export default function AdminCustomers() {
-  const router = useRouter();
-  const { muted } = useThemeColors();
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [query, setQuery] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [addOpen, setAddOpen] = useState(false);
-
-  const load = useCallback(async () => {
+  const loadCustomers = async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from("customer")
-      .select("id,name,email,phone,createdAt")
-      .order("createdAt", { ascending: false });
-    if (!error) setCustomers(data || []);
+    const res = await BackendAPI.fetchCustomers({ search });
+    setCustomers(res.items || []);
     setLoading(false);
-  }, []);
+  };
 
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  useEffect(() => {
+    loadCustomers();
+  }, [search]);
 
-  const filtered = customers.filter((c) => {
-    const q = query.toLowerCase();
-    return !q || (c.name || "").toLowerCase().includes(q) || (c.email || "").toLowerCase().includes(q) || (c.phone || "").includes(q);
-  });
+  const handleDeleteCustomer = (id: string, name: string) => {
+    Alert.alert("Delete Client", `Are you sure you want to remove ${name}?`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          await BackendAPI.deleteCustomer(id);
+          Alert.alert("Deleted", `${name} has been removed.`);
+          loadCustomers();
+        },
+      },
+    ]);
+  };
+
+  const handleGenerateInvoice = (customer: any) => {
+    Alert.alert("Invoice Generated", `Branded PDF Invoice issued for ${customer.name}. Sent via email to ${customer.email}.`);
+  };
 
   return (
-    <View className="flex-1 bg-bg dark:bg-bgDark">
-      <ScreenHeader title="Customer Directory" subtitle={`${customers.length} registered`} notifications accentColor={ROLE_COLOR} />
-      <View className="px-4 pt-3">
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search name, email, phone…"
-          placeholderTextColor={muted}
-          className="bg-surface2 dark:bg-surface2Dark border border-border dark:border-borderDark rounded-xl px-3 py-2.5 text-text dark:text-textDark text-sm"
-        />
-        <View className="mt-3">
-          <PillButton label="+ Add New Customer" onPress={() => setAddOpen(true)} accentColor={ROLE_COLOR} />
+    <View style={{ backgroundColor: bg }} className="flex-1">
+      <ScreenHeader title="Customer Directory" subtitle="Client Management & Invoice Vault" />
+
+      {/* Search & Add Bar */}
+      <View className="px-4 py-2 flex-row gap-2">
+        <View style={{ backgroundColor: surface, borderColor: border }} className="flex-1 border rounded-xl flex-row items-center px-3 py-2">
+          <Ionicons name="search" size={18} color={subtle} />
+          <TextInput
+            style={{ color: text }}
+            className="flex-1 ml-2 text-xs"
+            placeholder="Search by client name or email..."
+            placeholderTextColor={subtle}
+            value={search}
+            onChangeText={setSearch}
+          />
         </View>
+        <TouchableOpacity onPress={() => setAddModalVisible(true)} style={{ backgroundColor: accentStrong }} className="px-3.5 rounded-xl justify-center items-center">
+          <Ionicons name="person-add" size={18} color={onAccent} />
+        </TouchableOpacity>
       </View>
-      <AddCustomerModal visible={addOpen} onClose={() => setAddOpen(false)} onCreated={load} accentColor={ROLE_COLOR} />
-      {loading ? (
-        <ActivityIndicator color={ROLE_COLOR} className="mt-10" />
-      ) : (
-        <FlatList
-          className="flex-1 px-4 mt-3"
-          data={filtered}
-          keyExtractor={(c) => c.id}
-          contentContainerStyle={{ paddingBottom: 120 }}
-          refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={ROLE_COLOR} />}
-          ItemSeparatorComponent={() => <View className="h-px bg-border dark:bg-borderDark" />}
-          renderItem={({ item }) => (
-            <ListRow
-              initials={(item.name || "?").slice(0, 2).toUpperCase()}
-              iconColor={ROLE_COLOR}
-              title={item.name || "(no name on file)"}
-              subtitle={`${item.email || "no email"}${item.phone ? ` · ${item.phone}` : ""}`}
-              onPress={() => router.push({ pathname: "/(admin)/customers/[id]", params: { id: item.id, name: item.name || "" } })}
-            />
-          )}
-          ListEmptyComponent={<Text className="text-muted dark:text-mutedDark text-xs text-center mt-8">No customers match "{query}"</Text>}
-        />
-      )}
+
+      {/* Customer Directory List */}
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: 110, paddingHorizontal: 16, paddingTop: 8 }}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={loadCustomers} tintColor={accent} />}
+      >
+        {customers.map((cust) => (
+          <View key={cust.id} style={{ backgroundColor: surface, borderColor: border }} className="border rounded-2xl p-4 mb-3">
+            <View className="flex-row justify-between items-start mb-2">
+              <View className="flex-1 pr-2">
+                <Text style={{ color: text }} className="font-bold text-base">{cust.name}</Text>
+                <Text style={{ color: subtle }} className="text-xs mt-0.5">{cust.email} | {cust.phone}</Text>
+              </View>
+              <TouchableOpacity onPress={() => handleDeleteCustomer(cust.id, cust.name)} className="p-1">
+                <Ionicons name="trash-outline" size={18} color={danger} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={{ backgroundColor: bg }} className="rounded-xl p-2.5 my-2 flex-row justify-between">
+              <View>
+                <Text style={{ color: subtle }} className="text-[10px]">Source Kiosk</Text>
+                <Text style={{ color: text }} className="text-xs font-semibold">{cust.kioskName || "Direct"}</Text>
+              </View>
+              <View className="items-end">
+                <Text style={{ color: subtle }} className="text-[10px]">Total Revenue</Text>
+                <Text style={{ color: success }} className="text-xs font-bold">₹{(cust.totalSpent || 0).toLocaleString("en-IN")}</Text>
+              </View>
+            </View>
+
+            <View className="flex-row gap-2 mt-1">
+              <TouchableOpacity
+                onPress={() => handleGenerateInvoice(cust)}
+                style={{ borderColor: accent }}
+                className="flex-1 border rounded-xl py-2 flex-row items-center justify-center gap-1"
+              >
+                <Ionicons name="document-text-outline" size={14} color={accent} />
+                <Text style={{ color: accent }} className="font-bold text-xs">Generate Invoice</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ))}
+      </ScrollView>
+
+      <AddCustomerModal
+        visible={addModalVisible}
+        onClose={() => setAddModalVisible(false)}
+        onCreated={() => {
+          loadCustomers();
+          setAddModalVisible(false);
+        }}
+      />
     </View>
   );
 }

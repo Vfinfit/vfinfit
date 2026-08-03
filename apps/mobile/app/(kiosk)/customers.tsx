@@ -1,20 +1,19 @@
 import { useCallback, useState } from "react";
 import { View, Text, FlatList, TextInput, ActivityIndicator, RefreshControl } from "react-native";
 import { useRouter, useFocusEffect } from "expo-router";
-import { supabase } from "../../lib/supabase";
-import { useThemeColors } from "../../lib/useThemeColors";
+import { useThemeColors, useRoleColor } from "../../lib/useThemeColors";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { AddCustomerModal } from "../../components/AddCustomerModal";
 import { PillButton } from "../../components/PillButton";
 import { ListRow } from "../../components/ListRow";
-
-const ROLE_COLOR = "#4BB279";
+import { BackendAPI } from "../../lib/api";
 
 type Customer = { id: string; name: string | null; email: string | null; phone: string | null; createdAt: string };
 
 export default function KioskCustomers() {
   const router = useRouter();
   const { muted } = useThemeColors();
+  const ROLE_COLOR = useRoleColor("kiosk");
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
@@ -22,10 +21,10 @@ export default function KioskCustomers() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await supabase.from("customer").select("id,name,email,phone,createdAt").order("createdAt", { ascending: false });
-    if (!error) setCustomers(data || []);
+    const res = await BackendAPI.fetchCustomers({ search: query });
+    setCustomers(res.items || []);
     setLoading(false);
-  }, []);
+  }, [query]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 

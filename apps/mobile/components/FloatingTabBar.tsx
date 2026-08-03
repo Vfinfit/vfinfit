@@ -19,8 +19,8 @@ export function FloatingTabBar({
   accentColor,
   centerRouteName,
 }: TabBarProps & { accentColor?: string; centerRouteName?: string }) {
-  const { surface, border, subtle, mode } = useThemeColors();
-  const fill = accentColor || "#7C5CFC";
+  const { surface, border, subtle, accent, onAccent, mode } = useThemeColors();
+  const fill = accentColor || accent;
 
   return (
     <View
@@ -54,7 +54,7 @@ export function FloatingTabBar({
             if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
           };
 
-          const iconColor = isCenter ? "#FFFFFF" : focused ? fill : subtle;
+          const iconColor = isCenter ? onAccent : focused ? fill : subtle;
           const icon = options.tabBarIcon?.({ focused, color: iconColor, size: isCenter ? 22 : 20 });
 
           if (isCenter) {

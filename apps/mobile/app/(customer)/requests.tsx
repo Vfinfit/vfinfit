@@ -1,43 +1,49 @@
 import { useCallback, useState } from "react";
 import { View, Text, FlatList, ActivityIndicator, RefreshControl } from "react-native";
 import { useFocusEffect } from "expo-router";
-import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth-context";
-import { useThemeColors } from "../../lib/useThemeColors";
+import { useThemeColors, useRoleColor } from "../../lib/useThemeColors";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { ListRow } from "../../components/ListRow";
-
-const ROLE_COLOR = "#FB8222";
+import { BackendAPI } from "../../lib/api";
 
 type Req = { id: string; status: string; notes: string | null; createdAt: string; service: { name: string } | null };
 
 export default function CustomerRequests() {
   const { profile } = useAuth();
   const { warning, accent, success, danger, muted } = useThemeColors();
+  const ROLE_COLOR = useRoleColor("customer");
   const [requests, setRequests] = useState<Req[]>([]);
   const [loading, setLoading] = useState(true);
 
   const STATUS_COLOR: Record<string, string> = {
-    PENDING: warning, IN_REVIEW: accent, DOCUMENTS_REQUIRED: warning, PROCESSING: accent,
-    COMPLETED: success, REJECTED: danger, CANCELLED: muted,
+    PENDING: warning,
+    IN_REVIEW: accent,
+    DOCUMENTS_REQUIRED: warning,
+    PROCESSING: accent,
+    COMPLETED: success,
+    REJECTED: danger,
+    CANCELLED: muted,
   };
 
   const load = useCallback(async () => {
     if (!profile) return;
     setLoading(true);
-    const { data: cust } = await supabase.from("customer").select("id").eq("userId", profile.id);
-    const customerIds = (cust || []).map((c) => c.id);
-    if (customerIds.length === 0) {
+    // Fetch customer record first to get the ID, then requests.
+    // In a live environment, fetchRequests can be filtered by customerId on the backend.
+    const custRes = await BackendAPI.fetchCustomers({ search: profile.email });
+    const matched = custRes.items?.find((c: any) => c.email === profile.email);
+
+    if (!matched) {
       setRequests([]);
       setLoading(false);
       return;
     }
-    const { data } = await supabase
-      .from("service_request")
-      .select("id,status,notes,createdAt,service:serviceId(name)")
-      .in("customerId", customerIds)
-      .order("createdAt", { ascending: false });
-    setRequests((data as any) || []);
+
+    const data = await BackendAPI.fetchRequests();
+    // Filter locally if backend doesn't support filtering by customer yet in mock mode
+    const filtered = (data || []).filter((r: any) => r.customerEmail === profile.email);
+    setRequests(filtered as any);
     setLoading(false);
   }, [profile]);
 

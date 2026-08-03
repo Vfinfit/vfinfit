@@ -38,6 +38,20 @@ module.exports = {
         dangerDark: tokens.dark.danger,
         warning: tokens.light.warning,
         warningDark: tokens.dark.warning,
+        purple: tokens.light.purple,
+        purpleDark: tokens.dark.purple,
+        purpleSoft: tokens.light.purpleSoft,
+        purpleSoftDark: tokens.dark.purpleSoft,
+      },
+      // Design-system type scale. Each entry is [size, { lineHeight, fontWeight }]
+      // so `text-h1` carries its own weight — no separate `font-bold` needed.
+      fontSize: {
+        h1: ["28px", { lineHeight: "34px", fontWeight: "700" }],
+        h2: ["24px", { lineHeight: "30px", fontWeight: "600" }],
+        h3: ["20px", { lineHeight: "26px", fontWeight: "600" }],
+        "body-lg": ["16px", { lineHeight: "22px", fontWeight: "500" }],
+        body: ["14px", { lineHeight: "20px", fontWeight: "400" }],
+        caption: ["12px", { lineHeight: "16px", fontWeight: "500" }],
       },
       borderRadius: {
         card: "20px",

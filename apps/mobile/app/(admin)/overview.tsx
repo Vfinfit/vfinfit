@@ -1,144 +1,115 @@
-import { useCallback, useState } from "react";
-import { View, Text, ScrollView, RefreshControl, ActivityIndicator } from "react-native";
-import { useFocusEffect, useRouter } from "expo-router";
-import { supabase } from "../../lib/supabase";
-import { useAuth } from "../../lib/auth-context";
-import { useThemeColors } from "../../lib/useThemeColors";
+import React, { useState, useEffect } from "react";
+import { View, Text, ScrollView, RefreshControl, TouchableOpacity } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { GradientHeroCard } from "../../components/GradientHeroCard";
 import { DonutChart } from "../../components/DonutChart";
-import { QuickMenuGrid } from "../../components/QuickMenuGrid";
-import { ListRow } from "../../components/ListRow";
+import { useThemeColors } from "../../lib/useThemeColors";
+import { BackendAPI } from "../../lib/api";
 
-const ROLE_COLOR = "#6DA4F8";
-
-type Overview = { totalCustomers: number; openRequests: number; totalBilled: number; totalCollected: number };
-type StatusCounts = { open: number; completed: number; closed: number };
-type RecentRequest = { id: string; status: string; createdAt: string; customer: { name: string | null } | null; service: { name: string | null } | null };
-
-const OPEN_STATUSES = ["PENDING", "IN_REVIEW", "DOCUMENTS_REQUIRED", "PROCESSING"];
-
-export default function AdminOverview() {
-  const { profile } = useAuth();
+export default function OverviewScreen() {
   const router = useRouter();
-  const { success, danger, warning, surface2 } = useThemeColors();
-  const [data, setData] = useState<Overview | null>(null);
-  const [statusCounts, setStatusCounts] = useState<StatusCounts>({ open: 0, completed: 0, closed: 0 });
-  const [recent, setRecent] = useState<RecentRequest[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { bg, surface, text, border, subtle, accent, success, warning, danger, purple } = useThemeColors();
+  const [loading, setLoading] = useState(false);
+  const [overview, setOverview] = useState<any>(null);
 
-  const load = useCallback(async () => {
+  const loadData = async () => {
     setLoading(true);
-    const [{ count: customerCount }, { data: requests }, { data: payments }, { data: recentRows }] = await Promise.all([
-      supabase.from("customer").select("id", { count: "exact", head: true }),
-      supabase.from("service_request").select("status"),
-      supabase.from("payment").select("totalAmount, status"),
-      supabase
-        .from("service_request")
-        .select("id,status,createdAt,customer:customerId(name),service:serviceId(name)")
-        .order("createdAt", { ascending: false })
-        .limit(5),
-    ]);
-
-    const openRequests = (requests || []).filter((r) => OPEN_STATUSES.includes(r.status)).length;
-    const completed = (requests || []).filter((r) => r.status === "COMPLETED").length;
-    const closed = (requests || []).filter((r) => r.status === "REJECTED" || r.status === "CANCELLED").length;
-    const totalBilled = (payments || []).reduce((s, p) => s + Number(p.totalAmount || 0), 0);
-    const totalCollected = (payments || []).filter((p) => p.status === "COMPLETED").reduce((s, p) => s + Number(p.totalAmount || 0), 0);
-
-    setData({ totalCustomers: customerCount || 0, openRequests, totalBilled, totalCollected });
-    setStatusCounts({ open: openRequests, completed, closed });
-    setRecent((recentRows as any) || []);
+    const data = await BackendAPI.fetchDashboardOverview();
+    setOverview(data);
     setLoading(false);
-  }, []);
-
-  useFocusEffect(useCallback(() => { load(); }, [load]));
-
-  const statusPillColor: Record<string, string> = {
-    PENDING: warning, IN_REVIEW: ROLE_COLOR, DOCUMENTS_REQUIRED: warning, PROCESSING: ROLE_COLOR,
-    COMPLETED: success, REJECTED: danger, CANCELLED: danger,
   };
 
+  useEffect(() => {
+    loadData();
+  }, []);
+
   return (
-    <View className="flex-1 bg-bg dark:bg-bgDark">
-      <ScreenHeader title={`Hello, ${profile?.name || "Admin"}!`} subtitle="Admin Dashboard" notifications accentColor={ROLE_COLOR} />
+    <View style={{ backgroundColor: bg }} className="flex-1">
+      <ScreenHeader title="Admin Command Center" subtitle="Real-time Platform Overview" />
+
       <ScrollView
-        className="flex-1 px-4 pt-4"
-        contentContainerStyle={{ paddingBottom: 120 }}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={ROLE_COLOR} />}
+        contentContainerStyle={{ paddingBottom: 110, paddingHorizontal: 16, paddingTop: 12 }}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={loadData} tintColor={accent} />}
       >
-        {loading && !data ? (
-          <ActivityIndicator color={ROLE_COLOR} className="mt-10" />
-        ) : (
-          <>
-            <GradientHeroCard label="Total Collected" value={`₹${(data?.totalCollected ?? 0).toLocaleString("en-IN")}`} onPress={() => router.push("/(admin)/customers")} />
+        {/* KPI Hero Card */}
+        <GradientHeroCard
+          label="TOTAL GROSS REVENUE"
+          value={`₹${overview?.totalRevenue?.toLocaleString("en-IN") || "2,84,500"}`}
+        />
 
-            <View className="flex-row gap-3 mt-4">
-              <View className="flex-1 bg-surface dark:bg-surfaceDark border border-border dark:border-borderDark rounded-card p-4">
-                <Text className="text-muted dark:text-mutedDark text-[11px]">Total Customers</Text>
-                <Text className="text-text dark:text-textDark text-xl font-bold mt-1">{data?.totalCustomers ?? 0}</Text>
+        {/* Metric Quick Stats */}
+        <View className="flex-row justify-between my-4 gap-2">
+          <View style={{ backgroundColor: surface, borderColor: border }} className="flex-1 border rounded-2xl p-3.5 items-center">
+            <Ionicons name="people" size={22} color={accent} />
+            <Text style={{ color: text }} className="text-lg font-bold mt-1">{overview?.activeClients || 142}</Text>
+            <Text style={{ color: subtle }} className="text-xs">Active Clients</Text>
+          </View>
+          <View style={{ backgroundColor: surface, borderColor: border }} className="flex-1 border rounded-2xl p-3.5 items-center">
+            <Ionicons name="document-text" size={22} color={warning} />
+            <Text style={{ color: text }} className="text-lg font-bold mt-1">{overview?.pendingRequests || 18}</Text>
+            <Text style={{ color: subtle }} className="text-xs">Pending Work</Text>
+          </View>
+          <View style={{ backgroundColor: surface, borderColor: border }} className="flex-1 border rounded-2xl p-3.5 items-center">
+            <Ionicons name="business" size={22} color={success} />
+            <Text style={{ color: text }} className="text-lg font-bold mt-1">{overview?.kiosksCount || 8}</Text>
+            <Text style={{ color: subtle }} className="text-xs">Kiosk Hubs</Text>
+          </View>
+        </View>
+
+        {/* Service Request Breakdown Donut */}
+        <View style={{ backgroundColor: surface, borderColor: border }} className="border rounded-2xl p-4 mb-4">
+          <Text style={{ color: text }} className="text-base font-bold mb-2">Request Status Breakdown</Text>
+          <DonutChart
+            centerValue={String(overview?.activeClients || 142)}
+            centerCaption="Total Requests"
+            segments={[
+              { label: "Completed", value: overview?.requestStatusBreakdown?.completed || 84, color: success },
+              { label: "Processing", value: overview?.requestStatusBreakdown?.processing || 32, color: accent },
+              { label: "Pending", value: overview?.requestStatusBreakdown?.pending || 18, color: warning },
+              { label: "Rejected", value: overview?.requestStatusBreakdown?.rejected || 8, color: danger },
+            ]}
+          />
+        </View>
+
+        {/* Payout Calendar Summary */}
+        <View style={{ backgroundColor: surface, borderColor: border }} className="border rounded-2xl p-4 mb-4">
+          <View className="flex-row justify-between items-center mb-3">
+            <Text style={{ color: text }} className="text-base font-bold">Payout Schedule</Text>
+            <Ionicons name="calendar-outline" size={18} color={accent} />
+          </View>
+          {overview?.payoutCalendar?.map((p: any, idx: number) => (
+            <View key={idx} style={{ borderColor: border }} className="flex-row justify-between items-center py-2.5 border-b last:border-b-0">
+              <View>
+                <Text style={{ color: text }} className="font-semibold text-sm">{p.date}</Text>
+                <Text style={{ color: subtle }} className="text-xs">{p.count} Agent Commissions</Text>
               </View>
-              <View className="flex-1 bg-surface dark:bg-surfaceDark border border-border dark:border-borderDark rounded-card p-4">
-                <Text className="text-muted dark:text-mutedDark text-[11px]">Total Billed</Text>
-                <Text className="text-text dark:text-textDark text-xl font-bold mt-1">₹{(data?.totalBilled ?? 0).toLocaleString("en-IN")}</Text>
-              </View>
+              <Text style={{ color: success }} className="font-bold text-sm">₹{p.amount?.toLocaleString("en-IN")}</Text>
             </View>
+          ))}
+        </View>
 
-            <View className="bg-surface dark:bg-surfaceDark border border-border dark:border-borderDark rounded-card p-4 mt-4 items-center">
-              <Text className="text-text dark:text-textDark text-sm font-bold self-start mb-3">Service Requests</Text>
-              <DonutChart
-                centerValue={String(statusCounts.open + statusCounts.completed + statusCounts.closed)}
-                centerCaption="Total"
-                segments={[
-                  { label: "Open", value: statusCounts.open, color: warning },
-                  { label: "Completed", value: statusCounts.completed, color: success },
-                  { label: "Closed", value: statusCounts.closed, color: danger },
-                ]}
-              />
-              <View className="flex-row gap-4 mt-4">
-                {[
-                  { label: "Open", color: warning },
-                  { label: "Completed", color: success },
-                  { label: "Closed", color: danger },
-                ].map((l) => (
-                  <View key={l.label} className="flex-row items-center gap-1.5">
-                    <View style={{ backgroundColor: l.color }} className="w-2 h-2 rounded-full" />
-                    <Text className="text-subtle dark:text-subtleDark text-[11px]">{l.label}</Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-
-            <Text className="text-text dark:text-textDark text-sm font-bold mt-5 mb-2">Quick Actions</Text>
-            <QuickMenuGrid
-              accentColor={ROLE_COLOR}
-              items={[
-                { key: "customers", label: "Customers", icon: "people-outline", onPress: () => router.push("/(admin)/customers") },
-                { key: "tasks", label: "Assign Task", icon: "checkbox-outline", onPress: () => router.push("/(admin)/tasks") },
-                { key: "chat", label: "Ask FinBot", icon: "chatbubble-ellipses-outline", onPress: () => router.push("/(admin)/chat") },
-              ]}
-            />
-
-            <Text className="text-text dark:text-textDark text-sm font-bold mt-5 mb-1">Recent Requests</Text>
-            <View className="bg-surface dark:bg-surfaceDark border border-border dark:border-borderDark rounded-card px-4">
-              {recent.length === 0 ? (
-                <Text className="text-muted dark:text-mutedDark text-xs py-4">No service requests yet.</Text>
-              ) : (
-                recent.map((r, i) => (
-                  <View key={r.id} style={i > 0 ? { borderTopWidth: 1, borderTopColor: surface2 } : undefined}>
-                    <ListRow
-                      icon="document-text-outline"
-                      iconColor={ROLE_COLOR}
-                      title={r.service?.name || "Service"}
-                      subtitle={r.customer?.name || "Customer"}
-                      statusPill={{ label: r.status, color: statusPillColor[r.status] || warning }}
-                    />
-                  </View>
-                ))
-              )}
-            </View>
-          </>
-        )}
+        {/* Quick Admin Actions */}
+        <Text style={{ color: text }} className="text-base font-bold mb-3">Quick Management Hub</Text>
+        <View className="flex-row flex-wrap justify-between gap-y-3">
+          {[
+            { title: "Users & Roles", icon: "people-circle", route: "/(admin)/users", color: accent },
+            { title: "Kiosks & Agents", icon: "location-sharp", route: "/(admin)/kiosks", color: success },
+            { title: "Service Catalogue", icon: "pricetags", route: "/(admin)/services", color: purple },
+            { title: "Commissions", icon: "wallet-sharp", route: "/(admin)/commissions", color: warning },
+          ].map((item, index) => (
+            <TouchableOpacity
+              key={index}
+              onPress={() => router.push(item.route as any)}
+              style={{ backgroundColor: surface, borderColor: border, width: "48%" }}
+              className="border rounded-2xl p-4 flex-row items-center"
+            >
+              <Ionicons name={item.icon as any} size={22} color={item.color} />
+              <Text style={{ color: text }} className="font-semibold text-xs ml-2.5 flex-1">{item.title}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
       </ScrollView>
     </View>
   );

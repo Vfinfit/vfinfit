@@ -3,17 +3,15 @@ import { View, Text, FlatList, Pressable, ActivityIndicator, Modal, TextInput } 
 import { useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as DocumentPicker from "expo-document-picker";
-import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth-context";
-import { useThemeColors } from "../../lib/useThemeColors";
+import { useThemeColors, useRoleColor } from "../../lib/useThemeColors";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { PillButton } from "../../components/PillButton";
 import { ListRow } from "../../components/ListRow";
 import { HorizontalCardRow } from "../../components/HorizontalCardRow";
+import { BackendAPI } from "../../lib/api";
 
-const ROLE_COLOR = "#4BB279";
-
-type Task = { id: string; title: string; description: string | null; status: "todo" | "in_progress" | "done"; createdAt: string };
+type Task ={ id: string; title: string; description: string | null; status: "todo" | "in_progress" | "done"; createdAt: string };
 
 const NEXT_STATUS: Record<Task["status"], Task["status"]> = { todo: "in_progress", in_progress: "done", done: "todo" };
 const STATUS_LABEL: Record<string, string> = { todo: "To Do", in_progress: "In Progress", done: "Done" };
@@ -21,7 +19,8 @@ const STATUS_LABEL: Record<string, string> = { todo: "To Do", in_progress: "In P
 export default function KioskTasks() {
   const { profile } = useAuth();
   const insets = useSafeAreaInsets();
-  const { warning, success, muted, surface2, border, text, accent } = useThemeColors();
+  const { warning, success, muted, surface2, border, text, accent, onAccent } = useThemeColors();
+  const ROLE_COLOR = useRoleColor("kiosk");
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [reportOpen, setReportOpen] = useState(false);
@@ -35,7 +34,7 @@ export default function KioskTasks() {
   const load = useCallback(async () => {
     if (!profile) return;
     setLoading(true);
-    const { data } = await supabase.from("task").select("id,title,description,status,createdAt").eq("assignedToUserId", profile.id).order("createdAt", { ascending: false });
+    const data = await BackendAPI.fetchTasks(profile.id);
     setTasks(data || []);
     setLoading(false);
   }, [profile]);
@@ -45,7 +44,7 @@ export default function KioskTasks() {
   async function cycleStatus(task: Task) {
     const nextStatus = NEXT_STATUS[task.status];
     setTasks((t) => t.map((x) => (x.id === task.id ? { ...x, status: nextStatus } : x)));
-    await supabase.from("task").update({ status: nextStatus, updatedAt: new Date().toISOString() }).eq("id", task.id);
+    await BackendAPI.updateTaskStatus(task.id, nextStatus);
   }
 
   async function pickAttachment() {
@@ -68,20 +67,17 @@ export default function KioskTasks() {
       if (!upErr) attachmentUrl = path;
     }
 
-    const { error } = await supabase.from("daily_progress_report").upsert(
-      {
-        employeeUserId: profile.id,
-        taskId: linkedTaskId,
-        reportDate: new Date().toISOString().slice(0, 10),
-        summary: summary.trim(),
-        attachmentUrl,
-        updatedAt: new Date().toISOString(),
-      },
-      { onConflict: "employeeUserId,reportDate,taskId" }
-    );
+    const res = await BackendAPI.submitDailyReport({
+      employeeUserId: profile.id,
+      taskId: linkedTaskId,
+      reportDate: new Date().toISOString().slice(0, 10),
+      summary: summary.trim(),
+      attachmentUrl,
+      updatedAt: new Date().toISOString(),
+    });
 
     setSubmitting(false);
-    if (!error) {
+    if (res) {
       setSummary("");
       setAttachment(null);
       setLinkedTaskId(null);
@@ -146,7 +142,7 @@ export default function KioskTasks() {
                       style={{ backgroundColor: !linkedTaskId ? ROLE_COLOR : surface2, borderColor: !linkedTaskId ? ROLE_COLOR : border }}
                       className="px-3 py-2 rounded-full border"
                     >
-                      <Text style={{ color: !linkedTaskId ? "#FFFFFF" : text }} className="text-xs font-semibold">General</Text>
+                      <Text style={{ color: !linkedTaskId ? onAccent : text }} className="text-xs font-semibold">General</Text>
                     </Pressable>
                     {tasks.map((t) => (
                       <Pressable
@@ -155,7 +151,7 @@ export default function KioskTasks() {
                         style={{ backgroundColor: linkedTaskId === t.id ? ROLE_COLOR : surface2, borderColor: linkedTaskId === t.id ? ROLE_COLOR : border }}
                         className="px-3 py-2 rounded-full border"
                       >
-                        <Text style={{ color: linkedTaskId === t.id ? "#FFFFFF" : text }} className="text-xs font-semibold">{t.title}</Text>
+                        <Text style={{ color: linkedTaskId === t.id ? onAccent : text }} className="text-xs font-semibold">{t.title}</Text>
                       </Pressable>
                     ))}
                   </HorizontalCardRow>

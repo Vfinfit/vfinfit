@@ -1,5 +1,7 @@
 import { ChatScreen } from "../../components/ChatScreen";
+import { useRoleColor } from "../../lib/useThemeColors";
 
 export default function AdminChat() {
-  return <ChatScreen title="FinBot" accentColor="#6DA4F8" />;
+  const accent = useRoleColor("admin");
+  return <ChatScreen title="FinBot" accentColor={accent} />;
 }

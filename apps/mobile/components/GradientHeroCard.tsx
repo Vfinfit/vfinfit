@@ -14,7 +14,7 @@ export function GradientHeroCard({
   onPress?: () => void;
   actionIcon?: keyof typeof Ionicons.glyphMap;
 }) {
-  const { gradientFrom, gradientTo } = useThemeColors();
+  const { gradientFrom, gradientTo, onAccent } = useThemeColors();
 
   return (
     <LinearGradient
@@ -32,7 +32,7 @@ export function GradientHeroCard({
       </View>
       {onPress ? (
         <Pressable onPress={onPress} className="w-11 h-11 rounded-full bg-white/25 items-center justify-center">
-          <Ionicons name={actionIcon} color="#FFFFFF" size={20} />
+          <Ionicons name={actionIcon} color={onAccent} size={20} />
         </Pressable>
       ) : null}
     </LinearGradient>

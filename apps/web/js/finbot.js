@@ -613,7 +613,7 @@ window.FinBotWidget = (() => {
     document.addEventListener("click", (e) => {
       // 1. Settings Gear Button
       const gearBtn = e.target.closest("#finbot-gear, .fa-gear");
-      if (gearBtn && $("finbot-card")?.contains(gearBtn)) {
+      if (gearBtn && (gearBtn.closest(".finbot-card, #finbot-card") || $("finbot-header-actions")?.contains(gearBtn))) {
         e.preventDefault();
         const settingsEl = $("finbot-settings");
         const apiUrlEl = $("finbot-api-url");
@@ -634,14 +634,9 @@ window.FinBotWidget = (() => {
 
       // 3. Reload / New Chat Button
       const clearBtn = e.target.closest("#finbot-clear, .fa-rotate-left");
-      if (clearBtn && $("finbot-card")?.contains(clearBtn)) {
+      if (clearBtn && (clearBtn.closest(".finbot-card, #finbot-card") || $("finbot-header-actions")?.contains(clearBtn))) {
         e.preventDefault();
-        history = [];
-        localStorage.removeItem(HISTORY_KEY);
-        busy = false;
-        const sendBtn = $("finbot-send");
-        if (sendBtn) sendBtn.disabled = false;
-        renderHistory();
+        resetWidget();
         const statusEl = $("finbot-status");
         if (statusEl) statusEl.innerHTML = `<span class="finbot-dot on"></span> checking…`;
         checkHealth();
@@ -650,7 +645,7 @@ window.FinBotWidget = (() => {
 
       // 4. Send Message Button
       const sendBtn = e.target.closest("#finbot-send, .fa-paper-plane");
-      if (sendBtn && $("finbot-card")?.contains(sendBtn)) {
+      if (sendBtn && (sendBtn.closest(".finbot-card, #finbot-card") || $("finbot-composer")?.contains(sendBtn))) {
         e.preventDefault();
         send();
         return;
@@ -723,12 +718,22 @@ window.FinBotWidget = (() => {
 
   function resetWidget() {
     history = [];
+    localStorage.removeItem(HISTORY_KEY);
+    busy = false;
+    const sendBtn = $("finbot-send");
+    if (sendBtn) sendBtn.disabled = false;
     renderHistory();
   }
 
   function mount() {
     if (healthTimer) clearInterval(healthTimer);
-    renderHistory();
+    const sessionKey = "finbot_session_active";
+    if (!sessionStorage.getItem(sessionKey)) {
+      sessionStorage.setItem(sessionKey, String(Date.now()));
+      resetWidget();
+    } else {
+      renderHistory();
+    }
     bindEvents();
     checkHealth();
     healthTimer = setInterval(checkHealth, 15000);

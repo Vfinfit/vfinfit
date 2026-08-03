@@ -15,10 +15,5 @@ local.properties
 # generated inline modules
 app/src/main/java/inline/
 
-# Release signing secrets
-keystore.properties
-app/release.keystore
-*.jks
-
 # Bundle artifacts
 *.jsbundle

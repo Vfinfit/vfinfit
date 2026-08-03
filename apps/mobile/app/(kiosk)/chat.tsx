@@ -1,5 +1,7 @@
 import { ChatScreen } from "../../components/ChatScreen";
+import { useRoleColor } from "../../lib/useThemeColors";
 
 export default function KioskChat() {
-  return <ChatScreen title="FinBot" accentColor="#4BB279" />;
+  const accent = useRoleColor("kiosk");
+  return <ChatScreen title="FinBot" accentColor={accent} />;
 }

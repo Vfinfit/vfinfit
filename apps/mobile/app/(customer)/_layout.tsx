@@ -1,13 +1,14 @@
 import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { FloatingTabBar } from "../../components/FloatingTabBar";
-
-const ACCENT = "#FB8222";
+import { useRoleColor } from "../../lib/useThemeColors";
 
 export default function CustomerLayout() {
+  const accent = useRoleColor("customer");
+
   return (
     <Tabs
-      tabBar={(props) => <FloatingTabBar {...props} accentColor={ACCENT} />}
+      tabBar={(props) => <FloatingTabBar {...props} accentColor={accent} />}
       screenOptions={{ headerShown: false }}
     >
       <Tabs.Screen name="overview" options={{ title: "Services", tabBarIcon: ({ color, size }) => <Ionicons name="storefront-outline" color={color} size={size} /> }} />

@@ -19,7 +19,7 @@ export function ScreenHeader({
 }) {
   const { profile, signOut } = useAuth();
   const insets = useSafeAreaInsets();
-  const { danger } = useThemeColors();
+  const { danger, accent } = useThemeColors();
   const initials = (profile?.name || "?")
     .split(" ")
     .filter(Boolean)
@@ -34,13 +34,13 @@ export function ScreenHeader({
       className="flex-row items-center justify-between px-4 pb-4 bg-bg dark:bg-bgDark border-b border-border dark:border-borderDark"
     >
       <View>
-        <Text className="text-text dark:text-textDark text-lg font-bold">{title}</Text>
-        {subtitle ? <Text className="text-muted dark:text-mutedDark text-xs mt-0.5">{subtitle}</Text> : null}
+        <Text className="text-text dark:text-textDark text-h3 font-semibold">{title}</Text>
+        {subtitle ? <Text className="text-muted dark:text-mutedDark text-caption mt-0.5">{subtitle}</Text> : null}
       </View>
       <View className="flex-row items-center gap-2">
         <ThemeToggle />
         {notifications ? <NotificationBell accentColor={accentColor} /> : null}
-        <View style={{ borderColor: `${accentColor || "#7C5CFC"}4D` }} className="w-9 h-9 rounded-full bg-accentSoft dark:bg-accentSoftDark items-center justify-center border overflow-hidden">
+        <View style={{ borderColor: `${accentColor || accent}4D` }} className="w-9 h-9 rounded-full bg-accentSoft dark:bg-accentSoftDark items-center justify-center border overflow-hidden">
           {profile?.image ? (
             <Image source={{ uri: profile.image }} className="w-full h-full" resizeMode="cover" />
           ) : (
@@ -60,8 +60,8 @@ export function ScreenHeader({
 export function StatTile({ label, value, accent }: { label: string; value: string; accent?: string }) {
   return (
     <View className="bg-surface dark:bg-surfaceDark border border-border dark:border-borderDark rounded-card p-4 flex-1">
-      <Text className="text-muted dark:text-mutedDark text-[11px]">{label}</Text>
-      <Text className="text-text dark:text-textDark text-xl font-bold mt-1" style={accent ? { color: accent } : undefined}>
+      <Text className="text-muted dark:text-mutedDark text-caption">{label}</Text>
+      <Text className="text-text dark:text-textDark text-h3 font-bold mt-1" style={accent ? { color: accent } : undefined}>
         {value}
       </Text>
     </View>

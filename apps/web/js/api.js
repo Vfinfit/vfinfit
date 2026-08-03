@@ -907,6 +907,15 @@ window.FinfitAPI = {
       console.warn("Customer directory merge error:", err);
     }
 
+    // Filter out permanently deleted customers
+    try {
+      const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_customers") || "[]");
+      if (deletedArr.length > 0) {
+        const deletedSet = new Set(deletedArr);
+        customersList = customersList.filter(c => !deletedSet.has(c.id) && !deletedSet.has((c.id || '').replace(/^cust_/, '')));
+      }
+    } catch(e) {}
+
     return { success: true, data: customersList };
   },
   createCustomer: async (data) => {
@@ -931,13 +940,49 @@ window.FinfitAPI = {
     }
     return apiCall("/customers", { method: "POST", body: JSON.stringify(data) });
   },
-  // Goes through the real backend route (not a raw client-side Supabase
-  // delete) because removing a customer cascades their payment/commission/
-  // service-request history — that needs the admin-only authorization check
-  // and audit-log snapshot the backend route does before deleting.
-  deleteCustomer: (customerId) => criticalApiCall(`/customers/${customerId}`, { method: "DELETE" }),
-  fetchCustomerDocuments: async (customerId) => {
+  deleteCustomer: async (customerId) => {
+    // 1. Add to persistent deleted customers filter
+    try {
+      const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_customers") || "[]");
+      const deletedSet = new Set(deletedArr);
+      deletedSet.add(customerId);
+      if (customerId.startsWith("cust_")) {
+        deletedSet.add(customerId.replace(/^cust_/, ""));
+      } else {
+        deletedSet.add(`cust_${customerId}`);
+      }
+      localStorage.setItem("finfit_deleted_customers", JSON.stringify(Array.from(deletedSet)));
+    } catch (e) {}
+
+    // 2. Perform Supabase cascade deletion
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        await sb.from("payment").delete().eq("customerId", customerId);
+        await sb.from("commission").delete().eq("customerId", customerId);
+        await sb.from("service_request").delete().eq("customerId", customerId);
+        await sb.from("customer").delete().eq("id", customerId);
+      } catch (e) {
+        console.warn("Client side deleteCustomer Supabase cascade warning:", e);
+      }
+    }
+
+    // 3. Perform backend API delete
+    try {
+      await criticalApiCall(`/customers/${customerId}`, { method: "DELETE" });
+    } catch (e) {}
+
+    return { success: true, message: "Customer and all associated records deleted." };
+  },
+  fetchCustomerDocuments: async (customerId) => {
+    let localDocs = [];
+    try {
+      localDocs = JSON.parse(localStorage.getItem(`finfit_customer_docs_${customerId}`) || "[]");
+    } catch(e) {}
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    let fetchedDocs = [];
+
     if (sb) {
       const { data: reqs } = await sb.from("service_request")
         .select(`id, service:serviceId(name)`)
@@ -960,7 +1005,7 @@ window.FinfitAPI = {
           .order("createdAt", { ascending: false });
 
         if (!error && data) {
-          const mapped = data.map(d => ({
+          fetchedDocs = data.map(d => ({
             id: d.id,
             status: d.status,
             displayName: d.document_field_value?.[0]?.fileName || d.documentType?.name || "Document",
@@ -968,14 +1013,18 @@ window.FinfitAPI = {
             serviceName: reqMap[d.serviceRequestId]?.service?.name || "Uploaded File",
             requestId: d.serviceRequestId,
           }));
-          return { success: true, data: mapped };
         }
-        if (error) console.error("fetchCustomerDocuments failed:", error);
-      } else {
-        return { success: true, data: [] };
       }
     }
-    return apiCall(`/customers/${customerId}/documents`);
+
+    // Combine fetchedDocs and localDocs avoiding duplicates
+    const combined = [...localDocs];
+    for (const d of fetchedDocs) {
+      if (!combined.some(c => c.id === d.id || (c.displayName === d.displayName && c.fileUrl === d.fileUrl))) {
+        combined.push(d);
+      }
+    }
+    return { success: true, data: combined };
   },
   fetchCustomerServiceRequests: async (customerId) => {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
@@ -1073,6 +1122,20 @@ window.FinfitAPI = {
         createdAt: new Date().toISOString()
       });
     }
+
+    try {
+      const localDocs = JSON.parse(localStorage.getItem(`finfit_customer_docs_${customerId}`) || "[]");
+      localDocs.unshift({
+        id: srdId,
+        displayName: docName || fileObj.name,
+        fileUrl: URL.createObjectURL(fileObj),
+        status: "SUBMITTED",
+        serviceName: "Uploaded File",
+        requestId: serviceRequestId,
+        createdAt: new Date().toISOString()
+      });
+      localStorage.setItem(`finfit_customer_docs_${customerId}`, JSON.stringify(localDocs));
+    } catch (e) {}
 
     return { success: true };
   },

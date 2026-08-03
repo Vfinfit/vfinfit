@@ -10,10 +10,13 @@ type Palette = {
   accent: string;
   accentStrong: string;
   accentSoft: string;
+  onAccent: string;
   success: string;
   successText: string;
   danger: string;
   warning: string;
+  purple: string;
+  purpleSoft: string;
   gradientFrom: string;
   gradientTo: string;
 };

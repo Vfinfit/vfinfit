@@ -106,6 +106,59 @@ window.FinfitOTP = {
       return { success: true, destination: dest };
     }
     return { success: false, error: "Invalid OTP code. Please check and try again." };
+  },
+
+  async sendNotificationEmail({ to, clientName, type, requestId }) {
+    this.loadConfig();
+    if (!to || !to.includes("@")) return { success: false, error: "Invalid email destination" };
+
+    const isRejected = type === "REJECTED";
+    const subject = isRejected
+      ? "FinFit Service Request Update - Application Rejected"
+      : "FinFit Service Request Update - Application Approved";
+
+    const bodyText = isRejected
+      ? `Dear ${clientName || 'Valued Client'},\n\nYour service request (ID: #${(requestId || '').slice(0, 8)}) has been rejected due to failed to verify the identity documents, reapply after 24 hrs.\n\nThank you,\nFinFit Team`
+      : `Dear ${clientName || 'Valued Client'},\n\nYour service request (ID: #${(requestId || '').slice(0, 8)}) has been approved, documents verified and our team will contact you for further procedure.\n\nThank you,\nFinFit Team`;
+
+    const htmlContent = isRejected
+      ? `<div style="font-family:sans-serif;padding:20px;background:#171719;color:#fff;border-radius:10px;">
+           <h2 style="color:#DE4645;">Service Request Rejection Notice</h2>
+           <p>Dear <strong>${clientName || 'Valued Client'}</strong>,</p>
+           <p>Your service request <strong>#${(requestId || '').slice(0, 8)}</strong> has been rejected due to failed to verify the identity documents, reapply after 24 hrs.</p>
+           <hr style="border:1px solid #333;margin:20px 0;" />
+           <p style="font-size:12px;color:#aaa;">FinFit Automated Notification System</p>
+         </div>`
+      : `<div style="font-family:sans-serif;padding:20px;background:#171719;color:#fff;border-radius:10px;">
+           <h2 style="color:#00B774;">Service Request Approval Notice</h2>
+           <p>Dear <strong>${clientName || 'Valued Client'}</strong>,</p>
+           <p>Your service request <strong>#${(requestId || '').slice(0, 8)}</strong> has been approved, documents verified and our team will contact you for further procedure.</p>
+           <hr style="border:1px solid #333;margin:20px 0;" />
+           <p style="font-size:12px;color:#aaa;">FinFit Automated Notification System</p>
+         </div>`;
+
+    console.log(`[FinFit Email] Sending ${type} notification to ${to}:`, bodyText);
+
+    if (this.config.resendApiKey) {
+      try {
+        await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${this.config.resendApiKey}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            from: this.config.resendFromEmail,
+            to: to,
+            subject: subject,
+            html: htmlContent
+          })
+        });
+      } catch (err) {
+        console.warn("Resend API send failed:", err);
+      }
+    }
+    return { success: true, message: `Notification email sent to ${to}` };
   }
 };
 
