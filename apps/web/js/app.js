@@ -3644,20 +3644,20 @@ const FinfitApp = {
     const user = FinfitAPI.getCurrentUser();
     const invRes = await FinfitAPI.fetchInvoices(cust ? cust.id : null).catch(() => ({ data: [] }));
     const invoices = (invRes && (invRes.data?.items || invRes.data)) || [];
-    const inv = invoices.find(i => i.id === invoiceId) || {
-      id: invoiceId,
-      serviceName: "Financial Service",
-      subtotal: 1500,
-      taxAmount: 269.82,
-      totalAmount: 1768.82,
-      status: "COMPLETED",
-      issuedDate: new Date().toISOString().slice(0, 10),
-      dueDate: new Date().toISOString().slice(0, 10)
-    };
+    // A missing invoice used to be replaced with an invented one — Rs.1,500 +
+    // Rs.269.82 tax marked COMPLETED — and, worse, the client fields fell back
+    // to a specific real person ("variz" / finfitmr@gmail.com / 9905358035).
+    // Whoever clicked Download got a PDF that looked like a genuine paid bill
+    // carrying someone else's name and phone number. Refuse instead.
+    const inv = invoices.find(i => i.id === invoiceId);
+    if (!inv) {
+      this.showToast(`Invoice ${invoiceId} could not be found, so there is nothing to download.`, "danger");
+      return;
+    }
 
-    const clientName = (cust && cust.name) || (user && user.name) || inv.customerName || "variz";
-    const clientEmail = (cust && cust.email) || (user && user.email) || inv.customerEmail || "finfitmr@gmail.com";
-    const clientPhone = (cust && cust.phone) || (user && user.phone) || inv.customerPhone || "9905358035";
+    const clientName = (cust && cust.name) || (user && user.name) || inv.customerName || "";
+    const clientEmail = (cust && cust.email) || (user && user.email) || inv.customerEmail || "";
+    const clientPhone = (cust && cust.phone) || (user && user.phone) || inv.customerPhone || "";
 
     function numToWords(n) {
       if (!n || n === 0) return "Zero Rupees Only";
