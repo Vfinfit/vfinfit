@@ -1315,55 +1315,15 @@
         setTimeout(() => { this.openStaffLoginModal(); }, 1000);
       },
 
-      openOTPKeysModal() {
-        const modalContent = document.getElementById("modal-content");
-        modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-md overflow-hidden shadow-2xl p-6";
+      /* Removed: openOTPKeysModal() / saveOTPKeys().
 
-        const config = FinfitOTP.config;
-
-        modalContent.innerHTML = `
-          <div class="space-y-4">
-            <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
-              <div>
-                <h3 class="text-base font-bold text-white">OTP Gateway API Keys</h3>
-                <p class="text-xs text-[#6B6B70]">Configure MSG91 SMS & Resend Email Credentials</p>
-              </div>
-              <button onclick="FinFitWeb.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
-            </div>
-            <form onsubmit="FinFitWeb.saveOTPKeys(event)" class="space-y-3">
-              <div>
-                <label class="text-xs text-[#A8A8AD]">MSG91 Auth Key (SMS / WhatsApp)</label>
-                <input type="text" id="msg91-key" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 font-mono" placeholder="Paste MSG91 Auth Key" value="${config.msg91ApiKey || ''}" />
-              </div>
-              <div>
-                <label class="text-xs text-[#A8A8AD]">MSG91 DLT Template ID</label>
-                <input type="text" id="msg91-tpl" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 font-mono" placeholder="Paste DLT Template ID" value="${config.msg91TemplateId || ''}" />
-              </div>
-              <div>
-                <label class="text-xs text-[#A8A8AD]">Resend API Key (Email OTP)</label>
-                <input type="password" id="resend-key" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 font-mono" placeholder="re_123456789..." value="${config.resendApiKey || ''}" />
-              </div>
-              <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 mt-2">Save API Credentials</button>
-            </form>
-          </div>
-        `;
-        document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
-      },
-
-      saveOTPKeys(e) {
-        e.preventDefault();
-        const msg91Key = document.getElementById("msg91-key").value;
-        const msg91Tpl = document.getElementById("msg91-tpl").value;
-        const resendKey = document.getElementById("resend-key").value;
-
-        FinfitOTP.config.msg91ApiKey = msg91Key;
-        FinfitOTP.config.msg91TemplateId = msg91Tpl;
-        FinfitOTP.config.resendApiKey = resendKey;
-        FinfitOTP.setKeys(msg91Key, resendKey);
-
-        this.closeModal();
-        this.showToast("OTP Gateway API credentials saved successfully!", "success");
-      },
+         Both referenced a global `FinfitOTP` that this page never loads — the
+         only script tag here is js/supabase-auth.js — so the footer button that
+         called them threw ReferenceError and the modal never opened. They also
+         wrote the MSG91 and Resend API keys into localStorage and used them
+         from the browser. Provider credentials are now server-side environment
+         variables on finfit-agent, so there is nothing left for this screen to
+         configure. */
 
       closeModal() {
         const backdrop = document.getElementById("modal-backdrop");

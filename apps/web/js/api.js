@@ -1827,13 +1827,15 @@ window.FinfitAPI = {
     try {
       const res = await apiCall("/agent/wallet");
       if (res?.success && res?.data) return res;
+      return { success: false, error: res?.error || "The wallet service returned no data." };
     } catch (e) {
-      console.warn("fetchAgentWallet fallback used:", e);
+      // Was `{ success: true, data: { balance: 0, ... } }`. A failed lookup is
+      // not a zero balance — that told an agent whose payout call had errored
+      // that they had earned nothing, which is exactly the mock-data problem
+      // this file was cleaned up to remove. Report the failure instead.
+      console.error("fetchAgentWallet failed:", e);
+      return { success: false, error: String(e.message || e) };
     }
-    return {
-      success: true,
-      data: { balance: 0, totalEarned: 0, totalWithdrawn: 0 }
-    };
   },
   requestWalletWithdrawal: (amount) => apiCall("/commissions/agent-wallet/withdraw", { method: "POST", body: JSON.stringify({ amount }) })
 };

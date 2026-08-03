@@ -153,3 +153,72 @@ test('FinfitOTP is loaded on the dashboard at all', async ({ page }) => {
   await openDashboardAs(page, 'ADMIN');
   expect(await page.evaluate(() => typeof (window as any).FinfitOTP?.sendNotificationEmail)).toBe('function');
 });
+
+test('customer directory: a hostile name cannot execute in the admin session', async ({ page }) => {
+  page.on('dialog', d => d.dismiss());
+  await openDashboardAs(page, 'ADMIN');
+
+  await page.evaluate(() => {
+    (window as any).__xss = 0;
+    (window as any).FinfitAPI.fetchCustomers = async () => ({
+      success: true,
+      data: [{ id: 'c1', name: `<img src=x onerror="window.__xss=1">`, email: 'b@x.com', phone: '9000000002' }],
+    });
+  });
+  await page.evaluate(() => (window as any).FinfitApp.renderAdminCustomers());
+  await page.waitForTimeout(500);
+
+  expect(await page.evaluate(() => (window as any).__xss)).toBe(0);
+});
+
+test('customer directory: an apostrophe in a name does not break the row buttons', async ({ page }) => {
+  page.on('dialog', d => d.dismiss());
+  await openDashboardAs(page, 'ADMIN');
+
+  await page.evaluate(() => {
+    (window as any).FinfitAPI.fetchCustomers = async () => ({
+      success: true,
+      data: [{ id: 'c1', name: "Aisha D'Souza", email: 'a@x.com', phone: '9000000001' }],
+    });
+  });
+  await page.evaluate(() => (window as any).FinfitApp.renderAdminCustomers());
+  await page.waitForTimeout(500);
+
+  const got = await page.evaluate(() => {
+    const btn = document.querySelector('button[onclick*="confirmDeleteCustomer"]') as HTMLElement;
+    if (!btn) return null;
+    let received: any = null;
+    const real = (window as any).FinfitApp.confirmDeleteCustomer;
+    (window as any).FinfitApp.confirmDeleteCustomer = (id: string, name: string) => { received = { id, name }; };
+    btn.click();
+    (window as any).FinfitApp.confirmDeleteCustomer = real;
+    return received;
+  });
+  expect(got).toEqual({ id: 'c1', name: "Aisha D'Souza" });
+});
+
+test('service requests: an unbilled request shows no invented amount', async ({ page }) => {
+  await openDashboardAs(page, 'ADMIN');
+  await page.evaluate(() => {
+    (window as any).FinfitAPI.fetchRequests = async () => ({
+      success: true,
+      data: [{ id: 'req-unbilled-1', status: 'PENDING', customerName: 'No Payment Yet', serviceName: 'GST Filing', createdAt: new Date().toISOString() }],
+    });
+  });
+  await page.evaluate(() => (window as any).FinfitApp.renderAdminRequests());
+  await page.waitForTimeout(500);
+
+  const text = await page.locator('#view-container').innerText();
+  expect(text).toContain('Not billed yet');
+  expect(text).not.toContain('1,500');
+});
+
+test('agent wallet: a failed lookup reports an error rather than a zero balance', async ({ page }) => {
+  await openDashboardAs(page, 'ADMIN');
+  await page.route('**/api/v1/agent/wallet', r =>
+    r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ success: false, error: 'boom' }) }));
+
+  const res = await page.evaluate(() => (window as any).FinfitAPI.fetchAgentWallet());
+  expect(res.success).toBe(false);
+  expect(res.data).toBeUndefined();
+});
