@@ -42,7 +42,7 @@ const wrap = (fn) => async (req, res) => {
 };
 
 // ---------- health ----------
-app.get("/api/health", wrap(async (req, res) => {
+app.get(["/api/health", "/health"], wrap(async (req, res) => {
   let llm = "offline";
   if (agent.PROVIDER === "openai") {
     llm = agent.OPENAI_API_KEY ? "online" : "no-api-key";
@@ -276,14 +276,66 @@ app.post("/api/send-status-email", requireStaffAuth, wrap(async (req, res) => {
 
 // ---------- Send login OTP email to client ----------
 // body: { to, otp }
+//
+// This one runs before the caller has a session, so it cannot sit behind
+// requireStaffAuth. Unrestricted, that makes it an open relay: anyone could POST
+// any recipient and any body-substituted code and have it delivered from the
+// verified mrfinfit.in sender — a ready-made phishing channel, plus a way to
+// burn the Resend quota and the domain's reputation. Two cheap limits close it:
+// the recipient must already be a known account, and one address can only be
+// mailed so often.
+const OTP_RATE = new Map(); // email -> [timestamps]
+const OTP_WINDOW_MS = 15 * 60 * 1000;
+const OTP_MAX_PER_WINDOW = 5;
+
+function otpRateLimited(email) {
+  const now = Date.now();
+  const hits = (OTP_RATE.get(email) || []).filter(t => now - t < OTP_WINDOW_MS);
+  hits.push(now);
+  OTP_RATE.set(email, hits);
+  // Bounded: drop addresses whose window has fully expired.
+  if (OTP_RATE.size > 5000) {
+    for (const [k, v] of OTP_RATE) if (!v.some(t => now - t < OTP_WINDOW_MS)) OTP_RATE.delete(k);
+  }
+  return hits.length > OTP_MAX_PER_WINDOW;
+}
+
+async function isKnownAccount(email) {
+  if (!SB_URL || !SB_KEY) return false;
+  const headers = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` };
+  const q = `email=eq.${encodeURIComponent(email)}&select=id&limit=1`;
+  for (const table of ["user", "customer"]) {
+    const r = await fetch(`${SB_URL}/rest/v1/${table}?${q}`, { headers });
+    if (r.ok && (await r.json()).length > 0) return true;
+  }
+  return false;
+}
+
 app.post("/api/send-otp-email", wrap(async (req, res) => {
   const { to, otp } = req.body || {};
   if (!to || !otp) {
     return res.status(400).json({ error: "Body must include to and otp." });
   }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(to))) {
+    return res.status(400).json({ error: "Invalid email address." });
+  }
+  if (!/^\d{6}$/.test(String(otp))) {
+    return res.status(400).json({ error: "otp must be 6 digits." });
+  }
+
+  const email = String(to).trim().toLowerCase();
+  if (otpRateLimited(email)) {
+    return res.status(429).json({ error: "Too many OTP requests for this address. Try again later." });
+  }
+  if (!(await isKnownAccount(email))) {
+    // Deliberately the same shape as success — telling an anonymous caller
+    // whether an address is registered is an account-enumeration oracle.
+    console.warn("[otp] refused send to unknown address:", email);
+    return res.json({ ok: true, emailSent: false });
+  }
 
   const { subject, html } = otpEmailTemplate({ otp });
-  const sent = await sendEmail(to, subject, html);
+  const sent = await sendEmail(email, subject, html);
   res.json({ ok: true, emailSent: sent });
 }));
 

@@ -108,6 +108,9 @@ function statusEmailTemplate({ customerName, requestId, status }) {
     <p>${body}</p>
     <p style="color: #888; font-size: 13px;">Mr Finfit — Finance Fit. Business Hit.</p>
   `;
+  return { subject, html };
+}
+
 function otpEmailTemplate({ otp }) {
   const subject = `Your FinFit Login OTP: ${otp}`;
   const html = `

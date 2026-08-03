@@ -628,9 +628,12 @@
         <div class="flex flex-col gap-2 text-xs text-[#6B6B70]">
           <div>Email: <a href="mailto:finfitinv@gmail.com" class="text-white">finfitinv@gmail.com</a></div>
           <div>Mobile: <span class="text-white">+91 91557 90032</span></div>
-          <button onclick="FinFitWeb.openOTPKeysModal()" class="text-left text-[#6DA4F8] hover:underline font-semibold mt-1">
-            <i class="fa-solid fa-key mr-1"></i> Configure MSG91 & Resend Keys
-          </button>
+          <!-- "Configure MSG91 & Resend Keys" removed. It called FinfitOTP,
+               which this page never loaded (only js/supabase-auth.js is
+               included here), so it threw ReferenceError on click. It also
+               stored provider API keys in localStorage and shipped them to the
+               browser; those keys now live server-side on finfit-agent and are
+               configured through environment variables, not this footer. -->
         </div>
       </div>
     </div>

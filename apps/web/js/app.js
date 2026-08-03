@@ -25,6 +25,41 @@ const FinfitApp = {
     this.checkAuthGuard();
   },
 
+  /* ==================== OUTPUT ENCODING ====================
+     Every screen here is built by string-concatenating values into innerHTML,
+     and most of those values are attacker-controlled: a customer picks their
+     own name/email on the public "Apply Now" form, and it is rendered straight
+     into the admin's dashboard. There was no escaping helper in this file at
+     all, which meant two live defects:
+
+       1. A name like `<img src=x onerror=...>` executed in the admin's session
+          (stored XSS, with the admin's Supabase token in reach).
+       2. A name with an apostrophe — D'Souza, O'Brien — terminated the string
+          literal inside onclick="FinfitApp.foo('...')", so the whole handler
+          became a syntax error and every button on that row silently did
+          nothing. That is exactly the "delete button doesn't work" report.
+
+     esc()   — for text and quoted attribute values in HTML.
+     jsArg() — for a value passed as a single-quoted argument inside onclick. */
+  esc(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  },
+
+  jsArg(value) {
+    return String(value ?? "")
+      .replace(/\\/g, "\\\\")
+      .replace(/'/g, "\\'")
+      .replace(/"/g, "&quot;")
+      .replace(/\r?\n/g, "\\n")
+      .replace(/</g, "\\u003c")
+      .replace(/&/g, "\\u0026");
+  },
+
   // Source of truth is the real Supabase session — never a localStorage flag,
   // which anyone can forge from devtools without ever touching Supabase.
   async checkAuthGuard() {
@@ -551,17 +586,24 @@ const FinfitApp = {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
       try {
+        // `notification` is one of the few snake_case tables in this schema:
+        // its columns are created_at / updated_at, not createdAt. Asking
+        // PostgREST for "createdAt" is a hard 400 ("column does not exist"), so
+        // this query always failed and the bell showed nothing from the
+        // database no matter how many notifications existed.
         const { data: dbNotifs, error: notifErr } = await sb.from("notification")
-          .select("id, title, message, type, is_read, createdAt")
-          .order("createdAt", { ascending: false })
+          .select("id, title, message, type, is_read, created_at")
+          .order("created_at", { ascending: false })
           .limit(20);
+
+        if (notifErr) console.error("Notification read failed:", notifErr);
 
         if (!notifErr && dbNotifs && dbNotifs.length > 0) {
           notifications = dbNotifs.map(n => ({
             title: n.title,
             desc: n.message,
-            time: timeAgo(n.createdAt),
-            rawTime: new Date(n.createdAt || Date.now()).getTime(),
+            time: timeAgo(n.created_at),
+            rawTime: new Date(n.created_at || Date.now()).getTime(),
             icon: n.type === "TASK_ASSIGNED" ? "fa-list-check" : "fa-bell",
             color: n.type === "TASK_ASSIGNED" ? "text-[#FB8222]" : "text-[#6DA4F8]"
           }));
@@ -988,39 +1030,51 @@ const FinfitApp = {
         </div>
         <div class="card-panel p-0 overflow-hidden">
           <div class="divide-y divide-[rgba(255,255,255,0.04)]">
-            ${customers.map(c => `
+            ${customers.map(c => {
+              // A customer types their own name and email on the public form,
+              // so every one of these is untrusted input. esc() for markup,
+              // jsArg() for the onclick arguments.
+              const name = c.name || "Unnamed customer";
+              const nameHtml = this.esc(name);
+              const nameArg = this.jsArg(name);
+              const idArg = this.jsArg(c.id);
+              const emailArg = this.jsArg(c.email || "");
+              const phoneArg = this.jsArg(c.phone || "");
+              const initials = name.split(' ').filter(Boolean).map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'C';
+              return `
               <div class="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-[#171719] transition">
                 <div class="flex items-center gap-3">
                   <div class="w-9 h-9 rounded-full bg-[#171719] border border-[rgba(255,255,255,0.06)] text-white flex items-center justify-center font-bold text-xs font-mono overflow-hidden flex-shrink-0">
                     ${c.image
-                      ? `<img src="${c.image}" alt="${c.name || 'Customer'}" class="w-full h-full object-cover" />`
-                      : (c.name || 'C').split(' ').map(n=>n[0]).join('')
+                      ? `<img src="${this.esc(c.image)}" alt="${nameHtml}" class="w-full h-full object-cover" />`
+                      : this.esc(initials)
                     }
                   </div>
                   <div>
-                    <div class="text-sm font-medium text-white">${c.name}</div>
-                    <div class="text-xs text-[#6B6B70]">${c.email} • ${c.phone}</div>
+                    <div class="text-sm font-medium text-white">${nameHtml}</div>
+                    <div class="text-xs text-[#6B6B70]">${this.esc(c.email || '—')} • ${this.esc(c.phone || '—')}</div>
                   </div>
                 </div>
                 <div class="flex items-center gap-3 flex-wrap">
-                  <button onclick="FinfitApp.openFullInvoiceGeneratorModal('${c.id}', '${c.name}', '${c.email}', '${c.phone}')" class="px-3.5 py-1.5 bg-[#00B774]/20 text-[#4BB279] hover:bg-[#00B774]/30 rounded-lg text-xs font-bold transition">
+                  <button onclick="FinfitApp.openFullInvoiceGeneratorModal('${idArg}', '${nameArg}', '${emailArg}', '${phoneArg}')" class="px-3.5 py-1.5 bg-[#00B774]/20 text-[#4BB279] hover:bg-[#00B774]/30 rounded-lg text-xs font-bold transition">
                     <i class="fa-solid fa-file-invoice mr-1"></i> Generate Invoice
                   </button>
-                  <button onclick="FinfitApp.sendInvoiceToClient('${c.id}', '${c.name}', '${c.email}', '${c.phone}')" class="px-3.5 py-1.5 bg-[#6DA4F8]/20 text-[#6DA4F8] hover:bg-[#6DA4F8]/30 rounded-lg text-xs font-bold transition">
+                  <button onclick="FinfitApp.sendInvoiceToClient('${idArg}', '${nameArg}', '${emailArg}', '${phoneArg}')" class="px-3.5 py-1.5 bg-[#6DA4F8]/20 text-[#6DA4F8] hover:bg-[#6DA4F8]/30 rounded-lg text-xs font-bold transition">
                     <i class="fa-solid fa-paper-plane mr-1"></i> Send to Client
                   </button>
-                  <button onclick="FinfitApp.openCustomerDocumentsModal('${c.id}', '${c.name}')" class="px-3.5 py-1.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] text-xs text-white rounded-lg hover:bg-[#1E1E20] transition">
+                  <button onclick="FinfitApp.openCustomerDocumentsModal('${idArg}', '${nameArg}')" class="px-3.5 py-1.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] text-xs text-white rounded-lg hover:bg-[#1E1E20] transition">
                     <i class="fa-solid fa-folder-open mr-1"></i> View Docs
                   </button>
-                  <button onclick="FinfitApp.openCustomerFinanceInfo('${c.id}', '${c.name}')" title="Total / Paid / Dues" class="w-7 h-7 flex items-center justify-center bg-[#171719] border border-[rgba(255,255,255,0.06)] text-[#A8A8AD] rounded-lg hover:bg-[#1E1E20] hover:text-white transition">
+                  <button onclick="FinfitApp.openCustomerFinanceInfo('${idArg}', '${nameArg}')" title="Total / Paid / Dues" class="w-7 h-7 flex items-center justify-center bg-[#171719] border border-[rgba(255,255,255,0.06)] text-[#A8A8AD] rounded-lg hover:bg-[#1E1E20] hover:text-white transition">
                     <i class="fa-solid fa-circle-info text-xs"></i>
                   </button>
-                  <button onclick="FinfitApp.confirmDeleteCustomer('${c.id}', '${c.name}')" title="Remove Customer" class="w-7 h-7 flex items-center justify-center bg-[#171719] border border-[rgba(255,255,255,0.06)] text-[#A8A8AD] rounded-lg hover:bg-[#DE4645]/20 hover:text-[#DE4645] transition">
+                  <button onclick="FinfitApp.confirmDeleteCustomer('${idArg}', '${nameArg}')" title="Remove Customer" class="w-7 h-7 flex items-center justify-center bg-[#171719] border border-[rgba(255,255,255,0.06)] text-[#A8A8AD] rounded-lg hover:bg-[#DE4645]/20 hover:text-[#DE4645] transition">
                     <i class="fa-solid fa-trash-can text-xs"></i>
                   </button>
                 </div>
               </div>
-            `).join('')}
+            `;
+            }).join('')}
           </div>
         </div>
       </div>
@@ -1809,16 +1863,22 @@ const FinfitApp = {
           <div class="card-panel p-0 overflow-hidden">
             <div class="divide-y divide-[rgba(255,255,255,0.04)]">
               ${requests.map(r => {
-                const clientName = r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client";
-                const clientPhone = r.customerPhone || r.customer?.phone || r.customer?.user?.phone || "N/A";
-                const serviceName = r.serviceName || r.service?.name || "Service Application";
-                const amount = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 1500);
-                const status = r.status || "PENDING";
+                const clientName = this.esc(r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client");
+                const clientPhone = this.esc(r.customerPhone || r.customer?.phone || r.customer?.user?.phone || "N/A");
+                const serviceName = this.esc(r.serviceName || r.service?.name || "Service Application");
+                // No invented price. This fell back to a hardcoded 1500 for any
+                // request without a payment row, so 4 of the 8 live requests
+                // displayed "₹1,500" as if it were a real billed figure.
+                const rawAmount = r.totalAmount ?? r.amount ?? r.payments?.[0]?.totalAmount;
+                const amountLabel = (rawAmount === null || rawAmount === undefined || rawAmount === '')
+                  ? `<span class="text-[#6B6B70]">Not billed yet</span>`
+                  : `₹${Number(rawAmount).toLocaleString()}`;
+                const status = this.esc(r.status || "PENDING");
                 return `
                   <div class="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:bg-[#171719] transition">
                     <div>
                       <div class="flex items-center gap-2">
-                        <span class="text-xs font-bold text-[#A8A8AD] font-mono">#${(r.id || '').slice(0, 8)}</span>
+                        <span class="text-xs font-bold text-[#A8A8AD] font-mono">#${this.esc((r.id || '').slice(0, 8))}</span>
                         <span class="text-sm font-semibold text-white">${clientName}</span>
                       </div>
                       <div class="text-xs text-[#6DA4F8] mt-0.5">${serviceName} • <span class="text-[#6B6B70]">Phone: ${clientPhone}</span> • <span class="text-[#6B6B70]">Created ${new Date(r.createdAt || Date.now()).toLocaleDateString()}</span></div>
@@ -1827,7 +1887,7 @@ const FinfitApp = {
                       <span class="text-xs px-2.5 py-1 rounded-full font-bold ${status === 'COMPLETED' || status === 'APPROVED' ? 'bg-[#00B774]/20 text-[#4BB279]' : status === 'REJECTED' || status === 'CANCELLED' ? 'bg-[#DE4645]/20 text-[#DE4645]' : 'bg-[#FB8222]/20 text-[#FB8222]'}">
                         ${status}
                       </span>
-                      <span class="text-sm font-bold text-white font-mono">₹${amount.toLocaleString()}</span>
+                      <span class="text-sm font-bold text-white font-mono">${amountLabel}</span>
                       <div class="flex items-center gap-1.5">
                         ${status !== 'COMPLETED' && status !== 'APPROVED' ? `
                           <button onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'COMPLETED')" title="Approve Request" class="px-3 py-1.5 bg-[#00B774]/20 text-[#4BB279] hover:bg-[#00B774]/30 rounded-lg text-xs font-bold transition flex items-center gap-1">

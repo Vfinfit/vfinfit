@@ -243,6 +243,7 @@ window.FinBotWidget = (() => {
       }
 
       const assignedResults = [];
+      const notifyFailures = [];
 
       for (const { targetUserId, targetEmpId, targetName } of matchedMap.values()) {
         const taskId = crypto.randomUUID();
@@ -268,8 +269,12 @@ window.FinBotWidget = (() => {
           await sb.from("employee").update({ last_assigned: new Date().toISOString() }).eq("auth_id", targetUserId);
         }
 
+        // `notification` is snake_case (created_at / updated_at) unlike `task`.
+        // This sent `updatedAt`, which PostgREST rejects outright, so the insert
+        // failed every time — and the result was never checked, so the reply
+        // below still told the CEO a bell notification had been delivered.
         const notifId = crypto.randomUUID();
-        await sb.from("notification").insert({
+        const { error: notifErr } = await sb.from("notification").insert({
           id: notifId,
           title: `New Task Assigned: ${taskTitle}`,
           message: `CEO/Admin assigned task "${taskTitle}" to ${targetName}.`,
@@ -278,8 +283,12 @@ window.FinBotWidget = (() => {
           employee_id: targetEmpId || null,
           user_id: targetUserId || null,
           task_id: taskId,
-          updatedAt: new Date().toISOString()
+          updated_at: new Date().toISOString()
         });
+        if (notifErr) {
+          console.error("Notification insert failed for " + targetName, notifErr);
+          notifyFailures.push(targetName);
+        }
 
         assignedResults.push(targetName);
       }
@@ -288,8 +297,16 @@ window.FinBotWidget = (() => {
         window.FinfitApp.refreshAdminNotifications();
       }
 
+      if (assignedResults.length === 0) {
+        return `⚠️ Couldn't assign "**${taskTitle}**" to anyone — no matching employee or user, or the task insert was rejected. Check the browser console for the exact error.`;
+      }
+
       const assignedList = assignedResults.join(", ");
-      return `✅ Task "**${taskTitle}**" assigned to **${assignedList}** successfully!\n\n📋 **Assignment Summary**:\n• **Task**: ${taskTitle}\n• **Assigned To**: ${assignedList}\n• **Status**: Todo (Pending)\n• **Employee Record**: \`last_assigned\` timestamp updated\n• **Notification**: Sent to Dashboard Notifications Tab (Bell icon 🔔)`;
+      const notifLine = notifyFailures.length === 0
+        ? `• **Notification**: Sent to Dashboard Notifications Tab (Bell icon 🔔)`
+        : `• **Notification**: ⚠️ Failed for ${notifyFailures.join(", ")} — the task was saved, but no bell notification was created.`;
+
+      return `✅ Task "**${taskTitle}**" assigned to **${assignedList}** successfully!\n\n📋 **Assignment Summary**:\n• **Task**: ${taskTitle}\n• **Assigned To**: ${assignedList}\n• **Status**: Todo (Pending)\n• **Employee Record**: \`last_assigned\` timestamp updated\n${notifLine}`;
     } catch (err) {
       console.error("parseTaskAssignment error:", err);
       return `⚠️ Error assigning task: ${err.message || "Unexpected failure"}`;
@@ -350,8 +367,11 @@ window.FinBotWidget = (() => {
       sample.forEach(r => {
         const cName = r.customerName || r.customer?.name || r.customer?.user?.name || "Client";
         const sName = r.serviceName || r.service?.name || "Service";
-        const amt = Number(r.totalAmount || r.amount || 1500);
-        reply += `• **#${(r.id || '').slice(0, 8)}** — ${cName} (${sName}) — Status: **${r.status || 'PENDING'}** — ₹${amt.toLocaleString()}\n`;
+        // Was `|| 1500`, which quoted a made-up rupee figure to the CEO for
+        // every request that has no payment row yet.
+        const raw = r.totalAmount ?? r.amount;
+        const amt = (raw === null || raw === undefined || raw === '') ? "not billed yet" : `₹${Number(raw).toLocaleString()}`;
+        reply += `• **#${(r.id || '').slice(0, 8)}** — ${cName} (${sName}) — Status: **${r.status || 'PENDING'}** — ${amt}\n`;
       });
       return reply;
     }
