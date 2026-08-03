@@ -887,19 +887,14 @@ window.FinfitAPI = {
               createdAt: r.createdAt || new Date().toISOString()
             });
 
-            if (sb && r.status && r.status !== 'REJECTED' && r.status !== 'CANCELLED') {
-              try {
-                const { data: newCust } = await sb.from("customer").insert({
-                  name: cName,
-                  email: cEmail,
-                  phone: cPhone || null,
-                  referralSource: 'AGENT_KIOSK'
-                }).select().single();
-                if (newCust?.id && r.id) {
-                  await sb.from("service_request").update({ customerId: newCust.id }).eq("id", r.id);
-                }
-              } catch (e) {}
-            }
+            // Display-only merge. This used to INSERT a real `customer` row here
+            // as a side effect of a read, which had two consequences: the table
+            // accumulated duplicates (two "variz", "viraj singh"/"variz singh"
+            // on the same email+phone), and deleting a customer appeared not to
+            // work — renderAdminCustomers() re-runs fetchCustomers() right after
+            // the delete, and the row came straight back under a brand-new id
+            // that the just-deleted id could never match. A list read must not
+            // write to the database.
           }
         }
       }
@@ -940,53 +935,109 @@ window.FinfitAPI = {
     }
     return apiCall("/customers", { method: "POST", body: JSON.stringify(data) });
   },
+  // Deletes a customer and everything that references it.
+  //
+  // supabase-js does NOT throw on a rejected write — it resolves with
+  // `{ error }`. The previous version wrapped these calls in try/catch, ignored
+  // the returned error, and returned `{ success: true }` unconditionally, so an
+  // RLS denial or a foreign key violation still reported "deleted" to the CEO
+  // while the row stayed in the database. Every step's error is inspected now,
+  // and a failure is surfaced instead of hidden.
+  //
+  // Order matters: commission.customerId and payment.customerId are ON DELETE
+  // RESTRICT, so they have to go before the customer row. service_request is ON
+  // DELETE CASCADE, but is removed explicitly so a partial failure is reported
+  // against the table that actually refused.
   deleteCustomer: async (customerId) => {
-    // 1. Add to persistent deleted customers filter
-    try {
-      const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_customers") || "[]");
-      const deletedSet = new Set(deletedArr);
-      deletedSet.add(customerId);
-      if (customerId.startsWith("cust_")) {
-        deletedSet.add(customerId.replace(/^cust_/, ""));
-      } else {
-        deletedSet.add(`cust_${customerId}`);
-      }
-      localStorage.setItem("finfit_deleted_customers", JSON.stringify(Array.from(deletedSet)));
-    } catch (e) {}
+    // Rows merged into the directory from service_request data are display-only
+    // and carry a synthetic id — there is nothing in `customer` to delete, so
+    // suppressing them locally is the whole operation.
+    const isSynthetic = String(customerId).startsWith("cust_");
 
-    // 2. Perform Supabase cascade deletion
-    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    if (sb) {
+    const blockLocally = () => {
       try {
-        await sb.from("payment").delete().eq("customerId", customerId);
-        await sb.from("commission").delete().eq("customerId", customerId);
-        await sb.from("service_request").delete().eq("customerId", customerId);
-        await sb.from("customer").delete().eq("id", customerId);
+        const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_customers") || "[]");
+        const deletedSet = new Set(deletedArr);
+        deletedSet.add(customerId);
+        deletedSet.add(isSynthetic ? String(customerId).replace(/^cust_/, "") : `cust_${customerId}`);
+        localStorage.setItem("finfit_deleted_customers", JSON.stringify(Array.from(deletedSet)));
       } catch (e) {
-        console.warn("Client side deleteCustomer Supabase cascade warning:", e);
+        console.warn("Could not persist deleted-customer filter:", e);
       }
+    };
+
+    if (isSynthetic) {
+      blockLocally();
+      return { success: true, message: "Removed from the directory (no stored customer record)." };
     }
 
-    // 3. Perform backend API delete
-    try {
-      await criticalApiCall(`/customers/${customerId}`, { method: "DELETE" });
-    } catch (e) {}
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const steps = [
+        ["commission", sb.from("commission").delete().eq("customerId", customerId)],
+        ["payment", sb.from("payment").delete().eq("customerId", customerId)],
+        ["service_request", sb.from("service_request").delete().eq("customerId", customerId)],
+        ["customer", sb.from("customer").delete().eq("id", customerId)],
+      ];
 
-    return { success: true, message: "Customer and all associated records deleted." };
+      for (const [table, query] of steps) {
+        const { error } = await query;
+        if (error) {
+          console.error(`deleteCustomer: ${table} delete failed:`, error);
+          return { success: false, error: `Could not delete ${table} records: ${error.message}` };
+        }
+      }
+
+      // The delete above reports no error when it matched nothing, so confirm
+      // the row is actually gone rather than trusting the absence of an error.
+      const { data: still, error: checkErr } = await sb.from("customer")
+        .select("id").eq("id", customerId).maybeSingle();
+      if (checkErr) console.warn("deleteCustomer verification read failed:", checkErr);
+      if (still) {
+        return { success: false, error: "The customer record is still present after the delete — check the Supabase RLS policy on `customer`." };
+      }
+
+      blockLocally();
+      return { success: true, message: "Customer and all associated records deleted." };
+    }
+
+    // No Supabase client — fall back to the REST backend and report its answer.
+    try {
+      const res = await criticalApiCall(`/customers/${customerId}`, { method: "DELETE" });
+      if (res && res.success === false) return res;
+      blockLocally();
+      return { success: true, message: "Customer and all associated records deleted." };
+    } catch (e) {
+      return { success: false, error: String(e.message || e) };
+    }
   },
   fetchCustomerDocuments: async (customerId) => {
+    // The localStorage cache stores `blob:` URLs from URL.createObjectURL().
+    // Those are scoped to the document that made them and are dead after a
+    // reload, so an entry holding one is a broken "View" link, not a document.
+    // The same upload always wrote a real row to Supabase, which is where the
+    // durable copy lives — drop the stale local entries rather than listing
+    // files that cannot open.
     let localDocs = [];
     try {
-      localDocs = JSON.parse(localStorage.getItem(`finfit_customer_docs_${customerId}`) || "[]");
-    } catch(e) {}
+      localDocs = JSON.parse(localStorage.getItem(`finfit_customer_docs_${customerId}`) || "[]")
+        .filter(d => d && d.fileUrl && !String(d.fileUrl).startsWith("blob:"));
+    } catch (e) {
+      console.warn("Could not read cached customer documents:", e);
+    }
 
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     let fetchedDocs = [];
+    let readError = null;
 
     if (sb) {
-      const { data: reqs } = await sb.from("service_request")
+      const { data: reqs, error: reqErr } = await sb.from("service_request")
         .select(`id, service:serviceId(name)`)
         .eq("customerId", customerId);
+      if (reqErr) {
+        console.error("fetchCustomerDocuments: service_request read failed:", reqErr);
+        readError = reqErr.message;
+      }
 
       const reqMap = {};
       const reqIds = (reqs || []).map(r => {
@@ -1004,15 +1055,41 @@ window.FinfitAPI = {
           .in("serviceRequestId", reqIds)
           .order("createdAt", { ascending: false });
 
-        if (!error && data) {
+        if (error) {
+          // Previously swallowed. An RLS denial here returns no rows and no
+          // exception, which rendered as "No documents uploaded yet" for
+          // customers who had in fact uploaded documents.
+          console.error("fetchCustomerDocuments: document read failed:", error);
+          readError = error.message;
+        } else if (data) {
           fetchedDocs = data.map(d => ({
             id: d.id,
             status: d.status,
             displayName: d.document_field_value?.[0]?.fileName || d.documentType?.name || "Document",
-            fileUrl: d.document_field_value?.[0]?.fileUrl || "",
+            // A storage object key, not a URL — resolved below.
+            storagePath: d.document_field_value?.[0]?.fileUrl || "",
+            fileUrl: "",
             serviceName: reqMap[d.serviceRequestId]?.service?.name || "Uploaded File",
             requestId: d.serviceRequestId,
           }));
+
+          // `documents` is a private bucket, so the stored path is not fetchable
+          // on its own. Sign each one for an hour so "View" opens the real file
+          // instead of resolving the raw key against the dashboard's own origin.
+          const signable = fetchedDocs.filter(d => d.storagePath && !/^(https?:|data:|blob:)/i.test(d.storagePath));
+          if (signable.length > 0) {
+            const { data: signed, error: signErr } = await sb.storage
+              .from("documents")
+              .createSignedUrls(signable.map(d => d.storagePath), 3600);
+            if (signErr) {
+              console.error("fetchCustomerDocuments: could not sign document URLs:", signErr);
+              readError = readError || signErr.message;
+            }
+            (signed || []).forEach((s, i) => {
+              if (s && s.signedUrl) signable[i].fileUrl = s.signedUrl;
+            });
+          }
+          fetchedDocs.forEach(d => { if (!d.fileUrl) d.fileUrl = d.storagePath; });
         }
       }
     }
@@ -1024,7 +1101,7 @@ window.FinfitAPI = {
         combined.push(d);
       }
     }
-    return { success: true, data: combined };
+    return { success: true, data: combined, error: readError };
   },
   fetchCustomerServiceRequests: async (customerId) => {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
@@ -1123,19 +1200,11 @@ window.FinfitAPI = {
       });
     }
 
-    try {
-      const localDocs = JSON.parse(localStorage.getItem(`finfit_customer_docs_${customerId}`) || "[]");
-      localDocs.unshift({
-        id: srdId,
-        displayName: docName || fileObj.name,
-        fileUrl: URL.createObjectURL(fileObj),
-        status: "SUBMITTED",
-        serviceName: "Uploaded File",
-        requestId: serviceRequestId,
-        createdAt: new Date().toISOString()
-      });
-      localStorage.setItem(`finfit_customer_docs_${customerId}`, JSON.stringify(localDocs));
-    } catch (e) {}
+    // The Supabase rows above are the record of this upload, and
+    // fetchCustomerDocuments reads them back with a fresh signed URL. A
+    // localStorage mirror holding URL.createObjectURL(fileObj) was actively
+    // harmful: that blob: URL is dead on the next page load, so the document
+    // listed but never opened. Nothing is cached here now.
 
     return { success: true };
   },

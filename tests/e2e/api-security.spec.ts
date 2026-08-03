@@ -48,7 +48,7 @@ test.describe('API Security & Error Handling', () => {
 
     let capturedAuth: string | undefined;
     let sawRequest = false;
-    await page.route('**/api/v1/customers/*', route => {
+    await page.route('**/api/v1/users/*', route => {
       sawRequest = true;
       capturedAuth = route.request().headers()['authorization'];
       return route.fulfill({
@@ -58,7 +58,12 @@ test.describe('API Security & Error Handling', () => {
       });
     });
 
-    await page.evaluate(() => (window as any).FinfitAPI.deleteCustomer('cust_test_123'));
+    // deleteUser is the vehicle: a criticalApiCall that passes its own options.
+    // This used to drive deleteCustomer, but that no longer reaches the REST
+    // backend — it deletes through Supabase and only falls back to
+    // criticalApiCall when no Supabase client exists. The property under test
+    // (options must not clobber the Authorization header) is unchanged.
+    await page.evaluate(() => (window as any).FinfitAPI.deleteUser('usr_test_123'));
 
     // criticalApiCall used to spread ...options AFTER headers, so any caller
     // supplying options.headers wiped the Bearer token.

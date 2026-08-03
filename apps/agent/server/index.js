@@ -7,7 +7,7 @@ const express = require("express");
 const cors = require("cors");
 const db = require("./db");
 const agent = require("./agent");
-const { sendEmail, invoiceEmailTemplate } = require("./email");
+const { sendEmail, invoiceEmailTemplate, statusEmailTemplate, otpEmailTemplate } = require("./email");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -246,6 +246,44 @@ app.post("/api/send-invoice-email", requireStaffAuth, wrap(async (req, res) => {
   const sent = await sendEmail(to, subject, html, [
     { filename: `${invoiceNo}.pdf`, content: pdfBase64 }
   ]);
+  res.json({ ok: true, emailSent: sent });
+}));
+
+// ---------- Service request approved / rejected notice ----------
+// body: { to, customerName, requestId, status: 'APPROVED' | 'REJECTED' }
+//
+// Lives here rather than in the browser for the same reason send-invoice-email
+// does: RESEND_API_KEY stays server-side. The dashboard used to POST straight to
+// api.resend.com from the page, which cannot work — Resend serves no CORS
+// headers, so the request was blocked before it left the browser — and it also
+// meant shipping a live API key inside a publicly readable script.
+app.post("/api/send-status-email", requireStaffAuth, wrap(async (req, res) => {
+  const { to, customerName, requestId, status } = req.body || {};
+  if (!to || !requestId || !status) {
+    return res.status(400).json({ error: "Body must include to, requestId, status." });
+  }
+  const normalized = String(status).toUpperCase();
+  if (normalized !== "APPROVED" && normalized !== "REJECTED") {
+    return res.status(400).json({ error: "status must be APPROVED or REJECTED." });
+  }
+
+  const { subject, html } = statusEmailTemplate({ customerName, requestId, status: normalized });
+  const sent = await sendEmail(to, subject, html);
+  // `emailSent: false` means RESEND_API_KEY is unset or Resend refused. The
+  // caller shows that to the admin rather than claiming the client was told.
+  res.json({ ok: true, emailSent: sent });
+}));
+
+// ---------- Send login OTP email to client ----------
+// body: { to, otp }
+app.post("/api/send-otp-email", wrap(async (req, res) => {
+  const { to, otp } = req.body || {};
+  if (!to || !otp) {
+    return res.status(400).json({ error: "Body must include to and otp." });
+  }
+
+  const { subject, html } = otpEmailTemplate({ otp });
+  const sent = await sendEmail(to, subject, html);
   res.json({ ok: true, emailSent: sent });
 }));
 

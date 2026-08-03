@@ -250,6 +250,9 @@ const FinfitApp = {
     if (window.FinBotWidget && window.FinBotWidget.resetWidget) {
       window.FinBotWidget.resetWidget();
     }
+    // Drops the transcript's owner stamp too, so the next sign-in on this
+    // machine opens a new chat rather than inheriting this one.
+    localStorage.removeItem("finbot_history_owner");
     localStorage.removeItem("finfit_auth_session");
     this.showToast("Logged out of session. Redirecting to login...", "info");
     setTimeout(() => {
@@ -855,7 +858,10 @@ const FinfitApp = {
           </div>
 
           <div id="finbot-settings" class="finbot-settings hidden">
-            <label for="finbot-api-url">Server URL</label>
+            <div class="flex items-center justify-between">
+              <label for="finbot-api-url">Server URL</label>
+              <button id="finbot-settings-close" title="Close settings" class="text-[#6B6B70] hover:text-white text-xs px-1"><i class="fa-solid fa-xmark"></i></button>
+            </div>
             <div class="finbot-settings-row">
               <input id="finbot-api-url" type="url" placeholder="https://finfit-agent.vercel.app" />
               <button id="finbot-api-save">Save</button>
@@ -935,7 +941,12 @@ const FinfitApp = {
       </div>
     `;
 
-    if (window.FinBotWidget) FinBotWidget.mount();
+    // mount() resolves the signed-in user before deciding whether to restore or
+    // start a new chat, so it's async now — a rejection here must not bubble
+    // into the widget's global error handler and latch `busy`.
+    if (window.FinBotWidget) {
+      Promise.resolve(FinBotWidget.mount()).catch(err => console.error("FinBot mount failed:", err));
+    }
   },
 
   async switchTimeframe(period) {
@@ -1277,8 +1288,16 @@ const FinfitApp = {
           <button type="submit" id="admin-doc-submit-btn" class="w-full py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-lg hover:bg-gray-200 transition">Upload Document</button>
         </form>
 
+        ${docsRes.error ? `
+          <div class="p-4 text-xs text-[#DE4645] bg-[#DE4645]/10 border border-[#DE4645]/20 rounded-xl">
+            <i class="fa-solid fa-triangle-exclamation mr-1"></i>
+            Couldn't load this customer's stored documents: ${docsRes.error}
+            <div class="text-[#A8A8AD] mt-1">Anything listed below may be incomplete.</div>
+          </div>
+        ` : ''}
+
         ${docs.length === 0 ? `
-          <div class="p-8 text-center text-xs text-[#6B6B70]">No documents uploaded for this customer yet.</div>
+          <div class="p-8 text-center text-xs text-[#6B6B70]">${docsRes.error ? 'No documents could be listed.' : 'No documents uploaded for this customer yet.'}</div>
         ` : `
           <div class="divide-y divide-[rgba(255,255,255,0.04)] bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.06)] overflow-hidden">
             ${docs.map(d => {
@@ -1652,16 +1671,26 @@ const FinfitApp = {
   /* ==================== OTHER SECTIONS & UTILITY ==================== */
 
   async handleUpdateRequestStatus(requestId, newStatus) {
-    const res = await FinfitAPI.updateRequestStatus(requestId, newStatus);
-    
+    await FinfitAPI.updateRequestStatus(requestId, newStatus);
+
     let clientEmail = null;
     let clientName = null;
+    let statusPersisted = false;
 
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
       try {
-        await sb.from("service_request").update({ status: newStatus }).eq("id", requestId);
-        
+        // supabase-js resolves with { error } instead of throwing, so this
+        // needs checking explicitly — a denied update used to fall straight
+        // through to the "Approved!" toast.
+        const { error: updErr } = await sb.from("service_request").update({ status: newStatus }).eq("id", requestId);
+        if (updErr) {
+          console.error("service_request status update failed:", updErr);
+          this.showToast(`Couldn't update request #${(requestId || '').slice(0, 8)}: ${updErr.message}`, "danger");
+          return;
+        }
+        statusPersisted = true;
+
         const { data: sr } = await sb.from("service_request")
           .select("id, customerId, customer:customerId(id, name, phone, email)")
           .eq("id", requestId)
@@ -1710,29 +1739,39 @@ const FinfitApp = {
       } catch (e) {}
     }
 
-    // Send email notification for APPROVAL or REJECTION
-    if (window.FinfitOTP && clientEmail) {
-      if (newStatus === "REJECTED") {
-        await window.FinfitOTP.sendNotificationEmail({
+    const actionLabel = (newStatus === "COMPLETED" || newStatus === "APPROVED") ? "Approved & Shifted to Customer Directory" : newStatus;
+    this.showToast(`Request #${(requestId || '').slice(0, 8)} ${actionLabel}!`, "success");
+
+    // Client notification for APPROVAL or REJECTION. Reported honestly: the
+    // admin needs to know when the client was NOT told, because the next step
+    // is a phone call. Previously this announced "email sent" whether or not
+    // anything was delivered — and with otp-service.js missing from
+    // dashboard.html, the whole block was skipped in silence.
+    const notifiable = newStatus === "REJECTED" || newStatus === "COMPLETED" || newStatus === "APPROVED";
+    if (notifiable && statusPersisted) {
+      const type = newStatus === "REJECTED" ? "REJECTED" : "APPROVED";
+      const label = type === "REJECTED" ? "Rejection" : "Approval";
+
+      if (!window.FinfitOTP) {
+        this.showToast(`${label} saved, but the email service didn't load — the client wasn't notified.`, "danger");
+      } else if (!clientEmail) {
+        this.showToast(`${label} saved, but this client has no email on file — notify them directly.`, "danger");
+      } else {
+        const emailRes = await window.FinfitOTP.sendNotificationEmail({
           to: clientEmail,
           clientName: clientName || "Client",
-          type: "REJECTED",
+          type,
           requestId
         });
-        this.showToast(`Rejection email sent to ${clientEmail}`, "info");
-      } else if (newStatus === "COMPLETED" || newStatus === "APPROVED") {
-        await window.FinfitOTP.sendNotificationEmail({
-          to: clientEmail,
-          clientName: clientName || "Client",
-          type: "APPROVED",
-          requestId
-        });
-        this.showToast(`Approval email sent to ${clientEmail}`, "info");
+        this.showToast(
+          emailRes.success
+            ? `${label} email sent to ${clientEmail}.`
+            : `${label} saved, but the email to ${clientEmail} failed: ${emailRes.error}`,
+          emailRes.success ? "success" : "danger"
+        );
       }
     }
 
-    const actionLabel = (newStatus === "COMPLETED" || newStatus === "APPROVED") ? "Approved & Shifted to Customer Directory" : newStatus;
-    this.showToast(`Request #${(requestId || '').slice(0, 8)} ${actionLabel}!`, "success");
     this.renderAdminRequests();
     if (this.activeRole === "AGENT") this.renderAgentWorkstation();
   },

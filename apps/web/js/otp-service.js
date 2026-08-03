@@ -1,34 +1,10 @@
 /**
  * FinFit OTP Authentication Service
- * Seamless MSG91 (SMS / WhatsApp) & Resend (Email) OTP Authentication
+ * Server-side Resend (Email) OTP Authentication
  */
 
 window.FinfitOTP = {
-  config: {
-    msg91ApiKey: "552585Tlrt11oEXWD16a630a2dP1",
-    msg91TemplateId: "64a630a2dP1",
-    resendApiKey: "re_AR4DJWo9_NQhhE2NKJePu7PtV58xgPqYU",
-    resendFromEmail: "onboarding@resend.dev"
-  },
-
   activeOTP: null,
-
-  setKeys(msg91Key, resendKey) {
-    if (msg91Key) this.config.msg91ApiKey = msg91Key;
-    if (resendKey) this.config.resendApiKey = resendKey;
-    localStorage.setItem("finfit_otp_config", JSON.stringify(this.config));
-  },
-
-  loadConfig() {
-    try {
-      const stored = localStorage.getItem("finfit_otp_config");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed.msg91ApiKey) this.config.msg91ApiKey = parsed.msg91ApiKey;
-        if (parsed.resendApiKey) this.config.resendApiKey = parsed.resendApiKey;
-      }
-    } catch(e) {}
-  },
 
   generateOTP() {
     if (window.crypto && window.crypto.getRandomValues) {
@@ -40,60 +16,41 @@ window.FinfitOTP = {
   },
 
   async sendOTP(destination) {
-    this.loadConfig();
     const otp = this.generateOTP();
-    const isEmail = destination.includes("@");
+    const cleanDest = destination.trim();
+    const isEmail = cleanDest.includes("@");
 
     this.activeOTP = {
-      destination: destination.trim(),
+      destination: cleanDest,
       otp: otp,
       createdAt: Date.now(),
       expiresAt: Date.now() + 5 * 60 * 1000 // 5 mins
     };
 
-    console.log(`[FinFit OTP] Generated OTP ${otp} for ${destination}`);
+    console.log(`[FinFit OTP] Generated OTP for ${cleanDest}`);
 
-    // If Resend API Key is present and destination is Email
-    if (isEmail && this.config.resendApiKey) {
+    // If destination is Email, call server-side endpoint
+    if (isEmail) {
+      const isLocalHost = location.protocol === "file:" || /^(localhost|127\.|0\.0\.0\.0)/i.test(location.hostname);
+      const apiBase = localStorage.getItem("finbot_api_url") ||
+        (isLocalHost ? "http://localhost:3000" : "https://finfit-agent.vercel.app");
+
       try {
-        await fetch("https://api.resend.com/emails", {
+        await fetch(`${apiBase}/api/send-otp-email`, {
           method: "POST",
-          headers: {
-            "Authorization": `Bearer ${this.config.resendApiKey}`,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            from: this.config.resendFromEmail,
-            to: destination,
-            subject: `Your FinFit Login OTP: ${otp}`,
-            html: `<p>Your 6-digit OTP code for FinFit Portal is: <strong>${otp}</strong>. Valid for 5 minutes.</p>`
-          })
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ to: cleanDest, otp })
         });
       } catch (err) {
-        console.warn("Resend API send failed or blocked by CORS", err);
-      }
-    }
-
-    // If MSG91 API Key is present and destination is Mobile Number
-    if (!isEmail && this.config.msg91ApiKey) {
-      try {
-        const cleanPhone = destination.replace(/[^\d]/g, '');
-        await fetch(`https://control.msg91.com/api/v5/otp?template_id=${this.config.msg91TemplateId}&mobile=${cleanPhone}&otp=${otp}`, {
-          method: "POST",
-          headers: {
-            "authkey": this.config.msg91ApiKey
-          }
-        });
-      } catch (err) {
-        console.warn("MSG91 API send failed or blocked by CORS", err);
+        console.warn("Server-side OTP email send failed or offline:", err);
       }
     }
 
     return {
       success: true,
       otp: otp,
-      destination: destination,
-      message: `OTP sent successfully to ${destination}`
+      destination: cleanDest,
+      message: `OTP sent successfully to ${cleanDest}`
     };
   },
 
@@ -108,58 +65,42 @@ window.FinfitOTP = {
     return { success: false, error: "Invalid OTP code. Please check and try again." };
   },
 
+  /**
+   * Sends the approved / rejected notice for a service request.
+   * Goes through finfit-agent's /api/send-status-email, which holds
+   * RESEND_API_KEY server-side and renders the template there.
+   */
   async sendNotificationEmail({ to, clientName, type, requestId }) {
-    this.loadConfig();
     if (!to || !to.includes("@")) return { success: false, error: "Invalid email destination" };
 
-    const isRejected = type === "REJECTED";
-    const subject = isRejected
-      ? "FinFit Service Request Update - Application Rejected"
-      : "FinFit Service Request Update - Application Approved";
+    const status = type === "REJECTED" ? "REJECTED" : "APPROVED";
+    const isLocalHost = location.protocol === "file:" || /^(localhost|127\.|0\.0\.0\.0)/i.test(location.hostname);
+    const apiBase = localStorage.getItem("finbot_api_url") ||
+      (isLocalHost ? "http://localhost:3000" : "https://finfit-agent.vercel.app");
 
-    const bodyText = isRejected
-      ? `Dear ${clientName || 'Valued Client'},\n\nYour service request (ID: #${(requestId || '').slice(0, 8)}) has been rejected due to failed to verify the identity documents, reapply after 24 hrs.\n\nThank you,\nFinFit Team`
-      : `Dear ${clientName || 'Valued Client'},\n\nYour service request (ID: #${(requestId || '').slice(0, 8)}) has been approved, documents verified and our team will contact you for further procedure.\n\nThank you,\nFinFit Team`;
+    try {
+      const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
+      const res = await fetch(`${apiBase}/api/send-status-email`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ to, customerName: clientName, requestId, status })
+      });
 
-    const htmlContent = isRejected
-      ? `<div style="font-family:sans-serif;padding:20px;background:#171719;color:#fff;border-radius:10px;">
-           <h2 style="color:#DE4645;">Service Request Rejection Notice</h2>
-           <p>Dear <strong>${clientName || 'Valued Client'}</strong>,</p>
-           <p>Your service request <strong>#${(requestId || '').slice(0, 8)}</strong> has been rejected due to failed to verify the identity documents, reapply after 24 hrs.</p>
-           <hr style="border:1px solid #333;margin:20px 0;" />
-           <p style="font-size:12px;color:#aaa;">FinFit Automated Notification System</p>
-         </div>`
-      : `<div style="font-family:sans-serif;padding:20px;background:#171719;color:#fff;border-radius:10px;">
-           <h2 style="color:#00B774;">Service Request Approval Notice</h2>
-           <p>Dear <strong>${clientName || 'Valued Client'}</strong>,</p>
-           <p>Your service request <strong>#${(requestId || '').slice(0, 8)}</strong> has been approved, documents verified and our team will contact you for further procedure.</p>
-           <hr style="border:1px solid #333;margin:20px 0;" />
-           <p style="font-size:12px;color:#aaa;">FinFit Automated Notification System</p>
-         </div>`;
+      let payload = null;
+      try { payload = await res.json(); } catch { payload = null; }
 
-    console.log(`[FinFit Email] Sending ${type} notification to ${to}:`, bodyText);
-
-    if (this.config.resendApiKey) {
-      try {
-        await fetch("https://api.resend.com/emails", {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${this.config.resendApiKey}`,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            from: this.config.resendFromEmail,
-            to: to,
-            subject: subject,
-            html: htmlContent
-          })
-        });
-      } catch (err) {
-        console.warn("Resend API send failed:", err);
+      if (!res.ok) {
+        return { success: false, error: payload?.error || `Email service returned HTTP ${res.status}` };
       }
+      if (!payload?.emailSent) {
+        return { success: false, error: "Email sending isn't configured on the server (RESEND_API_KEY missing or rejected)." };
+      }
+      return { success: true, message: `Notification email sent to ${to}` };
+    } catch (err) {
+      return { success: false, error: `Couldn't reach the email service: ${err.message || err}` };
     }
-    return { success: true, message: `Notification email sent to ${to}` };
   }
 };
-
-window.FinfitOTP.loadConfig();

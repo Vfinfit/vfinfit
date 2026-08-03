@@ -86,4 +86,38 @@ function invoiceEmailTemplate({ customerName, invoiceNo }) {
   return { subject, html };
 }
 
-module.exports = { sendEmail, receiptEmailTemplate, invoiceEmailTemplate };
+// Service request approved / rejected notice sent to the client when an admin
+// acts on their application from the Service Requests tab.
+function statusEmailTemplate({ customerName, requestId, status }) {
+  const ref = String(requestId || "").slice(0, 8);
+  const rejected = status === "REJECTED";
+
+  const subject = rejected
+    ? `FinFit service request ${ref} — not approved`
+    : `FinFit service request ${ref} — approved`;
+
+  const body = rejected
+    ? `Your service request <strong>#${ref}</strong> has been rejected due to failure to verify the identity documents. Please reapply after 24 hours.`
+    : `Your service request <strong>#${ref}</strong> has been approved. Your documents are verified and our team will contact you for the further procedure.`;
+
+  const html = `
+    <div style="margin-bottom: 16px;">
+      <img src="https://dashboard.mrfinfit.in/logo%20(2).png" alt="FinFit" style="height: 40px;">
+    </div>
+    <p>Hi ${customerName || "there"},</p>
+    <p>${body}</p>
+    <p style="color: #888; font-size: 13px;">Mr Finfit — Finance Fit. Business Hit.</p>
+  `;
+function otpEmailTemplate({ otp }) {
+  const subject = `Your FinFit Login OTP: ${otp}`;
+  const html = `
+    <div style="margin-bottom: 16px;">
+      <img src="https://dashboard.mrfinfit.in/logo%20(2).png" alt="FinFit" style="height: 40px;">
+    </div>
+    <p>Your 6-digit OTP code for FinFit Portal is: <strong style="font-size: 20px; color: #00B774;">${otp}</strong></p>
+    <p style="color: #888; font-size: 13px;">Valid for 5 minutes. Do not share this code with anyone.</p>
+  `;
+  return { subject, html };
+}
+
+module.exports = { sendEmail, receiptEmailTemplate, invoiceEmailTemplate, statusEmailTemplate, otpEmailTemplate };

@@ -1,0 +1,155 @@
+import { test, expect } from '@playwright/test';
+import { openDashboardAs, installSupabaseStub, mockUsersMe, TEST_USER_ID } from './helpers';
+
+const OUT = 'C:/Users/variz/AppData/Local/Temp/claude/c--Users-variz-Desktop-INTERSHIP-finfit/76d492e5-328f-45d5-b1c0-a95273706672/scratchpad';
+
+test('finbot: gear and new-chat both give visible feedback', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+
+  await page.setViewportSize({ width: 1600, height: 950 });
+  await openDashboardAs(page, 'ADMIN');
+  await page.waitForFunction(() => !!document.getElementById('finbot-gear'), null, { timeout: 10000 });
+
+  // gear opens, close button closes it again
+  await expect(page.locator('#finbot-settings')).toBeHidden();
+  await page.click('#finbot-gear');
+  await expect(page.locator('#finbot-settings')).toBeVisible();
+  await page.screenshot({ path: `${OUT}/v-gear-open.png` });
+  await page.click('#finbot-settings-close');
+  await expect(page.locator('#finbot-settings')).toBeHidden();
+
+  // new chat clears and says so
+  await page.evaluate(() => {
+    const box = document.getElementById('finbot-messages')!;
+    box.insertAdjacentHTML('beforeend', '<div class="finbot-msg user">a previous question</div>');
+  });
+  await page.click('#finbot-clear');
+  await expect(page.locator('#finbot-messages')).toContainText('New chat started');
+  await expect(page.locator('#finbot-messages')).not.toContainText('a previous question');
+  await page.screenshot({ path: `${OUT}/v-newchat.png` });
+
+  expect(errors, 'no page errors').toEqual([]);
+});
+
+test('finbot: a different user signing in gets a fresh chat', async ({ page }) => {
+  await installSupabaseStub(page, { dbRole: 'ADMIN', hasSession: true });
+  await mockUsersMe(page, 'ADMIN');
+
+  // Transcript left behind by a previous admin on this machine.
+  await page.addInitScript(() => {
+    localStorage.setItem('finbot_history', JSON.stringify([
+      { role: 'user', content: 'list every client of mine' },
+      { role: 'assistant', content: 'CONFIDENTIAL PRIOR ANSWER' },
+    ]));
+    localStorage.setItem('finbot_history_owner', 'some-other-admin-id');
+    sessionStorage.setItem('finbot_session_active', '1'); // the old restore trigger
+  });
+
+  await page.goto('/dashboard.html');
+  await page.waitForFunction(() => !!document.getElementById('finbot-messages'), null, { timeout: 10000 });
+  await page.waitForTimeout(1200);
+
+  await expect(page.locator('#finbot-messages')).not.toContainText('CONFIDENTIAL PRIOR ANSWER');
+  await expect(page.locator('#finbot-messages')).toContainText('Namaste BOSS');
+  expect(await page.evaluate(() => localStorage.getItem('finbot_history_owner'))).toBe(TEST_USER_ID);
+});
+
+test('finbot: the same user keeps their chat across a tab switch', async ({ page }) => {
+  await installSupabaseStub(page, { dbRole: 'ADMIN', hasSession: true });
+  await mockUsersMe(page, 'ADMIN');
+  await page.addInitScript((uid) => {
+    localStorage.setItem('finbot_history', JSON.stringify([
+      { role: 'user', content: 'my own earlier question' },
+      { role: 'assistant', content: 'my own earlier answer' },
+    ]));
+    localStorage.setItem('finbot_history_owner', uid as string);
+  }, TEST_USER_ID);
+
+  await page.goto('/dashboard.html');
+  await page.waitForFunction(() => !!document.getElementById('finbot-messages'), null, { timeout: 10000 });
+  await page.waitForTimeout(1200);
+  await expect(page.locator('#finbot-messages')).toContainText('my own earlier answer');
+});
+
+test('delete customer: a refused delete reports failure instead of claiming success', async ({ page }) => {
+  await installSupabaseStub(page, { dbRole: 'ADMIN', hasSession: true });
+  await mockUsersMe(page, 'ADMIN');
+  await page.goto('/dashboard.html');
+  await page.waitForFunction(() => !!(window as any).FinfitAPI, null, { timeout: 10000 });
+
+  // Stub client whose customer delete is denied by RLS.
+  const res = await page.evaluate(async () => {
+    const chain = (denyDelete: boolean) => {
+      const c: any = {
+        select: () => c, eq: () => c, in: () => c, order: () => c,
+        delete: () => ({ ...c, __del: true }),
+        maybeSingle: async () => ({ data: denyDelete ? { id: 'cust-1' } : null, error: null }),
+        then: (r: any) => Promise.resolve({ data: null, error: null }).then(r),
+      };
+      return c;
+    };
+    (window as any).FinFitAuth.getClient = () => ({ from: () => chain(true) });
+    return (window as any).FinfitAPI.deleteCustomer('cust-1');
+  });
+  expect(res.success).toBe(false);
+  expect(String(res.error)).toContain('still present');
+
+  // And it must not have been added to the local hide-list on failure.
+  const blocked = await page.evaluate(() => localStorage.getItem('finfit_deleted_customers'));
+  expect(blocked === null || !blocked.includes('cust-1')).toBe(true);
+});
+
+test('delete customer: a successful delete reports success and hides the row', async ({ page }) => {
+  await installSupabaseStub(page, { dbRole: 'ADMIN', hasSession: true });
+  await mockUsersMe(page, 'ADMIN');
+  await page.goto('/dashboard.html');
+  await page.waitForFunction(() => !!(window as any).FinfitAPI, null, { timeout: 10000 });
+
+  const res = await page.evaluate(async () => {
+    const c: any = {
+      select: () => c, eq: () => c, in: () => c, order: () => c, delete: () => c,
+      maybeSingle: async () => ({ data: null, error: null }),
+      then: (r: any) => Promise.resolve({ data: null, error: null }).then(r),
+    };
+    (window as any).FinFitAuth.getClient = () => ({ from: () => c });
+    return (window as any).FinfitAPI.deleteCustomer('cust-2');
+  });
+  expect(res.success).toBe(true);
+  const blocked = await page.evaluate(() => localStorage.getItem('finfit_deleted_customers'));
+  expect(blocked).toContain('cust-2');
+});
+
+test('status email: failure is reported, never announced as sent', async ({ page }) => {
+  await openDashboardAs(page, 'ADMIN');
+
+  // Email service refuses (no RESEND_API_KEY server-side).
+  await page.route('**/api/send-status-email', r =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, emailSent: false }) }));
+
+  const res = await page.evaluate(() => (window as any).FinfitOTP.sendNotificationEmail({
+    to: 'client@example.com', clientName: 'Test Client', type: 'REJECTED', requestId: 'abcdef123456',
+  }));
+  expect(res.success).toBe(false);
+  expect(String(res.error)).toContain('RESEND_API_KEY');
+});
+
+test('status email: a real send reports success', async ({ page }) => {
+  await openDashboardAs(page, 'ADMIN');
+  let body: any = null;
+  await page.route('**/api/send-status-email', r => {
+    body = JSON.parse(r.request().postData() || '{}');
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, emailSent: true }) });
+  });
+
+  const res = await page.evaluate(() => (window as any).FinfitOTP.sendNotificationEmail({
+    to: 'client@example.com', clientName: 'Test Client', type: 'APPROVED', requestId: 'abcdef123456',
+  }));
+  expect(res.success).toBe(true);
+  expect(body).toMatchObject({ to: 'client@example.com', status: 'APPROVED', requestId: 'abcdef123456' });
+});
+
+test('FinfitOTP is loaded on the dashboard at all', async ({ page }) => {
+  await openDashboardAs(page, 'ADMIN');
+  expect(await page.evaluate(() => typeof (window as any).FinfitOTP?.sendNotificationEmail)).toBe('function');
+});

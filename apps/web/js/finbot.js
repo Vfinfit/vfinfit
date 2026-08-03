@@ -9,6 +9,9 @@
 
 window.FinBotWidget = (() => {
   const HISTORY_KEY = "finbot_history";
+  // Who the transcript in HISTORY_KEY belongs to. A chat about one admin's
+  // clients must never reappear for the next person to sign in on this machine.
+  const HISTORY_OWNER_KEY = "finbot_history_owner";
   const API_KEY = "finbot_api_url";
   const MAX_FILE = 3 * 1024 * 1024;
   const OK_MIME = { "image/jpeg": true, "image/png": true, "application/pdf": true };
@@ -129,6 +132,13 @@ window.FinBotWidget = (() => {
   function saveHistory() {
     history = history.slice(-30);
     localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    // Stamp the transcript with its owner as it grows, so a login by anyone
+    // else is detected on the next mount even if this tab never reloads.
+    if (window.FinFitAuth) {
+      window.FinFitAuth.getSession()
+        .then(s => { if (s?.user?.id) localStorage.setItem(HISTORY_OWNER_KEY, s.user.id); })
+        .catch(() => {});
+    }
   }
 
   function renderHistory() {
@@ -613,14 +623,27 @@ window.FinBotWidget = (() => {
     document.addEventListener("click", (e) => {
       // 1. Settings Gear Button
       const gearBtn = e.target.closest("#finbot-gear, .fa-gear");
-      if (gearBtn && (gearBtn.closest(".finbot-card, #finbot-card") || $("finbot-header-actions")?.contains(gearBtn))) {
+      if (gearBtn && gearBtn.closest(".finbot-card, #finbot-card")) {
         e.preventDefault();
         const settingsEl = $("finbot-settings");
         const apiUrlEl = $("finbot-api-url");
         if (settingsEl) {
-          settingsEl.classList.toggle("hidden");
-          if (apiUrlEl) apiUrlEl.value = API;
+          const opened = settingsEl.classList.toggle("hidden") === false;
+          if (apiUrlEl) {
+            apiUrlEl.value = API;
+            if (opened) { apiUrlEl.focus(); apiUrlEl.select(); }
+          }
+          if (opened) settingsEl.scrollIntoView({ block: "nearest" });
         }
+        return;
+      }
+
+      // 1b. Close the settings panel
+      const settingsClose = e.target.closest("#finbot-settings-close");
+      if (settingsClose) {
+        e.preventDefault();
+        const settingsEl = $("finbot-settings");
+        if (settingsEl) settingsEl.classList.add("hidden");
         return;
       }
 
@@ -632,11 +655,19 @@ window.FinBotWidget = (() => {
         return;
       }
 
-      // 3. Reload / New Chat Button
+      // 3. New Chat Button
       const clearBtn = e.target.closest("#finbot-clear, .fa-rotate-left");
-      if (clearBtn && (clearBtn.closest(".finbot-card, #finbot-card") || $("finbot-header-actions")?.contains(clearBtn))) {
+      if (clearBtn && clearBtn.closest(".finbot-card, #finbot-card")) {
         e.preventDefault();
         resetWidget();
+        // Confirm the click did something. Clearing an already-short chat back
+        // to the same greeting looks identical to a dead button otherwise.
+        addMsg("bot", "🆕 **New chat started.** The previous conversation has been cleared.");
+        if (window.FinfitApp && window.FinfitApp.showToast) {
+          window.FinfitApp.showToast("FinBot: started a new chat.", "info");
+        }
+        const settingsEl = $("finbot-settings");
+        if (settingsEl) settingsEl.classList.add("hidden");
         const statusEl = $("finbot-status");
         if (statusEl) statusEl.innerHTML = `<span class="finbot-dot on"></span> checking…`;
         checkHealth();
@@ -720,20 +751,48 @@ window.FinBotWidget = (() => {
     history = [];
     localStorage.removeItem(HISTORY_KEY);
     busy = false;
+    pickedFile = null;
     const sendBtn = $("finbot-send");
     if (sendBtn) sendBtn.disabled = false;
+    const panel = $("finbot-upload-panel");
+    if (panel) panel.classList.add("hidden");
     renderHistory();
   }
 
-  function mount() {
+  // Identity of the signed-in user, used to decide whether the stored
+  // transcript belongs to whoever is looking at the screen right now.
+  async function currentUserKey() {
+    try {
+      if (!window.FinFitAuth) return null;
+      const session = await window.FinFitAuth.getSession();
+      return session?.user?.id || null;
+    } catch (err) {
+      console.warn("FinBot could not resolve the current user:", err);
+      return null;
+    }
+  }
+
+  async function mount() {
     if (healthTimer) clearInterval(healthTimer);
-    const sessionKey = "finbot_session_active";
-    if (!sessionStorage.getItem(sessionKey)) {
-      sessionStorage.setItem(sessionKey, String(Date.now()));
+
+    // Every login starts a new conversation, the way "New chat" does in a
+    // regular assistant. This used to hinge on a sessionStorage flag, which
+    // survives a same-tab logout → login (sessionStorage is cleared by closing
+    // the tab, not by navigating), so signing in again — including as a
+    // different admin — restored the previous transcript along with whatever
+    // client data it contained. Keyed on the user id instead: a different (or
+    // unknown) user always gets a clean window.
+    const userKey = await currentUserKey();
+    const storedOwner = localStorage.getItem(HISTORY_OWNER_KEY);
+
+    if (!userKey || storedOwner !== userKey) {
       resetWidget();
+      if (userKey) localStorage.setItem(HISTORY_OWNER_KEY, userKey);
+      else localStorage.removeItem(HISTORY_OWNER_KEY);
     } else {
       renderHistory();
     }
+
     bindEvents();
     checkHealth();
     healthTimer = setInterval(checkHealth, 15000);
