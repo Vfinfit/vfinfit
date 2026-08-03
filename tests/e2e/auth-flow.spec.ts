@@ -13,7 +13,14 @@ import { installSupabaseStub } from './helpers';
 test.describe('Staff Login Role Isolation', () => {
 
   async function openStaffLogin(page: Page, tab: 'ADMIN' | 'AGENT') {
-    await page.goto('/');
+    // `?login=1` is required against the deployed host: apps/web/vercel.json
+    // redirects a bare `/` on dashboard.mrfinfit.in to /dashboard unless that
+    // query is present, so `page.goto('/')` landed on dashboard.html — which
+    // defines FinfitApp, not FinFitWeb — and every spec here failed with
+    // "Cannot read properties of undefined (reading 'openStaffLoginModal')".
+    // The local static server ignores the query and serves index.html either
+    // way, so this one URL works against both targets.
+    await page.goto('/?login=1');
     await page.evaluate(() => localStorage.clear());
     await page.evaluate((t) => (window as any).FinFitWeb.openStaffLoginModal(t), tab);
     await expect(page.locator('#staff-userid')).toBeVisible({ timeout: 5000 });
@@ -28,7 +35,9 @@ test.describe('Staff Login Role Isolation', () => {
     await openStaffLogin(page, 'ADMIN');
 
     await page.click('button[type="submit"]');
-    await page.waitForURL(/dashboard\.html/, { timeout: 10000 });
+    // Deployed, vercel.json's cleanUrls rewrites dashboard.html to /dashboard;
+    // the local static server keeps the .html. Accept either.
+    await page.waitForURL(/dashboard(\.html)?(\?|#|$)/, { timeout: 10000 });
 
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('finfit_auth_session') || '{}'));
     expect(stored.role).toBe('ADMIN');

@@ -1725,7 +1725,17 @@ const FinfitApp = {
   /* ==================== OTHER SECTIONS & UTILITY ==================== */
 
   async handleUpdateRequestStatus(requestId, newStatus) {
-    await FinfitAPI.updateRequestStatus(requestId, newStatus);
+    // apiCall() throws on any non-2xx, and this was the first statement in the
+    // function with nothing around it — so whenever the REST backend refused
+    // (401/404/500 from finfit-gamma), the whole handler aborted right here.
+    // No Supabase write, no email, no re-render: pressing Approve or Reject
+    // did visibly nothing. Supabase is the authoritative store for this status,
+    // so a REST failure is advisory only.
+    try {
+      await FinfitAPI.updateRequestStatus(requestId, newStatus);
+    } catch (err) {
+      console.warn("REST updateRequestStatus failed; continuing with Supabase:", err);
+    }
 
     let clientEmail = null;
     let clientName = null;
@@ -1874,6 +1884,14 @@ const FinfitApp = {
                   ? `<span class="text-[#6B6B70]">Not billed yet</span>`
                   : `₹${Number(rawAmount).toLocaleString()}`;
                 const status = this.esc(r.status || "PENDING");
+                // The ServiceRequestStatus enum has no APPROVED member — the
+                // Approve button writes COMPLETED — so the badge read
+                // "COMPLETED" after approving. Show the word the admin pressed.
+                const statusLabel = this.esc(
+                  status === 'COMPLETED' || status === 'APPROVED' ? 'APPROVED'
+                  : status === 'CANCELLED' ? 'REJECTED'
+                  : status
+                );
                 return `
                   <div class="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:bg-[#171719] transition">
                     <div>
@@ -1885,7 +1903,7 @@ const FinfitApp = {
                     </div>
                     <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
                       <span class="text-xs px-2.5 py-1 rounded-full font-bold ${status === 'COMPLETED' || status === 'APPROVED' ? 'bg-[#00B774]/20 text-[#4BB279]' : status === 'REJECTED' || status === 'CANCELLED' ? 'bg-[#DE4645]/20 text-[#DE4645]' : 'bg-[#FB8222]/20 text-[#FB8222]'}">
-                        ${status}
+                        ${statusLabel}
                       </span>
                       <span class="text-sm font-bold text-white font-mono">${amountLabel}</span>
                       <div class="flex items-center gap-1.5">

@@ -222,3 +222,48 @@ test('agent wallet: a failed lookup reports an error rather than a zero balance'
   expect(res.success).toBe(false);
   expect(res.data).toBeUndefined();
 });
+
+test('approve/reject: a REST failure does not abort the whole action', async ({ page }) => {
+  await openDashboardAs(page, 'ADMIN');
+  // The REST backend refuses, as it does in production without a valid token.
+  await page.route('**/api/v1/service-requests/**', r =>
+    r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ success: false, error: 'Unauthorized' }) }));
+
+  const reached = await page.evaluate(async () => {
+    let updated: any = null;
+    const chain: any = {
+      select: () => chain, eq: () => chain, in: () => chain, order: () => chain, insert: () => chain,
+      update: (v: any) => { updated = v; return chain; },
+      maybeSingle: async () => ({ data: { id: 'r1', customerId: 'c1', customer: { id: 'c1', name: 'X', email: 'x@y.com' } }, error: null }),
+      single: async () => ({ data: null, error: null }),
+      then: (res: any) => Promise.resolve({ data: null, error: null }).then(res),
+    };
+    (window as any).FinFitAuth.getClient = () => ({ from: () => chain });
+    (window as any).FinfitApp.renderAdminRequests = async () => {};
+    (window as any).FinfitOTP.sendNotificationEmail = async () => ({ success: true });
+    await (window as any).FinfitApp.handleUpdateRequestStatus('r1', 'COMPLETED');
+    return updated;
+  });
+  // Proof the handler got past the throwing REST call to the Supabase write.
+  expect(reached).toEqual({ status: 'COMPLETED' });
+});
+
+test('approve/reject: the list says APPROVED and REJECTED, not COMPLETED', async ({ page }) => {
+  await openDashboardAs(page, 'ADMIN');
+  await page.evaluate(() => {
+    (window as any).FinfitAPI.fetchRequests = async () => ({
+      success: true,
+      data: [
+        { id: 'r-done', status: 'COMPLETED', customerName: 'A', serviceName: 'GST', totalAmount: 100, createdAt: new Date().toISOString() },
+        { id: 'r-rej', status: 'REJECTED', customerName: 'B', serviceName: 'ITR', totalAmount: 200, createdAt: new Date().toISOString() },
+      ],
+    });
+  });
+  await page.evaluate(() => (window as any).FinfitApp.renderAdminRequests());
+  await page.waitForTimeout(400);
+
+  const text = await page.locator('#view-container').innerText();
+  expect(text).toContain('APPROVED');
+  expect(text).toContain('REJECTED');
+  expect(text).not.toContain('COMPLETED');
+});
