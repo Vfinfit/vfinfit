@@ -64,9 +64,18 @@ function makeQuery(table) {
     }
     return { data: null, error: null };
   };
+  // Mirrors the supabase-js builder surface the app actually calls. Anything
+  // missing here throws "is not a function" mid-render, which surfaces as an
+  // unrelated screen failing to draw rather than as a clear harness gap.
   const chain = {
     select: () => chain,
     eq: () => chain,
+    neq: () => chain,
+    gt: () => chain,
+    gte: () => chain,
+    lt: () => chain,
+    lte: () => chain,
+    in: () => chain,
     or: () => chain,
     is: () => chain,
     order: () => chain,

@@ -1377,32 +1377,71 @@ window.FinfitAPI = {
       }
       console.warn(`fetchTimeframeData backend unavailable for period=${period}:`, e);
     }
-    const isWeekly = period === 'weekly';
-    const isYearly = period === 'yearly';
+    // The analytics endpoint is unavailable. This used to answer with a
+    // hand-written chart — ₹128,450 monthly, ₹1,450,000 yearly, "July 2026",
+    // weekly bars of ₹4,200/₹6,800/₹9,500 — which is what the Revenue Overview
+    // card has been displaying to the CEO. None of it came from the business.
+    // Real payments are readable directly, so compute the chart from those, and
+    // fail loudly rather than inventing one if even that is denied.
+    return FinfitAPI.buildRevenueFromPayments(period);
+  },
+
+  /* Revenue for a period, summed from COMPLETED `payment` rows. */
+  buildRevenueFromPayments: async (period) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) return { success: false, error: "Revenue is unavailable — no database connection." };
+
+    const now = new Date();
+    let start, buckets, labelFor, periodLabel;
+
+    if (period === "weekly") {
+      start = new Date(now); start.setDate(now.getDate() - now.getDay());
+      start.setHours(0, 0, 0, 0);
+      buckets = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      labelFor = (d) => buckets[d.getDay()];
+      periodLabel = "This Week";
+    } else if (period === "yearly") {
+      start = new Date(now.getFullYear(), 0, 1);
+      buckets = ["Q1", "Q2", "Q3", "Q4"];
+      labelFor = (d) => `Q${Math.floor(d.getMonth() / 3) + 1}`;
+      periodLabel = String(now.getFullYear());
+    } else {
+      start = new Date(now.getFullYear(), now.getMonth(), 1);
+      buckets = ["W1", "W2", "W3", "W4", "W5"];
+      labelFor = (d) => `W${Math.min(5, Math.floor((d.getDate() - 1) / 7) + 1)}`;
+      periodLabel = now.toLocaleString("en-IN", { month: "long", year: "numeric" });
+    }
+
+    const { data, error } = await sb.from("payment")
+      .select('"totalAmount",status,"paidAt","createdAt"')
+      .eq("status", "COMPLETED")
+      .gte("createdAt", start.toISOString());
+
+    if (error) return { success: false, error: error.message };
+
+    const totals = Object.fromEntries(buckets.map(b => [b, 0]));
+    for (const p of data || []) {
+      const when = new Date(p.paidAt || p.createdAt);
+      const key = labelFor(when);
+      if (key in totals) totals[key] += Number(p.totalAmount || 0);
+    }
+
+    const revenue = Object.values(totals).reduce((s, v) => s + v, 0);
+    const peak = Math.max(...Object.values(totals), 0);
+    const inr = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
+
     return {
       success: true,
       data: {
-        revenue: isWeekly ? 28400 : isYearly ? 1450000 : 128450,
-        periodLabel: isWeekly ? "This Week" : isYearly ? "2026" : "July 2026",
-        bars: isWeekly ? [
-          { label: "Mon", height: "40%", value: "₹4,200", activeVal: "₹4,200", isActive: true },
-          { label: "Tue", height: "60%", value: "₹6,800", activeVal: "₹6,800", isActive: true },
-          { label: "Wed", height: "85%", value: "₹9,500", activeVal: "₹9,500", isActive: true },
-          { label: "Thu", height: "70%", value: "₹7,900", activeVal: "₹7,900", isActive: true },
-          { label: "Fri", height: "0%", value: "₹0", activeVal: "₹0", isActive: false },
-          { label: "Sat", height: "0%", value: "₹0", activeVal: "₹0", isActive: false },
-          { label: "Sun", height: "0%", value: "₹0", activeVal: "₹0", isActive: false }
-        ] : isYearly ? [
-          { label: "Q1", height: "70%", value: "₹350k", activeVal: "₹350,000", isActive: true },
-          { label: "Q2", height: "85%", value: "₹480k", activeVal: "₹480,000", isActive: true },
-          { label: "Q3", height: "95%", value: "₹620k", activeVal: "₹620,000", isActive: true },
-          { label: "Q4", height: "0%", value: "₹0", activeVal: "₹0", isActive: false }
-        ] : [
-          { label: "W1", height: "45%", value: "₹28.4k", activeVal: "₹28,400", isActive: true },
-          { label: "W2", height: "65%", value: "₹42.1k", activeVal: "₹42,100", isActive: true },
-          { label: "W3", height: "80%", value: "₹57.9k", activeVal: "₹57,900", isActive: true },
-          { label: "W4", height: "20%", value: "₹12.0k", activeVal: "₹12,000", isActive: false }
-        ]
+        revenue,
+        periodLabel,
+        bars: buckets.map(label => ({
+          label,
+          height: peak > 0 ? `${Math.round((totals[label] / peak) * 100)}%` : "0%",
+          value: inr(totals[label]),
+          activeVal: inr(totals[label]),
+          isActive: totals[label] > 0,
+        })),
       }
     };
   },

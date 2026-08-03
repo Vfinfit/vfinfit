@@ -1557,9 +1557,100 @@ const FinfitApp = {
 
   /* Sends invoice to client panel — and, if the invoice can be rendered/snapshotted,
      emails it to the client as a PDF attachment too. */
+  // GST on professional services. Kept as one named constant instead of the
+  // pre-computed 269.82 that used to be pasted at four call sites.
+  GST_RATE: 0.18,
+
+  /* Works out what this customer should actually be billed, in priority order:
+       1. an existing unpaid `payment` row — the real outstanding amount,
+       2. the active `service_pricing.basePrice` for the service they requested,
+       3. the admin, asked directly.
+
+     Everything here previously used a fixed subtotal of 1499 / tax 269.82 /
+     total 1768.82 with the service name hardcoded to "Income Tax Filing
+     (ITR-1/4) Consultancy & Compliance" — so every client, whatever they had
+     signed up for, was invoiced and emailed the identical figure. It has to be
+     resolved or asked for; it must never be assumed. */
+  async resolveInvoiceBasis(customerId, customerName) {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    let serviceName = null;
+    let subtotal = null;
+
+    if (sb) {
+      try {
+        const { data: due } = await sb.from("payment")
+          .select('"baseAmount","totalAmount",status')
+          .eq("customerId", customerId)
+          .neq("status", "COMPLETED")
+          .order("createdAt", { ascending: false })
+          .limit(1);
+        if (due && due[0]) subtotal = Number(due[0].baseAmount ?? due[0].totalAmount) || null;
+
+        const { data: reqs } = await sb.from("service_request")
+          .select('serviceId, service:serviceId(id,name)')
+          .eq("customerId", customerId)
+          .order("createdAt", { ascending: false })
+          .limit(1);
+        const svc = reqs && reqs[0]?.service;
+        if (svc?.name) serviceName = svc.name;
+
+        if (subtotal === null && svc?.id) {
+          const { data: pricing } = await sb.from("service_pricing")
+            .select('"basePrice"')
+            .eq("serviceId", svc.id)
+            .eq("isActive", true)
+            .limit(1);
+          if (pricing && pricing[0]) subtotal = Number(pricing[0].basePrice) || null;
+        }
+      } catch (err) {
+        console.warn("Could not resolve invoice basis from the database:", err);
+      }
+    }
+
+    if (subtotal === null) {
+      // service_pricing is currently empty, so this is the normal path until
+      // prices are seeded. Asking beats inventing a number that gets emailed
+      // to a client as a bill.
+      const entered = prompt(
+        `No price is on file for ${customerName || "this customer"}${serviceName ? ` (${serviceName})` : ""}.\n\n` +
+        `Enter the amount to bill, excluding ${Math.round(this.GST_RATE * 100)}% GST:`, "");
+      if (entered === null) return null;                      // admin cancelled
+      const parsed = Number(String(entered).replace(/[^\d.]/g, ""));
+      if (!parsed || parsed <= 0) {
+        this.showToast("That isn't a valid amount — nothing was invoiced.", "danger");
+        return null;
+      }
+      subtotal = parsed;
+    }
+
+    const taxAmount = Math.round(subtotal * this.GST_RATE * 100) / 100;
+    return {
+      serviceName: serviceName || "Professional Consultancy & Compliance",
+      subtotal,
+      taxAmount,
+      totalAmount: Math.round((subtotal + taxAmount) * 100) / 100,
+    };
+  },
+
+  /* resolveInvoiceBasis without the prompt — for callers that must not block on
+     a dialog. Returns null when no real amount is on record, and the caller
+     leaves the figures unset rather than substituting a placeholder. */
+  async resolveInvoiceBasisQuiet(customerId) {
+    const original = window.prompt;
+    window.prompt = () => null;
+    try {
+      return await this.resolveInvoiceBasis(customerId, null);
+    } finally {
+      window.prompt = original;
+    }
+  },
+
   async sendInvoiceToClient(customerId, name, email, phone) {
     const today = new Date().toISOString().split("T")[0];
     const invNo = `INV-2026-${Math.floor(100 + Math.random() * 900)}`;
+
+    const basis = await this.resolveInvoiceBasis(customerId, name);
+    if (!basis) return;
 
     const res = await FinfitAPI.createInvoice({
       id: invNo,
@@ -1567,11 +1658,11 @@ const FinfitApp = {
       customerName: name,
       customerEmail: email,
       customerPhone: phone,
-      serviceName: "Income Tax Filing (ITR-1/4) Consultancy & Compliance",
-      subtotal: 1499,
-      taxAmount: 269.82,
+      serviceName: basis.serviceName,
+      subtotal: basis.subtotal,
+      taxAmount: basis.taxAmount,
       discountAmount: 0,
-      totalAmount: 1768.82,
+      totalAmount: basis.totalAmount,
       issuedDate: today
     });
 
@@ -1635,20 +1726,28 @@ const FinfitApp = {
     // running both un-awaited raced each other into duplicate payment rows.
     // Best-effort: must never block the invoice iframe from opening.
     try {
-      const saved = await FinfitAPI.createInvoice({
-        id: invNo,
-        customerId,
-        customerName: name,
-        customerEmail: email,
-        customerPhone: phone,
-        serviceName: "Income Tax Filing (ITR-1/4) Consultancy & Compliance",
-        subtotal: 1499,
-        taxAmount: 269.82,
-        discountAmount: 0,
-        totalAmount: 1768.82,
-        issuedDate: today
-      });
-      if (!saved.success) console.warn("Could not save invoice/payment record (non-fatal):", saved.error);
+      // Same rule as sendInvoiceToClient: bill what the customer actually owes,
+      // never the pasted 1499 / 269.82 / 1768.82. Opening the generator must
+      // still work if no amount can be resolved, so a null basis just skips the
+      // pre-saved record rather than blocking the modal — the admin can fill the
+      // figures in on the invoice sheet itself.
+      const basis = await this.resolveInvoiceBasisQuiet(customerId);
+      if (basis) {
+        const saved = await FinfitAPI.createInvoice({
+          id: invNo,
+          customerId,
+          customerName: name,
+          customerEmail: email,
+          customerPhone: phone,
+          serviceName: basis.serviceName,
+          subtotal: basis.subtotal,
+          taxAmount: basis.taxAmount,
+          discountAmount: 0,
+          totalAmount: basis.totalAmount,
+          issuedDate: today
+        });
+        if (!saved.success) console.warn("Could not save invoice/payment record (non-fatal):", saved.error);
+      }
     } catch (err) {
       console.warn("Could not save invoice/payment record (non-fatal):", err);
     }
