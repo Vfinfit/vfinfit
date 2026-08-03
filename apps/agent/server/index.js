@@ -7,7 +7,7 @@ const express = require("express");
 const cors = require("cors");
 const db = require("./db");
 const agent = require("./agent");
-const { sendEmail, invoiceEmailTemplate, statusEmailTemplate, otpEmailTemplate } = require("./email");
+const { sendEmail, invoiceEmailTemplate, statusEmailTemplate, otpEmailTemplate, receiptEmailTemplate } = require("./email");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -336,6 +336,33 @@ app.post("/api/send-otp-email", wrap(async (req, res) => {
 
   const { subject, html } = otpEmailTemplate({ otp });
   const sent = await sendEmail(email, subject, html);
+  res.json({ ok: true, emailSent: sent });
+}));
+
+// ---------- Payment receipt ----------
+// body: { to, customerName, serviceName, amount, method, paidAt, paymentId }
+//
+// receiptEmailTemplate() has existed since this service was written but nothing
+// ever called it — there was no route, so a customer who paid never received a
+// receipt. Staff-authenticated like the invoice and status sends.
+app.post("/api/send-receipt-email", requireStaffAuth, wrap(async (req, res) => {
+  const { to, customerName, serviceName, amount, method, paidAt, paymentId } = req.body || {};
+  if (!to || amount === undefined || amount === null || !paymentId) {
+    return res.status(400).json({ error: "Body must include to, amount and paymentId." });
+  }
+  if (!Number.isFinite(Number(amount))) {
+    return res.status(400).json({ error: "amount must be a number." });
+  }
+
+  const { subject, html } = receiptEmailTemplate({
+    customerName,
+    serviceName,
+    amount: Number(amount),
+    method,
+    paidAt: paidAt || new Date().toISOString(),
+    paymentId,
+  });
+  const sent = await sendEmail(to, subject, html);
   res.json({ ok: true, emailSent: sent });
 }));
 
