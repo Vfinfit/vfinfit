@@ -189,7 +189,7 @@
             <span>Explore Services</span>
             <i class="fa-solid fa-arrow-right text-xs"></i>
           </a>
-          <button onclick="FinFitWeb.openApplicationModal('srv_tax_01', 'Income Tax Filing (ITR-1/4)', 1499)" class="px-6 py-3.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] text-xs text-white font-bold rounded-full hover:bg-[#1E1E20] transition flex items-center gap-2">
+          <button onclick="FinFitWeb.applyForServiceNamed('Income Tax Return (ITR Filing)')" class="px-6 py-3.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] text-xs text-white font-bold rounded-full hover:bg-[#1E1E20] transition flex items-center gap-2">
             <i class="fa-solid fa-file-invoice text-[#6DA4F8]"></i>
             <span>File ITR Online</span>
           </button>
@@ -255,7 +255,7 @@
               <div class="flex items-center gap-3">
                 <i class="fa-solid fa-building text-[#6DA4F8] text-base"></i>
                 <div>
-                  <div class="text-xs font-semibold text-white">Pvt Ltd Incorporation</div>
+                  <div class="text-xs font-semibold text-white">Company / LLP / OPC Registration</div>
                   <div class="text-[11px] text-[#6B6B70]">TechStartup India • SPICe+</div>
                 </div>
               </div>
@@ -271,146 +271,25 @@
     </section>
 
     <!-- SERVICES CATALOGUE SECTION -->
+    <!-- SERVICES — rendered from the live `service` table so this page, the
+         client portal and the admin catalogue can never drift apart. The six
+         cards that used to sit here were hardcoded, and each carried an invented
+         price (₹1,499 / ₹2,999 / ₹7,999 / ₹3,499 / ₹1,999) with nothing behind
+         it in service_pricing — a visitor was quoted a number the billing side
+         had never heard of. Prices now show only where one is actually on file. -->
     <section id="services" class="space-y-8">
       <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <span class="text-xs text-[#6DA4F8] font-bold uppercase tracking-wider">Catalogue</span>
-          <h2 class="text-2xl md:text-3xl font-bold text-white font-display mt-1">Our Featured Services</h2>
+          <h2 class="text-2xl md:text-3xl font-bold text-white font-display mt-1">Complete Financial &amp; Tax Solutions Under One Roof</h2>
         </div>
-        <p class="text-xs text-[#6B6B70] max-w-md">Transparent fixed pricing, zero hidden charges, and instant document uploads.</p>
+        <p class="text-xs text-[#6B6B70] max-w-md">Fast. Reliable. Affordable. Instant document uploads and end-to-end compliance support.</p>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <!-- Service Card 1 -->
-        <div class="card-panel p-6 flex flex-col justify-between space-y-4">
-          <div class="space-y-3">
-            <div class="w-10 h-10 rounded-xl bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center font-bold text-lg">
-              <i class="fa-solid fa-calculator"></i>
-            </div>
-            <h3 class="text-lg font-bold text-white">Income Tax Filing (ITR-1/4)</h3>
-            <p class="text-xs text-[#A8A8AD] leading-relaxed">
-              Complete individual salary computation, Form-16 deduction optimization, AIS/TIS reconciliation, and guaranteed e-verification.
-            </p>
-          </div>
-          <div class="pt-4 border-t border-[rgba(255,255,255,0.06)] flex items-center justify-between">
-            <div>
-              <span class="text-xs text-[#6B6B70] block">Professional Fee</span>
-              <span class="text-xl font-bold text-white font-mono">₹1,499</span>
-            </div>
-            <button onclick="FinFitWeb.openApplicationModal('srv_tax_01', 'Income Tax Filing (ITR-1/4)', 1499)" class="px-4 py-2 bg-white text-[#0A0A0A] text-xs font-bold rounded-full hover:bg-gray-200 transition">
-              Apply Now
-            </button>
-          </div>
-        </div>
-
-        <!-- Service Card 2 -->
-        <div class="card-panel p-6 flex flex-col justify-between space-y-4">
-          <div class="space-y-3">
-            <div class="w-10 h-10 rounded-xl bg-[#00B774]/15 text-[#4BB279] flex items-center justify-center font-bold text-lg">
-              <i class="fa-solid fa-receipt"></i>
-            </div>
-            <h3 class="text-lg font-bold text-white">GST Registration & Returns</h3>
-            <p class="text-xs text-[#A8A8AD] leading-relaxed">
-              New GSTIN registration, GSTR-1, GSTR-3B filings, and Input Tax Credit (ITC) reconciliation for retailers and traders.
-            </p>
-          </div>
-          <div class="pt-4 border-t border-[rgba(255,255,255,0.06)] flex items-center justify-between">
-            <div>
-              <span class="text-xs text-[#6B6B70] block">Monthly Package</span>
-              <span class="text-xl font-bold text-white font-mono">₹2,999</span>
-            </div>
-            <button onclick="FinFitWeb.openApplicationModal('srv_gst_02', 'GST Registration & Returns', 2999)" class="px-4 py-2 bg-white text-[#0A0A0A] text-xs font-bold rounded-full hover:bg-gray-200 transition">
-              Apply Now
-            </button>
-          </div>
-        </div>
-
-        <!-- Service Card 3 -->
-        <div class="card-panel p-6 flex flex-col justify-between space-y-4">
-          <div class="space-y-3">
-            <div class="w-10 h-10 rounded-xl bg-[#FB8222]/15 text-[#FB8222] flex items-center justify-center font-bold text-lg">
-              <i class="fa-solid fa-building"></i>
-            </div>
-            <h3 class="text-lg font-bold text-white">Pvt Ltd Incorporation</h3>
-            <p class="text-xs text-[#A8A8AD] leading-relaxed">
-              Name reservation, SPICe+ incorporation, Digital Signature Certificates (DSC), DIN allocation, MOA/AOA, and PAN/TAN creation.
-            </p>
-          </div>
-          <div class="pt-4 border-t border-[rgba(255,255,255,0.06)] flex items-center justify-between">
-            <div>
-              <span class="text-xs text-[#6B6B70] block">Complete Package</span>
-              <span class="text-xl font-bold text-white font-mono">₹7,999</span>
-            </div>
-            <button onclick="FinFitWeb.openApplicationModal('srv_comp_03', 'Pvt Ltd Incorporation', 7999)" class="px-4 py-2 bg-white text-[#0A0A0A] text-xs font-bold rounded-full hover:bg-gray-200 transition">
-              Apply Now
-            </button>
-          </div>
-        </div>
-
-        <!-- Service Card 4 -->
-        <div class="card-panel p-6 flex flex-col justify-between space-y-4">
-          <div class="space-y-3">
-            <div class="w-10 h-10 rounded-xl bg-[#A78BFA]/15 text-[#A78BFA] flex items-center justify-center font-bold text-lg">
-              <i class="fa-solid fa-[#00B774] fa-stamp"></i>
-            </div>
-            <h3 class="text-lg font-bold text-white">CA Audit & Certification</h3>
-            <p class="text-xs text-[#A8A8AD] leading-relaxed">
-              Chartered accountant audited balance sheets, profit & loss accounts, turnover statements, and net worth certificates.
-            </p>
-          </div>
-          <div class="pt-4 border-t border-[rgba(255,255,255,0.06)] flex items-center justify-between">
-            <div>
-              <span class="text-xs text-[#6B6B70] block">Starting Fee</span>
-              <span class="text-xl font-bold text-white font-mono">₹12,500</span>
-            </div>
-            <button onclick="FinFitWeb.openApplicationModal('srv_audit_04', 'CA Audit & Certification', 12500)" class="px-4 py-2 bg-white text-[#0A0A0A] text-xs font-bold rounded-full hover:bg-gray-200 transition">
-              Apply Now
-            </button>
-          </div>
-        </div>
-
-        <!-- Service Card 5 -->
-        <div class="card-panel p-6 flex flex-col justify-between space-y-4">
-          <div class="space-y-3">
-            <div class="w-10 h-10 rounded-xl bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center font-bold text-lg">
-              <i class="fa-solid fa-trademark"></i>
-            </div>
-            <h3 class="text-lg font-bold text-white">Trademark & MSME Udyam</h3>
-            <p class="text-xs text-[#A8A8AD] leading-relaxed">
-              Brand registration, trademark search, opposition defense, and government Udyam registration for bank loan priorities.
-            </p>
-          </div>
-          <div class="pt-4 border-t border-[rgba(255,255,255,0.06)] flex items-center justify-between">
-            <div>
-              <span class="text-xs text-[#6B6B70] block">Government & Fee</span>
-              <span class="text-xl font-bold text-white font-mono">₹3,499</span>
-            </div>
-            <button onclick="FinFitWeb.openApplicationModal('srv_tm_05', 'Trademark & MSME Udyam', 3499)" class="px-4 py-2 bg-white text-[#0A0A0A] text-xs font-bold rounded-full hover:bg-gray-200 transition">
-              Apply Now
-            </button>
-          </div>
-        </div>
-
-        <!-- Service Card 6 -->
-        <div class="card-panel p-6 flex flex-col justify-between space-y-4">
-          <div class="space-y-3">
-            <div class="w-10 h-10 rounded-xl bg-[#00B774]/15 text-[#4BB279] flex items-center justify-center font-bold text-lg">
-              <i class="fa-solid fa-hand-holding-dollar"></i>
-            </div>
-            <h3 class="text-lg font-bold text-white">TDS Refund Claim & Appeals</h3>
-            <p class="text-xs text-[#A8A8AD] leading-relaxed">
-              Excess TDS refund claims from salary/contractor payments, IT department demand notice replies, and rectification filings.
-            </p>
-          </div>
-          <div class="pt-4 border-t border-[rgba(255,255,255,0.06)] flex items-center justify-between">
-            <div>
-              <span class="text-xs text-[#6B6B70] block">Assistance Fee</span>
-              <span class="text-xl font-bold text-white font-mono">₹1,999</span>
-            </div>
-            <button onclick="FinFitWeb.openApplicationModal('srv_tds_06', 'TDS Refund Claim & Appeals', 1999)" class="px-4 py-2 bg-white text-[#0A0A0A] text-xs font-bold rounded-full hover:bg-gray-200 transition">
-              Apply Now
-            </button>
-          </div>
+      <div id="services-catalogue" class="space-y-10">
+        <div class="card-panel p-12 text-center text-xs text-[#6B6B70]">
+          <i class="fa-solid fa-spinner fa-spin text-2xl mb-3 block text-[#3A3A3C]"></i>
+          Loading services…
         </div>
       </div>
     </section>
@@ -471,7 +350,7 @@
             <div id="calc-result-amount" class="text-2xl font-bold text-[#4BB279] font-mono">₹10,400</div>
           </div>
 
-          <button onclick="FinFitWeb.openApplicationModal('srv_tax_01', 'ITR Refund Filing', 1499)" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition">
+          <button onclick="FinFitWeb.applyForServiceNamed('Income Tax Return (ITR Filing)')" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition">
             Claim Your Refund Now
           </button>
         </div>
@@ -646,6 +525,121 @@
   <script>
     window.FinFitWeb = {
       taxRegime: 'NEW',
+
+      // Brochure groupings, same three the dashboard uses.
+      SERVICE_CATEGORIES: [
+        { key: 'INDIVIDUAL',  label: 'For Individuals (Personal Taxpayers)', icon: 'fa-user' },
+        { key: 'BUSINESS',    label: 'For MSME &amp; Business Owners',       icon: 'fa-building' },
+        { key: 'VALUE_ADDED', label: 'Value Added / Special Services',       icon: 'fa-star' },
+      ],
+
+      esc(v) {
+        return String(v ?? '')
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      },
+
+      jsArg(v) {
+        return String(v ?? '')
+          .replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;')
+          .replace(/\r?\n/g, '\\n').replace(/</g, '\\u003c');
+      },
+
+      /* Opens the application modal for a service identified by name, resolving
+         its real id and price from the database first. The two ITR call-to-action
+         buttons on this page used to pass a made-up id ('srv_tax_01') and a
+         made-up price (1499) — neither existed in the `service` table, so the
+         application arrived unattached to any real service. */
+      async applyForServiceNamed(serviceName) {
+        const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+        if (!sb) return this.showToast("Applications are temporarily unavailable. Please call +91 9155790632.", "danger");
+
+        const { data, error } = await sb.from('service')
+          .select('id, name, service_pricing(basePrice, isActive)')
+          .eq('name', serviceName)
+          .eq('isActive', true)
+          .maybeSingle();
+
+        if (error || !data) {
+          console.error("Could not resolve service:", serviceName, error);
+          return this.showToast(`"${serviceName}" isn't available right now. Please call +91 9155790632.`, "danger");
+        }
+        const p = (data.service_pricing || []).find(x => x.isActive) || (data.service_pricing || [])[0];
+        this.openApplicationModal(data.id, data.name, p && p.basePrice != null ? Number(p.basePrice) : null);
+      },
+
+      /* Draws #services-catalogue from the live `service` table. Reads through
+         the anon key, which RLS allows for services ("public can read active
+         services"), so the public site, the client portal and the admin
+         catalogue all list exactly the same thing. */
+      async renderServicesCatalogue() {
+        const host = document.getElementById('services-catalogue');
+        if (!host) return;
+
+        const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+        if (!sb) {
+          host.innerHTML = '<div class="card-panel p-10 text-center text-xs text-[#6B6B70]">Service catalogue is temporarily unavailable. Please call +91 9155790632.</div>';
+          return;
+        }
+
+        const { data, error } = await sb.from('service')
+          .select('id, name, description, isActive, category, "displayOrder", service_pricing(basePrice, isActive)')
+          .eq('isActive', true)
+          .neq('category', 'INTERNAL')
+          .order('displayOrder', { ascending: true });
+
+        if (error || !data || data.length === 0) {
+          console.error('Service catalogue read failed:', error);
+          host.innerHTML = '<div class="card-panel p-10 text-center text-xs text-[#6B6B70]">Couldn\'t load the service catalogue right now. Please call +91 9155790632.</div>';
+          return;
+        }
+
+        const priceOf = (s) => {
+          const p = (s.service_pricing || []).find(x => x.isActive) || (s.service_pricing || [])[0];
+          return p && p.basePrice != null ? Number(p.basePrice) : null;
+        };
+
+        host.innerHTML = this.SERVICE_CATEGORIES.map(cat => {
+          const inCat = data.filter(s => (s.category || 'VALUE_ADDED') === cat.key);
+          if (inCat.length === 0) return '';
+          return `
+            <div class="space-y-5" data-service-group="${cat.key}">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center">
+                  <i class="fa-solid ${cat.icon}"></i>
+                </div>
+                <div>
+                  <h3 class="text-lg font-bold text-white" data-service-group-label>${cat.label}</h3>
+                  <span class="text-xs text-[#6B6B70]">${inCat.length} services</span>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                ${inCat.map(s => {
+                  const price = priceOf(s);
+                  return `
+                  <div class="card-panel p-6 flex flex-col justify-between space-y-4" data-service-card data-service-priced="${price == null ? 'false' : 'true'}">
+                    <div class="space-y-3">
+                      <div class="w-10 h-10 rounded-xl bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center font-bold text-lg">
+                        <i class="fa-solid fa-file-invoice-dollar"></i>
+                      </div>
+                      <h3 class="text-lg font-bold text-white">${this.esc(s.name)}</h3>
+                      <p class="text-xs text-[#A8A8AD] leading-relaxed">${this.esc(s.description || 'Professional financial and compliance service.')}</p>
+                    </div>
+                    <div class="pt-4 border-t border-[rgba(255,255,255,0.06)] flex items-center justify-between gap-3">
+                      <div>
+                        <span class="text-xs text-[#6B6B70] block">${price == null ? 'Pricing' : 'Service Fee'}</span>
+                        <span class="${price == null ? 'text-sm text-[#A8A8AD]' : 'text-xl font-bold text-white font-mono'}">${price == null ? 'On request' : '₹' + price.toLocaleString('en-IN')}</span>
+                      </div>
+                      <button onclick="FinFitWeb.openApplicationModal('${this.jsArg(s.id)}', '${this.jsArg(s.name)}', ${price == null ? 'null' : price})" class="px-4 py-2 bg-white text-[#0A0A0A] text-xs font-bold rounded-full hover:bg-gray-200 transition whitespace-nowrap">
+                        Apply Now
+                      </button>
+                    </div>
+                  </div>`;
+                }).join('')}
+              </div>
+            </div>`;
+        }).join('');
+      },
 
       setRegime(regime) {
         this.taxRegime = regime;
@@ -1359,6 +1353,8 @@
     // Initialize calculator defaults
     document.addEventListener("DOMContentLoaded", () => {
       FinFitWeb.updateCalculator();
+      FinFitWeb.renderServicesCatalogue()
+        .catch(err => console.error("Service catalogue render failed:", err));
 
       // Bounced here from dashboard.html because there was no valid Supabase session.
       if (new URLSearchParams(window.location.search).get("login") === "1") {

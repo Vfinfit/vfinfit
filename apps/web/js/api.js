@@ -1446,16 +1446,34 @@ window.FinfitAPI = {
     };
   },
 
-  fetchServices: async () => {
+  /* The full brochure catalogue: 31 active services across INDIVIDUAL,
+     BUSINESS and VALUE_ADDED, ordered the way the brochure lists them.
+     INTERNAL rows (the staff-upload placeholder, the retired GST duplicate) are
+     kept out of every customer-facing list.
+
+     `price` comes from service_pricing and is null when nothing is on file —
+     it used to be `price: 1999` stamped onto every row, so the Services tab
+     showed ₹1,999 for all of them regardless of what they cost. */
+  fetchServices: async ({ includeInternal = false } = {}) => {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (!sb) return { success: false, error: "Auth client unavailable" };
 
-    const { data, error } = await sb.from("service")
-      .select("id, name, description, isActive, createdAt")
-      .order("createdAt", { ascending: false });
+    let query = sb.from("service")
+      .select('id, name, description, isActive, category, "displayOrder", createdAt, service_pricing(basePrice, isActive)')
+      .order('displayOrder', { ascending: true });
+    if (!includeInternal) query = query.neq("category", "INTERNAL");
 
+    const { data, error } = await query;
     if (error) return { success: false, error: error.message };
-    return { success: true, data: (data || []).map(s => ({ ...s, price: 1999 })) };
+
+    return {
+      success: true,
+      data: (data || []).map(s => {
+        const active = (s.service_pricing || []).find(p => p.isActive) || (s.service_pricing || [])[0];
+        const price = active && active.basePrice != null ? Number(active.basePrice) : null;
+        return { ...s, price };
+      })
+    };
   },
   createService: async (data) => {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();

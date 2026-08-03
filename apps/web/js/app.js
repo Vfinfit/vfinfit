@@ -1561,6 +1561,14 @@ const FinfitApp = {
   // pre-computed 269.82 that used to be pasted at four call sites.
   GST_RATE: 0.18,
 
+  // Groupings from the Mr Finfit brochure, shared by the admin catalogue and
+  // the client portal so both read the same way as the printed material.
+  SERVICE_CATEGORIES: [
+    { key: "INDIVIDUAL",  label: "For Individuals (Personal Taxpayers)" },
+    { key: "BUSINESS",    label: "For MSME & Business Owners" },
+    { key: "VALUE_ADDED", label: "Value Added / Special Services" },
+  ],
+
   /* Works out what this customer should actually be billed, in priority order:
        1. an existing unpaid `payment` row — the real outstanding amount,
        2. the active `service_pricing.basePrice` for the service they requested,
@@ -2601,25 +2609,38 @@ const FinfitApp = {
             </button>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            ${services.map(s => `
-              <div class="card-panel p-5 space-y-3 flex flex-col justify-between">
-                <div class="space-y-2">
-                  <div class="flex justify-between items-start">
-                    <h3 class="text-base font-bold text-white">${s.name}</h3>
-                    <span class="text-lg font-bold text-[#6DA4F8] font-mono">₹${(s.price || 1999).toLocaleString()}</span>
-                  </div>
-                  <p class="text-xs text-[#A8A8AD] line-clamp-2">${s.description || 'Professional consultancy service.'}</p>
-                </div>
-                <div class="flex justify-between items-center pt-3 border-t border-[rgba(255,255,255,0.06)]">
-                  <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${s.isActive !== false ? 'bg-[#00B774]/20 text-[#4BB279]' : 'bg-[#6B6B70]/20 text-[#6B6B70]'}">
-                    ${s.isActive !== false ? 'ACTIVE' : 'INACTIVE'}
-                  </span>
-                  <span class="text-xs text-[#6B6B70] font-mono">ID: ${s.id}</span>
-                </div>
+          ${this.SERVICE_CATEGORIES.map(cat => {
+            const inCat = services.filter(s => (s.category || 'VALUE_ADDED') === cat.key);
+            if (inCat.length === 0) return '';
+            return `
+            <div class="space-y-3">
+              <div class="flex items-baseline gap-2">
+                <h3 class="text-sm font-bold text-white">${cat.label}</h3>
+                <span class="text-xs text-[#6B6B70]">${inCat.length} service${inCat.length === 1 ? '' : 's'}</span>
               </div>
-            `).join('')}
-          </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                ${inCat.map(s => `
+                  <div class="card-panel p-5 space-y-3 flex flex-col justify-between">
+                    <div class="space-y-2">
+                      <div class="flex justify-between items-start gap-3">
+                        <h3 class="text-base font-bold text-white">${this.esc(s.name)}</h3>
+                        <span class="text-lg font-bold ${s.price == null ? 'text-[#6B6B70] text-xs font-normal whitespace-nowrap' : 'text-[#6DA4F8]'} font-mono">
+                          ${s.price == null ? 'No price set' : '₹' + Number(s.price).toLocaleString()}
+                        </span>
+                      </div>
+                      <p class="text-xs text-[#A8A8AD] line-clamp-2">${this.esc(s.description || 'Professional consultancy service.')}</p>
+                    </div>
+                    <div class="flex justify-between items-center pt-3 border-t border-[rgba(255,255,255,0.06)]">
+                      <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${s.isActive !== false ? 'bg-[#00B774]/20 text-[#4BB279]' : 'bg-[#6B6B70]/20 text-[#6B6B70]'}">
+                        ${s.isActive !== false ? 'ACTIVE' : 'INACTIVE'}
+                      </span>
+                      <span class="text-xs text-[#6B6B70] font-mono">ID: ${this.esc(String(s.id).slice(0, 8))}</span>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>`;
+          }).join('')}
         </div>
       `;
     } catch (err) {
@@ -3507,23 +3528,33 @@ const FinfitApp = {
     viewContainer.innerHTML = `
       <div class="space-y-5 p-2">
         <div class="card-panel p-5">
-          <h2 class="card-title mb-4">Service Marketplace</h2>
-          <p class="text-xs text-[#6B6B70] mb-4">Browse available financial services and submit an application.</p>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            ${services.map(s => `
-              <div class="bg-[#171719] rounded-2xl p-5 border border-[rgba(255,255,255,0.06)] hover:border-[#6DA4F8]/30 transition group">
-                <div class="flex items-start justify-between mb-3">
-                  <div class="w-10 h-10 rounded-xl bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center"><i class="fa-solid fa-file-invoice-dollar"></i></div>
-                  <div class="text-lg font-bold text-[#4BB279] tabular-nums">₹${s.price.toLocaleString()}</div>
-                </div>
-                <h3 class="text-sm font-bold text-white mb-1 group-hover:text-[#6DA4F8] transition">${s.name}</h3>
-                <p class="text-[11px] text-[#6B6B70] leading-relaxed mb-4">${s.description}</p>
-                <button onclick="FinfitApp.handleCustomerApply('${s.id}', '${s.name.replace(/'/g, "\\'")}', ${s.price})" class="w-full py-2.5 bg-white/5 border border-[rgba(255,255,255,0.1)] text-white text-xs font-bold rounded-full hover:bg-[#6DA4F8] hover:text-[#0A0A0A] hover:border-transparent transition">
-                  Apply Now <i class="fa-solid fa-arrow-right ml-1"></i>
-                </button>
+          <h2 class="card-title mb-1">Service Marketplace</h2>
+          <p class="text-xs text-[#6B6B70] mb-4">Complete financial &amp; tax solutions under one roof — ${services.length} professional services.</p>
+          ${this.SERVICE_CATEGORIES.map(cat => {
+            const inCat = services.filter(s => (s.category || 'VALUE_ADDED') === cat.key);
+            if (inCat.length === 0) return '';
+            return `
+            <div class="mb-6">
+              <h3 class="text-xs font-bold text-[#6DA4F8] uppercase tracking-wider mb-3">${cat.label}</h3>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                ${inCat.map(s => `
+                  <div class="bg-[#171719] rounded-2xl p-5 border border-[rgba(255,255,255,0.06)] hover:border-[#6DA4F8]/30 transition group">
+                    <div class="flex items-start justify-between mb-3 gap-3">
+                      <div class="w-10 h-10 rounded-xl bg-[#6DA4F8]/15 text-[#6DA4F8] flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-file-invoice-dollar"></i></div>
+                      <div class="${s.price == null ? 'text-[11px] text-[#6B6B70] text-right' : 'text-lg font-bold text-[#4BB279] tabular-nums'}">
+                        ${s.price == null ? 'Price on request' : '₹' + Number(s.price).toLocaleString()}
+                      </div>
+                    </div>
+                    <h3 class="text-sm font-bold text-white mb-1 group-hover:text-[#6DA4F8] transition">${this.esc(s.name)}</h3>
+                    <p class="text-[11px] text-[#6B6B70] leading-relaxed mb-4">${this.esc(s.description || '')}</p>
+                    <button onclick="FinfitApp.handleCustomerApply('${this.jsArg(s.id)}', '${this.jsArg(s.name)}', ${s.price == null ? 'null' : Number(s.price)})" class="w-full py-2.5 bg-white/5 border border-[rgba(255,255,255,0.1)] text-white text-xs font-bold rounded-full hover:bg-[#6DA4F8] hover:text-[#0A0A0A] hover:border-transparent transition">
+                      Apply Now <i class="fa-solid fa-arrow-right ml-1"></i>
+                    </button>
+                  </div>
+                `).join("")}
               </div>
-            `).join("")}
-          </div>
+            </div>`;
+          }).join('')}
         </div>
       </div>
     `;
