@@ -873,7 +873,7 @@ const FinfitApp = {
           <div class="calendar-grid">
             <div class="weekday-head">S</div><div class="weekday-head">M</div><div class="weekday-head">T</div><div class="weekday-head">W</div><div class="weekday-head">T</div><div class="weekday-head">F</div><div class="weekday-head">S</div>
             <div class="date-cell hatch"></div><div class="date-cell hatch"></div>
-            ${Array.from({length: 31}, (_, i) => {
+            ${Array.from({length: this.getCalendarDaysInMonth()}, (_, i) => {
               const day = i + 1;
               const isSelected = day === this.selectedCalendarDay;
               return `<div onclick="FinfitApp.selectCalendarDate(${day})" class="date-cell ${isSelected ? 'selected' : ''}">${day}</div>`;
@@ -1005,6 +1005,13 @@ const FinfitApp = {
     this.showToast(`Switched revenue chart view to ${period.toUpperCase()}`, "info");
   },
 
+  // monthsList[0..4] are Jan..May 2026 in that exact order, so the index
+  // doubles as a real JS Date month index — used here instead of a hardcoded
+  // 31 so the grid (and the clamp below) reflects each month's real length.
+  getCalendarDaysInMonth() {
+    return new Date(2026, this.calendarMonthIndex + 1, 0).getDate();
+  },
+
   selectCalendarDate(day) {
     this.selectedCalendarDay = day;
     this.renderAdminOverview();
@@ -1013,6 +1020,9 @@ const FinfitApp = {
 
   changeCalendarMonth(direction) {
     this.calendarMonthIndex = Math.max(0, Math.min(this.monthsList.length - 1, this.calendarMonthIndex + direction));
+    // The previously-selected day may not exist in the new month (e.g. 31st
+    // selected while on a 31-day month, then navigating to a 30-day month).
+    this.selectedCalendarDay = Math.min(this.selectedCalendarDay, this.getCalendarDaysInMonth());
     this.renderAdminOverview();
     this.showToast(`Navigated to ${this.monthsList[this.calendarMonthIndex]}`, "info");
   },
@@ -1110,7 +1120,7 @@ const FinfitApp = {
     modalContent.innerHTML = `
       <div class="space-y-4">
         <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
-          <h3 class="text-base font-bold text-white">${name} — Payment Summary</h3>
+          <h3 class="text-base font-bold text-white">${this.esc(name)} — Payment Summary</h3>
           <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
         </div>
         <div class="space-y-2.5">
@@ -1320,13 +1330,13 @@ const FinfitApp = {
       <div class="space-y-4">
         <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
           <div>
-            <h3 class="text-base font-bold text-white">${customerName} — Uploaded Documents</h3>
+            <h3 class="text-base font-bold text-white">${this.esc(customerName)} — Uploaded Documents</h3>
             <p class="text-xs text-[#6B6B70]">Total ${docs.length} document(s) uploaded</p>
           </div>
           <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
         </div>
 
-        <form onsubmit="FinfitApp.handleAdminUploadDocument(event, '${customerId}')" class="p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl space-y-2.5">
+        <form onsubmit="FinfitApp.handleAdminUploadDocument(event, '${this.jsArg(customerId)}')" class="p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl space-y-2.5">
           <div class="text-xs font-bold text-white flex items-center gap-1.5"><i class="fa-solid fa-upload text-[#6DA4F8]"></i> Upload Document on Customer's Behalf</div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
@@ -1363,9 +1373,10 @@ const FinfitApp = {
           <div class="divide-y divide-[rgba(255,255,255,0.04)] bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.06)] overflow-hidden">
             ${docs.map(d => {
               const name = d.displayName || d.documentTypeName || 'Client_Document.pdf';
-              const fileUrlEsc = (d.fileUrl || '').replace(/'/g, "\\'");
-              const nameEsc = name.replace(/'/g, "\\'");
+              const nameArg = this.jsArg(name);
+              const fileUrlArg = this.jsArg(d.fileUrl || '');
               const docId = d.id || ('doc_' + Date.now());
+              const docIdArg = this.jsArg(docId);
               return `
                 <div class="p-4 flex items-center justify-between hover:bg-[#1E1E20] transition">
                   <div class="flex items-center gap-3 min-w-0 flex-1 mr-4">
@@ -1374,22 +1385,22 @@ const FinfitApp = {
                     </div>
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center gap-2">
-                        <span id="doc-name-text-${docId}" class="text-sm font-bold text-white truncate">${name}</span>
-                        <button onclick="FinfitApp.promptRenameDocument('${docId}', '${nameEsc}')" class="text-[#6B6B70] hover:text-[#6DA4F8] text-xs p-1" title="Rename Document">
+                        <span id="doc-name-text-${this.esc(docId)}" class="text-sm font-bold text-white truncate">${this.esc(name)}</span>
+                        <button onclick="FinfitApp.promptRenameDocument('${docIdArg}', '${nameArg}')" class="text-[#6B6B70] hover:text-[#6DA4F8] text-xs p-1" title="Rename Document">
                           <i class="fa-solid fa-pen"></i>
                         </button>
                       </div>
-                      <div class="text-xs text-[#6B6B70] truncate">${d.serviceName || 'Uploaded File'} ${d.requestId ? '• Application #' + d.requestId : ''}</div>
+                      <div class="text-xs text-[#6B6B70] truncate">${this.esc(d.serviceName || 'Uploaded File')} ${d.requestId ? '• Application #' + this.esc(d.requestId) : ''}</div>
                     </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
                     <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${d.status === 'APPROVED' ? 'bg-[#00B774]/20 text-[#4BB279]' : 'bg-[#FB8222]/20 text-[#FB8222]'}">
-                      ${d.status || 'SUBMITTED'}
+                      ${this.esc(d.status || 'SUBMITTED')}
                     </span>
-                    <button onclick="FinfitApp.promptRenameDocument('${docId}', '${nameEsc}')" class="px-2.5 py-1.5 bg-[#171719] text-[#6DA4F8] hover:bg-[#1E1E20] border border-[rgba(255,255,255,0.06)] rounded-lg text-xs font-bold transition flex items-center gap-1">
+                    <button onclick="FinfitApp.promptRenameDocument('${docIdArg}', '${nameArg}')" class="px-2.5 py-1.5 bg-[#171719] text-[#6DA4F8] hover:bg-[#1E1E20] border border-[rgba(255,255,255,0.06)] rounded-lg text-xs font-bold transition flex items-center gap-1">
                       <i class="fa-solid fa-pen text-[10px]"></i> Rename
                     </button>
-                    <button onclick="FinfitApp.previewDocumentFile('${nameEsc}', '${fileUrlEsc}', '${docId}')" class="px-3.5 py-1.5 bg-white text-[#0A0A0A] font-bold text-xs rounded-lg hover:bg-gray-200 transition flex items-center gap-1.5">
+                    <button onclick="FinfitApp.previewDocumentFile('${nameArg}', '${fileUrlArg}', '${docIdArg}')" class="px-3.5 py-1.5 bg-white text-[#0A0A0A] font-bold text-xs rounded-lg hover:bg-gray-200 transition flex items-center gap-1.5">
                       <i class="fa-solid fa-eye"></i> View
                     </button>
                   </div>
@@ -1770,7 +1781,7 @@ const FinfitApp = {
     modalContent.innerHTML = `
       <div class="relative w-full h-[90vh] bg-[#111113]">
         <div class="absolute top-2 right-4 z-50 flex items-center gap-2">
-          <button onclick="FinfitApp.sendInvoiceToClient('${customerId}', '${name}', '${email}', '${phone}'); FinfitApp.closeModal();" class="px-3 py-1.5 bg-[#00B774] text-white text-xs font-bold rounded-lg hover:bg-[#009E63] transition shadow-md flex items-center gap-1">
+          <button onclick="FinfitApp.sendInvoiceToClient('${this.jsArg(customerId)}', '${this.jsArg(name)}', '${this.jsArg(email)}', '${this.jsArg(phone)}'); FinfitApp.closeModal();" class="px-3 py-1.5 bg-[#00B774] text-white text-xs font-bold rounded-lg hover:bg-[#009E63] transition shadow-md flex items-center gap-1">
             <i class="fa-solid fa-paper-plane text-xs"></i> Send to Client Panel
           </button>
           <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white text-2xl font-bold px-2">×</button>
@@ -1790,7 +1801,11 @@ const FinfitApp = {
 
   async openViewInvoiceModal(invoiceId) {
     const res = await FinfitAPI.fetchInvoices();
-    const inv = res.data.find(i => i.id === invoiceId) || res.data[0];
+    const inv = (res.data || []).find(i => i.id === invoiceId) || (res.data || [])[0];
+    if (!inv) {
+      this.showToast("No invoice found to display.", "danger");
+      return;
+    }
 
     const modalContent = document.getElementById("modal-content");
     modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-4xl overflow-hidden shadow-2xl my-2";
@@ -3350,7 +3365,7 @@ const FinfitApp = {
                 <label class="text-xs text-[#A8A8AD]">Service *</label>
                 <select id="req-service" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#6DA4F8]" required>
                   <option value="">— Select service —</option>
-                  ${services.map(s => `<option value="${s.id}" ${s.id === preselectedServiceId ? 'selected' : ''} data-name="${(s.name || '').replace(/'/g, "\\'")}" data-price="${s.price}">${s.name} — ₹${s.price.toLocaleString()}</option>`).join("")}
+                  ${services.map(s => `<option value="${s.id}" ${s.id === preselectedServiceId ? 'selected' : ''} data-name="${(s.name || '').replace(/'/g, "\\'")}" data-price="${s.price != null ? s.price : ''}">${s.name} — ${s.price != null ? '₹' + Number(s.price).toLocaleString() : 'No price set'}</option>`).join("")}
                 </select>
               </div>
             </div>
@@ -3581,10 +3596,11 @@ const FinfitApp = {
       const user = FinfitAPI.getCurrentUser();
       const cust = await this.resolveMyCustomer();
       if (Array.isArray(allReqs)) {
+        // No "show something anyway" fallback here on purpose: falling back to
+        // other rows when the own-record match misses would leak another
+        // customer's service name, amount, and document/deliverable links.
+        // renderCustomerVault (below) applies the same own-record-only rule.
         myReqs = allReqs.filter(r => (user && (r.customerName === user.name || r.customerEmail === user.email)) || (cust && r.customerId === cust.id));
-        if (myReqs.length === 0 && allReqs.length > 0) {
-          myReqs = allReqs.slice(0, 10);
-        }
       }
     } catch (err) {
       console.warn("renderCustomerRequests error:", err);
@@ -3601,14 +3617,14 @@ const FinfitApp = {
               myReqs.map(r => `
                 <div class="bg-[#171719] rounded-2xl p-4 border border-[rgba(255,255,255,0.06)]">
                   <div class="flex items-center justify-between mb-2">
-                    <div class="text-sm font-bold text-white">${r.serviceName}</div>
-                    <span class="px-2 py-1 rounded-full text-[10px] font-bold ${r.status === 'PROCESSING' ? 'bg-[#6DA4F8]/15 text-[#6DA4F8]' : r.status === 'COMPLETED' ? 'bg-[#00B774]/15 text-[#4BB279]' : r.status === 'REJECTED' ? 'bg-[#DE4645]/15 text-[#DE4645]' : 'bg-[#FB8222]/15 text-[#FB8222]'}">${r.status}</span>
+                    <div class="text-sm font-bold text-white">${this.esc(r.serviceName)}</div>
+                    <span class="px-2 py-1 rounded-full text-[10px] font-bold ${r.status === 'PROCESSING' ? 'bg-[#6DA4F8]/15 text-[#6DA4F8]' : r.status === 'COMPLETED' ? 'bg-[#00B774]/15 text-[#4BB279]' : r.status === 'REJECTED' ? 'bg-[#DE4645]/15 text-[#DE4645]' : 'bg-[#FB8222]/15 text-[#FB8222]'}">${this.esc(r.status)}</span>
                   </div>
                   <div class="text-[10px] text-[#6B6B70] space-y-1">
                     <div>Amount: <b class="text-white">₹${Number(r.totalAmount || r.amount || 0).toLocaleString()}</b></div>
                     <div>Submitted: ${r.createdAt ? new Date(r.createdAt).toLocaleDateString() : 'Just now'}</div>
-                    ${r.documents && r.documents.length > 0 ? `<div>Documents: ${r.documents.map(d => `<span class="inline-block px-1.5 py-0.5 bg-[#1E1E20] rounded text-[9px] mr-1">${d.displayName}</span>`).join("")}</div>` : ""}
-                    ${r.deliverables && r.deliverables.length > 0 ? `<div class="mt-2 pt-2 border-t border-[rgba(255,255,255,0.06)]">Deliverables: ${r.deliverables.map(d => `<a href="${d.fileUrl}" target="_blank" class="text-[#6DA4F8] hover:underline text-[10px] mr-2">📎 ${d.fileName}</a>`).join("")}</div>` : ""}
+                    ${r.documents && r.documents.length > 0 ? `<div>Documents: ${r.documents.map(d => `<span class="inline-block px-1.5 py-0.5 bg-[#1E1E20] rounded text-[9px] mr-1">${this.esc(d.displayName)}</span>`).join("")}</div>` : ""}
+                    ${r.deliverables && r.deliverables.length > 0 ? `<div class="mt-2 pt-2 border-t border-[rgba(255,255,255,0.06)]">Deliverables: ${r.deliverables.map(d => `<a href="${this.esc(d.fileUrl)}" target="_blank" class="text-[#6DA4F8] hover:underline text-[10px] mr-2">📎 ${this.esc(d.fileName)}</a>`).join("")}</div>` : ""}
                   </div>
                 </div>
               `).join("")}

@@ -23,26 +23,35 @@ window.FinBotWidget = (() => {
   let history = [];
   try { history = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch { history = []; }
   let busy = false;
+  let busySetAt = 0;
   let pickedFile = null;
   let healthTimer = null;
 
   const $ = (id) => document.getElementById(id);
 
   // Safety net: one unexpected exception must not leave the widget stuck
-  // with "busy" latched forever and no way to send or upload again.
-  window.addEventListener("error", () => {
-    busy = false;
-    const sendBtn = $("finbot-send");
-    if (sendBtn) sendBtn.disabled = false;
-  });
-  window.addEventListener("unhandledrejection", () => {
-    busy = false;
-    const sendBtn = $("finbot-send");
-    if (sendBtn) sendBtn.disabled = false;
-  });
+  // with "busy" latched forever and no way to send or upload again. Scoped
+  // to a stuck-state timeout (rather than firing on any page error) so an
+  // unrelated error elsewhere on the dashboard can't unlatch busy mid-flight
+  // and let a second send() race the first while it's still in progress.
+  const STUCK_BUSY_MS = 20000;
+  function clearBusyIfStuck() {
+    if (busy && Date.now() - busySetAt > STUCK_BUSY_MS) {
+      busy = false;
+      const sendBtn = $("finbot-send");
+      if (sendBtn) sendBtn.disabled = false;
+    }
+  }
+  window.addEventListener("error", clearBusyIfStuck);
+  window.addEventListener("unhandledrejection", clearBusyIfStuck);
 
   function esc(s) {
-    return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   function sanitizeUrl(url) {
@@ -63,7 +72,7 @@ window.FinBotWidget = (() => {
     str = str.replace(/!\[([^\]]*)\]\((data:image\/[^\s)]+|https?:\/\/[^\s)]+)\)/gi, (match, alt, url) => {
       const idx = images.length;
       const safeUrl = sanitizeUrl(url);
-      images.push(`<div class="finbot-media-box"><a href="${safeUrl}" target="_blank" rel="noopener"><img class="finbot-chatimg" src="${safeUrl}" alt="${esc(alt)}" loading="lazy"></a></div>`);
+      images.push(`<div class="finbot-media-box"><a href="${esc(safeUrl)}" target="_blank" rel="noopener"><img class="finbot-chatimg" src="${esc(safeUrl)}" alt="${esc(alt)}" loading="lazy"></a></div>`);
       return `___MEDIA_IMG_${idx}___`;
     });
 
@@ -72,7 +81,7 @@ window.FinBotWidget = (() => {
     str = str.replace(/\[([^\]]+)\]\((data:[^\s)]+|https?:\/\/[^\s)]+)\)/gi, (match, text, url) => {
       const idx = links.length;
       const safeUrl = sanitizeUrl(url);
-      links.push(`<a class="finbot-chatlink" href="${safeUrl}" target="_blank" rel="noopener">📎 ${esc(text)}</a>`);
+      links.push(`<a class="finbot-chatlink" href="${esc(safeUrl)}" target="_blank" rel="noopener">📎 ${esc(text)}</a>`);
       return `___MEDIA_LINK_${idx}___`;
     });
 
@@ -196,7 +205,13 @@ window.FinBotWidget = (() => {
   }
 
   async function parseTaskAssignment(query) {
-    const match = query.match(/^assign\s+(?:task\s+)?["'“]?(.+?)["'”]?\s+to\s+(.+)$/i);
+    // Quoted titles are matched greedily up to the LAST closing quote before
+    // " to ", so a title containing the word "to" (e.g. "Reply to client")
+    // doesn't get truncated at the first occurrence. Falls back to the
+    // original non-greedy pattern when the title isn't quoted at all.
+    const match =
+      query.match(/^assign\s+(?:task\s+)?["'“](.+)["'”]\s+to\s+(.+)$/i) ||
+      query.match(/^assign\s+(?:task\s+)?(.+?)\s+to\s+(.+)$/i);
     if (!match) return null;
 
     let taskTitle = match[1].trim();
@@ -437,6 +452,7 @@ window.FinBotWidget = (() => {
     const q = (text || (inputEl ? inputEl.value : "")).trim();
     if (!q || busy) return;
     busy = true;
+    busySetAt = Date.now();
     if (sendBtn) sendBtn.disabled = true;
     if (inputEl) { inputEl.value = ""; inputEl.style.height = "auto"; }
 
@@ -547,6 +563,7 @@ window.FinBotWidget = (() => {
     if (!pickedFile || busy) return;
     const upSend = $("finbot-up-send");
     busy = true;
+    busySetAt = Date.now();
     if (upSend) { upSend.disabled = true; upSend.textContent = "Uploading…"; }
 
     const f = pickedFile;
