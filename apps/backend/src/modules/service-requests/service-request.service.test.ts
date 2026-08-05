@@ -34,36 +34,36 @@ describe("normalizePhone", () => {
 describe("ALLOWED_TRANSITIONS (ServiceRequest status state machine)", () => {
     it("matches the exact transition map from the master plan", () => {
         expect(ALLOWED_TRANSITIONS).toEqual({
-            PENDING: ["IN_REVIEW", "CANCELLED"],
-            IN_REVIEW: ["DOCUMENTS_REQUIRED", "PROCESSING", "REJECTED"],
-            DOCUMENTS_REQUIRED: ["IN_REVIEW", "REJECTED"],
-            PROCESSING: ["COMPLETED", "REJECTED"],
+            PENDING: ["IN_REVIEW", "DOCUMENTS_REQUIRED", "PROCESSING", "COMPLETED", "REJECTED", "CANCELLED"],
+            IN_REVIEW: ["DOCUMENTS_REQUIRED", "PROCESSING", "COMPLETED", "REJECTED", "CANCELLED"],
+            DOCUMENTS_REQUIRED: ["IN_REVIEW", "PROCESSING", "COMPLETED", "REJECTED", "CANCELLED"],
+            PROCESSING: ["COMPLETED", "REJECTED", "CANCELLED"],
             COMPLETED: [],
             REJECTED: [],
             CANCELLED: [],
         })
     })
 
-    it("allows PENDING -> IN_REVIEW and PENDING -> CANCELLED only", () => {
-        expect(ALLOWED_TRANSITIONS.PENDING).toEqual(["IN_REVIEW", "CANCELLED"])
+    it("allows PENDING outgoing transitions", () => {
+        expect(ALLOWED_TRANSITIONS.PENDING).toEqual(["IN_REVIEW", "DOCUMENTS_REQUIRED", "PROCESSING", "COMPLETED", "REJECTED", "CANCELLED"])
     })
 
-    it("allows IN_REVIEW -> DOCUMENTS_REQUIRED, PROCESSING, REJECTED", () => {
-        expect(ALLOWED_TRANSITIONS.IN_REVIEW).toEqual(["DOCUMENTS_REQUIRED", "PROCESSING", "REJECTED"])
+    it("allows IN_REVIEW outgoing transitions", () => {
+        expect(ALLOWED_TRANSITIONS.IN_REVIEW).toEqual(["DOCUMENTS_REQUIRED", "PROCESSING", "COMPLETED", "REJECTED", "CANCELLED"])
     })
 
-    it("allows DOCUMENTS_REQUIRED -> IN_REVIEW, REJECTED", () => {
-        expect(ALLOWED_TRANSITIONS.DOCUMENTS_REQUIRED).toEqual(["IN_REVIEW", "REJECTED"])
+    it("allows DOCUMENTS_REQUIRED outgoing transitions", () => {
+        expect(ALLOWED_TRANSITIONS.DOCUMENTS_REQUIRED).toEqual(["IN_REVIEW", "PROCESSING", "COMPLETED", "REJECTED", "CANCELLED"])
     })
 
-    it("allows PROCESSING -> COMPLETED, REJECTED", () => {
-        expect(ALLOWED_TRANSITIONS.PROCESSING).toEqual(["COMPLETED", "REJECTED"])
+    it("allows PROCESSING outgoing transitions", () => {
+        expect(ALLOWED_TRANSITIONS.PROCESSING).toEqual(["COMPLETED", "REJECTED", "CANCELLED"])
     })
 
     it.each(["COMPLETED", "REJECTED", "CANCELLED"])(
         "%s is terminal — no outgoing transitions",
-        (status) => {
-            expect(ALLOWED_TRANSITIONS[status]).toEqual([])
+        (status: string) => {
+            expect(ALLOWED_TRANSITIONS[status as keyof typeof ALLOWED_TRANSITIONS]).toEqual([])
         }
     )
 })

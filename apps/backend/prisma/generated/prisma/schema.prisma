@@ -102,6 +102,12 @@ enum CommissionRole {
   SECONDARY
 }
 
+enum TaskStatus {
+  todo
+  in_progress
+  done
+}
+
 enum WithdrawalStatus {
   PENDING
   PROCESSING
@@ -165,6 +171,10 @@ model User {
 
   // Commission wallet (agents only)
   agentWallet AgentWallet?
+
+  // Internal task assignment (admin -> agent)
+  assignedTasks Task[] @relation("TaskAssignee")
+  createdTasks  Task[] @relation("TaskAssigner")
 
   @@map("user")
 }
@@ -230,6 +240,10 @@ model Kiosk {
   latitude  String
   city      String?
   address   String?
+
+  lastLoginLat String?
+  lastLoginLng String?
+  lastLoginAt  DateTime?
 
   leads             Lead[]
   referredCustomers Customer[]       @relation("KioskReferrals") // home kiosk attribution
@@ -814,6 +828,38 @@ model WithdrawalRequest {
 }
 
 // ─────────────────────────────────────────
+// INTERNAL TASKS
+// ─────────────────────────────────────────
+
+// Admin-assigned internal task, e.g. "follow up on GST filing". Not a
+// customer-facing service request — pure staff-to-staff work item.
+model Task {
+  id          String     @id @default(uuid())
+  title       String
+  description String?
+  status      TaskStatus @default(todo)
+
+  assignedToUserId String
+  assignedTo       User   @relation("TaskAssignee", fields: [assignedToUserId], references: [id], onDelete: Cascade)
+
+  assignedByUserId String
+  assignedBy       User   @relation("TaskAssigner", fields: [assignedByUserId], references: [id], onDelete: Cascade)
+
+  assignedEmployeeId String?   @map("assigned_employee_id")
+  assignedEmployee   Employee? @relation("EmployeeAssignedTasks", fields: [assignedEmployeeId], references: [id], onDelete: SetNull)
+
+  notifications Notification[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([assignedToUserId])
+  @@index([assignedByUserId])
+  @@index([assignedEmployeeId])
+  @@map("task")
+}
+
+// ─────────────────────────────────────────
 // AUDIT LOG
 // ─────────────────────────────────────────
 
@@ -840,4 +886,57 @@ model AuditLog {
   @@index([actorId])
   @@index([action])
   @@map("audit_log")
+}
+
+// ─────────────────────────────────────────
+// EMPLOYEE
+// ─────────────────────────────────────────
+
+model Employee {
+  id           String    @id @default(uuid())
+  authId       String    @map("auth_id")
+  fullName     String    @map("full_name")
+  email        String    @unique
+  phone        String?
+  department   String
+  designation  String
+  profileImage String?   @map("profile_image")
+  active       Boolean   @default(true)
+  joiningDate  DateTime? @map("joining_date")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at")
+  lastAssigned DateTime? @map("last_assigned")
+
+  notifications Notification[]
+  tasks         Task[]         @relation("EmployeeAssignedTasks")
+
+  @@index([authId])
+  @@map("employee")
+}
+
+// ─────────────────────────────────────────
+// NOTIFICATION
+// ─────────────────────────────────────────
+
+model Notification {
+  id      String  @id @default(uuid())
+  title   String
+  message String
+  type    String  @default("TASK_ASSIGNED")
+  isRead  Boolean @default(false) @map("is_read")
+
+  employeeId String?   @map("employee_id")
+  employee   Employee? @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  userId String? @map("user_id")
+  taskId String? @map("task_id")
+  task   Task?   @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@index([employeeId])
+  @@index([userId])
+  @@index([taskId])
+  @@map("notification")
 }

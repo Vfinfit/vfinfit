@@ -8,11 +8,13 @@
 //   Demo mode: no env vars → uses local sample data (data.js)
 // Used by BOTH the REST API and the AI agent's tools.
 //
-// NOTE: write operations (create/update/delete client, tasks, invoices) were
-// removed — the real schema doesn't have a matching "tasks"/"invoices" shape
+// NOTE: most write operations (update/delete client, tasks, invoices) stay
+// disabled — the real schema doesn't have a matching "tasks"/"invoices" shape
 // (service requests + payments go through a real application/RLS-gated flow,
-// not free-form chat-driven CRUD), and letting an LLM delete/mutate live
-// customer records with no confirmation UI was judged too risky to keep.
+// not free-form chat-driven CRUD), and letting an LLM mutate/delete EXISTING
+// live customer records with no confirmation UI is too risky. createClient is
+// the exception: it only ever adds a new row (never overwrites/deletes one)
+// and guards against accidental duplicates — see liveCreateClient below.
 // ============================================================
 
 const demo = require("./data");
@@ -37,11 +39,29 @@ async function sb(pathAndQuery) {
   return res.json();
 }
 
-// PATCHes a row via PostgREST. Used ONLY by markPaymentReceived — the one
-// deliberately-scoped write this agent is allowed to make (see note above).
+// PATCHes a row via PostgREST. Used ONLY by markPaymentReceived — one of the
+// deliberately-scoped writes this agent is allowed to make (see note above).
 async function sbWrite(pathAndQuery, body) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${pathAndQuery}`, {
     method: "PATCH",
+    headers: {
+      apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`,
+      "Content-Type": "application/json", Prefer: "return=representation"
+    },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) {
+    const t = await res.text().catch(() => "");
+    throw new Error(`Supabase ${res.status}: ${t.slice(0, 200)}`);
+  }
+  return res.json();
+}
+
+// POSTs a new row via PostgREST. Used ONLY by createClient — the other
+// deliberately-scoped write this agent is allowed to make.
+async function sbInsert(pathAndQuery, body) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${pathAndQuery}`, {
+    method: "POST",
     headers: {
       apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`,
       "Content-Type": "application/json", Prefer: "return=representation"
@@ -364,6 +384,46 @@ async function liveMarkPaymentReceived({ client, paymentId, amount, method }) {
   };
 }
 
+// Creates a new customer record. Guards against accidental duplicates: if a
+// customer with the same email (or, lacking that, the same name+phone)
+// already exists, returns it instead of silently creating a second row —
+// call again with force:true to create anyway once the CEO confirms they
+// really want a duplicate.
+async function liveCreateClient({ name, email, phone, referralSource, force }) {
+  const cleanName = String(name || "").trim();
+  if (!cleanName) return { error: "A client name is required." };
+
+  const cleanEmail = String(email || "").trim() || null;
+  const cleanPhone = String(phone || "").trim() || null;
+  const source = String(referralSource || "SELF").toUpperCase() === "AGENT" ? "AGENT" : "SELF";
+
+  if (!force) {
+    let existing = [];
+    if (cleanEmail) {
+      existing = await sb(`customer?select=id,name,email,phone,"createdAt"&email=eq.${encodeURIComponent(cleanEmail)}`);
+    } else if (cleanPhone) {
+      existing = await sb(`customer?select=id,name,email,phone,"createdAt"&phone=eq.${encodeURIComponent(cleanPhone)}`);
+    }
+    if (existing.length) {
+      return {
+        alreadyExists: true,
+        client: existing[0],
+        message: `A client already exists with that ${cleanEmail ? "email" : "phone"}: ${existing[0].name}. Ask the CEO whether to use this existing client, or call create_client again with force:true to create a new, separate record anyway.`
+      };
+    }
+  }
+
+  const created = await sbInsert("customer", {
+    name: cleanName,
+    email: cleanEmail,
+    phone: cleanPhone,
+    referralSource: source
+  });
+
+  const row = created[0] || {};
+  return { ok: true, id: row.id, name: row.name, email: row.email, phone: row.phone, referralSource: row.referralSource };
+}
+
 // ============================================================
 // DEMO (offline) implementations — from data.js
 // ============================================================
@@ -474,7 +534,7 @@ module.exports = {
   getMissingDocuments: async (t) => LIVE ? liveMissingDocuments(t)  : { error: "Document tracking needs Supabase live mode." },
   markPaymentReceived: async (args) => LIVE ? liveMarkPaymentReceived(args) : { error: "Marking payments as received needs Supabase live mode." },
   listTasks:           async (q) => ({ tasks: [] }),
-  createClient:        async (b) => ({ error: "Client creation is handled via dashboard/auth flow." }),
+  createClient:        async (b) => LIVE ? liveCreateClient(b) : { error: "Client creation needs Supabase live mode." },
   updateClient:        async (b) => ({ error: "Client updates are handled via dashboard." }),
   deleteClient:        async (b) => ({ error: "Client deletion is handled via admin dashboard." }),
   assignTask:          async (b) => ({ error: "Task assignment is handled via dashboard." }),

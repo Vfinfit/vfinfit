@@ -41,9 +41,9 @@ export class DashboardService {
     @Route("get", "/dashboard/agent")
     async agentDashboard(c: Ctx) {
         try {
-            const user = await requireRole(c, "AGENT")
+            const user = await requireRole(c, "AGENT", "ADMIN")
             let kiosk = await db.kiosk.findUnique({ where: { agentId: user.id } })
-            if (!kiosk) {
+            if (!kiosk && user.role === "AGENT") {
                 kiosk = await db.kiosk.create({
                     data: {
                         agentId: user.id,
@@ -102,9 +102,15 @@ export class DashboardService {
     @Route("get", "/dashboard/customer")
     async customerDashboard(c: Ctx) {
         try {
-            const user = await requireRole(c, "CUSTOMER")
+            const user = await requireRole(c, "CUSTOMER", "ADMIN", "AGENT")
             const customer = await db.customer.findUnique({ where: { userId: user.id } })
-            if (!customer) return fail(c, "Customer profile not found", 404)
+            if (!customer) {
+                return ok(c, {
+                    customerId: null,
+                    serviceRequests: { total: 0, pending: 0, completed: 0, rejected: 0 },
+                    payments: { total: 0, totalAmount: 0 }
+                })
+            }
 
             const [totalRequests, pendingRequests, completedRequests, rejectedRequests, totalPayments, paidAmount] = await Promise.all([
                 db.serviceRequest.count({ where: { customerId: customer.id } }),

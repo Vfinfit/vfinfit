@@ -176,6 +176,9 @@ exports.Prisma.KioskScalarFieldEnum = {
   latitude: 'latitude',
   city: 'city',
   address: 'address',
+  lastLoginLat: 'lastLoginLat',
+  lastLoginLng: 'lastLoginLng',
+  lastLoginAt: 'lastLoginAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
@@ -460,6 +463,18 @@ exports.Prisma.WithdrawalRequestScalarFieldEnum = {
   updatedAt: 'updatedAt'
 };
 
+exports.Prisma.TaskScalarFieldEnum = {
+  id: 'id',
+  title: 'title',
+  description: 'description',
+  status: 'status',
+  assignedToUserId: 'assignedToUserId',
+  assignedByUserId: 'assignedByUserId',
+  assignedEmployeeId: 'assignedEmployeeId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
 exports.Prisma.AuditLogScalarFieldEnum = {
   id: 'id',
   actorId: 'actorId',
@@ -471,6 +486,35 @@ exports.Prisma.AuditLogScalarFieldEnum = {
   after: 'after',
   metadata: 'metadata',
   createdAt: 'createdAt'
+};
+
+exports.Prisma.EmployeeScalarFieldEnum = {
+  id: 'id',
+  authId: 'authId',
+  fullName: 'fullName',
+  email: 'email',
+  phone: 'phone',
+  department: 'department',
+  designation: 'designation',
+  profileImage: 'profileImage',
+  active: 'active',
+  joiningDate: 'joiningDate',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  lastAssigned: 'lastAssigned'
+};
+
+exports.Prisma.NotificationScalarFieldEnum = {
+  id: 'id',
+  title: 'title',
+  message: 'message',
+  type: 'type',
+  isRead: 'isRead',
+  employeeId: 'employeeId',
+  userId: 'userId',
+  taskId: 'taskId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 };
 
 exports.Prisma.SortOrder = {
@@ -601,6 +645,12 @@ exports.WithdrawalStatus = exports.$Enums.WithdrawalStatus = {
   FAILED: 'FAILED'
 };
 
+exports.TaskStatus = exports.$Enums.TaskStatus = {
+  todo: 'todo',
+  in_progress: 'in_progress',
+  done: 'done'
+};
+
 exports.Prisma.ModelName = {
   User: 'User',
   Session: 'Session',
@@ -629,7 +679,10 @@ exports.Prisma.ModelName = {
   AgentWallet: 'AgentWallet',
   WalletTransaction: 'WalletTransaction',
   WithdrawalRequest: 'WithdrawalRequest',
-  AuditLog: 'AuditLog'
+  Task: 'Task',
+  AuditLog: 'AuditLog',
+  Employee: 'Employee',
+  Notification: 'Notification'
 };
 
 /**

@@ -85,7 +85,7 @@ export const AccountScalarFieldEnumSchema = z.enum(['id','accountId','providerId
 
 export const VerificationScalarFieldEnumSchema = z.enum(['id','identifier','value','expiresAt','createdAt','updatedAt']);
 
-export const KioskScalarFieldEnumSchema = z.enum(['id','agentId','longitude','latitude','city','address','createdAt','updatedAt']);
+export const KioskScalarFieldEnumSchema = z.enum(['id','agentId','longitude','latitude','city','address','lastLoginLat','lastLoginLng','lastLoginAt','createdAt','updatedAt']);
 
 export const CustomerScalarFieldEnumSchema = z.enum(['id','userId','name','email','phone','referralSource','referredByKioskId','createdAt','updatedAt']);
 
@@ -131,7 +131,13 @@ export const WalletTransactionScalarFieldEnumSchema = z.enum(['id','agentWalletI
 
 export const WithdrawalRequestScalarFieldEnumSchema = z.enum(['id','agentWalletId','amount','currency','status','payuTransferId','failureReason','processedAt','createdAt','updatedAt']);
 
+export const TaskScalarFieldEnumSchema = z.enum(['id','title','description','status','assignedToUserId','assignedByUserId','assignedEmployeeId','createdAt','updatedAt']);
+
 export const AuditLogScalarFieldEnumSchema = z.enum(['id','actorId','actorRole','action','entity','entityId','before','after','metadata','createdAt']);
+
+export const EmployeeScalarFieldEnumSchema = z.enum(['id','authId','fullName','email','phone','department','designation','profileImage','active','joiningDate','createdAt','updatedAt','lastAssigned']);
+
+export const NotificationScalarFieldEnumSchema = z.enum(['id','title','message','type','isRead','employeeId','userId','taskId','createdAt','updatedAt']);
 
 export const SortOrderSchema = z.enum(['asc','desc']);
 
@@ -178,6 +184,10 @@ export type CommissionStatusType = `${z.infer<typeof CommissionStatusSchema>}`
 export const CommissionRoleSchema = z.enum(['PRIMARY','SECONDARY']);
 
 export type CommissionRoleType = `${z.infer<typeof CommissionRoleSchema>}`
+
+export const TaskStatusSchema = z.enum(['todo','in_progress','done']);
+
+export type TaskStatusType = `${z.infer<typeof TaskStatusSchema>}`
 
 export const WithdrawalStatusSchema = z.enum(['PENDING','PROCESSING','COMPLETED','FAILED']);
 
@@ -287,6 +297,9 @@ export const KioskSchema = z.object({
   latitude: z.string(),
   city: z.string().nullable(),
   address: z.string().nullable(),
+  lastLoginLat: z.string().nullable(),
+  lastLoginLng: z.string().nullable(),
+  lastLoginAt: z.coerce.date().nullable(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 })
@@ -706,6 +719,24 @@ export const WithdrawalRequestSchema = z.object({
 export type WithdrawalRequest = z.infer<typeof WithdrawalRequestSchema>
 
 /////////////////////////////////////////
+// TASK SCHEMA
+/////////////////////////////////////////
+
+export const TaskSchema = z.object({
+  status: TaskStatusSchema,
+  id: z.uuid(),
+  title: z.string(),
+  description: z.string().nullable(),
+  assignedToUserId: z.string(),
+  assignedByUserId: z.string(),
+  assignedEmployeeId: z.string().nullable(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
+})
+
+export type Task = z.infer<typeof TaskSchema>
+
+/////////////////////////////////////////
 // AUDIT LOG SCHEMA
 /////////////////////////////////////////
 
@@ -725,6 +756,47 @@ export const AuditLogSchema = z.object({
 export type AuditLog = z.infer<typeof AuditLogSchema>
 
 /////////////////////////////////////////
+// EMPLOYEE SCHEMA
+/////////////////////////////////////////
+
+export const EmployeeSchema = z.object({
+  id: z.uuid(),
+  authId: z.string(),
+  fullName: z.string(),
+  email: z.string(),
+  phone: z.string().nullable(),
+  department: z.string(),
+  designation: z.string(),
+  profileImage: z.string().nullable(),
+  active: z.boolean(),
+  joiningDate: z.coerce.date().nullable(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
+  lastAssigned: z.coerce.date().nullable(),
+})
+
+export type Employee = z.infer<typeof EmployeeSchema>
+
+/////////////////////////////////////////
+// NOTIFICATION SCHEMA
+/////////////////////////////////////////
+
+export const NotificationSchema = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  message: z.string(),
+  type: z.string(),
+  isRead: z.boolean(),
+  employeeId: z.string().nullable(),
+  userId: z.string().nullable(),
+  taskId: z.string().nullable(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
+})
+
+export type Notification = z.infer<typeof NotificationSchema>
+
+/////////////////////////////////////////
 // SELECT & INCLUDE
 /////////////////////////////////////////
 
@@ -740,6 +812,8 @@ export const UserIncludeSchema: z.ZodType<Prisma.UserInclude> = z.object({
   uploadedDeliverables: z.union([z.boolean(),z.lazy(() => ServiceDeliverableFindManyArgsSchema)]).optional(),
   commissions: z.union([z.boolean(),z.lazy(() => CommissionFindManyArgsSchema)]).optional(),
   agentWallet: z.union([z.boolean(),z.lazy(() => AgentWalletArgsSchema)]).optional(),
+  assignedTasks: z.union([z.boolean(),z.lazy(() => TaskFindManyArgsSchema)]).optional(),
+  createdTasks: z.union([z.boolean(),z.lazy(() => TaskFindManyArgsSchema)]).optional(),
   _count: z.union([z.boolean(),z.lazy(() => UserCountOutputTypeArgsSchema)]).optional(),
 }).strict();
 
@@ -758,6 +832,8 @@ export const UserCountOutputTypeSelectSchema: z.ZodType<Prisma.UserCountOutputTy
   reviewedDocuments: z.boolean().optional(),
   uploadedDeliverables: z.boolean().optional(),
   commissions: z.boolean().optional(),
+  assignedTasks: z.boolean().optional(),
+  createdTasks: z.boolean().optional(),
 }).strict();
 
 export const UserSelectSchema: z.ZodType<Prisma.UserSelect> = z.object({
@@ -779,6 +855,8 @@ export const UserSelectSchema: z.ZodType<Prisma.UserSelect> = z.object({
   uploadedDeliverables: z.union([z.boolean(),z.lazy(() => ServiceDeliverableFindManyArgsSchema)]).optional(),
   commissions: z.union([z.boolean(),z.lazy(() => CommissionFindManyArgsSchema)]).optional(),
   agentWallet: z.union([z.boolean(),z.lazy(() => AgentWalletArgsSchema)]).optional(),
+  assignedTasks: z.union([z.boolean(),z.lazy(() => TaskFindManyArgsSchema)]).optional(),
+  createdTasks: z.union([z.boolean(),z.lazy(() => TaskFindManyArgsSchema)]).optional(),
   _count: z.union([z.boolean(),z.lazy(() => UserCountOutputTypeArgsSchema)]).optional(),
 }).strict()
 
@@ -880,6 +958,9 @@ export const KioskSelectSchema: z.ZodType<Prisma.KioskSelect> = z.object({
   latitude: z.boolean().optional(),
   city: z.boolean().optional(),
   address: z.boolean().optional(),
+  lastLoginLat: z.boolean().optional(),
+  lastLoginLng: z.boolean().optional(),
+  lastLoginAt: z.boolean().optional(),
   createdAt: z.boolean().optional(),
   updatedAt: z.boolean().optional(),
   agent: z.union([z.boolean(),z.lazy(() => UserArgsSchema)]).optional(),
@@ -1660,6 +1741,47 @@ export const WithdrawalRequestSelectSchema: z.ZodType<Prisma.WithdrawalRequestSe
   agentWallet: z.union([z.boolean(),z.lazy(() => AgentWalletArgsSchema)]).optional(),
 }).strict()
 
+// TASK
+//------------------------------------------------------
+
+export const TaskIncludeSchema: z.ZodType<Prisma.TaskInclude> = z.object({
+  assignedTo: z.union([z.boolean(),z.lazy(() => UserArgsSchema)]).optional(),
+  assignedBy: z.union([z.boolean(),z.lazy(() => UserArgsSchema)]).optional(),
+  assignedEmployee: z.union([z.boolean(),z.lazy(() => EmployeeArgsSchema)]).optional(),
+  notifications: z.union([z.boolean(),z.lazy(() => NotificationFindManyArgsSchema)]).optional(),
+  _count: z.union([z.boolean(),z.lazy(() => TaskCountOutputTypeArgsSchema)]).optional(),
+}).strict();
+
+export const TaskArgsSchema: z.ZodType<Prisma.TaskDefaultArgs> = z.object({
+  select: z.lazy(() => TaskSelectSchema).optional(),
+  include: z.lazy(() => TaskIncludeSchema).optional(),
+}).strict();
+
+export const TaskCountOutputTypeArgsSchema: z.ZodType<Prisma.TaskCountOutputTypeDefaultArgs> = z.object({
+  select: z.lazy(() => TaskCountOutputTypeSelectSchema).nullish(),
+}).strict();
+
+export const TaskCountOutputTypeSelectSchema: z.ZodType<Prisma.TaskCountOutputTypeSelect> = z.object({
+  notifications: z.boolean().optional(),
+}).strict();
+
+export const TaskSelectSchema: z.ZodType<Prisma.TaskSelect> = z.object({
+  id: z.boolean().optional(),
+  title: z.boolean().optional(),
+  description: z.boolean().optional(),
+  status: z.boolean().optional(),
+  assignedToUserId: z.boolean().optional(),
+  assignedByUserId: z.boolean().optional(),
+  assignedEmployeeId: z.boolean().optional(),
+  createdAt: z.boolean().optional(),
+  updatedAt: z.boolean().optional(),
+  assignedTo: z.union([z.boolean(),z.lazy(() => UserArgsSchema)]).optional(),
+  assignedBy: z.union([z.boolean(),z.lazy(() => UserArgsSchema)]).optional(),
+  assignedEmployee: z.union([z.boolean(),z.lazy(() => EmployeeArgsSchema)]).optional(),
+  notifications: z.union([z.boolean(),z.lazy(() => NotificationFindManyArgsSchema)]).optional(),
+  _count: z.union([z.boolean(),z.lazy(() => TaskCountOutputTypeArgsSchema)]).optional(),
+}).strict()
+
 // AUDIT LOG
 //------------------------------------------------------
 
@@ -1674,6 +1796,76 @@ export const AuditLogSelectSchema: z.ZodType<Prisma.AuditLogSelect> = z.object({
   after: z.boolean().optional(),
   metadata: z.boolean().optional(),
   createdAt: z.boolean().optional(),
+}).strict()
+
+// EMPLOYEE
+//------------------------------------------------------
+
+export const EmployeeIncludeSchema: z.ZodType<Prisma.EmployeeInclude> = z.object({
+  notifications: z.union([z.boolean(),z.lazy(() => NotificationFindManyArgsSchema)]).optional(),
+  tasks: z.union([z.boolean(),z.lazy(() => TaskFindManyArgsSchema)]).optional(),
+  _count: z.union([z.boolean(),z.lazy(() => EmployeeCountOutputTypeArgsSchema)]).optional(),
+}).strict();
+
+export const EmployeeArgsSchema: z.ZodType<Prisma.EmployeeDefaultArgs> = z.object({
+  select: z.lazy(() => EmployeeSelectSchema).optional(),
+  include: z.lazy(() => EmployeeIncludeSchema).optional(),
+}).strict();
+
+export const EmployeeCountOutputTypeArgsSchema: z.ZodType<Prisma.EmployeeCountOutputTypeDefaultArgs> = z.object({
+  select: z.lazy(() => EmployeeCountOutputTypeSelectSchema).nullish(),
+}).strict();
+
+export const EmployeeCountOutputTypeSelectSchema: z.ZodType<Prisma.EmployeeCountOutputTypeSelect> = z.object({
+  notifications: z.boolean().optional(),
+  tasks: z.boolean().optional(),
+}).strict();
+
+export const EmployeeSelectSchema: z.ZodType<Prisma.EmployeeSelect> = z.object({
+  id: z.boolean().optional(),
+  authId: z.boolean().optional(),
+  fullName: z.boolean().optional(),
+  email: z.boolean().optional(),
+  phone: z.boolean().optional(),
+  department: z.boolean().optional(),
+  designation: z.boolean().optional(),
+  profileImage: z.boolean().optional(),
+  active: z.boolean().optional(),
+  joiningDate: z.boolean().optional(),
+  createdAt: z.boolean().optional(),
+  updatedAt: z.boolean().optional(),
+  lastAssigned: z.boolean().optional(),
+  notifications: z.union([z.boolean(),z.lazy(() => NotificationFindManyArgsSchema)]).optional(),
+  tasks: z.union([z.boolean(),z.lazy(() => TaskFindManyArgsSchema)]).optional(),
+  _count: z.union([z.boolean(),z.lazy(() => EmployeeCountOutputTypeArgsSchema)]).optional(),
+}).strict()
+
+// NOTIFICATION
+//------------------------------------------------------
+
+export const NotificationIncludeSchema: z.ZodType<Prisma.NotificationInclude> = z.object({
+  employee: z.union([z.boolean(),z.lazy(() => EmployeeArgsSchema)]).optional(),
+  task: z.union([z.boolean(),z.lazy(() => TaskArgsSchema)]).optional(),
+}).strict();
+
+export const NotificationArgsSchema: z.ZodType<Prisma.NotificationDefaultArgs> = z.object({
+  select: z.lazy(() => NotificationSelectSchema).optional(),
+  include: z.lazy(() => NotificationIncludeSchema).optional(),
+}).strict();
+
+export const NotificationSelectSchema: z.ZodType<Prisma.NotificationSelect> = z.object({
+  id: z.boolean().optional(),
+  title: z.boolean().optional(),
+  message: z.boolean().optional(),
+  type: z.boolean().optional(),
+  isRead: z.boolean().optional(),
+  employeeId: z.boolean().optional(),
+  userId: z.boolean().optional(),
+  taskId: z.boolean().optional(),
+  createdAt: z.boolean().optional(),
+  updatedAt: z.boolean().optional(),
+  employee: z.union([z.boolean(),z.lazy(() => EmployeeArgsSchema)]).optional(),
+  task: z.union([z.boolean(),z.lazy(() => TaskArgsSchema)]).optional(),
 }).strict()
 
 
@@ -1703,6 +1895,8 @@ export const UserWhereInputSchema: z.ZodType<Prisma.UserWhereInput> = z.strictOb
   uploadedDeliverables: z.lazy(() => ServiceDeliverableListRelationFilterSchema).optional(),
   commissions: z.lazy(() => CommissionListRelationFilterSchema).optional(),
   agentWallet: z.union([ z.lazy(() => AgentWalletNullableScalarRelationFilterSchema), z.lazy(() => AgentWalletWhereInputSchema) ]).optional().nullable(),
+  assignedTasks: z.lazy(() => TaskListRelationFilterSchema).optional(),
+  createdTasks: z.lazy(() => TaskListRelationFilterSchema).optional(),
 });
 
 export const UserOrderByWithRelationInputSchema: z.ZodType<Prisma.UserOrderByWithRelationInput> = z.strictObject({
@@ -1724,6 +1918,8 @@ export const UserOrderByWithRelationInputSchema: z.ZodType<Prisma.UserOrderByWit
   uploadedDeliverables: z.lazy(() => ServiceDeliverableOrderByRelationAggregateInputSchema).optional(),
   commissions: z.lazy(() => CommissionOrderByRelationAggregateInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletOrderByWithRelationInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskOrderByRelationAggregateInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskOrderByRelationAggregateInputSchema).optional(),
 });
 
 export const UserWhereUniqueInputSchema: z.ZodType<Prisma.UserWhereUniqueInput> = z.union([
@@ -1776,6 +1972,8 @@ export const UserWhereUniqueInputSchema: z.ZodType<Prisma.UserWhereUniqueInput> 
   uploadedDeliverables: z.lazy(() => ServiceDeliverableListRelationFilterSchema).optional(),
   commissions: z.lazy(() => CommissionListRelationFilterSchema).optional(),
   agentWallet: z.union([ z.lazy(() => AgentWalletNullableScalarRelationFilterSchema), z.lazy(() => AgentWalletWhereInputSchema) ]).optional().nullable(),
+  assignedTasks: z.lazy(() => TaskListRelationFilterSchema).optional(),
+  createdTasks: z.lazy(() => TaskListRelationFilterSchema).optional(),
 }));
 
 export const UserOrderByWithAggregationInputSchema: z.ZodType<Prisma.UserOrderByWithAggregationInput> = z.strictObject({
@@ -2060,6 +2258,9 @@ export const KioskWhereInputSchema: z.ZodType<Prisma.KioskWhereInput> = z.strict
   latitude: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
   city: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
   address: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  lastLoginLat: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  lastLoginLng: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  lastLoginAt: z.union([ z.lazy(() => DateTimeNullableFilterSchema), z.coerce.date() ]).optional().nullable(),
   createdAt: z.union([ z.lazy(() => DateTimeFilterSchema), z.coerce.date() ]).optional(),
   updatedAt: z.union([ z.lazy(() => DateTimeFilterSchema), z.coerce.date() ]).optional(),
   agent: z.union([ z.lazy(() => UserScalarRelationFilterSchema), z.lazy(() => UserWhereInputSchema) ]).optional(),
@@ -2075,6 +2276,9 @@ export const KioskOrderByWithRelationInputSchema: z.ZodType<Prisma.KioskOrderByW
   latitude: z.lazy(() => SortOrderSchema).optional(),
   city: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
   address: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  lastLoginLat: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  lastLoginLng: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  lastLoginAt: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
   createdAt: z.lazy(() => SortOrderSchema).optional(),
   updatedAt: z.lazy(() => SortOrderSchema).optional(),
   agent: z.lazy(() => UserOrderByWithRelationInputSchema).optional(),
@@ -2105,6 +2309,9 @@ export const KioskWhereUniqueInputSchema: z.ZodType<Prisma.KioskWhereUniqueInput
   latitude: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
   city: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
   address: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  lastLoginLat: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  lastLoginLng: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  lastLoginAt: z.union([ z.lazy(() => DateTimeNullableFilterSchema), z.coerce.date() ]).optional().nullable(),
   createdAt: z.union([ z.lazy(() => DateTimeFilterSchema), z.coerce.date() ]).optional(),
   updatedAt: z.union([ z.lazy(() => DateTimeFilterSchema), z.coerce.date() ]).optional(),
   agent: z.union([ z.lazy(() => UserScalarRelationFilterSchema), z.lazy(() => UserWhereInputSchema) ]).optional(),
@@ -2120,6 +2327,9 @@ export const KioskOrderByWithAggregationInputSchema: z.ZodType<Prisma.KioskOrder
   latitude: z.lazy(() => SortOrderSchema).optional(),
   city: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
   address: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  lastLoginLat: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  lastLoginLng: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  lastLoginAt: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
   createdAt: z.lazy(() => SortOrderSchema).optional(),
   updatedAt: z.lazy(() => SortOrderSchema).optional(),
   _count: z.lazy(() => KioskCountOrderByAggregateInputSchema).optional(),
@@ -2137,6 +2347,9 @@ export const KioskScalarWhereWithAggregatesInputSchema: z.ZodType<Prisma.KioskSc
   latitude: z.union([ z.lazy(() => StringWithAggregatesFilterSchema), z.string() ]).optional(),
   city: z.union([ z.lazy(() => StringNullableWithAggregatesFilterSchema), z.string() ]).optional().nullable(),
   address: z.union([ z.lazy(() => StringNullableWithAggregatesFilterSchema), z.string() ]).optional().nullable(),
+  lastLoginLat: z.union([ z.lazy(() => StringNullableWithAggregatesFilterSchema), z.string() ]).optional().nullable(),
+  lastLoginLng: z.union([ z.lazy(() => StringNullableWithAggregatesFilterSchema), z.string() ]).optional().nullable(),
+  lastLoginAt: z.union([ z.lazy(() => DateTimeNullableWithAggregatesFilterSchema), z.coerce.date() ]).optional().nullable(),
   createdAt: z.union([ z.lazy(() => DateTimeWithAggregatesFilterSchema), z.coerce.date() ]).optional(),
   updatedAt: z.union([ z.lazy(() => DateTimeWithAggregatesFilterSchema), z.coerce.date() ]).optional(),
 });
@@ -4113,6 +4326,93 @@ export const WithdrawalRequestScalarWhereWithAggregatesInputSchema: z.ZodType<Pr
   updatedAt: z.union([ z.lazy(() => DateTimeWithAggregatesFilterSchema), z.coerce.date() ]).optional(),
 });
 
+export const TaskWhereInputSchema: z.ZodType<Prisma.TaskWhereInput> = z.strictObject({
+  AND: z.union([ z.lazy(() => TaskWhereInputSchema), z.lazy(() => TaskWhereInputSchema).array() ]).optional(),
+  OR: z.lazy(() => TaskWhereInputSchema).array().optional(),
+  NOT: z.union([ z.lazy(() => TaskWhereInputSchema), z.lazy(() => TaskWhereInputSchema).array() ]).optional(),
+  id: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  title: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  description: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  status: z.union([ z.lazy(() => EnumTaskStatusFilterSchema), z.lazy(() => TaskStatusSchema) ]).optional(),
+  assignedToUserId: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  assignedByUserId: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  assignedEmployeeId: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  createdAt: z.union([ z.lazy(() => DateTimeFilterSchema), z.coerce.date() ]).optional(),
+  updatedAt: z.union([ z.lazy(() => DateTimeFilterSchema), z.coerce.date() ]).optional(),
+  assignedTo: z.union([ z.lazy(() => UserScalarRelationFilterSchema), z.lazy(() => UserWhereInputSchema) ]).optional(),
+  assignedBy: z.union([ z.lazy(() => UserScalarRelationFilterSchema), z.lazy(() => UserWhereInputSchema) ]).optional(),
+  assignedEmployee: z.union([ z.lazy(() => EmployeeNullableScalarRelationFilterSchema), z.lazy(() => EmployeeWhereInputSchema) ]).optional().nullable(),
+  notifications: z.lazy(() => NotificationListRelationFilterSchema).optional(),
+});
+
+export const TaskOrderByWithRelationInputSchema: z.ZodType<Prisma.TaskOrderByWithRelationInput> = z.strictObject({
+  id: z.lazy(() => SortOrderSchema).optional(),
+  title: z.lazy(() => SortOrderSchema).optional(),
+  description: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  status: z.lazy(() => SortOrderSchema).optional(),
+  assignedToUserId: z.lazy(() => SortOrderSchema).optional(),
+  assignedByUserId: z.lazy(() => SortOrderSchema).optional(),
+  assignedEmployeeId: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  createdAt: z.lazy(() => SortOrderSchema).optional(),
+  updatedAt: z.lazy(() => SortOrderSchema).optional(),
+  assignedTo: z.lazy(() => UserOrderByWithRelationInputSchema).optional(),
+  assignedBy: z.lazy(() => UserOrderByWithRelationInputSchema).optional(),
+  assignedEmployee: z.lazy(() => EmployeeOrderByWithRelationInputSchema).optional(),
+  notifications: z.lazy(() => NotificationOrderByRelationAggregateInputSchema).optional(),
+});
+
+export const TaskWhereUniqueInputSchema: z.ZodType<Prisma.TaskWhereUniqueInput> = z.object({
+  id: z.uuid(),
+})
+.and(z.strictObject({
+  id: z.uuid().optional(),
+  AND: z.union([ z.lazy(() => TaskWhereInputSchema), z.lazy(() => TaskWhereInputSchema).array() ]).optional(),
+  OR: z.lazy(() => TaskWhereInputSchema).array().optional(),
+  NOT: z.union([ z.lazy(() => TaskWhereInputSchema), z.lazy(() => TaskWhereInputSchema).array() ]).optional(),
+  title: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  description: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  status: z.union([ z.lazy(() => EnumTaskStatusFilterSchema), z.lazy(() => TaskStatusSchema) ]).optional(),
+  assignedToUserId: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  assignedByUserId: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  assignedEmployeeId: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  createdAt: z.union([ z.lazy(() => DateTimeFilterSchema), z.coerce.date() ]).optional(),
+  updatedAt: z.union([ z.lazy(() => DateTimeFilterSchema), z.coerce.date() ]).optional(),
+  assignedTo: z.union([ z.lazy(() => UserScalarRelationFilterSchema), z.lazy(() => UserWhereInputSchema) ]).optional(),
+  assignedBy: z.union([ z.lazy(() => UserScalarRelationFilterSchema), z.lazy(() => UserWhereInputSchema) ]).optional(),
+  assignedEmployee: z.union([ z.lazy(() => EmployeeNullableScalarRelationFilterSchema), z.lazy(() => EmployeeWhereInputSchema) ]).optional().nullable(),
+  notifications: z.lazy(() => NotificationListRelationFilterSchema).optional(),
+}));
+
+export const TaskOrderByWithAggregationInputSchema: z.ZodType<Prisma.TaskOrderByWithAggregationInput> = z.strictObject({
+  id: z.lazy(() => SortOrderSchema).optional(),
+  title: z.lazy(() => SortOrderSchema).optional(),
+  description: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  status: z.lazy(() => SortOrderSchema).optional(),
+  assignedToUserId: z.lazy(() => SortOrderSchema).optional(),
+  assignedByUserId: z.lazy(() => SortOrderSchema).optional(),
+  assignedEmployeeId: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  createdAt: z.lazy(() => SortOrderSchema).optional(),
+  updatedAt: z.lazy(() => SortOrderSchema).optional(),
+  _count: z.lazy(() => TaskCountOrderByAggregateInputSchema).optional(),
+  _max: z.lazy(() => TaskMaxOrderByAggregateInputSchema).optional(),
+  _min: z.lazy(() => TaskMinOrderByAggregateInputSchema).optional(),
+});
+
+export const TaskScalarWhereWithAggregatesInputSchema: z.ZodType<Prisma.TaskScalarWhereWithAggregatesInput> = z.strictObject({
+  AND: z.union([ z.lazy(() => TaskScalarWhereWithAggregatesInputSchema), z.lazy(() => TaskScalarWhereWithAggregatesInputSchema).array() ]).optional(),
+  OR: z.lazy(() => TaskScalarWhereWithAggregatesInputSchema).array().optional(),
+  NOT: z.union([ z.lazy(() => TaskScalarWhereWithAggregatesInputSchema), z.lazy(() => TaskScalarWhereWithAggregatesInputSchema).array() ]).optional(),
+  id: z.union([ z.lazy(() => StringWithAggregatesFilterSchema), z.string() ]).optional(),
+  title: z.union([ z.lazy(() => StringWithAggregatesFilterSchema), z.string() ]).optional(),
+  description: z.union([ z.lazy(() => StringNullableWithAggregatesFilterSchema), z.string() ]).optional().nullable(),
+  status: z.union([ z.lazy(() => EnumTaskStatusWithAggregatesFilterSchema), z.lazy(() => TaskStatusSchema) ]).optional(),
+  assignedToUserId: z.union([ z.lazy(() => StringWithAggregatesFilterSchema), z.string() ]).optional(),
+  assignedByUserId: z.union([ z.lazy(() => StringWithAggregatesFilterSchema), z.string() ]).optional(),
+  assignedEmployeeId: z.union([ z.lazy(() => StringNullableWithAggregatesFilterSchema), z.string() ]).optional().nullable(),
+  createdAt: z.union([ z.lazy(() => DateTimeWithAggregatesFilterSchema), z.coerce.date() ]).optional(),
+  updatedAt: z.union([ z.lazy(() => DateTimeWithAggregatesFilterSchema), z.coerce.date() ]).optional(),
+});
+
 export const AuditLogWhereInputSchema: z.ZodType<Prisma.AuditLogWhereInput> = z.strictObject({
   AND: z.union([ z.lazy(() => AuditLogWhereInputSchema), z.lazy(() => AuditLogWhereInputSchema).array() ]).optional(),
   OR: z.lazy(() => AuditLogWhereInputSchema).array().optional(),
@@ -4193,6 +4493,202 @@ export const AuditLogScalarWhereWithAggregatesInputSchema: z.ZodType<Prisma.Audi
   createdAt: z.union([ z.lazy(() => DateTimeWithAggregatesFilterSchema), z.coerce.date() ]).optional(),
 });
 
+export const EmployeeWhereInputSchema: z.ZodType<Prisma.EmployeeWhereInput> = z.strictObject({
+  AND: z.union([ z.lazy(() => EmployeeWhereInputSchema), z.lazy(() => EmployeeWhereInputSchema).array() ]).optional(),
+  OR: z.lazy(() => EmployeeWhereInputSchema).array().optional(),
+  NOT: z.union([ z.lazy(() => EmployeeWhereInputSchema), z.lazy(() => EmployeeWhereInputSchema).array() ]).optional(),
+  id: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  authId: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  fullName: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  email: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  phone: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  department: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  designation: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  profileImage: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  active: z.union([ z.lazy(() => BoolFilterSchema), z.boolean() ]).optional(),
+  joiningDate: z.union([ z.lazy(() => DateTimeNullableFilterSchema), z.coerce.date() ]).optional().nullable(),
+  createdAt: z.union([ z.lazy(() => DateTimeFilterSchema), z.coerce.date() ]).optional(),
+  updatedAt: z.union([ z.lazy(() => DateTimeFilterSchema), z.coerce.date() ]).optional(),
+  lastAssigned: z.union([ z.lazy(() => DateTimeNullableFilterSchema), z.coerce.date() ]).optional().nullable(),
+  notifications: z.lazy(() => NotificationListRelationFilterSchema).optional(),
+  tasks: z.lazy(() => TaskListRelationFilterSchema).optional(),
+});
+
+export const EmployeeOrderByWithRelationInputSchema: z.ZodType<Prisma.EmployeeOrderByWithRelationInput> = z.strictObject({
+  id: z.lazy(() => SortOrderSchema).optional(),
+  authId: z.lazy(() => SortOrderSchema).optional(),
+  fullName: z.lazy(() => SortOrderSchema).optional(),
+  email: z.lazy(() => SortOrderSchema).optional(),
+  phone: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  department: z.lazy(() => SortOrderSchema).optional(),
+  designation: z.lazy(() => SortOrderSchema).optional(),
+  profileImage: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  active: z.lazy(() => SortOrderSchema).optional(),
+  joiningDate: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  createdAt: z.lazy(() => SortOrderSchema).optional(),
+  updatedAt: z.lazy(() => SortOrderSchema).optional(),
+  lastAssigned: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  notifications: z.lazy(() => NotificationOrderByRelationAggregateInputSchema).optional(),
+  tasks: z.lazy(() => TaskOrderByRelationAggregateInputSchema).optional(),
+});
+
+export const EmployeeWhereUniqueInputSchema: z.ZodType<Prisma.EmployeeWhereUniqueInput> = z.union([
+  z.object({
+    id: z.uuid(),
+    email: z.string(),
+  }),
+  z.object({
+    id: z.uuid(),
+  }),
+  z.object({
+    email: z.string(),
+  }),
+])
+.and(z.strictObject({
+  id: z.uuid().optional(),
+  email: z.string().optional(),
+  AND: z.union([ z.lazy(() => EmployeeWhereInputSchema), z.lazy(() => EmployeeWhereInputSchema).array() ]).optional(),
+  OR: z.lazy(() => EmployeeWhereInputSchema).array().optional(),
+  NOT: z.union([ z.lazy(() => EmployeeWhereInputSchema), z.lazy(() => EmployeeWhereInputSchema).array() ]).optional(),
+  authId: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  fullName: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  phone: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  department: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  designation: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  profileImage: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  active: z.union([ z.lazy(() => BoolFilterSchema), z.boolean() ]).optional(),
+  joiningDate: z.union([ z.lazy(() => DateTimeNullableFilterSchema), z.coerce.date() ]).optional().nullable(),
+  createdAt: z.union([ z.lazy(() => DateTimeFilterSchema), z.coerce.date() ]).optional(),
+  updatedAt: z.union([ z.lazy(() => DateTimeFilterSchema), z.coerce.date() ]).optional(),
+  lastAssigned: z.union([ z.lazy(() => DateTimeNullableFilterSchema), z.coerce.date() ]).optional().nullable(),
+  notifications: z.lazy(() => NotificationListRelationFilterSchema).optional(),
+  tasks: z.lazy(() => TaskListRelationFilterSchema).optional(),
+}));
+
+export const EmployeeOrderByWithAggregationInputSchema: z.ZodType<Prisma.EmployeeOrderByWithAggregationInput> = z.strictObject({
+  id: z.lazy(() => SortOrderSchema).optional(),
+  authId: z.lazy(() => SortOrderSchema).optional(),
+  fullName: z.lazy(() => SortOrderSchema).optional(),
+  email: z.lazy(() => SortOrderSchema).optional(),
+  phone: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  department: z.lazy(() => SortOrderSchema).optional(),
+  designation: z.lazy(() => SortOrderSchema).optional(),
+  profileImage: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  active: z.lazy(() => SortOrderSchema).optional(),
+  joiningDate: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  createdAt: z.lazy(() => SortOrderSchema).optional(),
+  updatedAt: z.lazy(() => SortOrderSchema).optional(),
+  lastAssigned: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  _count: z.lazy(() => EmployeeCountOrderByAggregateInputSchema).optional(),
+  _max: z.lazy(() => EmployeeMaxOrderByAggregateInputSchema).optional(),
+  _min: z.lazy(() => EmployeeMinOrderByAggregateInputSchema).optional(),
+});
+
+export const EmployeeScalarWhereWithAggregatesInputSchema: z.ZodType<Prisma.EmployeeScalarWhereWithAggregatesInput> = z.strictObject({
+  AND: z.union([ z.lazy(() => EmployeeScalarWhereWithAggregatesInputSchema), z.lazy(() => EmployeeScalarWhereWithAggregatesInputSchema).array() ]).optional(),
+  OR: z.lazy(() => EmployeeScalarWhereWithAggregatesInputSchema).array().optional(),
+  NOT: z.union([ z.lazy(() => EmployeeScalarWhereWithAggregatesInputSchema), z.lazy(() => EmployeeScalarWhereWithAggregatesInputSchema).array() ]).optional(),
+  id: z.union([ z.lazy(() => StringWithAggregatesFilterSchema), z.string() ]).optional(),
+  authId: z.union([ z.lazy(() => StringWithAggregatesFilterSchema), z.string() ]).optional(),
+  fullName: z.union([ z.lazy(() => StringWithAggregatesFilterSchema), z.string() ]).optional(),
+  email: z.union([ z.lazy(() => StringWithAggregatesFilterSchema), z.string() ]).optional(),
+  phone: z.union([ z.lazy(() => StringNullableWithAggregatesFilterSchema), z.string() ]).optional().nullable(),
+  department: z.union([ z.lazy(() => StringWithAggregatesFilterSchema), z.string() ]).optional(),
+  designation: z.union([ z.lazy(() => StringWithAggregatesFilterSchema), z.string() ]).optional(),
+  profileImage: z.union([ z.lazy(() => StringNullableWithAggregatesFilterSchema), z.string() ]).optional().nullable(),
+  active: z.union([ z.lazy(() => BoolWithAggregatesFilterSchema), z.boolean() ]).optional(),
+  joiningDate: z.union([ z.lazy(() => DateTimeNullableWithAggregatesFilterSchema), z.coerce.date() ]).optional().nullable(),
+  createdAt: z.union([ z.lazy(() => DateTimeWithAggregatesFilterSchema), z.coerce.date() ]).optional(),
+  updatedAt: z.union([ z.lazy(() => DateTimeWithAggregatesFilterSchema), z.coerce.date() ]).optional(),
+  lastAssigned: z.union([ z.lazy(() => DateTimeNullableWithAggregatesFilterSchema), z.coerce.date() ]).optional().nullable(),
+});
+
+export const NotificationWhereInputSchema: z.ZodType<Prisma.NotificationWhereInput> = z.strictObject({
+  AND: z.union([ z.lazy(() => NotificationWhereInputSchema), z.lazy(() => NotificationWhereInputSchema).array() ]).optional(),
+  OR: z.lazy(() => NotificationWhereInputSchema).array().optional(),
+  NOT: z.union([ z.lazy(() => NotificationWhereInputSchema), z.lazy(() => NotificationWhereInputSchema).array() ]).optional(),
+  id: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  title: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  message: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  type: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  isRead: z.union([ z.lazy(() => BoolFilterSchema), z.boolean() ]).optional(),
+  employeeId: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  userId: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  taskId: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  createdAt: z.union([ z.lazy(() => DateTimeFilterSchema), z.coerce.date() ]).optional(),
+  updatedAt: z.union([ z.lazy(() => DateTimeFilterSchema), z.coerce.date() ]).optional(),
+  employee: z.union([ z.lazy(() => EmployeeNullableScalarRelationFilterSchema), z.lazy(() => EmployeeWhereInputSchema) ]).optional().nullable(),
+  task: z.union([ z.lazy(() => TaskNullableScalarRelationFilterSchema), z.lazy(() => TaskWhereInputSchema) ]).optional().nullable(),
+});
+
+export const NotificationOrderByWithRelationInputSchema: z.ZodType<Prisma.NotificationOrderByWithRelationInput> = z.strictObject({
+  id: z.lazy(() => SortOrderSchema).optional(),
+  title: z.lazy(() => SortOrderSchema).optional(),
+  message: z.lazy(() => SortOrderSchema).optional(),
+  type: z.lazy(() => SortOrderSchema).optional(),
+  isRead: z.lazy(() => SortOrderSchema).optional(),
+  employeeId: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  userId: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  taskId: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  createdAt: z.lazy(() => SortOrderSchema).optional(),
+  updatedAt: z.lazy(() => SortOrderSchema).optional(),
+  employee: z.lazy(() => EmployeeOrderByWithRelationInputSchema).optional(),
+  task: z.lazy(() => TaskOrderByWithRelationInputSchema).optional(),
+});
+
+export const NotificationWhereUniqueInputSchema: z.ZodType<Prisma.NotificationWhereUniqueInput> = z.object({
+  id: z.uuid(),
+})
+.and(z.strictObject({
+  id: z.uuid().optional(),
+  AND: z.union([ z.lazy(() => NotificationWhereInputSchema), z.lazy(() => NotificationWhereInputSchema).array() ]).optional(),
+  OR: z.lazy(() => NotificationWhereInputSchema).array().optional(),
+  NOT: z.union([ z.lazy(() => NotificationWhereInputSchema), z.lazy(() => NotificationWhereInputSchema).array() ]).optional(),
+  title: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  message: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  type: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  isRead: z.union([ z.lazy(() => BoolFilterSchema), z.boolean() ]).optional(),
+  employeeId: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  userId: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  taskId: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  createdAt: z.union([ z.lazy(() => DateTimeFilterSchema), z.coerce.date() ]).optional(),
+  updatedAt: z.union([ z.lazy(() => DateTimeFilterSchema), z.coerce.date() ]).optional(),
+  employee: z.union([ z.lazy(() => EmployeeNullableScalarRelationFilterSchema), z.lazy(() => EmployeeWhereInputSchema) ]).optional().nullable(),
+  task: z.union([ z.lazy(() => TaskNullableScalarRelationFilterSchema), z.lazy(() => TaskWhereInputSchema) ]).optional().nullable(),
+}));
+
+export const NotificationOrderByWithAggregationInputSchema: z.ZodType<Prisma.NotificationOrderByWithAggregationInput> = z.strictObject({
+  id: z.lazy(() => SortOrderSchema).optional(),
+  title: z.lazy(() => SortOrderSchema).optional(),
+  message: z.lazy(() => SortOrderSchema).optional(),
+  type: z.lazy(() => SortOrderSchema).optional(),
+  isRead: z.lazy(() => SortOrderSchema).optional(),
+  employeeId: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  userId: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  taskId: z.union([ z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema) ]).optional(),
+  createdAt: z.lazy(() => SortOrderSchema).optional(),
+  updatedAt: z.lazy(() => SortOrderSchema).optional(),
+  _count: z.lazy(() => NotificationCountOrderByAggregateInputSchema).optional(),
+  _max: z.lazy(() => NotificationMaxOrderByAggregateInputSchema).optional(),
+  _min: z.lazy(() => NotificationMinOrderByAggregateInputSchema).optional(),
+});
+
+export const NotificationScalarWhereWithAggregatesInputSchema: z.ZodType<Prisma.NotificationScalarWhereWithAggregatesInput> = z.strictObject({
+  AND: z.union([ z.lazy(() => NotificationScalarWhereWithAggregatesInputSchema), z.lazy(() => NotificationScalarWhereWithAggregatesInputSchema).array() ]).optional(),
+  OR: z.lazy(() => NotificationScalarWhereWithAggregatesInputSchema).array().optional(),
+  NOT: z.union([ z.lazy(() => NotificationScalarWhereWithAggregatesInputSchema), z.lazy(() => NotificationScalarWhereWithAggregatesInputSchema).array() ]).optional(),
+  id: z.union([ z.lazy(() => StringWithAggregatesFilterSchema), z.string() ]).optional(),
+  title: z.union([ z.lazy(() => StringWithAggregatesFilterSchema), z.string() ]).optional(),
+  message: z.union([ z.lazy(() => StringWithAggregatesFilterSchema), z.string() ]).optional(),
+  type: z.union([ z.lazy(() => StringWithAggregatesFilterSchema), z.string() ]).optional(),
+  isRead: z.union([ z.lazy(() => BoolWithAggregatesFilterSchema), z.boolean() ]).optional(),
+  employeeId: z.union([ z.lazy(() => StringNullableWithAggregatesFilterSchema), z.string() ]).optional().nullable(),
+  userId: z.union([ z.lazy(() => StringNullableWithAggregatesFilterSchema), z.string() ]).optional().nullable(),
+  taskId: z.union([ z.lazy(() => StringNullableWithAggregatesFilterSchema), z.string() ]).optional().nullable(),
+  createdAt: z.union([ z.lazy(() => DateTimeWithAggregatesFilterSchema), z.coerce.date() ]).optional(),
+  updatedAt: z.union([ z.lazy(() => DateTimeWithAggregatesFilterSchema), z.coerce.date() ]).optional(),
+});
+
 export const UserCreateInputSchema: z.ZodType<Prisma.UserCreateInput> = z.strictObject({
   id: z.uuid().optional(),
   name: z.string(),
@@ -4212,6 +4708,8 @@ export const UserCreateInputSchema: z.ZodType<Prisma.UserCreateInput> = z.strict
   uploadedDeliverables: z.lazy(() => ServiceDeliverableCreateNestedManyWithoutUploaderInputSchema).optional(),
   commissions: z.lazy(() => CommissionCreateNestedManyWithoutAgentInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletCreateNestedOneWithoutAgentInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedToInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedByInputSchema).optional(),
 });
 
 export const UserUncheckedCreateInputSchema: z.ZodType<Prisma.UserUncheckedCreateInput> = z.strictObject({
@@ -4233,6 +4731,8 @@ export const UserUncheckedCreateInputSchema: z.ZodType<Prisma.UserUncheckedCreat
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUncheckedCreateNestedManyWithoutUploaderInputSchema).optional(),
   commissions: z.lazy(() => CommissionUncheckedCreateNestedManyWithoutAgentInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUncheckedCreateNestedOneWithoutAgentInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedToInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedByInputSchema).optional(),
 });
 
 export const UserUpdateInputSchema: z.ZodType<Prisma.UserUpdateInput> = z.strictObject({
@@ -4254,6 +4754,8 @@ export const UserUpdateInputSchema: z.ZodType<Prisma.UserUpdateInput> = z.strict
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUpdateManyWithoutUploaderNestedInputSchema).optional(),
   commissions: z.lazy(() => CommissionUpdateManyWithoutAgentNestedInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUpdateOneWithoutAgentNestedInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUpdateManyWithoutAssignedToNestedInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUpdateManyWithoutAssignedByNestedInputSchema).optional(),
 });
 
 export const UserUncheckedUpdateInputSchema: z.ZodType<Prisma.UserUncheckedUpdateInput> = z.strictObject({
@@ -4275,6 +4777,8 @@ export const UserUncheckedUpdateInputSchema: z.ZodType<Prisma.UserUncheckedUpdat
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUncheckedUpdateManyWithoutUploaderNestedInputSchema).optional(),
   commissions: z.lazy(() => CommissionUncheckedUpdateManyWithoutAgentNestedInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUncheckedUpdateOneWithoutAgentNestedInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedToNestedInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedByNestedInputSchema).optional(),
 });
 
 export const UserCreateManyInputSchema: z.ZodType<Prisma.UserCreateManyInput> = z.strictObject({
@@ -4572,6 +5076,9 @@ export const KioskCreateInputSchema: z.ZodType<Prisma.KioskCreateInput> = z.stri
   latitude: z.string(),
   city: z.string().optional().nullable(),
   address: z.string().optional().nullable(),
+  lastLoginLat: z.string().optional().nullable(),
+  lastLoginLng: z.string().optional().nullable(),
+  lastLoginAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
   agent: z.lazy(() => UserCreateNestedOneWithoutKioskInputSchema),
@@ -4587,6 +5094,9 @@ export const KioskUncheckedCreateInputSchema: z.ZodType<Prisma.KioskUncheckedCre
   latitude: z.string(),
   city: z.string().optional().nullable(),
   address: z.string().optional().nullable(),
+  lastLoginLat: z.string().optional().nullable(),
+  lastLoginLng: z.string().optional().nullable(),
+  lastLoginAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
   leads: z.lazy(() => LeadUncheckedCreateNestedManyWithoutKioskInputSchema).optional(),
@@ -4600,6 +5110,9 @@ export const KioskUpdateInputSchema: z.ZodType<Prisma.KioskUpdateInput> = z.stri
   latitude: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
   city: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   address: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLat: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLng: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginAt: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   agent: z.lazy(() => UserUpdateOneRequiredWithoutKioskNestedInputSchema).optional(),
@@ -4615,6 +5128,9 @@ export const KioskUncheckedUpdateInputSchema: z.ZodType<Prisma.KioskUncheckedUpd
   latitude: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
   city: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   address: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLat: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLng: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginAt: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   leads: z.lazy(() => LeadUncheckedUpdateManyWithoutKioskNestedInputSchema).optional(),
@@ -4629,6 +5145,9 @@ export const KioskCreateManyInputSchema: z.ZodType<Prisma.KioskCreateManyInput> 
   latitude: z.string(),
   city: z.string().optional().nullable(),
   address: z.string().optional().nullable(),
+  lastLoginLat: z.string().optional().nullable(),
+  lastLoginLng: z.string().optional().nullable(),
+  lastLoginAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
 });
@@ -4639,6 +5158,9 @@ export const KioskUpdateManyMutationInputSchema: z.ZodType<Prisma.KioskUpdateMan
   latitude: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
   city: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   address: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLat: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLng: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginAt: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
 });
@@ -4650,6 +5172,9 @@ export const KioskUncheckedUpdateManyInputSchema: z.ZodType<Prisma.KioskUnchecke
   latitude: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
   city: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   address: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLat: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLng: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginAt: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
 });
@@ -6681,6 +7206,91 @@ export const WithdrawalRequestUncheckedUpdateManyInputSchema: z.ZodType<Prisma.W
   updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
 });
 
+export const TaskCreateInputSchema: z.ZodType<Prisma.TaskCreateInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  description: z.string().optional().nullable(),
+  status: z.lazy(() => TaskStatusSchema).optional(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  assignedTo: z.lazy(() => UserCreateNestedOneWithoutAssignedTasksInputSchema),
+  assignedBy: z.lazy(() => UserCreateNestedOneWithoutCreatedTasksInputSchema),
+  assignedEmployee: z.lazy(() => EmployeeCreateNestedOneWithoutTasksInputSchema).optional(),
+  notifications: z.lazy(() => NotificationCreateNestedManyWithoutTaskInputSchema).optional(),
+});
+
+export const TaskUncheckedCreateInputSchema: z.ZodType<Prisma.TaskUncheckedCreateInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  description: z.string().optional().nullable(),
+  status: z.lazy(() => TaskStatusSchema).optional(),
+  assignedToUserId: z.string(),
+  assignedByUserId: z.string(),
+  assignedEmployeeId: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutTaskInputSchema).optional(),
+});
+
+export const TaskUpdateInputSchema: z.ZodType<Prisma.TaskUpdateInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  description: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  status: z.union([ z.lazy(() => TaskStatusSchema), z.lazy(() => EnumTaskStatusFieldUpdateOperationsInputSchema) ]).optional(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedTo: z.lazy(() => UserUpdateOneRequiredWithoutAssignedTasksNestedInputSchema).optional(),
+  assignedBy: z.lazy(() => UserUpdateOneRequiredWithoutCreatedTasksNestedInputSchema).optional(),
+  assignedEmployee: z.lazy(() => EmployeeUpdateOneWithoutTasksNestedInputSchema).optional(),
+  notifications: z.lazy(() => NotificationUpdateManyWithoutTaskNestedInputSchema).optional(),
+});
+
+export const TaskUncheckedUpdateInputSchema: z.ZodType<Prisma.TaskUncheckedUpdateInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  description: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  status: z.union([ z.lazy(() => TaskStatusSchema), z.lazy(() => EnumTaskStatusFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedToUserId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedByUserId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedEmployeeId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutTaskNestedInputSchema).optional(),
+});
+
+export const TaskCreateManyInputSchema: z.ZodType<Prisma.TaskCreateManyInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  description: z.string().optional().nullable(),
+  status: z.lazy(() => TaskStatusSchema).optional(),
+  assignedToUserId: z.string(),
+  assignedByUserId: z.string(),
+  assignedEmployeeId: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+});
+
+export const TaskUpdateManyMutationInputSchema: z.ZodType<Prisma.TaskUpdateManyMutationInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  description: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  status: z.union([ z.lazy(() => TaskStatusSchema), z.lazy(() => EnumTaskStatusFieldUpdateOperationsInputSchema) ]).optional(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+});
+
+export const TaskUncheckedUpdateManyInputSchema: z.ZodType<Prisma.TaskUncheckedUpdateManyInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  description: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  status: z.union([ z.lazy(() => TaskStatusSchema), z.lazy(() => EnumTaskStatusFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedToUserId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedByUserId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedEmployeeId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+});
+
 export const AuditLogCreateInputSchema: z.ZodType<Prisma.AuditLogCreateInput> = z.strictObject({
   id: z.uuid().optional(),
   actorId: z.string().optional().nullable(),
@@ -6770,6 +7380,215 @@ export const AuditLogUncheckedUpdateManyInputSchema: z.ZodType<Prisma.AuditLogUn
   after: z.union([ z.lazy(() => NullableJsonNullValueInputSchema), InputJsonValueSchema ]).optional(),
   metadata: z.union([ z.lazy(() => NullableJsonNullValueInputSchema), InputJsonValueSchema ]).optional(),
   createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+});
+
+export const EmployeeCreateInputSchema: z.ZodType<Prisma.EmployeeCreateInput> = z.strictObject({
+  id: z.uuid().optional(),
+  authId: z.string(),
+  fullName: z.string(),
+  email: z.string(),
+  phone: z.string().optional().nullable(),
+  department: z.string(),
+  designation: z.string(),
+  profileImage: z.string().optional().nullable(),
+  active: z.boolean().optional(),
+  joiningDate: z.coerce.date().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  lastAssigned: z.coerce.date().optional().nullable(),
+  notifications: z.lazy(() => NotificationCreateNestedManyWithoutEmployeeInputSchema).optional(),
+  tasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedEmployeeInputSchema).optional(),
+});
+
+export const EmployeeUncheckedCreateInputSchema: z.ZodType<Prisma.EmployeeUncheckedCreateInput> = z.strictObject({
+  id: z.uuid().optional(),
+  authId: z.string(),
+  fullName: z.string(),
+  email: z.string(),
+  phone: z.string().optional().nullable(),
+  department: z.string(),
+  designation: z.string(),
+  profileImage: z.string().optional().nullable(),
+  active: z.boolean().optional(),
+  joiningDate: z.coerce.date().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  lastAssigned: z.coerce.date().optional().nullable(),
+  notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutEmployeeInputSchema).optional(),
+  tasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedEmployeeInputSchema).optional(),
+});
+
+export const EmployeeUpdateInputSchema: z.ZodType<Prisma.EmployeeUpdateInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  authId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  fullName: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  email: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  phone: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  department: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  designation: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  profileImage: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  active: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  joiningDate: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  lastAssigned: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  notifications: z.lazy(() => NotificationUpdateManyWithoutEmployeeNestedInputSchema).optional(),
+  tasks: z.lazy(() => TaskUpdateManyWithoutAssignedEmployeeNestedInputSchema).optional(),
+});
+
+export const EmployeeUncheckedUpdateInputSchema: z.ZodType<Prisma.EmployeeUncheckedUpdateInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  authId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  fullName: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  email: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  phone: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  department: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  designation: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  profileImage: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  active: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  joiningDate: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  lastAssigned: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutEmployeeNestedInputSchema).optional(),
+  tasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedEmployeeNestedInputSchema).optional(),
+});
+
+export const EmployeeCreateManyInputSchema: z.ZodType<Prisma.EmployeeCreateManyInput> = z.strictObject({
+  id: z.uuid().optional(),
+  authId: z.string(),
+  fullName: z.string(),
+  email: z.string(),
+  phone: z.string().optional().nullable(),
+  department: z.string(),
+  designation: z.string(),
+  profileImage: z.string().optional().nullable(),
+  active: z.boolean().optional(),
+  joiningDate: z.coerce.date().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  lastAssigned: z.coerce.date().optional().nullable(),
+});
+
+export const EmployeeUpdateManyMutationInputSchema: z.ZodType<Prisma.EmployeeUpdateManyMutationInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  authId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  fullName: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  email: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  phone: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  department: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  designation: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  profileImage: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  active: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  joiningDate: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  lastAssigned: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+});
+
+export const EmployeeUncheckedUpdateManyInputSchema: z.ZodType<Prisma.EmployeeUncheckedUpdateManyInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  authId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  fullName: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  email: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  phone: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  department: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  designation: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  profileImage: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  active: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  joiningDate: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  lastAssigned: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+});
+
+export const NotificationCreateInputSchema: z.ZodType<Prisma.NotificationCreateInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  message: z.string(),
+  type: z.string().optional(),
+  isRead: z.boolean().optional(),
+  userId: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  employee: z.lazy(() => EmployeeCreateNestedOneWithoutNotificationsInputSchema).optional(),
+  task: z.lazy(() => TaskCreateNestedOneWithoutNotificationsInputSchema).optional(),
+});
+
+export const NotificationUncheckedCreateInputSchema: z.ZodType<Prisma.NotificationUncheckedCreateInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  message: z.string(),
+  type: z.string().optional(),
+  isRead: z.boolean().optional(),
+  employeeId: z.string().optional().nullable(),
+  userId: z.string().optional().nullable(),
+  taskId: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+});
+
+export const NotificationUpdateInputSchema: z.ZodType<Prisma.NotificationUpdateInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  message: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  type: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  isRead: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  userId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  employee: z.lazy(() => EmployeeUpdateOneWithoutNotificationsNestedInputSchema).optional(),
+  task: z.lazy(() => TaskUpdateOneWithoutNotificationsNestedInputSchema).optional(),
+});
+
+export const NotificationUncheckedUpdateInputSchema: z.ZodType<Prisma.NotificationUncheckedUpdateInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  message: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  type: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  isRead: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  employeeId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  userId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  taskId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+});
+
+export const NotificationCreateManyInputSchema: z.ZodType<Prisma.NotificationCreateManyInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  message: z.string(),
+  type: z.string().optional(),
+  isRead: z.boolean().optional(),
+  employeeId: z.string().optional().nullable(),
+  userId: z.string().optional().nullable(),
+  taskId: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+});
+
+export const NotificationUpdateManyMutationInputSchema: z.ZodType<Prisma.NotificationUpdateManyMutationInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  message: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  type: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  isRead: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  userId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+});
+
+export const NotificationUncheckedUpdateManyInputSchema: z.ZodType<Prisma.NotificationUncheckedUpdateManyInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  message: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  type: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  isRead: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  employeeId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  userId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  taskId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
 });
 
 export const StringFilterSchema: z.ZodType<Prisma.StringFilter> = z.strictObject({
@@ -6870,6 +7689,12 @@ export const AgentWalletNullableScalarRelationFilterSchema: z.ZodType<Prisma.Age
   isNot: z.lazy(() => AgentWalletWhereInputSchema).optional().nullable(),
 });
 
+export const TaskListRelationFilterSchema: z.ZodType<Prisma.TaskListRelationFilter> = z.strictObject({
+  every: z.lazy(() => TaskWhereInputSchema).optional(),
+  some: z.lazy(() => TaskWhereInputSchema).optional(),
+  none: z.lazy(() => TaskWhereInputSchema).optional(),
+});
+
 export const SortOrderInputSchema: z.ZodType<Prisma.SortOrderInput> = z.strictObject({
   sort: z.lazy(() => SortOrderSchema),
   nulls: z.lazy(() => NullsOrderSchema).optional(),
@@ -6892,6 +7717,10 @@ export const ServiceDeliverableOrderByRelationAggregateInputSchema: z.ZodType<Pr
 });
 
 export const CommissionOrderByRelationAggregateInputSchema: z.ZodType<Prisma.CommissionOrderByRelationAggregateInput> = z.strictObject({
+  _count: z.lazy(() => SortOrderSchema).optional(),
+});
+
+export const TaskOrderByRelationAggregateInputSchema: z.ZodType<Prisma.TaskOrderByRelationAggregateInput> = z.strictObject({
   _count: z.lazy(() => SortOrderSchema).optional(),
 });
 
@@ -7177,6 +8006,9 @@ export const KioskCountOrderByAggregateInputSchema: z.ZodType<Prisma.KioskCountO
   latitude: z.lazy(() => SortOrderSchema).optional(),
   city: z.lazy(() => SortOrderSchema).optional(),
   address: z.lazy(() => SortOrderSchema).optional(),
+  lastLoginLat: z.lazy(() => SortOrderSchema).optional(),
+  lastLoginLng: z.lazy(() => SortOrderSchema).optional(),
+  lastLoginAt: z.lazy(() => SortOrderSchema).optional(),
   createdAt: z.lazy(() => SortOrderSchema).optional(),
   updatedAt: z.lazy(() => SortOrderSchema).optional(),
 });
@@ -7188,6 +8020,9 @@ export const KioskMaxOrderByAggregateInputSchema: z.ZodType<Prisma.KioskMaxOrder
   latitude: z.lazy(() => SortOrderSchema).optional(),
   city: z.lazy(() => SortOrderSchema).optional(),
   address: z.lazy(() => SortOrderSchema).optional(),
+  lastLoginLat: z.lazy(() => SortOrderSchema).optional(),
+  lastLoginLng: z.lazy(() => SortOrderSchema).optional(),
+  lastLoginAt: z.lazy(() => SortOrderSchema).optional(),
   createdAt: z.lazy(() => SortOrderSchema).optional(),
   updatedAt: z.lazy(() => SortOrderSchema).optional(),
 });
@@ -7199,6 +8034,9 @@ export const KioskMinOrderByAggregateInputSchema: z.ZodType<Prisma.KioskMinOrder
   latitude: z.lazy(() => SortOrderSchema).optional(),
   city: z.lazy(() => SortOrderSchema).optional(),
   address: z.lazy(() => SortOrderSchema).optional(),
+  lastLoginLat: z.lazy(() => SortOrderSchema).optional(),
+  lastLoginLng: z.lazy(() => SortOrderSchema).optional(),
+  lastLoginAt: z.lazy(() => SortOrderSchema).optional(),
   createdAt: z.lazy(() => SortOrderSchema).optional(),
   updatedAt: z.lazy(() => SortOrderSchema).optional(),
 });
@@ -8802,6 +9640,74 @@ export const EnumWithdrawalStatusWithAggregatesFilterSchema: z.ZodType<Prisma.En
   _max: z.lazy(() => NestedEnumWithdrawalStatusFilterSchema).optional(),
 });
 
+export const EnumTaskStatusFilterSchema: z.ZodType<Prisma.EnumTaskStatusFilter> = z.strictObject({
+  equals: z.lazy(() => TaskStatusSchema).optional(),
+  in: z.lazy(() => TaskStatusSchema).array().optional(),
+  notIn: z.lazy(() => TaskStatusSchema).array().optional(),
+  not: z.union([ z.lazy(() => TaskStatusSchema), z.lazy(() => NestedEnumTaskStatusFilterSchema) ]).optional(),
+});
+
+export const EmployeeNullableScalarRelationFilterSchema: z.ZodType<Prisma.EmployeeNullableScalarRelationFilter> = z.strictObject({
+  is: z.lazy(() => EmployeeWhereInputSchema).optional().nullable(),
+  isNot: z.lazy(() => EmployeeWhereInputSchema).optional().nullable(),
+});
+
+export const NotificationListRelationFilterSchema: z.ZodType<Prisma.NotificationListRelationFilter> = z.strictObject({
+  every: z.lazy(() => NotificationWhereInputSchema).optional(),
+  some: z.lazy(() => NotificationWhereInputSchema).optional(),
+  none: z.lazy(() => NotificationWhereInputSchema).optional(),
+});
+
+export const NotificationOrderByRelationAggregateInputSchema: z.ZodType<Prisma.NotificationOrderByRelationAggregateInput> = z.strictObject({
+  _count: z.lazy(() => SortOrderSchema).optional(),
+});
+
+export const TaskCountOrderByAggregateInputSchema: z.ZodType<Prisma.TaskCountOrderByAggregateInput> = z.strictObject({
+  id: z.lazy(() => SortOrderSchema).optional(),
+  title: z.lazy(() => SortOrderSchema).optional(),
+  description: z.lazy(() => SortOrderSchema).optional(),
+  status: z.lazy(() => SortOrderSchema).optional(),
+  assignedToUserId: z.lazy(() => SortOrderSchema).optional(),
+  assignedByUserId: z.lazy(() => SortOrderSchema).optional(),
+  assignedEmployeeId: z.lazy(() => SortOrderSchema).optional(),
+  createdAt: z.lazy(() => SortOrderSchema).optional(),
+  updatedAt: z.lazy(() => SortOrderSchema).optional(),
+});
+
+export const TaskMaxOrderByAggregateInputSchema: z.ZodType<Prisma.TaskMaxOrderByAggregateInput> = z.strictObject({
+  id: z.lazy(() => SortOrderSchema).optional(),
+  title: z.lazy(() => SortOrderSchema).optional(),
+  description: z.lazy(() => SortOrderSchema).optional(),
+  status: z.lazy(() => SortOrderSchema).optional(),
+  assignedToUserId: z.lazy(() => SortOrderSchema).optional(),
+  assignedByUserId: z.lazy(() => SortOrderSchema).optional(),
+  assignedEmployeeId: z.lazy(() => SortOrderSchema).optional(),
+  createdAt: z.lazy(() => SortOrderSchema).optional(),
+  updatedAt: z.lazy(() => SortOrderSchema).optional(),
+});
+
+export const TaskMinOrderByAggregateInputSchema: z.ZodType<Prisma.TaskMinOrderByAggregateInput> = z.strictObject({
+  id: z.lazy(() => SortOrderSchema).optional(),
+  title: z.lazy(() => SortOrderSchema).optional(),
+  description: z.lazy(() => SortOrderSchema).optional(),
+  status: z.lazy(() => SortOrderSchema).optional(),
+  assignedToUserId: z.lazy(() => SortOrderSchema).optional(),
+  assignedByUserId: z.lazy(() => SortOrderSchema).optional(),
+  assignedEmployeeId: z.lazy(() => SortOrderSchema).optional(),
+  createdAt: z.lazy(() => SortOrderSchema).optional(),
+  updatedAt: z.lazy(() => SortOrderSchema).optional(),
+});
+
+export const EnumTaskStatusWithAggregatesFilterSchema: z.ZodType<Prisma.EnumTaskStatusWithAggregatesFilter> = z.strictObject({
+  equals: z.lazy(() => TaskStatusSchema).optional(),
+  in: z.lazy(() => TaskStatusSchema).array().optional(),
+  notIn: z.lazy(() => TaskStatusSchema).array().optional(),
+  not: z.union([ z.lazy(() => TaskStatusSchema), z.lazy(() => NestedEnumTaskStatusWithAggregatesFilterSchema) ]).optional(),
+  _count: z.lazy(() => NestedIntFilterSchema).optional(),
+  _min: z.lazy(() => NestedEnumTaskStatusFilterSchema).optional(),
+  _max: z.lazy(() => NestedEnumTaskStatusFilterSchema).optional(),
+});
+
 export const AuditLogCountOrderByAggregateInputSchema: z.ZodType<Prisma.AuditLogCountOrderByAggregateInput> = z.strictObject({
   id: z.lazy(() => SortOrderSchema).optional(),
   actorId: z.lazy(() => SortOrderSchema).optional(),
@@ -8833,6 +9739,98 @@ export const AuditLogMinOrderByAggregateInputSchema: z.ZodType<Prisma.AuditLogMi
   entity: z.lazy(() => SortOrderSchema).optional(),
   entityId: z.lazy(() => SortOrderSchema).optional(),
   createdAt: z.lazy(() => SortOrderSchema).optional(),
+});
+
+export const EmployeeCountOrderByAggregateInputSchema: z.ZodType<Prisma.EmployeeCountOrderByAggregateInput> = z.strictObject({
+  id: z.lazy(() => SortOrderSchema).optional(),
+  authId: z.lazy(() => SortOrderSchema).optional(),
+  fullName: z.lazy(() => SortOrderSchema).optional(),
+  email: z.lazy(() => SortOrderSchema).optional(),
+  phone: z.lazy(() => SortOrderSchema).optional(),
+  department: z.lazy(() => SortOrderSchema).optional(),
+  designation: z.lazy(() => SortOrderSchema).optional(),
+  profileImage: z.lazy(() => SortOrderSchema).optional(),
+  active: z.lazy(() => SortOrderSchema).optional(),
+  joiningDate: z.lazy(() => SortOrderSchema).optional(),
+  createdAt: z.lazy(() => SortOrderSchema).optional(),
+  updatedAt: z.lazy(() => SortOrderSchema).optional(),
+  lastAssigned: z.lazy(() => SortOrderSchema).optional(),
+});
+
+export const EmployeeMaxOrderByAggregateInputSchema: z.ZodType<Prisma.EmployeeMaxOrderByAggregateInput> = z.strictObject({
+  id: z.lazy(() => SortOrderSchema).optional(),
+  authId: z.lazy(() => SortOrderSchema).optional(),
+  fullName: z.lazy(() => SortOrderSchema).optional(),
+  email: z.lazy(() => SortOrderSchema).optional(),
+  phone: z.lazy(() => SortOrderSchema).optional(),
+  department: z.lazy(() => SortOrderSchema).optional(),
+  designation: z.lazy(() => SortOrderSchema).optional(),
+  profileImage: z.lazy(() => SortOrderSchema).optional(),
+  active: z.lazy(() => SortOrderSchema).optional(),
+  joiningDate: z.lazy(() => SortOrderSchema).optional(),
+  createdAt: z.lazy(() => SortOrderSchema).optional(),
+  updatedAt: z.lazy(() => SortOrderSchema).optional(),
+  lastAssigned: z.lazy(() => SortOrderSchema).optional(),
+});
+
+export const EmployeeMinOrderByAggregateInputSchema: z.ZodType<Prisma.EmployeeMinOrderByAggregateInput> = z.strictObject({
+  id: z.lazy(() => SortOrderSchema).optional(),
+  authId: z.lazy(() => SortOrderSchema).optional(),
+  fullName: z.lazy(() => SortOrderSchema).optional(),
+  email: z.lazy(() => SortOrderSchema).optional(),
+  phone: z.lazy(() => SortOrderSchema).optional(),
+  department: z.lazy(() => SortOrderSchema).optional(),
+  designation: z.lazy(() => SortOrderSchema).optional(),
+  profileImage: z.lazy(() => SortOrderSchema).optional(),
+  active: z.lazy(() => SortOrderSchema).optional(),
+  joiningDate: z.lazy(() => SortOrderSchema).optional(),
+  createdAt: z.lazy(() => SortOrderSchema).optional(),
+  updatedAt: z.lazy(() => SortOrderSchema).optional(),
+  lastAssigned: z.lazy(() => SortOrderSchema).optional(),
+});
+
+export const TaskNullableScalarRelationFilterSchema: z.ZodType<Prisma.TaskNullableScalarRelationFilter> = z.strictObject({
+  is: z.lazy(() => TaskWhereInputSchema).optional().nullable(),
+  isNot: z.lazy(() => TaskWhereInputSchema).optional().nullable(),
+});
+
+export const NotificationCountOrderByAggregateInputSchema: z.ZodType<Prisma.NotificationCountOrderByAggregateInput> = z.strictObject({
+  id: z.lazy(() => SortOrderSchema).optional(),
+  title: z.lazy(() => SortOrderSchema).optional(),
+  message: z.lazy(() => SortOrderSchema).optional(),
+  type: z.lazy(() => SortOrderSchema).optional(),
+  isRead: z.lazy(() => SortOrderSchema).optional(),
+  employeeId: z.lazy(() => SortOrderSchema).optional(),
+  userId: z.lazy(() => SortOrderSchema).optional(),
+  taskId: z.lazy(() => SortOrderSchema).optional(),
+  createdAt: z.lazy(() => SortOrderSchema).optional(),
+  updatedAt: z.lazy(() => SortOrderSchema).optional(),
+});
+
+export const NotificationMaxOrderByAggregateInputSchema: z.ZodType<Prisma.NotificationMaxOrderByAggregateInput> = z.strictObject({
+  id: z.lazy(() => SortOrderSchema).optional(),
+  title: z.lazy(() => SortOrderSchema).optional(),
+  message: z.lazy(() => SortOrderSchema).optional(),
+  type: z.lazy(() => SortOrderSchema).optional(),
+  isRead: z.lazy(() => SortOrderSchema).optional(),
+  employeeId: z.lazy(() => SortOrderSchema).optional(),
+  userId: z.lazy(() => SortOrderSchema).optional(),
+  taskId: z.lazy(() => SortOrderSchema).optional(),
+  createdAt: z.lazy(() => SortOrderSchema).optional(),
+  updatedAt: z.lazy(() => SortOrderSchema).optional(),
+});
+
+export const NotificationMinOrderByAggregateInputSchema: z.ZodType<Prisma.NotificationMinOrderByAggregateInput> = z.strictObject({
+  id: z.lazy(() => SortOrderSchema).optional(),
+  title: z.lazy(() => SortOrderSchema).optional(),
+  message: z.lazy(() => SortOrderSchema).optional(),
+  type: z.lazy(() => SortOrderSchema).optional(),
+  isRead: z.lazy(() => SortOrderSchema).optional(),
+  employeeId: z.lazy(() => SortOrderSchema).optional(),
+  userId: z.lazy(() => SortOrderSchema).optional(),
+  taskId: z.lazy(() => SortOrderSchema).optional(),
+  createdAt: z.lazy(() => SortOrderSchema).optional(),
+  updatedAt: z.lazy(() => SortOrderSchema).optional(),
 });
 
 export const SessionCreateNestedManyWithoutUserInputSchema: z.ZodType<Prisma.SessionCreateNestedManyWithoutUserInput> = z.strictObject({
@@ -8888,6 +9886,20 @@ export const AgentWalletCreateNestedOneWithoutAgentInputSchema: z.ZodType<Prisma
   connect: z.lazy(() => AgentWalletWhereUniqueInputSchema).optional(),
 });
 
+export const TaskCreateNestedManyWithoutAssignedToInputSchema: z.ZodType<Prisma.TaskCreateNestedManyWithoutAssignedToInput> = z.strictObject({
+  create: z.union([ z.lazy(() => TaskCreateWithoutAssignedToInputSchema), z.lazy(() => TaskCreateWithoutAssignedToInputSchema).array(), z.lazy(() => TaskUncheckedCreateWithoutAssignedToInputSchema), z.lazy(() => TaskUncheckedCreateWithoutAssignedToInputSchema).array() ]).optional(),
+  connectOrCreate: z.union([ z.lazy(() => TaskCreateOrConnectWithoutAssignedToInputSchema), z.lazy(() => TaskCreateOrConnectWithoutAssignedToInputSchema).array() ]).optional(),
+  createMany: z.lazy(() => TaskCreateManyAssignedToInputEnvelopeSchema).optional(),
+  connect: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+});
+
+export const TaskCreateNestedManyWithoutAssignedByInputSchema: z.ZodType<Prisma.TaskCreateNestedManyWithoutAssignedByInput> = z.strictObject({
+  create: z.union([ z.lazy(() => TaskCreateWithoutAssignedByInputSchema), z.lazy(() => TaskCreateWithoutAssignedByInputSchema).array(), z.lazy(() => TaskUncheckedCreateWithoutAssignedByInputSchema), z.lazy(() => TaskUncheckedCreateWithoutAssignedByInputSchema).array() ]).optional(),
+  connectOrCreate: z.union([ z.lazy(() => TaskCreateOrConnectWithoutAssignedByInputSchema), z.lazy(() => TaskCreateOrConnectWithoutAssignedByInputSchema).array() ]).optional(),
+  createMany: z.lazy(() => TaskCreateManyAssignedByInputEnvelopeSchema).optional(),
+  connect: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+});
+
 export const SessionUncheckedCreateNestedManyWithoutUserInputSchema: z.ZodType<Prisma.SessionUncheckedCreateNestedManyWithoutUserInput> = z.strictObject({
   create: z.union([ z.lazy(() => SessionCreateWithoutUserInputSchema), z.lazy(() => SessionCreateWithoutUserInputSchema).array(), z.lazy(() => SessionUncheckedCreateWithoutUserInputSchema), z.lazy(() => SessionUncheckedCreateWithoutUserInputSchema).array() ]).optional(),
   connectOrCreate: z.union([ z.lazy(() => SessionCreateOrConnectWithoutUserInputSchema), z.lazy(() => SessionCreateOrConnectWithoutUserInputSchema).array() ]).optional(),
@@ -8939,6 +9951,20 @@ export const AgentWalletUncheckedCreateNestedOneWithoutAgentInputSchema: z.ZodTy
   create: z.union([ z.lazy(() => AgentWalletCreateWithoutAgentInputSchema), z.lazy(() => AgentWalletUncheckedCreateWithoutAgentInputSchema) ]).optional(),
   connectOrCreate: z.lazy(() => AgentWalletCreateOrConnectWithoutAgentInputSchema).optional(),
   connect: z.lazy(() => AgentWalletWhereUniqueInputSchema).optional(),
+});
+
+export const TaskUncheckedCreateNestedManyWithoutAssignedToInputSchema: z.ZodType<Prisma.TaskUncheckedCreateNestedManyWithoutAssignedToInput> = z.strictObject({
+  create: z.union([ z.lazy(() => TaskCreateWithoutAssignedToInputSchema), z.lazy(() => TaskCreateWithoutAssignedToInputSchema).array(), z.lazy(() => TaskUncheckedCreateWithoutAssignedToInputSchema), z.lazy(() => TaskUncheckedCreateWithoutAssignedToInputSchema).array() ]).optional(),
+  connectOrCreate: z.union([ z.lazy(() => TaskCreateOrConnectWithoutAssignedToInputSchema), z.lazy(() => TaskCreateOrConnectWithoutAssignedToInputSchema).array() ]).optional(),
+  createMany: z.lazy(() => TaskCreateManyAssignedToInputEnvelopeSchema).optional(),
+  connect: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+});
+
+export const TaskUncheckedCreateNestedManyWithoutAssignedByInputSchema: z.ZodType<Prisma.TaskUncheckedCreateNestedManyWithoutAssignedByInput> = z.strictObject({
+  create: z.union([ z.lazy(() => TaskCreateWithoutAssignedByInputSchema), z.lazy(() => TaskCreateWithoutAssignedByInputSchema).array(), z.lazy(() => TaskUncheckedCreateWithoutAssignedByInputSchema), z.lazy(() => TaskUncheckedCreateWithoutAssignedByInputSchema).array() ]).optional(),
+  connectOrCreate: z.union([ z.lazy(() => TaskCreateOrConnectWithoutAssignedByInputSchema), z.lazy(() => TaskCreateOrConnectWithoutAssignedByInputSchema).array() ]).optional(),
+  createMany: z.lazy(() => TaskCreateManyAssignedByInputEnvelopeSchema).optional(),
+  connect: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
 });
 
 export const StringFieldUpdateOperationsInputSchema: z.ZodType<Prisma.StringFieldUpdateOperationsInput> = z.strictObject({
@@ -9061,6 +10087,34 @@ export const AgentWalletUpdateOneWithoutAgentNestedInputSchema: z.ZodType<Prisma
   update: z.union([ z.lazy(() => AgentWalletUpdateToOneWithWhereWithoutAgentInputSchema), z.lazy(() => AgentWalletUpdateWithoutAgentInputSchema), z.lazy(() => AgentWalletUncheckedUpdateWithoutAgentInputSchema) ]).optional(),
 });
 
+export const TaskUpdateManyWithoutAssignedToNestedInputSchema: z.ZodType<Prisma.TaskUpdateManyWithoutAssignedToNestedInput> = z.strictObject({
+  create: z.union([ z.lazy(() => TaskCreateWithoutAssignedToInputSchema), z.lazy(() => TaskCreateWithoutAssignedToInputSchema).array(), z.lazy(() => TaskUncheckedCreateWithoutAssignedToInputSchema), z.lazy(() => TaskUncheckedCreateWithoutAssignedToInputSchema).array() ]).optional(),
+  connectOrCreate: z.union([ z.lazy(() => TaskCreateOrConnectWithoutAssignedToInputSchema), z.lazy(() => TaskCreateOrConnectWithoutAssignedToInputSchema).array() ]).optional(),
+  upsert: z.union([ z.lazy(() => TaskUpsertWithWhereUniqueWithoutAssignedToInputSchema), z.lazy(() => TaskUpsertWithWhereUniqueWithoutAssignedToInputSchema).array() ]).optional(),
+  createMany: z.lazy(() => TaskCreateManyAssignedToInputEnvelopeSchema).optional(),
+  set: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  disconnect: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  delete: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  connect: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  update: z.union([ z.lazy(() => TaskUpdateWithWhereUniqueWithoutAssignedToInputSchema), z.lazy(() => TaskUpdateWithWhereUniqueWithoutAssignedToInputSchema).array() ]).optional(),
+  updateMany: z.union([ z.lazy(() => TaskUpdateManyWithWhereWithoutAssignedToInputSchema), z.lazy(() => TaskUpdateManyWithWhereWithoutAssignedToInputSchema).array() ]).optional(),
+  deleteMany: z.union([ z.lazy(() => TaskScalarWhereInputSchema), z.lazy(() => TaskScalarWhereInputSchema).array() ]).optional(),
+});
+
+export const TaskUpdateManyWithoutAssignedByNestedInputSchema: z.ZodType<Prisma.TaskUpdateManyWithoutAssignedByNestedInput> = z.strictObject({
+  create: z.union([ z.lazy(() => TaskCreateWithoutAssignedByInputSchema), z.lazy(() => TaskCreateWithoutAssignedByInputSchema).array(), z.lazy(() => TaskUncheckedCreateWithoutAssignedByInputSchema), z.lazy(() => TaskUncheckedCreateWithoutAssignedByInputSchema).array() ]).optional(),
+  connectOrCreate: z.union([ z.lazy(() => TaskCreateOrConnectWithoutAssignedByInputSchema), z.lazy(() => TaskCreateOrConnectWithoutAssignedByInputSchema).array() ]).optional(),
+  upsert: z.union([ z.lazy(() => TaskUpsertWithWhereUniqueWithoutAssignedByInputSchema), z.lazy(() => TaskUpsertWithWhereUniqueWithoutAssignedByInputSchema).array() ]).optional(),
+  createMany: z.lazy(() => TaskCreateManyAssignedByInputEnvelopeSchema).optional(),
+  set: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  disconnect: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  delete: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  connect: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  update: z.union([ z.lazy(() => TaskUpdateWithWhereUniqueWithoutAssignedByInputSchema), z.lazy(() => TaskUpdateWithWhereUniqueWithoutAssignedByInputSchema).array() ]).optional(),
+  updateMany: z.union([ z.lazy(() => TaskUpdateManyWithWhereWithoutAssignedByInputSchema), z.lazy(() => TaskUpdateManyWithWhereWithoutAssignedByInputSchema).array() ]).optional(),
+  deleteMany: z.union([ z.lazy(() => TaskScalarWhereInputSchema), z.lazy(() => TaskScalarWhereInputSchema).array() ]).optional(),
+});
+
 export const SessionUncheckedUpdateManyWithoutUserNestedInputSchema: z.ZodType<Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput> = z.strictObject({
   create: z.union([ z.lazy(() => SessionCreateWithoutUserInputSchema), z.lazy(() => SessionCreateWithoutUserInputSchema).array(), z.lazy(() => SessionUncheckedCreateWithoutUserInputSchema), z.lazy(() => SessionUncheckedCreateWithoutUserInputSchema).array() ]).optional(),
   connectOrCreate: z.union([ z.lazy(() => SessionCreateOrConnectWithoutUserInputSchema), z.lazy(() => SessionCreateOrConnectWithoutUserInputSchema).array() ]).optional(),
@@ -9159,6 +10213,34 @@ export const AgentWalletUncheckedUpdateOneWithoutAgentNestedInputSchema: z.ZodTy
   delete: z.union([ z.boolean(),z.lazy(() => AgentWalletWhereInputSchema) ]).optional(),
   connect: z.lazy(() => AgentWalletWhereUniqueInputSchema).optional(),
   update: z.union([ z.lazy(() => AgentWalletUpdateToOneWithWhereWithoutAgentInputSchema), z.lazy(() => AgentWalletUpdateWithoutAgentInputSchema), z.lazy(() => AgentWalletUncheckedUpdateWithoutAgentInputSchema) ]).optional(),
+});
+
+export const TaskUncheckedUpdateManyWithoutAssignedToNestedInputSchema: z.ZodType<Prisma.TaskUncheckedUpdateManyWithoutAssignedToNestedInput> = z.strictObject({
+  create: z.union([ z.lazy(() => TaskCreateWithoutAssignedToInputSchema), z.lazy(() => TaskCreateWithoutAssignedToInputSchema).array(), z.lazy(() => TaskUncheckedCreateWithoutAssignedToInputSchema), z.lazy(() => TaskUncheckedCreateWithoutAssignedToInputSchema).array() ]).optional(),
+  connectOrCreate: z.union([ z.lazy(() => TaskCreateOrConnectWithoutAssignedToInputSchema), z.lazy(() => TaskCreateOrConnectWithoutAssignedToInputSchema).array() ]).optional(),
+  upsert: z.union([ z.lazy(() => TaskUpsertWithWhereUniqueWithoutAssignedToInputSchema), z.lazy(() => TaskUpsertWithWhereUniqueWithoutAssignedToInputSchema).array() ]).optional(),
+  createMany: z.lazy(() => TaskCreateManyAssignedToInputEnvelopeSchema).optional(),
+  set: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  disconnect: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  delete: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  connect: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  update: z.union([ z.lazy(() => TaskUpdateWithWhereUniqueWithoutAssignedToInputSchema), z.lazy(() => TaskUpdateWithWhereUniqueWithoutAssignedToInputSchema).array() ]).optional(),
+  updateMany: z.union([ z.lazy(() => TaskUpdateManyWithWhereWithoutAssignedToInputSchema), z.lazy(() => TaskUpdateManyWithWhereWithoutAssignedToInputSchema).array() ]).optional(),
+  deleteMany: z.union([ z.lazy(() => TaskScalarWhereInputSchema), z.lazy(() => TaskScalarWhereInputSchema).array() ]).optional(),
+});
+
+export const TaskUncheckedUpdateManyWithoutAssignedByNestedInputSchema: z.ZodType<Prisma.TaskUncheckedUpdateManyWithoutAssignedByNestedInput> = z.strictObject({
+  create: z.union([ z.lazy(() => TaskCreateWithoutAssignedByInputSchema), z.lazy(() => TaskCreateWithoutAssignedByInputSchema).array(), z.lazy(() => TaskUncheckedCreateWithoutAssignedByInputSchema), z.lazy(() => TaskUncheckedCreateWithoutAssignedByInputSchema).array() ]).optional(),
+  connectOrCreate: z.union([ z.lazy(() => TaskCreateOrConnectWithoutAssignedByInputSchema), z.lazy(() => TaskCreateOrConnectWithoutAssignedByInputSchema).array() ]).optional(),
+  upsert: z.union([ z.lazy(() => TaskUpsertWithWhereUniqueWithoutAssignedByInputSchema), z.lazy(() => TaskUpsertWithWhereUniqueWithoutAssignedByInputSchema).array() ]).optional(),
+  createMany: z.lazy(() => TaskCreateManyAssignedByInputEnvelopeSchema).optional(),
+  set: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  disconnect: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  delete: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  connect: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  update: z.union([ z.lazy(() => TaskUpdateWithWhereUniqueWithoutAssignedByInputSchema), z.lazy(() => TaskUpdateWithWhereUniqueWithoutAssignedByInputSchema).array() ]).optional(),
+  updateMany: z.union([ z.lazy(() => TaskUpdateManyWithWhereWithoutAssignedByInputSchema), z.lazy(() => TaskUpdateManyWithWhereWithoutAssignedByInputSchema).array() ]).optional(),
+  deleteMany: z.union([ z.lazy(() => TaskScalarWhereInputSchema), z.lazy(() => TaskScalarWhereInputSchema).array() ]).optional(),
 });
 
 export const UserCreateNestedOneWithoutSessionsInputSchema: z.ZodType<Prisma.UserCreateNestedOneWithoutSessionsInput> = z.strictObject({
@@ -10962,6 +12044,212 @@ export const AgentWalletUpdateOneRequiredWithoutWithdrawalsNestedInputSchema: z.
   update: z.union([ z.lazy(() => AgentWalletUpdateToOneWithWhereWithoutWithdrawalsInputSchema), z.lazy(() => AgentWalletUpdateWithoutWithdrawalsInputSchema), z.lazy(() => AgentWalletUncheckedUpdateWithoutWithdrawalsInputSchema) ]).optional(),
 });
 
+export const UserCreateNestedOneWithoutAssignedTasksInputSchema: z.ZodType<Prisma.UserCreateNestedOneWithoutAssignedTasksInput> = z.strictObject({
+  create: z.union([ z.lazy(() => UserCreateWithoutAssignedTasksInputSchema), z.lazy(() => UserUncheckedCreateWithoutAssignedTasksInputSchema) ]).optional(),
+  connectOrCreate: z.lazy(() => UserCreateOrConnectWithoutAssignedTasksInputSchema).optional(),
+  connect: z.lazy(() => UserWhereUniqueInputSchema).optional(),
+});
+
+export const UserCreateNestedOneWithoutCreatedTasksInputSchema: z.ZodType<Prisma.UserCreateNestedOneWithoutCreatedTasksInput> = z.strictObject({
+  create: z.union([ z.lazy(() => UserCreateWithoutCreatedTasksInputSchema), z.lazy(() => UserUncheckedCreateWithoutCreatedTasksInputSchema) ]).optional(),
+  connectOrCreate: z.lazy(() => UserCreateOrConnectWithoutCreatedTasksInputSchema).optional(),
+  connect: z.lazy(() => UserWhereUniqueInputSchema).optional(),
+});
+
+export const EmployeeCreateNestedOneWithoutTasksInputSchema: z.ZodType<Prisma.EmployeeCreateNestedOneWithoutTasksInput> = z.strictObject({
+  create: z.union([ z.lazy(() => EmployeeCreateWithoutTasksInputSchema), z.lazy(() => EmployeeUncheckedCreateWithoutTasksInputSchema) ]).optional(),
+  connectOrCreate: z.lazy(() => EmployeeCreateOrConnectWithoutTasksInputSchema).optional(),
+  connect: z.lazy(() => EmployeeWhereUniqueInputSchema).optional(),
+});
+
+export const NotificationCreateNestedManyWithoutTaskInputSchema: z.ZodType<Prisma.NotificationCreateNestedManyWithoutTaskInput> = z.strictObject({
+  create: z.union([ z.lazy(() => NotificationCreateWithoutTaskInputSchema), z.lazy(() => NotificationCreateWithoutTaskInputSchema).array(), z.lazy(() => NotificationUncheckedCreateWithoutTaskInputSchema), z.lazy(() => NotificationUncheckedCreateWithoutTaskInputSchema).array() ]).optional(),
+  connectOrCreate: z.union([ z.lazy(() => NotificationCreateOrConnectWithoutTaskInputSchema), z.lazy(() => NotificationCreateOrConnectWithoutTaskInputSchema).array() ]).optional(),
+  createMany: z.lazy(() => NotificationCreateManyTaskInputEnvelopeSchema).optional(),
+  connect: z.union([ z.lazy(() => NotificationWhereUniqueInputSchema), z.lazy(() => NotificationWhereUniqueInputSchema).array() ]).optional(),
+});
+
+export const NotificationUncheckedCreateNestedManyWithoutTaskInputSchema: z.ZodType<Prisma.NotificationUncheckedCreateNestedManyWithoutTaskInput> = z.strictObject({
+  create: z.union([ z.lazy(() => NotificationCreateWithoutTaskInputSchema), z.lazy(() => NotificationCreateWithoutTaskInputSchema).array(), z.lazy(() => NotificationUncheckedCreateWithoutTaskInputSchema), z.lazy(() => NotificationUncheckedCreateWithoutTaskInputSchema).array() ]).optional(),
+  connectOrCreate: z.union([ z.lazy(() => NotificationCreateOrConnectWithoutTaskInputSchema), z.lazy(() => NotificationCreateOrConnectWithoutTaskInputSchema).array() ]).optional(),
+  createMany: z.lazy(() => NotificationCreateManyTaskInputEnvelopeSchema).optional(),
+  connect: z.union([ z.lazy(() => NotificationWhereUniqueInputSchema), z.lazy(() => NotificationWhereUniqueInputSchema).array() ]).optional(),
+});
+
+export const EnumTaskStatusFieldUpdateOperationsInputSchema: z.ZodType<Prisma.EnumTaskStatusFieldUpdateOperationsInput> = z.strictObject({
+  set: z.lazy(() => TaskStatusSchema).optional(),
+});
+
+export const UserUpdateOneRequiredWithoutAssignedTasksNestedInputSchema: z.ZodType<Prisma.UserUpdateOneRequiredWithoutAssignedTasksNestedInput> = z.strictObject({
+  create: z.union([ z.lazy(() => UserCreateWithoutAssignedTasksInputSchema), z.lazy(() => UserUncheckedCreateWithoutAssignedTasksInputSchema) ]).optional(),
+  connectOrCreate: z.lazy(() => UserCreateOrConnectWithoutAssignedTasksInputSchema).optional(),
+  upsert: z.lazy(() => UserUpsertWithoutAssignedTasksInputSchema).optional(),
+  connect: z.lazy(() => UserWhereUniqueInputSchema).optional(),
+  update: z.union([ z.lazy(() => UserUpdateToOneWithWhereWithoutAssignedTasksInputSchema), z.lazy(() => UserUpdateWithoutAssignedTasksInputSchema), z.lazy(() => UserUncheckedUpdateWithoutAssignedTasksInputSchema) ]).optional(),
+});
+
+export const UserUpdateOneRequiredWithoutCreatedTasksNestedInputSchema: z.ZodType<Prisma.UserUpdateOneRequiredWithoutCreatedTasksNestedInput> = z.strictObject({
+  create: z.union([ z.lazy(() => UserCreateWithoutCreatedTasksInputSchema), z.lazy(() => UserUncheckedCreateWithoutCreatedTasksInputSchema) ]).optional(),
+  connectOrCreate: z.lazy(() => UserCreateOrConnectWithoutCreatedTasksInputSchema).optional(),
+  upsert: z.lazy(() => UserUpsertWithoutCreatedTasksInputSchema).optional(),
+  connect: z.lazy(() => UserWhereUniqueInputSchema).optional(),
+  update: z.union([ z.lazy(() => UserUpdateToOneWithWhereWithoutCreatedTasksInputSchema), z.lazy(() => UserUpdateWithoutCreatedTasksInputSchema), z.lazy(() => UserUncheckedUpdateWithoutCreatedTasksInputSchema) ]).optional(),
+});
+
+export const EmployeeUpdateOneWithoutTasksNestedInputSchema: z.ZodType<Prisma.EmployeeUpdateOneWithoutTasksNestedInput> = z.strictObject({
+  create: z.union([ z.lazy(() => EmployeeCreateWithoutTasksInputSchema), z.lazy(() => EmployeeUncheckedCreateWithoutTasksInputSchema) ]).optional(),
+  connectOrCreate: z.lazy(() => EmployeeCreateOrConnectWithoutTasksInputSchema).optional(),
+  upsert: z.lazy(() => EmployeeUpsertWithoutTasksInputSchema).optional(),
+  disconnect: z.union([ z.boolean(),z.lazy(() => EmployeeWhereInputSchema) ]).optional(),
+  delete: z.union([ z.boolean(),z.lazy(() => EmployeeWhereInputSchema) ]).optional(),
+  connect: z.lazy(() => EmployeeWhereUniqueInputSchema).optional(),
+  update: z.union([ z.lazy(() => EmployeeUpdateToOneWithWhereWithoutTasksInputSchema), z.lazy(() => EmployeeUpdateWithoutTasksInputSchema), z.lazy(() => EmployeeUncheckedUpdateWithoutTasksInputSchema) ]).optional(),
+});
+
+export const NotificationUpdateManyWithoutTaskNestedInputSchema: z.ZodType<Prisma.NotificationUpdateManyWithoutTaskNestedInput> = z.strictObject({
+  create: z.union([ z.lazy(() => NotificationCreateWithoutTaskInputSchema), z.lazy(() => NotificationCreateWithoutTaskInputSchema).array(), z.lazy(() => NotificationUncheckedCreateWithoutTaskInputSchema), z.lazy(() => NotificationUncheckedCreateWithoutTaskInputSchema).array() ]).optional(),
+  connectOrCreate: z.union([ z.lazy(() => NotificationCreateOrConnectWithoutTaskInputSchema), z.lazy(() => NotificationCreateOrConnectWithoutTaskInputSchema).array() ]).optional(),
+  upsert: z.union([ z.lazy(() => NotificationUpsertWithWhereUniqueWithoutTaskInputSchema), z.lazy(() => NotificationUpsertWithWhereUniqueWithoutTaskInputSchema).array() ]).optional(),
+  createMany: z.lazy(() => NotificationCreateManyTaskInputEnvelopeSchema).optional(),
+  set: z.union([ z.lazy(() => NotificationWhereUniqueInputSchema), z.lazy(() => NotificationWhereUniqueInputSchema).array() ]).optional(),
+  disconnect: z.union([ z.lazy(() => NotificationWhereUniqueInputSchema), z.lazy(() => NotificationWhereUniqueInputSchema).array() ]).optional(),
+  delete: z.union([ z.lazy(() => NotificationWhereUniqueInputSchema), z.lazy(() => NotificationWhereUniqueInputSchema).array() ]).optional(),
+  connect: z.union([ z.lazy(() => NotificationWhereUniqueInputSchema), z.lazy(() => NotificationWhereUniqueInputSchema).array() ]).optional(),
+  update: z.union([ z.lazy(() => NotificationUpdateWithWhereUniqueWithoutTaskInputSchema), z.lazy(() => NotificationUpdateWithWhereUniqueWithoutTaskInputSchema).array() ]).optional(),
+  updateMany: z.union([ z.lazy(() => NotificationUpdateManyWithWhereWithoutTaskInputSchema), z.lazy(() => NotificationUpdateManyWithWhereWithoutTaskInputSchema).array() ]).optional(),
+  deleteMany: z.union([ z.lazy(() => NotificationScalarWhereInputSchema), z.lazy(() => NotificationScalarWhereInputSchema).array() ]).optional(),
+});
+
+export const NotificationUncheckedUpdateManyWithoutTaskNestedInputSchema: z.ZodType<Prisma.NotificationUncheckedUpdateManyWithoutTaskNestedInput> = z.strictObject({
+  create: z.union([ z.lazy(() => NotificationCreateWithoutTaskInputSchema), z.lazy(() => NotificationCreateWithoutTaskInputSchema).array(), z.lazy(() => NotificationUncheckedCreateWithoutTaskInputSchema), z.lazy(() => NotificationUncheckedCreateWithoutTaskInputSchema).array() ]).optional(),
+  connectOrCreate: z.union([ z.lazy(() => NotificationCreateOrConnectWithoutTaskInputSchema), z.lazy(() => NotificationCreateOrConnectWithoutTaskInputSchema).array() ]).optional(),
+  upsert: z.union([ z.lazy(() => NotificationUpsertWithWhereUniqueWithoutTaskInputSchema), z.lazy(() => NotificationUpsertWithWhereUniqueWithoutTaskInputSchema).array() ]).optional(),
+  createMany: z.lazy(() => NotificationCreateManyTaskInputEnvelopeSchema).optional(),
+  set: z.union([ z.lazy(() => NotificationWhereUniqueInputSchema), z.lazy(() => NotificationWhereUniqueInputSchema).array() ]).optional(),
+  disconnect: z.union([ z.lazy(() => NotificationWhereUniqueInputSchema), z.lazy(() => NotificationWhereUniqueInputSchema).array() ]).optional(),
+  delete: z.union([ z.lazy(() => NotificationWhereUniqueInputSchema), z.lazy(() => NotificationWhereUniqueInputSchema).array() ]).optional(),
+  connect: z.union([ z.lazy(() => NotificationWhereUniqueInputSchema), z.lazy(() => NotificationWhereUniqueInputSchema).array() ]).optional(),
+  update: z.union([ z.lazy(() => NotificationUpdateWithWhereUniqueWithoutTaskInputSchema), z.lazy(() => NotificationUpdateWithWhereUniqueWithoutTaskInputSchema).array() ]).optional(),
+  updateMany: z.union([ z.lazy(() => NotificationUpdateManyWithWhereWithoutTaskInputSchema), z.lazy(() => NotificationUpdateManyWithWhereWithoutTaskInputSchema).array() ]).optional(),
+  deleteMany: z.union([ z.lazy(() => NotificationScalarWhereInputSchema), z.lazy(() => NotificationScalarWhereInputSchema).array() ]).optional(),
+});
+
+export const NotificationCreateNestedManyWithoutEmployeeInputSchema: z.ZodType<Prisma.NotificationCreateNestedManyWithoutEmployeeInput> = z.strictObject({
+  create: z.union([ z.lazy(() => NotificationCreateWithoutEmployeeInputSchema), z.lazy(() => NotificationCreateWithoutEmployeeInputSchema).array(), z.lazy(() => NotificationUncheckedCreateWithoutEmployeeInputSchema), z.lazy(() => NotificationUncheckedCreateWithoutEmployeeInputSchema).array() ]).optional(),
+  connectOrCreate: z.union([ z.lazy(() => NotificationCreateOrConnectWithoutEmployeeInputSchema), z.lazy(() => NotificationCreateOrConnectWithoutEmployeeInputSchema).array() ]).optional(),
+  createMany: z.lazy(() => NotificationCreateManyEmployeeInputEnvelopeSchema).optional(),
+  connect: z.union([ z.lazy(() => NotificationWhereUniqueInputSchema), z.lazy(() => NotificationWhereUniqueInputSchema).array() ]).optional(),
+});
+
+export const TaskCreateNestedManyWithoutAssignedEmployeeInputSchema: z.ZodType<Prisma.TaskCreateNestedManyWithoutAssignedEmployeeInput> = z.strictObject({
+  create: z.union([ z.lazy(() => TaskCreateWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskCreateWithoutAssignedEmployeeInputSchema).array(), z.lazy(() => TaskUncheckedCreateWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskUncheckedCreateWithoutAssignedEmployeeInputSchema).array() ]).optional(),
+  connectOrCreate: z.union([ z.lazy(() => TaskCreateOrConnectWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskCreateOrConnectWithoutAssignedEmployeeInputSchema).array() ]).optional(),
+  createMany: z.lazy(() => TaskCreateManyAssignedEmployeeInputEnvelopeSchema).optional(),
+  connect: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+});
+
+export const NotificationUncheckedCreateNestedManyWithoutEmployeeInputSchema: z.ZodType<Prisma.NotificationUncheckedCreateNestedManyWithoutEmployeeInput> = z.strictObject({
+  create: z.union([ z.lazy(() => NotificationCreateWithoutEmployeeInputSchema), z.lazy(() => NotificationCreateWithoutEmployeeInputSchema).array(), z.lazy(() => NotificationUncheckedCreateWithoutEmployeeInputSchema), z.lazy(() => NotificationUncheckedCreateWithoutEmployeeInputSchema).array() ]).optional(),
+  connectOrCreate: z.union([ z.lazy(() => NotificationCreateOrConnectWithoutEmployeeInputSchema), z.lazy(() => NotificationCreateOrConnectWithoutEmployeeInputSchema).array() ]).optional(),
+  createMany: z.lazy(() => NotificationCreateManyEmployeeInputEnvelopeSchema).optional(),
+  connect: z.union([ z.lazy(() => NotificationWhereUniqueInputSchema), z.lazy(() => NotificationWhereUniqueInputSchema).array() ]).optional(),
+});
+
+export const TaskUncheckedCreateNestedManyWithoutAssignedEmployeeInputSchema: z.ZodType<Prisma.TaskUncheckedCreateNestedManyWithoutAssignedEmployeeInput> = z.strictObject({
+  create: z.union([ z.lazy(() => TaskCreateWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskCreateWithoutAssignedEmployeeInputSchema).array(), z.lazy(() => TaskUncheckedCreateWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskUncheckedCreateWithoutAssignedEmployeeInputSchema).array() ]).optional(),
+  connectOrCreate: z.union([ z.lazy(() => TaskCreateOrConnectWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskCreateOrConnectWithoutAssignedEmployeeInputSchema).array() ]).optional(),
+  createMany: z.lazy(() => TaskCreateManyAssignedEmployeeInputEnvelopeSchema).optional(),
+  connect: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+});
+
+export const NotificationUpdateManyWithoutEmployeeNestedInputSchema: z.ZodType<Prisma.NotificationUpdateManyWithoutEmployeeNestedInput> = z.strictObject({
+  create: z.union([ z.lazy(() => NotificationCreateWithoutEmployeeInputSchema), z.lazy(() => NotificationCreateWithoutEmployeeInputSchema).array(), z.lazy(() => NotificationUncheckedCreateWithoutEmployeeInputSchema), z.lazy(() => NotificationUncheckedCreateWithoutEmployeeInputSchema).array() ]).optional(),
+  connectOrCreate: z.union([ z.lazy(() => NotificationCreateOrConnectWithoutEmployeeInputSchema), z.lazy(() => NotificationCreateOrConnectWithoutEmployeeInputSchema).array() ]).optional(),
+  upsert: z.union([ z.lazy(() => NotificationUpsertWithWhereUniqueWithoutEmployeeInputSchema), z.lazy(() => NotificationUpsertWithWhereUniqueWithoutEmployeeInputSchema).array() ]).optional(),
+  createMany: z.lazy(() => NotificationCreateManyEmployeeInputEnvelopeSchema).optional(),
+  set: z.union([ z.lazy(() => NotificationWhereUniqueInputSchema), z.lazy(() => NotificationWhereUniqueInputSchema).array() ]).optional(),
+  disconnect: z.union([ z.lazy(() => NotificationWhereUniqueInputSchema), z.lazy(() => NotificationWhereUniqueInputSchema).array() ]).optional(),
+  delete: z.union([ z.lazy(() => NotificationWhereUniqueInputSchema), z.lazy(() => NotificationWhereUniqueInputSchema).array() ]).optional(),
+  connect: z.union([ z.lazy(() => NotificationWhereUniqueInputSchema), z.lazy(() => NotificationWhereUniqueInputSchema).array() ]).optional(),
+  update: z.union([ z.lazy(() => NotificationUpdateWithWhereUniqueWithoutEmployeeInputSchema), z.lazy(() => NotificationUpdateWithWhereUniqueWithoutEmployeeInputSchema).array() ]).optional(),
+  updateMany: z.union([ z.lazy(() => NotificationUpdateManyWithWhereWithoutEmployeeInputSchema), z.lazy(() => NotificationUpdateManyWithWhereWithoutEmployeeInputSchema).array() ]).optional(),
+  deleteMany: z.union([ z.lazy(() => NotificationScalarWhereInputSchema), z.lazy(() => NotificationScalarWhereInputSchema).array() ]).optional(),
+});
+
+export const TaskUpdateManyWithoutAssignedEmployeeNestedInputSchema: z.ZodType<Prisma.TaskUpdateManyWithoutAssignedEmployeeNestedInput> = z.strictObject({
+  create: z.union([ z.lazy(() => TaskCreateWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskCreateWithoutAssignedEmployeeInputSchema).array(), z.lazy(() => TaskUncheckedCreateWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskUncheckedCreateWithoutAssignedEmployeeInputSchema).array() ]).optional(),
+  connectOrCreate: z.union([ z.lazy(() => TaskCreateOrConnectWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskCreateOrConnectWithoutAssignedEmployeeInputSchema).array() ]).optional(),
+  upsert: z.union([ z.lazy(() => TaskUpsertWithWhereUniqueWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskUpsertWithWhereUniqueWithoutAssignedEmployeeInputSchema).array() ]).optional(),
+  createMany: z.lazy(() => TaskCreateManyAssignedEmployeeInputEnvelopeSchema).optional(),
+  set: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  disconnect: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  delete: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  connect: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  update: z.union([ z.lazy(() => TaskUpdateWithWhereUniqueWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskUpdateWithWhereUniqueWithoutAssignedEmployeeInputSchema).array() ]).optional(),
+  updateMany: z.union([ z.lazy(() => TaskUpdateManyWithWhereWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskUpdateManyWithWhereWithoutAssignedEmployeeInputSchema).array() ]).optional(),
+  deleteMany: z.union([ z.lazy(() => TaskScalarWhereInputSchema), z.lazy(() => TaskScalarWhereInputSchema).array() ]).optional(),
+});
+
+export const NotificationUncheckedUpdateManyWithoutEmployeeNestedInputSchema: z.ZodType<Prisma.NotificationUncheckedUpdateManyWithoutEmployeeNestedInput> = z.strictObject({
+  create: z.union([ z.lazy(() => NotificationCreateWithoutEmployeeInputSchema), z.lazy(() => NotificationCreateWithoutEmployeeInputSchema).array(), z.lazy(() => NotificationUncheckedCreateWithoutEmployeeInputSchema), z.lazy(() => NotificationUncheckedCreateWithoutEmployeeInputSchema).array() ]).optional(),
+  connectOrCreate: z.union([ z.lazy(() => NotificationCreateOrConnectWithoutEmployeeInputSchema), z.lazy(() => NotificationCreateOrConnectWithoutEmployeeInputSchema).array() ]).optional(),
+  upsert: z.union([ z.lazy(() => NotificationUpsertWithWhereUniqueWithoutEmployeeInputSchema), z.lazy(() => NotificationUpsertWithWhereUniqueWithoutEmployeeInputSchema).array() ]).optional(),
+  createMany: z.lazy(() => NotificationCreateManyEmployeeInputEnvelopeSchema).optional(),
+  set: z.union([ z.lazy(() => NotificationWhereUniqueInputSchema), z.lazy(() => NotificationWhereUniqueInputSchema).array() ]).optional(),
+  disconnect: z.union([ z.lazy(() => NotificationWhereUniqueInputSchema), z.lazy(() => NotificationWhereUniqueInputSchema).array() ]).optional(),
+  delete: z.union([ z.lazy(() => NotificationWhereUniqueInputSchema), z.lazy(() => NotificationWhereUniqueInputSchema).array() ]).optional(),
+  connect: z.union([ z.lazy(() => NotificationWhereUniqueInputSchema), z.lazy(() => NotificationWhereUniqueInputSchema).array() ]).optional(),
+  update: z.union([ z.lazy(() => NotificationUpdateWithWhereUniqueWithoutEmployeeInputSchema), z.lazy(() => NotificationUpdateWithWhereUniqueWithoutEmployeeInputSchema).array() ]).optional(),
+  updateMany: z.union([ z.lazy(() => NotificationUpdateManyWithWhereWithoutEmployeeInputSchema), z.lazy(() => NotificationUpdateManyWithWhereWithoutEmployeeInputSchema).array() ]).optional(),
+  deleteMany: z.union([ z.lazy(() => NotificationScalarWhereInputSchema), z.lazy(() => NotificationScalarWhereInputSchema).array() ]).optional(),
+});
+
+export const TaskUncheckedUpdateManyWithoutAssignedEmployeeNestedInputSchema: z.ZodType<Prisma.TaskUncheckedUpdateManyWithoutAssignedEmployeeNestedInput> = z.strictObject({
+  create: z.union([ z.lazy(() => TaskCreateWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskCreateWithoutAssignedEmployeeInputSchema).array(), z.lazy(() => TaskUncheckedCreateWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskUncheckedCreateWithoutAssignedEmployeeInputSchema).array() ]).optional(),
+  connectOrCreate: z.union([ z.lazy(() => TaskCreateOrConnectWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskCreateOrConnectWithoutAssignedEmployeeInputSchema).array() ]).optional(),
+  upsert: z.union([ z.lazy(() => TaskUpsertWithWhereUniqueWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskUpsertWithWhereUniqueWithoutAssignedEmployeeInputSchema).array() ]).optional(),
+  createMany: z.lazy(() => TaskCreateManyAssignedEmployeeInputEnvelopeSchema).optional(),
+  set: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  disconnect: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  delete: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  connect: z.union([ z.lazy(() => TaskWhereUniqueInputSchema), z.lazy(() => TaskWhereUniqueInputSchema).array() ]).optional(),
+  update: z.union([ z.lazy(() => TaskUpdateWithWhereUniqueWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskUpdateWithWhereUniqueWithoutAssignedEmployeeInputSchema).array() ]).optional(),
+  updateMany: z.union([ z.lazy(() => TaskUpdateManyWithWhereWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskUpdateManyWithWhereWithoutAssignedEmployeeInputSchema).array() ]).optional(),
+  deleteMany: z.union([ z.lazy(() => TaskScalarWhereInputSchema), z.lazy(() => TaskScalarWhereInputSchema).array() ]).optional(),
+});
+
+export const EmployeeCreateNestedOneWithoutNotificationsInputSchema: z.ZodType<Prisma.EmployeeCreateNestedOneWithoutNotificationsInput> = z.strictObject({
+  create: z.union([ z.lazy(() => EmployeeCreateWithoutNotificationsInputSchema), z.lazy(() => EmployeeUncheckedCreateWithoutNotificationsInputSchema) ]).optional(),
+  connectOrCreate: z.lazy(() => EmployeeCreateOrConnectWithoutNotificationsInputSchema).optional(),
+  connect: z.lazy(() => EmployeeWhereUniqueInputSchema).optional(),
+});
+
+export const TaskCreateNestedOneWithoutNotificationsInputSchema: z.ZodType<Prisma.TaskCreateNestedOneWithoutNotificationsInput> = z.strictObject({
+  create: z.union([ z.lazy(() => TaskCreateWithoutNotificationsInputSchema), z.lazy(() => TaskUncheckedCreateWithoutNotificationsInputSchema) ]).optional(),
+  connectOrCreate: z.lazy(() => TaskCreateOrConnectWithoutNotificationsInputSchema).optional(),
+  connect: z.lazy(() => TaskWhereUniqueInputSchema).optional(),
+});
+
+export const EmployeeUpdateOneWithoutNotificationsNestedInputSchema: z.ZodType<Prisma.EmployeeUpdateOneWithoutNotificationsNestedInput> = z.strictObject({
+  create: z.union([ z.lazy(() => EmployeeCreateWithoutNotificationsInputSchema), z.lazy(() => EmployeeUncheckedCreateWithoutNotificationsInputSchema) ]).optional(),
+  connectOrCreate: z.lazy(() => EmployeeCreateOrConnectWithoutNotificationsInputSchema).optional(),
+  upsert: z.lazy(() => EmployeeUpsertWithoutNotificationsInputSchema).optional(),
+  disconnect: z.union([ z.boolean(),z.lazy(() => EmployeeWhereInputSchema) ]).optional(),
+  delete: z.union([ z.boolean(),z.lazy(() => EmployeeWhereInputSchema) ]).optional(),
+  connect: z.lazy(() => EmployeeWhereUniqueInputSchema).optional(),
+  update: z.union([ z.lazy(() => EmployeeUpdateToOneWithWhereWithoutNotificationsInputSchema), z.lazy(() => EmployeeUpdateWithoutNotificationsInputSchema), z.lazy(() => EmployeeUncheckedUpdateWithoutNotificationsInputSchema) ]).optional(),
+});
+
+export const TaskUpdateOneWithoutNotificationsNestedInputSchema: z.ZodType<Prisma.TaskUpdateOneWithoutNotificationsNestedInput> = z.strictObject({
+  create: z.union([ z.lazy(() => TaskCreateWithoutNotificationsInputSchema), z.lazy(() => TaskUncheckedCreateWithoutNotificationsInputSchema) ]).optional(),
+  connectOrCreate: z.lazy(() => TaskCreateOrConnectWithoutNotificationsInputSchema).optional(),
+  upsert: z.lazy(() => TaskUpsertWithoutNotificationsInputSchema).optional(),
+  disconnect: z.union([ z.boolean(),z.lazy(() => TaskWhereInputSchema) ]).optional(),
+  delete: z.union([ z.boolean(),z.lazy(() => TaskWhereInputSchema) ]).optional(),
+  connect: z.lazy(() => TaskWhereUniqueInputSchema).optional(),
+  update: z.union([ z.lazy(() => TaskUpdateToOneWithWhereWithoutNotificationsInputSchema), z.lazy(() => TaskUpdateWithoutNotificationsInputSchema), z.lazy(() => TaskUncheckedUpdateWithoutNotificationsInputSchema) ]).optional(),
+});
+
 export const NestedStringFilterSchema: z.ZodType<Prisma.NestedStringFilter> = z.strictObject({
   equals: z.string().optional(),
   in: z.string().array().optional(),
@@ -11505,6 +12793,23 @@ export const NestedEnumWithdrawalStatusWithAggregatesFilterSchema: z.ZodType<Pri
   _max: z.lazy(() => NestedEnumWithdrawalStatusFilterSchema).optional(),
 });
 
+export const NestedEnumTaskStatusFilterSchema: z.ZodType<Prisma.NestedEnumTaskStatusFilter> = z.strictObject({
+  equals: z.lazy(() => TaskStatusSchema).optional(),
+  in: z.lazy(() => TaskStatusSchema).array().optional(),
+  notIn: z.lazy(() => TaskStatusSchema).array().optional(),
+  not: z.union([ z.lazy(() => TaskStatusSchema), z.lazy(() => NestedEnumTaskStatusFilterSchema) ]).optional(),
+});
+
+export const NestedEnumTaskStatusWithAggregatesFilterSchema: z.ZodType<Prisma.NestedEnumTaskStatusWithAggregatesFilter> = z.strictObject({
+  equals: z.lazy(() => TaskStatusSchema).optional(),
+  in: z.lazy(() => TaskStatusSchema).array().optional(),
+  notIn: z.lazy(() => TaskStatusSchema).array().optional(),
+  not: z.union([ z.lazy(() => TaskStatusSchema), z.lazy(() => NestedEnumTaskStatusWithAggregatesFilterSchema) ]).optional(),
+  _count: z.lazy(() => NestedIntFilterSchema).optional(),
+  _min: z.lazy(() => NestedEnumTaskStatusFilterSchema).optional(),
+  _max: z.lazy(() => NestedEnumTaskStatusFilterSchema).optional(),
+});
+
 export const SessionCreateWithoutUserInputSchema: z.ZodType<Prisma.SessionCreateWithoutUserInput> = z.strictObject({
   id: z.uuid().optional(),
   expiresAt: z.coerce.date(),
@@ -11581,6 +12886,9 @@ export const KioskCreateWithoutAgentInputSchema: z.ZodType<Prisma.KioskCreateWit
   latitude: z.string(),
   city: z.string().optional().nullable(),
   address: z.string().optional().nullable(),
+  lastLoginLat: z.string().optional().nullable(),
+  lastLoginLng: z.string().optional().nullable(),
+  lastLoginAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
   leads: z.lazy(() => LeadCreateNestedManyWithoutKioskInputSchema).optional(),
@@ -11594,6 +12902,9 @@ export const KioskUncheckedCreateWithoutAgentInputSchema: z.ZodType<Prisma.Kiosk
   latitude: z.string(),
   city: z.string().optional().nullable(),
   address: z.string().optional().nullable(),
+  lastLoginLat: z.string().optional().nullable(),
+  lastLoginLng: z.string().optional().nullable(),
+  lastLoginAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
   leads: z.lazy(() => LeadUncheckedCreateNestedManyWithoutKioskInputSchema).optional(),
@@ -11786,6 +13097,74 @@ export const AgentWalletCreateOrConnectWithoutAgentInputSchema: z.ZodType<Prisma
   create: z.union([ z.lazy(() => AgentWalletCreateWithoutAgentInputSchema), z.lazy(() => AgentWalletUncheckedCreateWithoutAgentInputSchema) ]),
 });
 
+export const TaskCreateWithoutAssignedToInputSchema: z.ZodType<Prisma.TaskCreateWithoutAssignedToInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  description: z.string().optional().nullable(),
+  status: z.lazy(() => TaskStatusSchema).optional(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  assignedBy: z.lazy(() => UserCreateNestedOneWithoutCreatedTasksInputSchema),
+  assignedEmployee: z.lazy(() => EmployeeCreateNestedOneWithoutTasksInputSchema).optional(),
+  notifications: z.lazy(() => NotificationCreateNestedManyWithoutTaskInputSchema).optional(),
+});
+
+export const TaskUncheckedCreateWithoutAssignedToInputSchema: z.ZodType<Prisma.TaskUncheckedCreateWithoutAssignedToInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  description: z.string().optional().nullable(),
+  status: z.lazy(() => TaskStatusSchema).optional(),
+  assignedByUserId: z.string(),
+  assignedEmployeeId: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutTaskInputSchema).optional(),
+});
+
+export const TaskCreateOrConnectWithoutAssignedToInputSchema: z.ZodType<Prisma.TaskCreateOrConnectWithoutAssignedToInput> = z.strictObject({
+  where: z.lazy(() => TaskWhereUniqueInputSchema),
+  create: z.union([ z.lazy(() => TaskCreateWithoutAssignedToInputSchema), z.lazy(() => TaskUncheckedCreateWithoutAssignedToInputSchema) ]),
+});
+
+export const TaskCreateManyAssignedToInputEnvelopeSchema: z.ZodType<Prisma.TaskCreateManyAssignedToInputEnvelope> = z.strictObject({
+  data: z.union([ z.lazy(() => TaskCreateManyAssignedToInputSchema), z.lazy(() => TaskCreateManyAssignedToInputSchema).array() ]),
+  skipDuplicates: z.boolean().optional(),
+});
+
+export const TaskCreateWithoutAssignedByInputSchema: z.ZodType<Prisma.TaskCreateWithoutAssignedByInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  description: z.string().optional().nullable(),
+  status: z.lazy(() => TaskStatusSchema).optional(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  assignedTo: z.lazy(() => UserCreateNestedOneWithoutAssignedTasksInputSchema),
+  assignedEmployee: z.lazy(() => EmployeeCreateNestedOneWithoutTasksInputSchema).optional(),
+  notifications: z.lazy(() => NotificationCreateNestedManyWithoutTaskInputSchema).optional(),
+});
+
+export const TaskUncheckedCreateWithoutAssignedByInputSchema: z.ZodType<Prisma.TaskUncheckedCreateWithoutAssignedByInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  description: z.string().optional().nullable(),
+  status: z.lazy(() => TaskStatusSchema).optional(),
+  assignedToUserId: z.string(),
+  assignedEmployeeId: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutTaskInputSchema).optional(),
+});
+
+export const TaskCreateOrConnectWithoutAssignedByInputSchema: z.ZodType<Prisma.TaskCreateOrConnectWithoutAssignedByInput> = z.strictObject({
+  where: z.lazy(() => TaskWhereUniqueInputSchema),
+  create: z.union([ z.lazy(() => TaskCreateWithoutAssignedByInputSchema), z.lazy(() => TaskUncheckedCreateWithoutAssignedByInputSchema) ]),
+});
+
+export const TaskCreateManyAssignedByInputEnvelopeSchema: z.ZodType<Prisma.TaskCreateManyAssignedByInputEnvelope> = z.strictObject({
+  data: z.union([ z.lazy(() => TaskCreateManyAssignedByInputSchema), z.lazy(() => TaskCreateManyAssignedByInputSchema).array() ]),
+  skipDuplicates: z.boolean().optional(),
+});
+
 export const SessionUpsertWithWhereUniqueWithoutUserInputSchema: z.ZodType<Prisma.SessionUpsertWithWhereUniqueWithoutUserInput> = z.strictObject({
   where: z.lazy(() => SessionWhereUniqueInputSchema),
   update: z.union([ z.lazy(() => SessionUpdateWithoutUserInputSchema), z.lazy(() => SessionUncheckedUpdateWithoutUserInputSchema) ]),
@@ -11868,6 +13247,9 @@ export const KioskUpdateWithoutAgentInputSchema: z.ZodType<Prisma.KioskUpdateWit
   latitude: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
   city: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   address: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLat: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLng: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginAt: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   leads: z.lazy(() => LeadUpdateManyWithoutKioskNestedInputSchema).optional(),
@@ -11881,6 +13263,9 @@ export const KioskUncheckedUpdateWithoutAgentInputSchema: z.ZodType<Prisma.Kiosk
   latitude: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
   city: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   address: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLat: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLng: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginAt: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   leads: z.lazy(() => LeadUncheckedUpdateManyWithoutKioskNestedInputSchema).optional(),
@@ -12068,6 +13453,53 @@ export const AgentWalletUncheckedUpdateWithoutAgentInputSchema: z.ZodType<Prisma
   transactions: z.lazy(() => WalletTransactionUncheckedUpdateManyWithoutAgentWalletNestedInputSchema).optional(),
 });
 
+export const TaskUpsertWithWhereUniqueWithoutAssignedToInputSchema: z.ZodType<Prisma.TaskUpsertWithWhereUniqueWithoutAssignedToInput> = z.strictObject({
+  where: z.lazy(() => TaskWhereUniqueInputSchema),
+  update: z.union([ z.lazy(() => TaskUpdateWithoutAssignedToInputSchema), z.lazy(() => TaskUncheckedUpdateWithoutAssignedToInputSchema) ]),
+  create: z.union([ z.lazy(() => TaskCreateWithoutAssignedToInputSchema), z.lazy(() => TaskUncheckedCreateWithoutAssignedToInputSchema) ]),
+});
+
+export const TaskUpdateWithWhereUniqueWithoutAssignedToInputSchema: z.ZodType<Prisma.TaskUpdateWithWhereUniqueWithoutAssignedToInput> = z.strictObject({
+  where: z.lazy(() => TaskWhereUniqueInputSchema),
+  data: z.union([ z.lazy(() => TaskUpdateWithoutAssignedToInputSchema), z.lazy(() => TaskUncheckedUpdateWithoutAssignedToInputSchema) ]),
+});
+
+export const TaskUpdateManyWithWhereWithoutAssignedToInputSchema: z.ZodType<Prisma.TaskUpdateManyWithWhereWithoutAssignedToInput> = z.strictObject({
+  where: z.lazy(() => TaskScalarWhereInputSchema),
+  data: z.union([ z.lazy(() => TaskUpdateManyMutationInputSchema), z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedToInputSchema) ]),
+});
+
+export const TaskScalarWhereInputSchema: z.ZodType<Prisma.TaskScalarWhereInput> = z.strictObject({
+  AND: z.union([ z.lazy(() => TaskScalarWhereInputSchema), z.lazy(() => TaskScalarWhereInputSchema).array() ]).optional(),
+  OR: z.lazy(() => TaskScalarWhereInputSchema).array().optional(),
+  NOT: z.union([ z.lazy(() => TaskScalarWhereInputSchema), z.lazy(() => TaskScalarWhereInputSchema).array() ]).optional(),
+  id: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  title: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  description: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  status: z.union([ z.lazy(() => EnumTaskStatusFilterSchema), z.lazy(() => TaskStatusSchema) ]).optional(),
+  assignedToUserId: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  assignedByUserId: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  assignedEmployeeId: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  createdAt: z.union([ z.lazy(() => DateTimeFilterSchema), z.coerce.date() ]).optional(),
+  updatedAt: z.union([ z.lazy(() => DateTimeFilterSchema), z.coerce.date() ]).optional(),
+});
+
+export const TaskUpsertWithWhereUniqueWithoutAssignedByInputSchema: z.ZodType<Prisma.TaskUpsertWithWhereUniqueWithoutAssignedByInput> = z.strictObject({
+  where: z.lazy(() => TaskWhereUniqueInputSchema),
+  update: z.union([ z.lazy(() => TaskUpdateWithoutAssignedByInputSchema), z.lazy(() => TaskUncheckedUpdateWithoutAssignedByInputSchema) ]),
+  create: z.union([ z.lazy(() => TaskCreateWithoutAssignedByInputSchema), z.lazy(() => TaskUncheckedCreateWithoutAssignedByInputSchema) ]),
+});
+
+export const TaskUpdateWithWhereUniqueWithoutAssignedByInputSchema: z.ZodType<Prisma.TaskUpdateWithWhereUniqueWithoutAssignedByInput> = z.strictObject({
+  where: z.lazy(() => TaskWhereUniqueInputSchema),
+  data: z.union([ z.lazy(() => TaskUpdateWithoutAssignedByInputSchema), z.lazy(() => TaskUncheckedUpdateWithoutAssignedByInputSchema) ]),
+});
+
+export const TaskUpdateManyWithWhereWithoutAssignedByInputSchema: z.ZodType<Prisma.TaskUpdateManyWithWhereWithoutAssignedByInput> = z.strictObject({
+  where: z.lazy(() => TaskScalarWhereInputSchema),
+  data: z.union([ z.lazy(() => TaskUpdateManyMutationInputSchema), z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedByInputSchema) ]),
+});
+
 export const UserCreateWithoutSessionsInputSchema: z.ZodType<Prisma.UserCreateWithoutSessionsInput> = z.strictObject({
   id: z.uuid().optional(),
   name: z.string(),
@@ -12086,6 +13518,8 @@ export const UserCreateWithoutSessionsInputSchema: z.ZodType<Prisma.UserCreateWi
   uploadedDeliverables: z.lazy(() => ServiceDeliverableCreateNestedManyWithoutUploaderInputSchema).optional(),
   commissions: z.lazy(() => CommissionCreateNestedManyWithoutAgentInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletCreateNestedOneWithoutAgentInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedToInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedByInputSchema).optional(),
 });
 
 export const UserUncheckedCreateWithoutSessionsInputSchema: z.ZodType<Prisma.UserUncheckedCreateWithoutSessionsInput> = z.strictObject({
@@ -12106,6 +13540,8 @@ export const UserUncheckedCreateWithoutSessionsInputSchema: z.ZodType<Prisma.Use
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUncheckedCreateNestedManyWithoutUploaderInputSchema).optional(),
   commissions: z.lazy(() => CommissionUncheckedCreateNestedManyWithoutAgentInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUncheckedCreateNestedOneWithoutAgentInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedToInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedByInputSchema).optional(),
 });
 
 export const UserCreateOrConnectWithoutSessionsInputSchema: z.ZodType<Prisma.UserCreateOrConnectWithoutSessionsInput> = z.strictObject({
@@ -12142,6 +13578,8 @@ export const UserUpdateWithoutSessionsInputSchema: z.ZodType<Prisma.UserUpdateWi
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUpdateManyWithoutUploaderNestedInputSchema).optional(),
   commissions: z.lazy(() => CommissionUpdateManyWithoutAgentNestedInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUpdateOneWithoutAgentNestedInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUpdateManyWithoutAssignedToNestedInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUpdateManyWithoutAssignedByNestedInputSchema).optional(),
 });
 
 export const UserUncheckedUpdateWithoutSessionsInputSchema: z.ZodType<Prisma.UserUncheckedUpdateWithoutSessionsInput> = z.strictObject({
@@ -12162,6 +13600,8 @@ export const UserUncheckedUpdateWithoutSessionsInputSchema: z.ZodType<Prisma.Use
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUncheckedUpdateManyWithoutUploaderNestedInputSchema).optional(),
   commissions: z.lazy(() => CommissionUncheckedUpdateManyWithoutAgentNestedInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUncheckedUpdateOneWithoutAgentNestedInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedToNestedInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedByNestedInputSchema).optional(),
 });
 
 export const UserCreateWithoutAccountsInputSchema: z.ZodType<Prisma.UserCreateWithoutAccountsInput> = z.strictObject({
@@ -12182,6 +13622,8 @@ export const UserCreateWithoutAccountsInputSchema: z.ZodType<Prisma.UserCreateWi
   uploadedDeliverables: z.lazy(() => ServiceDeliverableCreateNestedManyWithoutUploaderInputSchema).optional(),
   commissions: z.lazy(() => CommissionCreateNestedManyWithoutAgentInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletCreateNestedOneWithoutAgentInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedToInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedByInputSchema).optional(),
 });
 
 export const UserUncheckedCreateWithoutAccountsInputSchema: z.ZodType<Prisma.UserUncheckedCreateWithoutAccountsInput> = z.strictObject({
@@ -12202,6 +13644,8 @@ export const UserUncheckedCreateWithoutAccountsInputSchema: z.ZodType<Prisma.Use
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUncheckedCreateNestedManyWithoutUploaderInputSchema).optional(),
   commissions: z.lazy(() => CommissionUncheckedCreateNestedManyWithoutAgentInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUncheckedCreateNestedOneWithoutAgentInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedToInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedByInputSchema).optional(),
 });
 
 export const UserCreateOrConnectWithoutAccountsInputSchema: z.ZodType<Prisma.UserCreateOrConnectWithoutAccountsInput> = z.strictObject({
@@ -12238,6 +13682,8 @@ export const UserUpdateWithoutAccountsInputSchema: z.ZodType<Prisma.UserUpdateWi
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUpdateManyWithoutUploaderNestedInputSchema).optional(),
   commissions: z.lazy(() => CommissionUpdateManyWithoutAgentNestedInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUpdateOneWithoutAgentNestedInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUpdateManyWithoutAssignedToNestedInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUpdateManyWithoutAssignedByNestedInputSchema).optional(),
 });
 
 export const UserUncheckedUpdateWithoutAccountsInputSchema: z.ZodType<Prisma.UserUncheckedUpdateWithoutAccountsInput> = z.strictObject({
@@ -12258,6 +13704,8 @@ export const UserUncheckedUpdateWithoutAccountsInputSchema: z.ZodType<Prisma.Use
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUncheckedUpdateManyWithoutUploaderNestedInputSchema).optional(),
   commissions: z.lazy(() => CommissionUncheckedUpdateManyWithoutAgentNestedInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUncheckedUpdateOneWithoutAgentNestedInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedToNestedInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedByNestedInputSchema).optional(),
 });
 
 export const UserCreateWithoutKioskInputSchema: z.ZodType<Prisma.UserCreateWithoutKioskInput> = z.strictObject({
@@ -12278,6 +13726,8 @@ export const UserCreateWithoutKioskInputSchema: z.ZodType<Prisma.UserCreateWitho
   uploadedDeliverables: z.lazy(() => ServiceDeliverableCreateNestedManyWithoutUploaderInputSchema).optional(),
   commissions: z.lazy(() => CommissionCreateNestedManyWithoutAgentInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletCreateNestedOneWithoutAgentInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedToInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedByInputSchema).optional(),
 });
 
 export const UserUncheckedCreateWithoutKioskInputSchema: z.ZodType<Prisma.UserUncheckedCreateWithoutKioskInput> = z.strictObject({
@@ -12298,6 +13748,8 @@ export const UserUncheckedCreateWithoutKioskInputSchema: z.ZodType<Prisma.UserUn
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUncheckedCreateNestedManyWithoutUploaderInputSchema).optional(),
   commissions: z.lazy(() => CommissionUncheckedCreateNestedManyWithoutAgentInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUncheckedCreateNestedOneWithoutAgentInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedToInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedByInputSchema).optional(),
 });
 
 export const UserCreateOrConnectWithoutKioskInputSchema: z.ZodType<Prisma.UserCreateOrConnectWithoutKioskInput> = z.strictObject({
@@ -12444,6 +13896,8 @@ export const UserUpdateWithoutKioskInputSchema: z.ZodType<Prisma.UserUpdateWitho
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUpdateManyWithoutUploaderNestedInputSchema).optional(),
   commissions: z.lazy(() => CommissionUpdateManyWithoutAgentNestedInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUpdateOneWithoutAgentNestedInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUpdateManyWithoutAssignedToNestedInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUpdateManyWithoutAssignedByNestedInputSchema).optional(),
 });
 
 export const UserUncheckedUpdateWithoutKioskInputSchema: z.ZodType<Prisma.UserUncheckedUpdateWithoutKioskInput> = z.strictObject({
@@ -12464,6 +13918,8 @@ export const UserUncheckedUpdateWithoutKioskInputSchema: z.ZodType<Prisma.UserUn
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUncheckedUpdateManyWithoutUploaderNestedInputSchema).optional(),
   commissions: z.lazy(() => CommissionUncheckedUpdateManyWithoutAgentNestedInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUncheckedUpdateOneWithoutAgentNestedInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedToNestedInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedByNestedInputSchema).optional(),
 });
 
 export const LeadUpsertWithWhereUniqueWithoutKioskInputSchema: z.ZodType<Prisma.LeadUpsertWithWhereUniqueWithoutKioskInput> = z.strictObject({
@@ -12577,6 +14033,8 @@ export const UserCreateWithoutCustomerInputSchema: z.ZodType<Prisma.UserCreateWi
   uploadedDeliverables: z.lazy(() => ServiceDeliverableCreateNestedManyWithoutUploaderInputSchema).optional(),
   commissions: z.lazy(() => CommissionCreateNestedManyWithoutAgentInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletCreateNestedOneWithoutAgentInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedToInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedByInputSchema).optional(),
 });
 
 export const UserUncheckedCreateWithoutCustomerInputSchema: z.ZodType<Prisma.UserUncheckedCreateWithoutCustomerInput> = z.strictObject({
@@ -12597,6 +14055,8 @@ export const UserUncheckedCreateWithoutCustomerInputSchema: z.ZodType<Prisma.Use
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUncheckedCreateNestedManyWithoutUploaderInputSchema).optional(),
   commissions: z.lazy(() => CommissionUncheckedCreateNestedManyWithoutAgentInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUncheckedCreateNestedOneWithoutAgentInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedToInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedByInputSchema).optional(),
 });
 
 export const UserCreateOrConnectWithoutCustomerInputSchema: z.ZodType<Prisma.UserCreateOrConnectWithoutCustomerInput> = z.strictObject({
@@ -12610,6 +14070,9 @@ export const KioskCreateWithoutReferredCustomersInputSchema: z.ZodType<Prisma.Ki
   latitude: z.string(),
   city: z.string().optional().nullable(),
   address: z.string().optional().nullable(),
+  lastLoginLat: z.string().optional().nullable(),
+  lastLoginLng: z.string().optional().nullable(),
+  lastLoginAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
   agent: z.lazy(() => UserCreateNestedOneWithoutKioskInputSchema),
@@ -12624,6 +14087,9 @@ export const KioskUncheckedCreateWithoutReferredCustomersInputSchema: z.ZodType<
   latitude: z.string(),
   city: z.string().optional().nullable(),
   address: z.string().optional().nullable(),
+  lastLoginLat: z.string().optional().nullable(),
+  lastLoginLng: z.string().optional().nullable(),
+  lastLoginAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
   leads: z.lazy(() => LeadUncheckedCreateNestedManyWithoutKioskInputSchema).optional(),
@@ -12802,6 +14268,8 @@ export const UserUpdateWithoutCustomerInputSchema: z.ZodType<Prisma.UserUpdateWi
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUpdateManyWithoutUploaderNestedInputSchema).optional(),
   commissions: z.lazy(() => CommissionUpdateManyWithoutAgentNestedInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUpdateOneWithoutAgentNestedInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUpdateManyWithoutAssignedToNestedInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUpdateManyWithoutAssignedByNestedInputSchema).optional(),
 });
 
 export const UserUncheckedUpdateWithoutCustomerInputSchema: z.ZodType<Prisma.UserUncheckedUpdateWithoutCustomerInput> = z.strictObject({
@@ -12822,6 +14290,8 @@ export const UserUncheckedUpdateWithoutCustomerInputSchema: z.ZodType<Prisma.Use
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUncheckedUpdateManyWithoutUploaderNestedInputSchema).optional(),
   commissions: z.lazy(() => CommissionUncheckedUpdateManyWithoutAgentNestedInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUncheckedUpdateOneWithoutAgentNestedInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedToNestedInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedByNestedInputSchema).optional(),
 });
 
 export const KioskUpsertWithoutReferredCustomersInputSchema: z.ZodType<Prisma.KioskUpsertWithoutReferredCustomersInput> = z.strictObject({
@@ -12841,6 +14311,9 @@ export const KioskUpdateWithoutReferredCustomersInputSchema: z.ZodType<Prisma.Ki
   latitude: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
   city: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   address: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLat: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLng: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginAt: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   agent: z.lazy(() => UserUpdateOneRequiredWithoutKioskNestedInputSchema).optional(),
@@ -12855,6 +14328,9 @@ export const KioskUncheckedUpdateWithoutReferredCustomersInputSchema: z.ZodType<
   latitude: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
   city: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   address: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLat: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLng: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginAt: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   leads: z.lazy(() => LeadUncheckedUpdateManyWithoutKioskNestedInputSchema).optional(),
@@ -12942,6 +14418,9 @@ export const KioskCreateWithoutLeadsInputSchema: z.ZodType<Prisma.KioskCreateWit
   latitude: z.string(),
   city: z.string().optional().nullable(),
   address: z.string().optional().nullable(),
+  lastLoginLat: z.string().optional().nullable(),
+  lastLoginLng: z.string().optional().nullable(),
+  lastLoginAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
   agent: z.lazy(() => UserCreateNestedOneWithoutKioskInputSchema),
@@ -12956,6 +14435,9 @@ export const KioskUncheckedCreateWithoutLeadsInputSchema: z.ZodType<Prisma.Kiosk
   latitude: z.string(),
   city: z.string().optional().nullable(),
   address: z.string().optional().nullable(),
+  lastLoginLat: z.string().optional().nullable(),
+  lastLoginLng: z.string().optional().nullable(),
+  lastLoginAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
   referredCustomers: z.lazy(() => CustomerUncheckedCreateNestedManyWithoutReferredByKioskInputSchema).optional(),
@@ -12984,6 +14466,9 @@ export const KioskUpdateWithoutLeadsInputSchema: z.ZodType<Prisma.KioskUpdateWit
   latitude: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
   city: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   address: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLat: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLng: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginAt: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   agent: z.lazy(() => UserUpdateOneRequiredWithoutKioskNestedInputSchema).optional(),
@@ -12998,6 +14483,9 @@ export const KioskUncheckedUpdateWithoutLeadsInputSchema: z.ZodType<Prisma.Kiosk
   latitude: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
   city: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   address: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLat: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLng: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginAt: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   referredCustomers: z.lazy(() => CustomerUncheckedUpdateManyWithoutReferredByKioskNestedInputSchema).optional(),
@@ -13674,6 +15162,9 @@ export const KioskCreateWithoutSubmittedRequestsInputSchema: z.ZodType<Prisma.Ki
   latitude: z.string(),
   city: z.string().optional().nullable(),
   address: z.string().optional().nullable(),
+  lastLoginLat: z.string().optional().nullable(),
+  lastLoginLng: z.string().optional().nullable(),
+  lastLoginAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
   agent: z.lazy(() => UserCreateNestedOneWithoutKioskInputSchema),
@@ -13688,6 +15179,9 @@ export const KioskUncheckedCreateWithoutSubmittedRequestsInputSchema: z.ZodType<
   latitude: z.string(),
   city: z.string().optional().nullable(),
   address: z.string().optional().nullable(),
+  lastLoginLat: z.string().optional().nullable(),
+  lastLoginLng: z.string().optional().nullable(),
+  lastLoginAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
   leads: z.lazy(() => LeadUncheckedCreateNestedManyWithoutKioskInputSchema).optional(),
@@ -13948,6 +15442,9 @@ export const KioskUpdateWithoutSubmittedRequestsInputSchema: z.ZodType<Prisma.Ki
   latitude: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
   city: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   address: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLat: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLng: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginAt: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   agent: z.lazy(() => UserUpdateOneRequiredWithoutKioskNestedInputSchema).optional(),
@@ -13962,6 +15459,9 @@ export const KioskUncheckedUpdateWithoutSubmittedRequestsInputSchema: z.ZodType<
   latitude: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
   city: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   address: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLat: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginLng: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  lastLoginAt: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   leads: z.lazy(() => LeadUncheckedUpdateManyWithoutKioskNestedInputSchema).optional(),
@@ -14182,6 +15682,8 @@ export const UserCreateWithoutReviewedDocumentsInputSchema: z.ZodType<Prisma.Use
   uploadedDeliverables: z.lazy(() => ServiceDeliverableCreateNestedManyWithoutUploaderInputSchema).optional(),
   commissions: z.lazy(() => CommissionCreateNestedManyWithoutAgentInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletCreateNestedOneWithoutAgentInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedToInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedByInputSchema).optional(),
 });
 
 export const UserUncheckedCreateWithoutReviewedDocumentsInputSchema: z.ZodType<Prisma.UserUncheckedCreateWithoutReviewedDocumentsInput> = z.strictObject({
@@ -14202,6 +15704,8 @@ export const UserUncheckedCreateWithoutReviewedDocumentsInputSchema: z.ZodType<P
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUncheckedCreateNestedManyWithoutUploaderInputSchema).optional(),
   commissions: z.lazy(() => CommissionUncheckedCreateNestedManyWithoutAgentInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUncheckedCreateNestedOneWithoutAgentInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedToInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedByInputSchema).optional(),
 });
 
 export const UserCreateOrConnectWithoutReviewedDocumentsInputSchema: z.ZodType<Prisma.UserCreateOrConnectWithoutReviewedDocumentsInput> = z.strictObject({
@@ -14342,6 +15846,8 @@ export const UserUpdateWithoutReviewedDocumentsInputSchema: z.ZodType<Prisma.Use
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUpdateManyWithoutUploaderNestedInputSchema).optional(),
   commissions: z.lazy(() => CommissionUpdateManyWithoutAgentNestedInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUpdateOneWithoutAgentNestedInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUpdateManyWithoutAssignedToNestedInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUpdateManyWithoutAssignedByNestedInputSchema).optional(),
 });
 
 export const UserUncheckedUpdateWithoutReviewedDocumentsInputSchema: z.ZodType<Prisma.UserUncheckedUpdateWithoutReviewedDocumentsInput> = z.strictObject({
@@ -14362,6 +15868,8 @@ export const UserUncheckedUpdateWithoutReviewedDocumentsInputSchema: z.ZodType<P
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUncheckedUpdateManyWithoutUploaderNestedInputSchema).optional(),
   commissions: z.lazy(() => CommissionUncheckedUpdateManyWithoutAgentNestedInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUncheckedUpdateOneWithoutAgentNestedInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedToNestedInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedByNestedInputSchema).optional(),
 });
 
 export const DocumentFieldValueUpsertWithWhereUniqueWithoutServiceRequestDocumentInputSchema: z.ZodType<Prisma.DocumentFieldValueUpsertWithWhereUniqueWithoutServiceRequestDocumentInput> = z.strictObject({
@@ -14595,6 +16103,8 @@ export const UserCreateWithoutUploadedDeliverablesInputSchema: z.ZodType<Prisma.
   reviewedDocuments: z.lazy(() => ServiceRequestDocumentCreateNestedManyWithoutReviewerInputSchema).optional(),
   commissions: z.lazy(() => CommissionCreateNestedManyWithoutAgentInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletCreateNestedOneWithoutAgentInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedToInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedByInputSchema).optional(),
 });
 
 export const UserUncheckedCreateWithoutUploadedDeliverablesInputSchema: z.ZodType<Prisma.UserUncheckedCreateWithoutUploadedDeliverablesInput> = z.strictObject({
@@ -14615,6 +16125,8 @@ export const UserUncheckedCreateWithoutUploadedDeliverablesInputSchema: z.ZodTyp
   reviewedDocuments: z.lazy(() => ServiceRequestDocumentUncheckedCreateNestedManyWithoutReviewerInputSchema).optional(),
   commissions: z.lazy(() => CommissionUncheckedCreateNestedManyWithoutAgentInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUncheckedCreateNestedOneWithoutAgentInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedToInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedByInputSchema).optional(),
 });
 
 export const UserCreateOrConnectWithoutUploadedDeliverablesInputSchema: z.ZodType<Prisma.UserCreateOrConnectWithoutUploadedDeliverablesInput> = z.strictObject({
@@ -14690,6 +16202,8 @@ export const UserUpdateWithoutUploadedDeliverablesInputSchema: z.ZodType<Prisma.
   reviewedDocuments: z.lazy(() => ServiceRequestDocumentUpdateManyWithoutReviewerNestedInputSchema).optional(),
   commissions: z.lazy(() => CommissionUpdateManyWithoutAgentNestedInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUpdateOneWithoutAgentNestedInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUpdateManyWithoutAssignedToNestedInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUpdateManyWithoutAssignedByNestedInputSchema).optional(),
 });
 
 export const UserUncheckedUpdateWithoutUploadedDeliverablesInputSchema: z.ZodType<Prisma.UserUncheckedUpdateWithoutUploadedDeliverablesInput> = z.strictObject({
@@ -14710,6 +16224,8 @@ export const UserUncheckedUpdateWithoutUploadedDeliverablesInputSchema: z.ZodTyp
   reviewedDocuments: z.lazy(() => ServiceRequestDocumentUncheckedUpdateManyWithoutReviewerNestedInputSchema).optional(),
   commissions: z.lazy(() => CommissionUncheckedUpdateManyWithoutAgentNestedInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUncheckedUpdateOneWithoutAgentNestedInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedToNestedInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedByNestedInputSchema).optional(),
 });
 
 export const ServiceCreateWithoutPricingInputSchema: z.ZodType<Prisma.ServiceCreateWithoutPricingInput> = z.strictObject({
@@ -15855,6 +17371,8 @@ export const UserCreateWithoutCommissionsInputSchema: z.ZodType<Prisma.UserCreat
   reviewedDocuments: z.lazy(() => ServiceRequestDocumentCreateNestedManyWithoutReviewerInputSchema).optional(),
   uploadedDeliverables: z.lazy(() => ServiceDeliverableCreateNestedManyWithoutUploaderInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletCreateNestedOneWithoutAgentInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedToInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedByInputSchema).optional(),
 });
 
 export const UserUncheckedCreateWithoutCommissionsInputSchema: z.ZodType<Prisma.UserUncheckedCreateWithoutCommissionsInput> = z.strictObject({
@@ -15875,6 +17393,8 @@ export const UserUncheckedCreateWithoutCommissionsInputSchema: z.ZodType<Prisma.
   reviewedDocuments: z.lazy(() => ServiceRequestDocumentUncheckedCreateNestedManyWithoutReviewerInputSchema).optional(),
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUncheckedCreateNestedManyWithoutUploaderInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUncheckedCreateNestedOneWithoutAgentInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedToInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedByInputSchema).optional(),
 });
 
 export const UserCreateOrConnectWithoutCommissionsInputSchema: z.ZodType<Prisma.UserCreateOrConnectWithoutCommissionsInput> = z.strictObject({
@@ -16010,6 +17530,8 @@ export const UserUpdateWithoutCommissionsInputSchema: z.ZodType<Prisma.UserUpdat
   reviewedDocuments: z.lazy(() => ServiceRequestDocumentUpdateManyWithoutReviewerNestedInputSchema).optional(),
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUpdateManyWithoutUploaderNestedInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUpdateOneWithoutAgentNestedInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUpdateManyWithoutAssignedToNestedInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUpdateManyWithoutAssignedByNestedInputSchema).optional(),
 });
 
 export const UserUncheckedUpdateWithoutCommissionsInputSchema: z.ZodType<Prisma.UserUncheckedUpdateWithoutCommissionsInput> = z.strictObject({
@@ -16030,6 +17552,8 @@ export const UserUncheckedUpdateWithoutCommissionsInputSchema: z.ZodType<Prisma.
   reviewedDocuments: z.lazy(() => ServiceRequestDocumentUncheckedUpdateManyWithoutReviewerNestedInputSchema).optional(),
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUncheckedUpdateManyWithoutUploaderNestedInputSchema).optional(),
   agentWallet: z.lazy(() => AgentWalletUncheckedUpdateOneWithoutAgentNestedInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedToNestedInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedByNestedInputSchema).optional(),
 });
 
 export const CustomerUpsertWithoutCommissionsInputSchema: z.ZodType<Prisma.CustomerUpsertWithoutCommissionsInput> = z.strictObject({
@@ -16167,6 +17691,8 @@ export const UserCreateWithoutAgentWalletInputSchema: z.ZodType<Prisma.UserCreat
   reviewedDocuments: z.lazy(() => ServiceRequestDocumentCreateNestedManyWithoutReviewerInputSchema).optional(),
   uploadedDeliverables: z.lazy(() => ServiceDeliverableCreateNestedManyWithoutUploaderInputSchema).optional(),
   commissions: z.lazy(() => CommissionCreateNestedManyWithoutAgentInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedToInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedByInputSchema).optional(),
 });
 
 export const UserUncheckedCreateWithoutAgentWalletInputSchema: z.ZodType<Prisma.UserUncheckedCreateWithoutAgentWalletInput> = z.strictObject({
@@ -16187,6 +17713,8 @@ export const UserUncheckedCreateWithoutAgentWalletInputSchema: z.ZodType<Prisma.
   reviewedDocuments: z.lazy(() => ServiceRequestDocumentUncheckedCreateNestedManyWithoutReviewerInputSchema).optional(),
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUncheckedCreateNestedManyWithoutUploaderInputSchema).optional(),
   commissions: z.lazy(() => CommissionUncheckedCreateNestedManyWithoutAgentInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedToInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedByInputSchema).optional(),
 });
 
 export const UserCreateOrConnectWithoutAgentWalletInputSchema: z.ZodType<Prisma.UserCreateOrConnectWithoutAgentWalletInput> = z.strictObject({
@@ -16291,6 +17819,8 @@ export const UserUpdateWithoutAgentWalletInputSchema: z.ZodType<Prisma.UserUpdat
   reviewedDocuments: z.lazy(() => ServiceRequestDocumentUpdateManyWithoutReviewerNestedInputSchema).optional(),
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUpdateManyWithoutUploaderNestedInputSchema).optional(),
   commissions: z.lazy(() => CommissionUpdateManyWithoutAgentNestedInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUpdateManyWithoutAssignedToNestedInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUpdateManyWithoutAssignedByNestedInputSchema).optional(),
 });
 
 export const UserUncheckedUpdateWithoutAgentWalletInputSchema: z.ZodType<Prisma.UserUncheckedUpdateWithoutAgentWalletInput> = z.strictObject({
@@ -16311,6 +17841,8 @@ export const UserUncheckedUpdateWithoutAgentWalletInputSchema: z.ZodType<Prisma.
   reviewedDocuments: z.lazy(() => ServiceRequestDocumentUncheckedUpdateManyWithoutReviewerNestedInputSchema).optional(),
   uploadedDeliverables: z.lazy(() => ServiceDeliverableUncheckedUpdateManyWithoutUploaderNestedInputSchema).optional(),
   commissions: z.lazy(() => CommissionUncheckedUpdateManyWithoutAgentNestedInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedToNestedInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedByNestedInputSchema).optional(),
 });
 
 export const WithdrawalRequestUpsertWithWhereUniqueWithoutAgentWalletInputSchema: z.ZodType<Prisma.WithdrawalRequestUpsertWithWhereUniqueWithoutAgentWalletInput> = z.strictObject({
@@ -16529,6 +18061,612 @@ export const AgentWalletUncheckedUpdateWithoutWithdrawalsInputSchema: z.ZodType<
   transactions: z.lazy(() => WalletTransactionUncheckedUpdateManyWithoutAgentWalletNestedInputSchema).optional(),
 });
 
+export const UserCreateWithoutAssignedTasksInputSchema: z.ZodType<Prisma.UserCreateWithoutAssignedTasksInput> = z.strictObject({
+  id: z.uuid().optional(),
+  name: z.string(),
+  email: z.string(),
+  phone: z.string().optional().nullable(),
+  emailVerified: z.boolean().optional(),
+  phoneNumberVerified: z.boolean().optional(),
+  image: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  role: z.lazy(() => RoleSchema).optional(),
+  sessions: z.lazy(() => SessionCreateNestedManyWithoutUserInputSchema).optional(),
+  accounts: z.lazy(() => AccountCreateNestedManyWithoutUserInputSchema).optional(),
+  kiosk: z.lazy(() => KioskCreateNestedOneWithoutAgentInputSchema).optional(),
+  customer: z.lazy(() => CustomerCreateNestedOneWithoutUserInputSchema).optional(),
+  reviewedDocuments: z.lazy(() => ServiceRequestDocumentCreateNestedManyWithoutReviewerInputSchema).optional(),
+  uploadedDeliverables: z.lazy(() => ServiceDeliverableCreateNestedManyWithoutUploaderInputSchema).optional(),
+  commissions: z.lazy(() => CommissionCreateNestedManyWithoutAgentInputSchema).optional(),
+  agentWallet: z.lazy(() => AgentWalletCreateNestedOneWithoutAgentInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedByInputSchema).optional(),
+});
+
+export const UserUncheckedCreateWithoutAssignedTasksInputSchema: z.ZodType<Prisma.UserUncheckedCreateWithoutAssignedTasksInput> = z.strictObject({
+  id: z.uuid().optional(),
+  name: z.string(),
+  email: z.string(),
+  phone: z.string().optional().nullable(),
+  emailVerified: z.boolean().optional(),
+  phoneNumberVerified: z.boolean().optional(),
+  image: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  role: z.lazy(() => RoleSchema).optional(),
+  sessions: z.lazy(() => SessionUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
+  accounts: z.lazy(() => AccountUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
+  kiosk: z.lazy(() => KioskUncheckedCreateNestedOneWithoutAgentInputSchema).optional(),
+  customer: z.lazy(() => CustomerUncheckedCreateNestedOneWithoutUserInputSchema).optional(),
+  reviewedDocuments: z.lazy(() => ServiceRequestDocumentUncheckedCreateNestedManyWithoutReviewerInputSchema).optional(),
+  uploadedDeliverables: z.lazy(() => ServiceDeliverableUncheckedCreateNestedManyWithoutUploaderInputSchema).optional(),
+  commissions: z.lazy(() => CommissionUncheckedCreateNestedManyWithoutAgentInputSchema).optional(),
+  agentWallet: z.lazy(() => AgentWalletUncheckedCreateNestedOneWithoutAgentInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedByInputSchema).optional(),
+});
+
+export const UserCreateOrConnectWithoutAssignedTasksInputSchema: z.ZodType<Prisma.UserCreateOrConnectWithoutAssignedTasksInput> = z.strictObject({
+  where: z.lazy(() => UserWhereUniqueInputSchema),
+  create: z.union([ z.lazy(() => UserCreateWithoutAssignedTasksInputSchema), z.lazy(() => UserUncheckedCreateWithoutAssignedTasksInputSchema) ]),
+});
+
+export const UserCreateWithoutCreatedTasksInputSchema: z.ZodType<Prisma.UserCreateWithoutCreatedTasksInput> = z.strictObject({
+  id: z.uuid().optional(),
+  name: z.string(),
+  email: z.string(),
+  phone: z.string().optional().nullable(),
+  emailVerified: z.boolean().optional(),
+  phoneNumberVerified: z.boolean().optional(),
+  image: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  role: z.lazy(() => RoleSchema).optional(),
+  sessions: z.lazy(() => SessionCreateNestedManyWithoutUserInputSchema).optional(),
+  accounts: z.lazy(() => AccountCreateNestedManyWithoutUserInputSchema).optional(),
+  kiosk: z.lazy(() => KioskCreateNestedOneWithoutAgentInputSchema).optional(),
+  customer: z.lazy(() => CustomerCreateNestedOneWithoutUserInputSchema).optional(),
+  reviewedDocuments: z.lazy(() => ServiceRequestDocumentCreateNestedManyWithoutReviewerInputSchema).optional(),
+  uploadedDeliverables: z.lazy(() => ServiceDeliverableCreateNestedManyWithoutUploaderInputSchema).optional(),
+  commissions: z.lazy(() => CommissionCreateNestedManyWithoutAgentInputSchema).optional(),
+  agentWallet: z.lazy(() => AgentWalletCreateNestedOneWithoutAgentInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedToInputSchema).optional(),
+});
+
+export const UserUncheckedCreateWithoutCreatedTasksInputSchema: z.ZodType<Prisma.UserUncheckedCreateWithoutCreatedTasksInput> = z.strictObject({
+  id: z.uuid().optional(),
+  name: z.string(),
+  email: z.string(),
+  phone: z.string().optional().nullable(),
+  emailVerified: z.boolean().optional(),
+  phoneNumberVerified: z.boolean().optional(),
+  image: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  role: z.lazy(() => RoleSchema).optional(),
+  sessions: z.lazy(() => SessionUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
+  accounts: z.lazy(() => AccountUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
+  kiosk: z.lazy(() => KioskUncheckedCreateNestedOneWithoutAgentInputSchema).optional(),
+  customer: z.lazy(() => CustomerUncheckedCreateNestedOneWithoutUserInputSchema).optional(),
+  reviewedDocuments: z.lazy(() => ServiceRequestDocumentUncheckedCreateNestedManyWithoutReviewerInputSchema).optional(),
+  uploadedDeliverables: z.lazy(() => ServiceDeliverableUncheckedCreateNestedManyWithoutUploaderInputSchema).optional(),
+  commissions: z.lazy(() => CommissionUncheckedCreateNestedManyWithoutAgentInputSchema).optional(),
+  agentWallet: z.lazy(() => AgentWalletUncheckedCreateNestedOneWithoutAgentInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedToInputSchema).optional(),
+});
+
+export const UserCreateOrConnectWithoutCreatedTasksInputSchema: z.ZodType<Prisma.UserCreateOrConnectWithoutCreatedTasksInput> = z.strictObject({
+  where: z.lazy(() => UserWhereUniqueInputSchema),
+  create: z.union([ z.lazy(() => UserCreateWithoutCreatedTasksInputSchema), z.lazy(() => UserUncheckedCreateWithoutCreatedTasksInputSchema) ]),
+});
+
+export const EmployeeCreateWithoutTasksInputSchema: z.ZodType<Prisma.EmployeeCreateWithoutTasksInput> = z.strictObject({
+  id: z.uuid().optional(),
+  authId: z.string(),
+  fullName: z.string(),
+  email: z.string(),
+  phone: z.string().optional().nullable(),
+  department: z.string(),
+  designation: z.string(),
+  profileImage: z.string().optional().nullable(),
+  active: z.boolean().optional(),
+  joiningDate: z.coerce.date().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  lastAssigned: z.coerce.date().optional().nullable(),
+  notifications: z.lazy(() => NotificationCreateNestedManyWithoutEmployeeInputSchema).optional(),
+});
+
+export const EmployeeUncheckedCreateWithoutTasksInputSchema: z.ZodType<Prisma.EmployeeUncheckedCreateWithoutTasksInput> = z.strictObject({
+  id: z.uuid().optional(),
+  authId: z.string(),
+  fullName: z.string(),
+  email: z.string(),
+  phone: z.string().optional().nullable(),
+  department: z.string(),
+  designation: z.string(),
+  profileImage: z.string().optional().nullable(),
+  active: z.boolean().optional(),
+  joiningDate: z.coerce.date().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  lastAssigned: z.coerce.date().optional().nullable(),
+  notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutEmployeeInputSchema).optional(),
+});
+
+export const EmployeeCreateOrConnectWithoutTasksInputSchema: z.ZodType<Prisma.EmployeeCreateOrConnectWithoutTasksInput> = z.strictObject({
+  where: z.lazy(() => EmployeeWhereUniqueInputSchema),
+  create: z.union([ z.lazy(() => EmployeeCreateWithoutTasksInputSchema), z.lazy(() => EmployeeUncheckedCreateWithoutTasksInputSchema) ]),
+});
+
+export const NotificationCreateWithoutTaskInputSchema: z.ZodType<Prisma.NotificationCreateWithoutTaskInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  message: z.string(),
+  type: z.string().optional(),
+  isRead: z.boolean().optional(),
+  userId: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  employee: z.lazy(() => EmployeeCreateNestedOneWithoutNotificationsInputSchema).optional(),
+});
+
+export const NotificationUncheckedCreateWithoutTaskInputSchema: z.ZodType<Prisma.NotificationUncheckedCreateWithoutTaskInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  message: z.string(),
+  type: z.string().optional(),
+  isRead: z.boolean().optional(),
+  employeeId: z.string().optional().nullable(),
+  userId: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+});
+
+export const NotificationCreateOrConnectWithoutTaskInputSchema: z.ZodType<Prisma.NotificationCreateOrConnectWithoutTaskInput> = z.strictObject({
+  where: z.lazy(() => NotificationWhereUniqueInputSchema),
+  create: z.union([ z.lazy(() => NotificationCreateWithoutTaskInputSchema), z.lazy(() => NotificationUncheckedCreateWithoutTaskInputSchema) ]),
+});
+
+export const NotificationCreateManyTaskInputEnvelopeSchema: z.ZodType<Prisma.NotificationCreateManyTaskInputEnvelope> = z.strictObject({
+  data: z.union([ z.lazy(() => NotificationCreateManyTaskInputSchema), z.lazy(() => NotificationCreateManyTaskInputSchema).array() ]),
+  skipDuplicates: z.boolean().optional(),
+});
+
+export const UserUpsertWithoutAssignedTasksInputSchema: z.ZodType<Prisma.UserUpsertWithoutAssignedTasksInput> = z.strictObject({
+  update: z.union([ z.lazy(() => UserUpdateWithoutAssignedTasksInputSchema), z.lazy(() => UserUncheckedUpdateWithoutAssignedTasksInputSchema) ]),
+  create: z.union([ z.lazy(() => UserCreateWithoutAssignedTasksInputSchema), z.lazy(() => UserUncheckedCreateWithoutAssignedTasksInputSchema) ]),
+  where: z.lazy(() => UserWhereInputSchema).optional(),
+});
+
+export const UserUpdateToOneWithWhereWithoutAssignedTasksInputSchema: z.ZodType<Prisma.UserUpdateToOneWithWhereWithoutAssignedTasksInput> = z.strictObject({
+  where: z.lazy(() => UserWhereInputSchema).optional(),
+  data: z.union([ z.lazy(() => UserUpdateWithoutAssignedTasksInputSchema), z.lazy(() => UserUncheckedUpdateWithoutAssignedTasksInputSchema) ]),
+});
+
+export const UserUpdateWithoutAssignedTasksInputSchema: z.ZodType<Prisma.UserUpdateWithoutAssignedTasksInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  name: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  email: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  phone: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  emailVerified: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  phoneNumberVerified: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  image: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  role: z.union([ z.lazy(() => RoleSchema), z.lazy(() => EnumRoleFieldUpdateOperationsInputSchema) ]).optional(),
+  sessions: z.lazy(() => SessionUpdateManyWithoutUserNestedInputSchema).optional(),
+  accounts: z.lazy(() => AccountUpdateManyWithoutUserNestedInputSchema).optional(),
+  kiosk: z.lazy(() => KioskUpdateOneWithoutAgentNestedInputSchema).optional(),
+  customer: z.lazy(() => CustomerUpdateOneWithoutUserNestedInputSchema).optional(),
+  reviewedDocuments: z.lazy(() => ServiceRequestDocumentUpdateManyWithoutReviewerNestedInputSchema).optional(),
+  uploadedDeliverables: z.lazy(() => ServiceDeliverableUpdateManyWithoutUploaderNestedInputSchema).optional(),
+  commissions: z.lazy(() => CommissionUpdateManyWithoutAgentNestedInputSchema).optional(),
+  agentWallet: z.lazy(() => AgentWalletUpdateOneWithoutAgentNestedInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUpdateManyWithoutAssignedByNestedInputSchema).optional(),
+});
+
+export const UserUncheckedUpdateWithoutAssignedTasksInputSchema: z.ZodType<Prisma.UserUncheckedUpdateWithoutAssignedTasksInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  name: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  email: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  phone: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  emailVerified: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  phoneNumberVerified: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  image: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  role: z.union([ z.lazy(() => RoleSchema), z.lazy(() => EnumRoleFieldUpdateOperationsInputSchema) ]).optional(),
+  sessions: z.lazy(() => SessionUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
+  accounts: z.lazy(() => AccountUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
+  kiosk: z.lazy(() => KioskUncheckedUpdateOneWithoutAgentNestedInputSchema).optional(),
+  customer: z.lazy(() => CustomerUncheckedUpdateOneWithoutUserNestedInputSchema).optional(),
+  reviewedDocuments: z.lazy(() => ServiceRequestDocumentUncheckedUpdateManyWithoutReviewerNestedInputSchema).optional(),
+  uploadedDeliverables: z.lazy(() => ServiceDeliverableUncheckedUpdateManyWithoutUploaderNestedInputSchema).optional(),
+  commissions: z.lazy(() => CommissionUncheckedUpdateManyWithoutAgentNestedInputSchema).optional(),
+  agentWallet: z.lazy(() => AgentWalletUncheckedUpdateOneWithoutAgentNestedInputSchema).optional(),
+  createdTasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedByNestedInputSchema).optional(),
+});
+
+export const UserUpsertWithoutCreatedTasksInputSchema: z.ZodType<Prisma.UserUpsertWithoutCreatedTasksInput> = z.strictObject({
+  update: z.union([ z.lazy(() => UserUpdateWithoutCreatedTasksInputSchema), z.lazy(() => UserUncheckedUpdateWithoutCreatedTasksInputSchema) ]),
+  create: z.union([ z.lazy(() => UserCreateWithoutCreatedTasksInputSchema), z.lazy(() => UserUncheckedCreateWithoutCreatedTasksInputSchema) ]),
+  where: z.lazy(() => UserWhereInputSchema).optional(),
+});
+
+export const UserUpdateToOneWithWhereWithoutCreatedTasksInputSchema: z.ZodType<Prisma.UserUpdateToOneWithWhereWithoutCreatedTasksInput> = z.strictObject({
+  where: z.lazy(() => UserWhereInputSchema).optional(),
+  data: z.union([ z.lazy(() => UserUpdateWithoutCreatedTasksInputSchema), z.lazy(() => UserUncheckedUpdateWithoutCreatedTasksInputSchema) ]),
+});
+
+export const UserUpdateWithoutCreatedTasksInputSchema: z.ZodType<Prisma.UserUpdateWithoutCreatedTasksInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  name: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  email: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  phone: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  emailVerified: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  phoneNumberVerified: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  image: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  role: z.union([ z.lazy(() => RoleSchema), z.lazy(() => EnumRoleFieldUpdateOperationsInputSchema) ]).optional(),
+  sessions: z.lazy(() => SessionUpdateManyWithoutUserNestedInputSchema).optional(),
+  accounts: z.lazy(() => AccountUpdateManyWithoutUserNestedInputSchema).optional(),
+  kiosk: z.lazy(() => KioskUpdateOneWithoutAgentNestedInputSchema).optional(),
+  customer: z.lazy(() => CustomerUpdateOneWithoutUserNestedInputSchema).optional(),
+  reviewedDocuments: z.lazy(() => ServiceRequestDocumentUpdateManyWithoutReviewerNestedInputSchema).optional(),
+  uploadedDeliverables: z.lazy(() => ServiceDeliverableUpdateManyWithoutUploaderNestedInputSchema).optional(),
+  commissions: z.lazy(() => CommissionUpdateManyWithoutAgentNestedInputSchema).optional(),
+  agentWallet: z.lazy(() => AgentWalletUpdateOneWithoutAgentNestedInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUpdateManyWithoutAssignedToNestedInputSchema).optional(),
+});
+
+export const UserUncheckedUpdateWithoutCreatedTasksInputSchema: z.ZodType<Prisma.UserUncheckedUpdateWithoutCreatedTasksInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  name: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  email: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  phone: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  emailVerified: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  phoneNumberVerified: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  image: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  role: z.union([ z.lazy(() => RoleSchema), z.lazy(() => EnumRoleFieldUpdateOperationsInputSchema) ]).optional(),
+  sessions: z.lazy(() => SessionUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
+  accounts: z.lazy(() => AccountUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
+  kiosk: z.lazy(() => KioskUncheckedUpdateOneWithoutAgentNestedInputSchema).optional(),
+  customer: z.lazy(() => CustomerUncheckedUpdateOneWithoutUserNestedInputSchema).optional(),
+  reviewedDocuments: z.lazy(() => ServiceRequestDocumentUncheckedUpdateManyWithoutReviewerNestedInputSchema).optional(),
+  uploadedDeliverables: z.lazy(() => ServiceDeliverableUncheckedUpdateManyWithoutUploaderNestedInputSchema).optional(),
+  commissions: z.lazy(() => CommissionUncheckedUpdateManyWithoutAgentNestedInputSchema).optional(),
+  agentWallet: z.lazy(() => AgentWalletUncheckedUpdateOneWithoutAgentNestedInputSchema).optional(),
+  assignedTasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedToNestedInputSchema).optional(),
+});
+
+export const EmployeeUpsertWithoutTasksInputSchema: z.ZodType<Prisma.EmployeeUpsertWithoutTasksInput> = z.strictObject({
+  update: z.union([ z.lazy(() => EmployeeUpdateWithoutTasksInputSchema), z.lazy(() => EmployeeUncheckedUpdateWithoutTasksInputSchema) ]),
+  create: z.union([ z.lazy(() => EmployeeCreateWithoutTasksInputSchema), z.lazy(() => EmployeeUncheckedCreateWithoutTasksInputSchema) ]),
+  where: z.lazy(() => EmployeeWhereInputSchema).optional(),
+});
+
+export const EmployeeUpdateToOneWithWhereWithoutTasksInputSchema: z.ZodType<Prisma.EmployeeUpdateToOneWithWhereWithoutTasksInput> = z.strictObject({
+  where: z.lazy(() => EmployeeWhereInputSchema).optional(),
+  data: z.union([ z.lazy(() => EmployeeUpdateWithoutTasksInputSchema), z.lazy(() => EmployeeUncheckedUpdateWithoutTasksInputSchema) ]),
+});
+
+export const EmployeeUpdateWithoutTasksInputSchema: z.ZodType<Prisma.EmployeeUpdateWithoutTasksInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  authId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  fullName: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  email: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  phone: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  department: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  designation: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  profileImage: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  active: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  joiningDate: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  lastAssigned: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  notifications: z.lazy(() => NotificationUpdateManyWithoutEmployeeNestedInputSchema).optional(),
+});
+
+export const EmployeeUncheckedUpdateWithoutTasksInputSchema: z.ZodType<Prisma.EmployeeUncheckedUpdateWithoutTasksInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  authId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  fullName: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  email: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  phone: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  department: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  designation: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  profileImage: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  active: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  joiningDate: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  lastAssigned: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutEmployeeNestedInputSchema).optional(),
+});
+
+export const NotificationUpsertWithWhereUniqueWithoutTaskInputSchema: z.ZodType<Prisma.NotificationUpsertWithWhereUniqueWithoutTaskInput> = z.strictObject({
+  where: z.lazy(() => NotificationWhereUniqueInputSchema),
+  update: z.union([ z.lazy(() => NotificationUpdateWithoutTaskInputSchema), z.lazy(() => NotificationUncheckedUpdateWithoutTaskInputSchema) ]),
+  create: z.union([ z.lazy(() => NotificationCreateWithoutTaskInputSchema), z.lazy(() => NotificationUncheckedCreateWithoutTaskInputSchema) ]),
+});
+
+export const NotificationUpdateWithWhereUniqueWithoutTaskInputSchema: z.ZodType<Prisma.NotificationUpdateWithWhereUniqueWithoutTaskInput> = z.strictObject({
+  where: z.lazy(() => NotificationWhereUniqueInputSchema),
+  data: z.union([ z.lazy(() => NotificationUpdateWithoutTaskInputSchema), z.lazy(() => NotificationUncheckedUpdateWithoutTaskInputSchema) ]),
+});
+
+export const NotificationUpdateManyWithWhereWithoutTaskInputSchema: z.ZodType<Prisma.NotificationUpdateManyWithWhereWithoutTaskInput> = z.strictObject({
+  where: z.lazy(() => NotificationScalarWhereInputSchema),
+  data: z.union([ z.lazy(() => NotificationUpdateManyMutationInputSchema), z.lazy(() => NotificationUncheckedUpdateManyWithoutTaskInputSchema) ]),
+});
+
+export const NotificationScalarWhereInputSchema: z.ZodType<Prisma.NotificationScalarWhereInput> = z.strictObject({
+  AND: z.union([ z.lazy(() => NotificationScalarWhereInputSchema), z.lazy(() => NotificationScalarWhereInputSchema).array() ]).optional(),
+  OR: z.lazy(() => NotificationScalarWhereInputSchema).array().optional(),
+  NOT: z.union([ z.lazy(() => NotificationScalarWhereInputSchema), z.lazy(() => NotificationScalarWhereInputSchema).array() ]).optional(),
+  id: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  title: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  message: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  type: z.union([ z.lazy(() => StringFilterSchema), z.string() ]).optional(),
+  isRead: z.union([ z.lazy(() => BoolFilterSchema), z.boolean() ]).optional(),
+  employeeId: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  userId: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  taskId: z.union([ z.lazy(() => StringNullableFilterSchema), z.string() ]).optional().nullable(),
+  createdAt: z.union([ z.lazy(() => DateTimeFilterSchema), z.coerce.date() ]).optional(),
+  updatedAt: z.union([ z.lazy(() => DateTimeFilterSchema), z.coerce.date() ]).optional(),
+});
+
+export const NotificationCreateWithoutEmployeeInputSchema: z.ZodType<Prisma.NotificationCreateWithoutEmployeeInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  message: z.string(),
+  type: z.string().optional(),
+  isRead: z.boolean().optional(),
+  userId: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  task: z.lazy(() => TaskCreateNestedOneWithoutNotificationsInputSchema).optional(),
+});
+
+export const NotificationUncheckedCreateWithoutEmployeeInputSchema: z.ZodType<Prisma.NotificationUncheckedCreateWithoutEmployeeInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  message: z.string(),
+  type: z.string().optional(),
+  isRead: z.boolean().optional(),
+  userId: z.string().optional().nullable(),
+  taskId: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+});
+
+export const NotificationCreateOrConnectWithoutEmployeeInputSchema: z.ZodType<Prisma.NotificationCreateOrConnectWithoutEmployeeInput> = z.strictObject({
+  where: z.lazy(() => NotificationWhereUniqueInputSchema),
+  create: z.union([ z.lazy(() => NotificationCreateWithoutEmployeeInputSchema), z.lazy(() => NotificationUncheckedCreateWithoutEmployeeInputSchema) ]),
+});
+
+export const NotificationCreateManyEmployeeInputEnvelopeSchema: z.ZodType<Prisma.NotificationCreateManyEmployeeInputEnvelope> = z.strictObject({
+  data: z.union([ z.lazy(() => NotificationCreateManyEmployeeInputSchema), z.lazy(() => NotificationCreateManyEmployeeInputSchema).array() ]),
+  skipDuplicates: z.boolean().optional(),
+});
+
+export const TaskCreateWithoutAssignedEmployeeInputSchema: z.ZodType<Prisma.TaskCreateWithoutAssignedEmployeeInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  description: z.string().optional().nullable(),
+  status: z.lazy(() => TaskStatusSchema).optional(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  assignedTo: z.lazy(() => UserCreateNestedOneWithoutAssignedTasksInputSchema),
+  assignedBy: z.lazy(() => UserCreateNestedOneWithoutCreatedTasksInputSchema),
+  notifications: z.lazy(() => NotificationCreateNestedManyWithoutTaskInputSchema).optional(),
+});
+
+export const TaskUncheckedCreateWithoutAssignedEmployeeInputSchema: z.ZodType<Prisma.TaskUncheckedCreateWithoutAssignedEmployeeInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  description: z.string().optional().nullable(),
+  status: z.lazy(() => TaskStatusSchema).optional(),
+  assignedToUserId: z.string(),
+  assignedByUserId: z.string(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutTaskInputSchema).optional(),
+});
+
+export const TaskCreateOrConnectWithoutAssignedEmployeeInputSchema: z.ZodType<Prisma.TaskCreateOrConnectWithoutAssignedEmployeeInput> = z.strictObject({
+  where: z.lazy(() => TaskWhereUniqueInputSchema),
+  create: z.union([ z.lazy(() => TaskCreateWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskUncheckedCreateWithoutAssignedEmployeeInputSchema) ]),
+});
+
+export const TaskCreateManyAssignedEmployeeInputEnvelopeSchema: z.ZodType<Prisma.TaskCreateManyAssignedEmployeeInputEnvelope> = z.strictObject({
+  data: z.union([ z.lazy(() => TaskCreateManyAssignedEmployeeInputSchema), z.lazy(() => TaskCreateManyAssignedEmployeeInputSchema).array() ]),
+  skipDuplicates: z.boolean().optional(),
+});
+
+export const NotificationUpsertWithWhereUniqueWithoutEmployeeInputSchema: z.ZodType<Prisma.NotificationUpsertWithWhereUniqueWithoutEmployeeInput> = z.strictObject({
+  where: z.lazy(() => NotificationWhereUniqueInputSchema),
+  update: z.union([ z.lazy(() => NotificationUpdateWithoutEmployeeInputSchema), z.lazy(() => NotificationUncheckedUpdateWithoutEmployeeInputSchema) ]),
+  create: z.union([ z.lazy(() => NotificationCreateWithoutEmployeeInputSchema), z.lazy(() => NotificationUncheckedCreateWithoutEmployeeInputSchema) ]),
+});
+
+export const NotificationUpdateWithWhereUniqueWithoutEmployeeInputSchema: z.ZodType<Prisma.NotificationUpdateWithWhereUniqueWithoutEmployeeInput> = z.strictObject({
+  where: z.lazy(() => NotificationWhereUniqueInputSchema),
+  data: z.union([ z.lazy(() => NotificationUpdateWithoutEmployeeInputSchema), z.lazy(() => NotificationUncheckedUpdateWithoutEmployeeInputSchema) ]),
+});
+
+export const NotificationUpdateManyWithWhereWithoutEmployeeInputSchema: z.ZodType<Prisma.NotificationUpdateManyWithWhereWithoutEmployeeInput> = z.strictObject({
+  where: z.lazy(() => NotificationScalarWhereInputSchema),
+  data: z.union([ z.lazy(() => NotificationUpdateManyMutationInputSchema), z.lazy(() => NotificationUncheckedUpdateManyWithoutEmployeeInputSchema) ]),
+});
+
+export const TaskUpsertWithWhereUniqueWithoutAssignedEmployeeInputSchema: z.ZodType<Prisma.TaskUpsertWithWhereUniqueWithoutAssignedEmployeeInput> = z.strictObject({
+  where: z.lazy(() => TaskWhereUniqueInputSchema),
+  update: z.union([ z.lazy(() => TaskUpdateWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskUncheckedUpdateWithoutAssignedEmployeeInputSchema) ]),
+  create: z.union([ z.lazy(() => TaskCreateWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskUncheckedCreateWithoutAssignedEmployeeInputSchema) ]),
+});
+
+export const TaskUpdateWithWhereUniqueWithoutAssignedEmployeeInputSchema: z.ZodType<Prisma.TaskUpdateWithWhereUniqueWithoutAssignedEmployeeInput> = z.strictObject({
+  where: z.lazy(() => TaskWhereUniqueInputSchema),
+  data: z.union([ z.lazy(() => TaskUpdateWithoutAssignedEmployeeInputSchema), z.lazy(() => TaskUncheckedUpdateWithoutAssignedEmployeeInputSchema) ]),
+});
+
+export const TaskUpdateManyWithWhereWithoutAssignedEmployeeInputSchema: z.ZodType<Prisma.TaskUpdateManyWithWhereWithoutAssignedEmployeeInput> = z.strictObject({
+  where: z.lazy(() => TaskScalarWhereInputSchema),
+  data: z.union([ z.lazy(() => TaskUpdateManyMutationInputSchema), z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedEmployeeInputSchema) ]),
+});
+
+export const EmployeeCreateWithoutNotificationsInputSchema: z.ZodType<Prisma.EmployeeCreateWithoutNotificationsInput> = z.strictObject({
+  id: z.uuid().optional(),
+  authId: z.string(),
+  fullName: z.string(),
+  email: z.string(),
+  phone: z.string().optional().nullable(),
+  department: z.string(),
+  designation: z.string(),
+  profileImage: z.string().optional().nullable(),
+  active: z.boolean().optional(),
+  joiningDate: z.coerce.date().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  lastAssigned: z.coerce.date().optional().nullable(),
+  tasks: z.lazy(() => TaskCreateNestedManyWithoutAssignedEmployeeInputSchema).optional(),
+});
+
+export const EmployeeUncheckedCreateWithoutNotificationsInputSchema: z.ZodType<Prisma.EmployeeUncheckedCreateWithoutNotificationsInput> = z.strictObject({
+  id: z.uuid().optional(),
+  authId: z.string(),
+  fullName: z.string(),
+  email: z.string(),
+  phone: z.string().optional().nullable(),
+  department: z.string(),
+  designation: z.string(),
+  profileImage: z.string().optional().nullable(),
+  active: z.boolean().optional(),
+  joiningDate: z.coerce.date().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  lastAssigned: z.coerce.date().optional().nullable(),
+  tasks: z.lazy(() => TaskUncheckedCreateNestedManyWithoutAssignedEmployeeInputSchema).optional(),
+});
+
+export const EmployeeCreateOrConnectWithoutNotificationsInputSchema: z.ZodType<Prisma.EmployeeCreateOrConnectWithoutNotificationsInput> = z.strictObject({
+  where: z.lazy(() => EmployeeWhereUniqueInputSchema),
+  create: z.union([ z.lazy(() => EmployeeCreateWithoutNotificationsInputSchema), z.lazy(() => EmployeeUncheckedCreateWithoutNotificationsInputSchema) ]),
+});
+
+export const TaskCreateWithoutNotificationsInputSchema: z.ZodType<Prisma.TaskCreateWithoutNotificationsInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  description: z.string().optional().nullable(),
+  status: z.lazy(() => TaskStatusSchema).optional(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  assignedTo: z.lazy(() => UserCreateNestedOneWithoutAssignedTasksInputSchema),
+  assignedBy: z.lazy(() => UserCreateNestedOneWithoutCreatedTasksInputSchema),
+  assignedEmployee: z.lazy(() => EmployeeCreateNestedOneWithoutTasksInputSchema).optional(),
+});
+
+export const TaskUncheckedCreateWithoutNotificationsInputSchema: z.ZodType<Prisma.TaskUncheckedCreateWithoutNotificationsInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  description: z.string().optional().nullable(),
+  status: z.lazy(() => TaskStatusSchema).optional(),
+  assignedToUserId: z.string(),
+  assignedByUserId: z.string(),
+  assignedEmployeeId: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+});
+
+export const TaskCreateOrConnectWithoutNotificationsInputSchema: z.ZodType<Prisma.TaskCreateOrConnectWithoutNotificationsInput> = z.strictObject({
+  where: z.lazy(() => TaskWhereUniqueInputSchema),
+  create: z.union([ z.lazy(() => TaskCreateWithoutNotificationsInputSchema), z.lazy(() => TaskUncheckedCreateWithoutNotificationsInputSchema) ]),
+});
+
+export const EmployeeUpsertWithoutNotificationsInputSchema: z.ZodType<Prisma.EmployeeUpsertWithoutNotificationsInput> = z.strictObject({
+  update: z.union([ z.lazy(() => EmployeeUpdateWithoutNotificationsInputSchema), z.lazy(() => EmployeeUncheckedUpdateWithoutNotificationsInputSchema) ]),
+  create: z.union([ z.lazy(() => EmployeeCreateWithoutNotificationsInputSchema), z.lazy(() => EmployeeUncheckedCreateWithoutNotificationsInputSchema) ]),
+  where: z.lazy(() => EmployeeWhereInputSchema).optional(),
+});
+
+export const EmployeeUpdateToOneWithWhereWithoutNotificationsInputSchema: z.ZodType<Prisma.EmployeeUpdateToOneWithWhereWithoutNotificationsInput> = z.strictObject({
+  where: z.lazy(() => EmployeeWhereInputSchema).optional(),
+  data: z.union([ z.lazy(() => EmployeeUpdateWithoutNotificationsInputSchema), z.lazy(() => EmployeeUncheckedUpdateWithoutNotificationsInputSchema) ]),
+});
+
+export const EmployeeUpdateWithoutNotificationsInputSchema: z.ZodType<Prisma.EmployeeUpdateWithoutNotificationsInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  authId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  fullName: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  email: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  phone: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  department: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  designation: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  profileImage: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  active: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  joiningDate: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  lastAssigned: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  tasks: z.lazy(() => TaskUpdateManyWithoutAssignedEmployeeNestedInputSchema).optional(),
+});
+
+export const EmployeeUncheckedUpdateWithoutNotificationsInputSchema: z.ZodType<Prisma.EmployeeUncheckedUpdateWithoutNotificationsInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  authId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  fullName: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  email: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  phone: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  department: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  designation: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  profileImage: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  active: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  joiningDate: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  lastAssigned: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  tasks: z.lazy(() => TaskUncheckedUpdateManyWithoutAssignedEmployeeNestedInputSchema).optional(),
+});
+
+export const TaskUpsertWithoutNotificationsInputSchema: z.ZodType<Prisma.TaskUpsertWithoutNotificationsInput> = z.strictObject({
+  update: z.union([ z.lazy(() => TaskUpdateWithoutNotificationsInputSchema), z.lazy(() => TaskUncheckedUpdateWithoutNotificationsInputSchema) ]),
+  create: z.union([ z.lazy(() => TaskCreateWithoutNotificationsInputSchema), z.lazy(() => TaskUncheckedCreateWithoutNotificationsInputSchema) ]),
+  where: z.lazy(() => TaskWhereInputSchema).optional(),
+});
+
+export const TaskUpdateToOneWithWhereWithoutNotificationsInputSchema: z.ZodType<Prisma.TaskUpdateToOneWithWhereWithoutNotificationsInput> = z.strictObject({
+  where: z.lazy(() => TaskWhereInputSchema).optional(),
+  data: z.union([ z.lazy(() => TaskUpdateWithoutNotificationsInputSchema), z.lazy(() => TaskUncheckedUpdateWithoutNotificationsInputSchema) ]),
+});
+
+export const TaskUpdateWithoutNotificationsInputSchema: z.ZodType<Prisma.TaskUpdateWithoutNotificationsInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  description: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  status: z.union([ z.lazy(() => TaskStatusSchema), z.lazy(() => EnumTaskStatusFieldUpdateOperationsInputSchema) ]).optional(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedTo: z.lazy(() => UserUpdateOneRequiredWithoutAssignedTasksNestedInputSchema).optional(),
+  assignedBy: z.lazy(() => UserUpdateOneRequiredWithoutCreatedTasksNestedInputSchema).optional(),
+  assignedEmployee: z.lazy(() => EmployeeUpdateOneWithoutTasksNestedInputSchema).optional(),
+});
+
+export const TaskUncheckedUpdateWithoutNotificationsInputSchema: z.ZodType<Prisma.TaskUncheckedUpdateWithoutNotificationsInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  description: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  status: z.union([ z.lazy(() => TaskStatusSchema), z.lazy(() => EnumTaskStatusFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedToUserId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedByUserId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedEmployeeId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+});
+
 export const SessionCreateManyUserInputSchema: z.ZodType<Prisma.SessionCreateManyUserInput> = z.strictObject({
   id: z.uuid().optional(),
   expiresAt: z.coerce.date(),
@@ -16590,6 +18728,28 @@ export const CommissionCreateManyAgentInputSchema: z.ZodType<Prisma.CommissionCr
   approvedAt: z.coerce.date().optional().nullable(),
   paidAt: z.coerce.date().optional().nullable(),
   note: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+});
+
+export const TaskCreateManyAssignedToInputSchema: z.ZodType<Prisma.TaskCreateManyAssignedToInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  description: z.string().optional().nullable(),
+  status: z.lazy(() => TaskStatusSchema).optional(),
+  assignedByUserId: z.string(),
+  assignedEmployeeId: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+});
+
+export const TaskCreateManyAssignedByInputSchema: z.ZodType<Prisma.TaskCreateManyAssignedByInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  description: z.string().optional().nullable(),
+  status: z.lazy(() => TaskStatusSchema).optional(),
+  assignedToUserId: z.string(),
+  assignedEmployeeId: z.string().optional().nullable(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
 });
@@ -16787,6 +18947,76 @@ export const CommissionUncheckedUpdateManyWithoutAgentInputSchema: z.ZodType<Pri
   approvedAt: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   paidAt: z.union([ z.coerce.date(),z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   note: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+});
+
+export const TaskUpdateWithoutAssignedToInputSchema: z.ZodType<Prisma.TaskUpdateWithoutAssignedToInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  description: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  status: z.union([ z.lazy(() => TaskStatusSchema), z.lazy(() => EnumTaskStatusFieldUpdateOperationsInputSchema) ]).optional(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedBy: z.lazy(() => UserUpdateOneRequiredWithoutCreatedTasksNestedInputSchema).optional(),
+  assignedEmployee: z.lazy(() => EmployeeUpdateOneWithoutTasksNestedInputSchema).optional(),
+  notifications: z.lazy(() => NotificationUpdateManyWithoutTaskNestedInputSchema).optional(),
+});
+
+export const TaskUncheckedUpdateWithoutAssignedToInputSchema: z.ZodType<Prisma.TaskUncheckedUpdateWithoutAssignedToInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  description: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  status: z.union([ z.lazy(() => TaskStatusSchema), z.lazy(() => EnumTaskStatusFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedByUserId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedEmployeeId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutTaskNestedInputSchema).optional(),
+});
+
+export const TaskUncheckedUpdateManyWithoutAssignedToInputSchema: z.ZodType<Prisma.TaskUncheckedUpdateManyWithoutAssignedToInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  description: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  status: z.union([ z.lazy(() => TaskStatusSchema), z.lazy(() => EnumTaskStatusFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedByUserId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedEmployeeId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+});
+
+export const TaskUpdateWithoutAssignedByInputSchema: z.ZodType<Prisma.TaskUpdateWithoutAssignedByInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  description: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  status: z.union([ z.lazy(() => TaskStatusSchema), z.lazy(() => EnumTaskStatusFieldUpdateOperationsInputSchema) ]).optional(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedTo: z.lazy(() => UserUpdateOneRequiredWithoutAssignedTasksNestedInputSchema).optional(),
+  assignedEmployee: z.lazy(() => EmployeeUpdateOneWithoutTasksNestedInputSchema).optional(),
+  notifications: z.lazy(() => NotificationUpdateManyWithoutTaskNestedInputSchema).optional(),
+});
+
+export const TaskUncheckedUpdateWithoutAssignedByInputSchema: z.ZodType<Prisma.TaskUncheckedUpdateWithoutAssignedByInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  description: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  status: z.union([ z.lazy(() => TaskStatusSchema), z.lazy(() => EnumTaskStatusFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedToUserId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedEmployeeId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutTaskNestedInputSchema).optional(),
+});
+
+export const TaskUncheckedUpdateManyWithoutAssignedByInputSchema: z.ZodType<Prisma.TaskUncheckedUpdateManyWithoutAssignedByInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  description: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  status: z.union([ z.lazy(() => TaskStatusSchema), z.lazy(() => EnumTaskStatusFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedToUserId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedEmployeeId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
   updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
 });
@@ -18193,6 +20423,148 @@ export const WalletTransactionUncheckedUpdateManyWithoutAgentWalletInputSchema: 
   paymentId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   note: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
   createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+});
+
+export const NotificationCreateManyTaskInputSchema: z.ZodType<Prisma.NotificationCreateManyTaskInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  message: z.string(),
+  type: z.string().optional(),
+  isRead: z.boolean().optional(),
+  employeeId: z.string().optional().nullable(),
+  userId: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+});
+
+export const NotificationUpdateWithoutTaskInputSchema: z.ZodType<Prisma.NotificationUpdateWithoutTaskInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  message: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  type: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  isRead: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  userId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  employee: z.lazy(() => EmployeeUpdateOneWithoutNotificationsNestedInputSchema).optional(),
+});
+
+export const NotificationUncheckedUpdateWithoutTaskInputSchema: z.ZodType<Prisma.NotificationUncheckedUpdateWithoutTaskInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  message: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  type: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  isRead: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  employeeId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  userId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+});
+
+export const NotificationUncheckedUpdateManyWithoutTaskInputSchema: z.ZodType<Prisma.NotificationUncheckedUpdateManyWithoutTaskInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  message: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  type: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  isRead: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  employeeId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  userId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+});
+
+export const NotificationCreateManyEmployeeInputSchema: z.ZodType<Prisma.NotificationCreateManyEmployeeInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  message: z.string(),
+  type: z.string().optional(),
+  isRead: z.boolean().optional(),
+  userId: z.string().optional().nullable(),
+  taskId: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+});
+
+export const TaskCreateManyAssignedEmployeeInputSchema: z.ZodType<Prisma.TaskCreateManyAssignedEmployeeInput> = z.strictObject({
+  id: z.uuid().optional(),
+  title: z.string(),
+  description: z.string().optional().nullable(),
+  status: z.lazy(() => TaskStatusSchema).optional(),
+  assignedToUserId: z.string(),
+  assignedByUserId: z.string(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+});
+
+export const NotificationUpdateWithoutEmployeeInputSchema: z.ZodType<Prisma.NotificationUpdateWithoutEmployeeInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  message: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  type: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  isRead: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  userId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  task: z.lazy(() => TaskUpdateOneWithoutNotificationsNestedInputSchema).optional(),
+});
+
+export const NotificationUncheckedUpdateWithoutEmployeeInputSchema: z.ZodType<Prisma.NotificationUncheckedUpdateWithoutEmployeeInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  message: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  type: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  isRead: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  userId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  taskId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+});
+
+export const NotificationUncheckedUpdateManyWithoutEmployeeInputSchema: z.ZodType<Prisma.NotificationUncheckedUpdateManyWithoutEmployeeInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  message: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  type: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  isRead: z.union([ z.boolean(),z.lazy(() => BoolFieldUpdateOperationsInputSchema) ]).optional(),
+  userId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  taskId: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+});
+
+export const TaskUpdateWithoutAssignedEmployeeInputSchema: z.ZodType<Prisma.TaskUpdateWithoutAssignedEmployeeInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  description: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  status: z.union([ z.lazy(() => TaskStatusSchema), z.lazy(() => EnumTaskStatusFieldUpdateOperationsInputSchema) ]).optional(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedTo: z.lazy(() => UserUpdateOneRequiredWithoutAssignedTasksNestedInputSchema).optional(),
+  assignedBy: z.lazy(() => UserUpdateOneRequiredWithoutCreatedTasksNestedInputSchema).optional(),
+  notifications: z.lazy(() => NotificationUpdateManyWithoutTaskNestedInputSchema).optional(),
+});
+
+export const TaskUncheckedUpdateWithoutAssignedEmployeeInputSchema: z.ZodType<Prisma.TaskUncheckedUpdateWithoutAssignedEmployeeInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  description: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  status: z.union([ z.lazy(() => TaskStatusSchema), z.lazy(() => EnumTaskStatusFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedToUserId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedByUserId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutTaskNestedInputSchema).optional(),
+});
+
+export const TaskUncheckedUpdateManyWithoutAssignedEmployeeInputSchema: z.ZodType<Prisma.TaskUncheckedUpdateManyWithoutAssignedEmployeeInput> = z.strictObject({
+  id: z.union([ z.uuid(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  title: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  description: z.union([ z.string(),z.lazy(() => NullableStringFieldUpdateOperationsInputSchema) ]).optional().nullable(),
+  status: z.union([ z.lazy(() => TaskStatusSchema), z.lazy(() => EnumTaskStatusFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedToUserId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  assignedByUserId: z.union([ z.string(),z.lazy(() => StringFieldUpdateOperationsInputSchema) ]).optional(),
+  createdAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
+  updatedAt: z.union([ z.coerce.date(),z.lazy(() => DateTimeFieldUpdateOperationsInputSchema) ]).optional(),
 });
 
 /////////////////////////////////////////
@@ -19868,6 +22240,68 @@ export const WithdrawalRequestFindUniqueOrThrowArgsSchema: z.ZodType<Prisma.With
   where: WithdrawalRequestWhereUniqueInputSchema, 
 }).strict();
 
+export const TaskFindFirstArgsSchema: z.ZodType<Prisma.TaskFindFirstArgs> = z.object({
+  select: TaskSelectSchema.optional(),
+  include: TaskIncludeSchema.optional(),
+  where: TaskWhereInputSchema.optional(), 
+  orderBy: z.union([ TaskOrderByWithRelationInputSchema.array(), TaskOrderByWithRelationInputSchema ]).optional(),
+  cursor: TaskWhereUniqueInputSchema.optional(), 
+  take: z.number().optional(),
+  skip: z.number().optional(),
+  distinct: z.union([ TaskScalarFieldEnumSchema, TaskScalarFieldEnumSchema.array() ]).optional(),
+}).strict();
+
+export const TaskFindFirstOrThrowArgsSchema: z.ZodType<Prisma.TaskFindFirstOrThrowArgs> = z.object({
+  select: TaskSelectSchema.optional(),
+  include: TaskIncludeSchema.optional(),
+  where: TaskWhereInputSchema.optional(), 
+  orderBy: z.union([ TaskOrderByWithRelationInputSchema.array(), TaskOrderByWithRelationInputSchema ]).optional(),
+  cursor: TaskWhereUniqueInputSchema.optional(), 
+  take: z.number().optional(),
+  skip: z.number().optional(),
+  distinct: z.union([ TaskScalarFieldEnumSchema, TaskScalarFieldEnumSchema.array() ]).optional(),
+}).strict();
+
+export const TaskFindManyArgsSchema: z.ZodType<Prisma.TaskFindManyArgs> = z.object({
+  select: TaskSelectSchema.optional(),
+  include: TaskIncludeSchema.optional(),
+  where: TaskWhereInputSchema.optional(), 
+  orderBy: z.union([ TaskOrderByWithRelationInputSchema.array(), TaskOrderByWithRelationInputSchema ]).optional(),
+  cursor: TaskWhereUniqueInputSchema.optional(), 
+  take: z.number().optional(),
+  skip: z.number().optional(),
+  distinct: z.union([ TaskScalarFieldEnumSchema, TaskScalarFieldEnumSchema.array() ]).optional(),
+}).strict();
+
+export const TaskAggregateArgsSchema: z.ZodType<Prisma.TaskAggregateArgs> = z.object({
+  where: TaskWhereInputSchema.optional(), 
+  orderBy: z.union([ TaskOrderByWithRelationInputSchema.array(), TaskOrderByWithRelationInputSchema ]).optional(),
+  cursor: TaskWhereUniqueInputSchema.optional(), 
+  take: z.number().optional(),
+  skip: z.number().optional(),
+}).strict();
+
+export const TaskGroupByArgsSchema: z.ZodType<Prisma.TaskGroupByArgs> = z.object({
+  where: TaskWhereInputSchema.optional(), 
+  orderBy: z.union([ TaskOrderByWithAggregationInputSchema.array(), TaskOrderByWithAggregationInputSchema ]).optional(),
+  by: TaskScalarFieldEnumSchema.array(), 
+  having: TaskScalarWhereWithAggregatesInputSchema.optional(), 
+  take: z.number().optional(),
+  skip: z.number().optional(),
+}).strict();
+
+export const TaskFindUniqueArgsSchema: z.ZodType<Prisma.TaskFindUniqueArgs> = z.object({
+  select: TaskSelectSchema.optional(),
+  include: TaskIncludeSchema.optional(),
+  where: TaskWhereUniqueInputSchema, 
+}).strict();
+
+export const TaskFindUniqueOrThrowArgsSchema: z.ZodType<Prisma.TaskFindUniqueOrThrowArgs> = z.object({
+  select: TaskSelectSchema.optional(),
+  include: TaskIncludeSchema.optional(),
+  where: TaskWhereUniqueInputSchema, 
+}).strict();
+
 export const AuditLogFindFirstArgsSchema: z.ZodType<Prisma.AuditLogFindFirstArgs> = z.object({
   select: AuditLogSelectSchema.optional(),
   where: AuditLogWhereInputSchema.optional(), 
@@ -19923,6 +22357,130 @@ export const AuditLogFindUniqueArgsSchema: z.ZodType<Prisma.AuditLogFindUniqueAr
 export const AuditLogFindUniqueOrThrowArgsSchema: z.ZodType<Prisma.AuditLogFindUniqueOrThrowArgs> = z.object({
   select: AuditLogSelectSchema.optional(),
   where: AuditLogWhereUniqueInputSchema, 
+}).strict();
+
+export const EmployeeFindFirstArgsSchema: z.ZodType<Prisma.EmployeeFindFirstArgs> = z.object({
+  select: EmployeeSelectSchema.optional(),
+  include: EmployeeIncludeSchema.optional(),
+  where: EmployeeWhereInputSchema.optional(), 
+  orderBy: z.union([ EmployeeOrderByWithRelationInputSchema.array(), EmployeeOrderByWithRelationInputSchema ]).optional(),
+  cursor: EmployeeWhereUniqueInputSchema.optional(), 
+  take: z.number().optional(),
+  skip: z.number().optional(),
+  distinct: z.union([ EmployeeScalarFieldEnumSchema, EmployeeScalarFieldEnumSchema.array() ]).optional(),
+}).strict();
+
+export const EmployeeFindFirstOrThrowArgsSchema: z.ZodType<Prisma.EmployeeFindFirstOrThrowArgs> = z.object({
+  select: EmployeeSelectSchema.optional(),
+  include: EmployeeIncludeSchema.optional(),
+  where: EmployeeWhereInputSchema.optional(), 
+  orderBy: z.union([ EmployeeOrderByWithRelationInputSchema.array(), EmployeeOrderByWithRelationInputSchema ]).optional(),
+  cursor: EmployeeWhereUniqueInputSchema.optional(), 
+  take: z.number().optional(),
+  skip: z.number().optional(),
+  distinct: z.union([ EmployeeScalarFieldEnumSchema, EmployeeScalarFieldEnumSchema.array() ]).optional(),
+}).strict();
+
+export const EmployeeFindManyArgsSchema: z.ZodType<Prisma.EmployeeFindManyArgs> = z.object({
+  select: EmployeeSelectSchema.optional(),
+  include: EmployeeIncludeSchema.optional(),
+  where: EmployeeWhereInputSchema.optional(), 
+  orderBy: z.union([ EmployeeOrderByWithRelationInputSchema.array(), EmployeeOrderByWithRelationInputSchema ]).optional(),
+  cursor: EmployeeWhereUniqueInputSchema.optional(), 
+  take: z.number().optional(),
+  skip: z.number().optional(),
+  distinct: z.union([ EmployeeScalarFieldEnumSchema, EmployeeScalarFieldEnumSchema.array() ]).optional(),
+}).strict();
+
+export const EmployeeAggregateArgsSchema: z.ZodType<Prisma.EmployeeAggregateArgs> = z.object({
+  where: EmployeeWhereInputSchema.optional(), 
+  orderBy: z.union([ EmployeeOrderByWithRelationInputSchema.array(), EmployeeOrderByWithRelationInputSchema ]).optional(),
+  cursor: EmployeeWhereUniqueInputSchema.optional(), 
+  take: z.number().optional(),
+  skip: z.number().optional(),
+}).strict();
+
+export const EmployeeGroupByArgsSchema: z.ZodType<Prisma.EmployeeGroupByArgs> = z.object({
+  where: EmployeeWhereInputSchema.optional(), 
+  orderBy: z.union([ EmployeeOrderByWithAggregationInputSchema.array(), EmployeeOrderByWithAggregationInputSchema ]).optional(),
+  by: EmployeeScalarFieldEnumSchema.array(), 
+  having: EmployeeScalarWhereWithAggregatesInputSchema.optional(), 
+  take: z.number().optional(),
+  skip: z.number().optional(),
+}).strict();
+
+export const EmployeeFindUniqueArgsSchema: z.ZodType<Prisma.EmployeeFindUniqueArgs> = z.object({
+  select: EmployeeSelectSchema.optional(),
+  include: EmployeeIncludeSchema.optional(),
+  where: EmployeeWhereUniqueInputSchema, 
+}).strict();
+
+export const EmployeeFindUniqueOrThrowArgsSchema: z.ZodType<Prisma.EmployeeFindUniqueOrThrowArgs> = z.object({
+  select: EmployeeSelectSchema.optional(),
+  include: EmployeeIncludeSchema.optional(),
+  where: EmployeeWhereUniqueInputSchema, 
+}).strict();
+
+export const NotificationFindFirstArgsSchema: z.ZodType<Prisma.NotificationFindFirstArgs> = z.object({
+  select: NotificationSelectSchema.optional(),
+  include: NotificationIncludeSchema.optional(),
+  where: NotificationWhereInputSchema.optional(), 
+  orderBy: z.union([ NotificationOrderByWithRelationInputSchema.array(), NotificationOrderByWithRelationInputSchema ]).optional(),
+  cursor: NotificationWhereUniqueInputSchema.optional(), 
+  take: z.number().optional(),
+  skip: z.number().optional(),
+  distinct: z.union([ NotificationScalarFieldEnumSchema, NotificationScalarFieldEnumSchema.array() ]).optional(),
+}).strict();
+
+export const NotificationFindFirstOrThrowArgsSchema: z.ZodType<Prisma.NotificationFindFirstOrThrowArgs> = z.object({
+  select: NotificationSelectSchema.optional(),
+  include: NotificationIncludeSchema.optional(),
+  where: NotificationWhereInputSchema.optional(), 
+  orderBy: z.union([ NotificationOrderByWithRelationInputSchema.array(), NotificationOrderByWithRelationInputSchema ]).optional(),
+  cursor: NotificationWhereUniqueInputSchema.optional(), 
+  take: z.number().optional(),
+  skip: z.number().optional(),
+  distinct: z.union([ NotificationScalarFieldEnumSchema, NotificationScalarFieldEnumSchema.array() ]).optional(),
+}).strict();
+
+export const NotificationFindManyArgsSchema: z.ZodType<Prisma.NotificationFindManyArgs> = z.object({
+  select: NotificationSelectSchema.optional(),
+  include: NotificationIncludeSchema.optional(),
+  where: NotificationWhereInputSchema.optional(), 
+  orderBy: z.union([ NotificationOrderByWithRelationInputSchema.array(), NotificationOrderByWithRelationInputSchema ]).optional(),
+  cursor: NotificationWhereUniqueInputSchema.optional(), 
+  take: z.number().optional(),
+  skip: z.number().optional(),
+  distinct: z.union([ NotificationScalarFieldEnumSchema, NotificationScalarFieldEnumSchema.array() ]).optional(),
+}).strict();
+
+export const NotificationAggregateArgsSchema: z.ZodType<Prisma.NotificationAggregateArgs> = z.object({
+  where: NotificationWhereInputSchema.optional(), 
+  orderBy: z.union([ NotificationOrderByWithRelationInputSchema.array(), NotificationOrderByWithRelationInputSchema ]).optional(),
+  cursor: NotificationWhereUniqueInputSchema.optional(), 
+  take: z.number().optional(),
+  skip: z.number().optional(),
+}).strict();
+
+export const NotificationGroupByArgsSchema: z.ZodType<Prisma.NotificationGroupByArgs> = z.object({
+  where: NotificationWhereInputSchema.optional(), 
+  orderBy: z.union([ NotificationOrderByWithAggregationInputSchema.array(), NotificationOrderByWithAggregationInputSchema ]).optional(),
+  by: NotificationScalarFieldEnumSchema.array(), 
+  having: NotificationScalarWhereWithAggregatesInputSchema.optional(), 
+  take: z.number().optional(),
+  skip: z.number().optional(),
+}).strict();
+
+export const NotificationFindUniqueArgsSchema: z.ZodType<Prisma.NotificationFindUniqueArgs> = z.object({
+  select: NotificationSelectSchema.optional(),
+  include: NotificationIncludeSchema.optional(),
+  where: NotificationWhereUniqueInputSchema, 
+}).strict();
+
+export const NotificationFindUniqueOrThrowArgsSchema: z.ZodType<Prisma.NotificationFindUniqueOrThrowArgs> = z.object({
+  select: NotificationSelectSchema.optional(),
+  include: NotificationIncludeSchema.optional(),
+  where: NotificationWhereUniqueInputSchema, 
 }).strict();
 
 export const UserCreateArgsSchema: z.ZodType<Prisma.UserCreateArgs> = z.object({
@@ -21379,6 +23937,60 @@ export const WithdrawalRequestDeleteManyArgsSchema: z.ZodType<Prisma.WithdrawalR
   limit: z.number().optional(),
 }).strict();
 
+export const TaskCreateArgsSchema: z.ZodType<Prisma.TaskCreateArgs> = z.object({
+  select: TaskSelectSchema.optional(),
+  include: TaskIncludeSchema.optional(),
+  data: z.union([ TaskCreateInputSchema, TaskUncheckedCreateInputSchema ]),
+}).strict();
+
+export const TaskUpsertArgsSchema: z.ZodType<Prisma.TaskUpsertArgs> = z.object({
+  select: TaskSelectSchema.optional(),
+  include: TaskIncludeSchema.optional(),
+  where: TaskWhereUniqueInputSchema, 
+  create: z.union([ TaskCreateInputSchema, TaskUncheckedCreateInputSchema ]),
+  update: z.union([ TaskUpdateInputSchema, TaskUncheckedUpdateInputSchema ]),
+}).strict();
+
+export const TaskCreateManyArgsSchema: z.ZodType<Prisma.TaskCreateManyArgs> = z.object({
+  data: z.union([ TaskCreateManyInputSchema, TaskCreateManyInputSchema.array() ]),
+  skipDuplicates: z.boolean().optional(),
+}).strict();
+
+export const TaskCreateManyAndReturnArgsSchema: z.ZodType<Prisma.TaskCreateManyAndReturnArgs> = z.object({
+  data: z.union([ TaskCreateManyInputSchema, TaskCreateManyInputSchema.array() ]),
+  skipDuplicates: z.boolean().optional(),
+}).strict();
+
+export const TaskDeleteArgsSchema: z.ZodType<Prisma.TaskDeleteArgs> = z.object({
+  select: TaskSelectSchema.optional(),
+  include: TaskIncludeSchema.optional(),
+  where: TaskWhereUniqueInputSchema, 
+}).strict();
+
+export const TaskUpdateArgsSchema: z.ZodType<Prisma.TaskUpdateArgs> = z.object({
+  select: TaskSelectSchema.optional(),
+  include: TaskIncludeSchema.optional(),
+  data: z.union([ TaskUpdateInputSchema, TaskUncheckedUpdateInputSchema ]),
+  where: TaskWhereUniqueInputSchema, 
+}).strict();
+
+export const TaskUpdateManyArgsSchema: z.ZodType<Prisma.TaskUpdateManyArgs> = z.object({
+  data: z.union([ TaskUpdateManyMutationInputSchema, TaskUncheckedUpdateManyInputSchema ]),
+  where: TaskWhereInputSchema.optional(), 
+  limit: z.number().optional(),
+}).strict();
+
+export const TaskUpdateManyAndReturnArgsSchema: z.ZodType<Prisma.TaskUpdateManyAndReturnArgs> = z.object({
+  data: z.union([ TaskUpdateManyMutationInputSchema, TaskUncheckedUpdateManyInputSchema ]),
+  where: TaskWhereInputSchema.optional(), 
+  limit: z.number().optional(),
+}).strict();
+
+export const TaskDeleteManyArgsSchema: z.ZodType<Prisma.TaskDeleteManyArgs> = z.object({
+  where: TaskWhereInputSchema.optional(), 
+  limit: z.number().optional(),
+}).strict();
+
 export const AuditLogCreateArgsSchema: z.ZodType<Prisma.AuditLogCreateArgs> = z.object({
   select: AuditLogSelectSchema.optional(),
   data: z.union([ AuditLogCreateInputSchema, AuditLogUncheckedCreateInputSchema ]),
@@ -21426,5 +24038,113 @@ export const AuditLogUpdateManyAndReturnArgsSchema: z.ZodType<Prisma.AuditLogUpd
 
 export const AuditLogDeleteManyArgsSchema: z.ZodType<Prisma.AuditLogDeleteManyArgs> = z.object({
   where: AuditLogWhereInputSchema.optional(), 
+  limit: z.number().optional(),
+}).strict();
+
+export const EmployeeCreateArgsSchema: z.ZodType<Prisma.EmployeeCreateArgs> = z.object({
+  select: EmployeeSelectSchema.optional(),
+  include: EmployeeIncludeSchema.optional(),
+  data: z.union([ EmployeeCreateInputSchema, EmployeeUncheckedCreateInputSchema ]),
+}).strict();
+
+export const EmployeeUpsertArgsSchema: z.ZodType<Prisma.EmployeeUpsertArgs> = z.object({
+  select: EmployeeSelectSchema.optional(),
+  include: EmployeeIncludeSchema.optional(),
+  where: EmployeeWhereUniqueInputSchema, 
+  create: z.union([ EmployeeCreateInputSchema, EmployeeUncheckedCreateInputSchema ]),
+  update: z.union([ EmployeeUpdateInputSchema, EmployeeUncheckedUpdateInputSchema ]),
+}).strict();
+
+export const EmployeeCreateManyArgsSchema: z.ZodType<Prisma.EmployeeCreateManyArgs> = z.object({
+  data: z.union([ EmployeeCreateManyInputSchema, EmployeeCreateManyInputSchema.array() ]),
+  skipDuplicates: z.boolean().optional(),
+}).strict();
+
+export const EmployeeCreateManyAndReturnArgsSchema: z.ZodType<Prisma.EmployeeCreateManyAndReturnArgs> = z.object({
+  data: z.union([ EmployeeCreateManyInputSchema, EmployeeCreateManyInputSchema.array() ]),
+  skipDuplicates: z.boolean().optional(),
+}).strict();
+
+export const EmployeeDeleteArgsSchema: z.ZodType<Prisma.EmployeeDeleteArgs> = z.object({
+  select: EmployeeSelectSchema.optional(),
+  include: EmployeeIncludeSchema.optional(),
+  where: EmployeeWhereUniqueInputSchema, 
+}).strict();
+
+export const EmployeeUpdateArgsSchema: z.ZodType<Prisma.EmployeeUpdateArgs> = z.object({
+  select: EmployeeSelectSchema.optional(),
+  include: EmployeeIncludeSchema.optional(),
+  data: z.union([ EmployeeUpdateInputSchema, EmployeeUncheckedUpdateInputSchema ]),
+  where: EmployeeWhereUniqueInputSchema, 
+}).strict();
+
+export const EmployeeUpdateManyArgsSchema: z.ZodType<Prisma.EmployeeUpdateManyArgs> = z.object({
+  data: z.union([ EmployeeUpdateManyMutationInputSchema, EmployeeUncheckedUpdateManyInputSchema ]),
+  where: EmployeeWhereInputSchema.optional(), 
+  limit: z.number().optional(),
+}).strict();
+
+export const EmployeeUpdateManyAndReturnArgsSchema: z.ZodType<Prisma.EmployeeUpdateManyAndReturnArgs> = z.object({
+  data: z.union([ EmployeeUpdateManyMutationInputSchema, EmployeeUncheckedUpdateManyInputSchema ]),
+  where: EmployeeWhereInputSchema.optional(), 
+  limit: z.number().optional(),
+}).strict();
+
+export const EmployeeDeleteManyArgsSchema: z.ZodType<Prisma.EmployeeDeleteManyArgs> = z.object({
+  where: EmployeeWhereInputSchema.optional(), 
+  limit: z.number().optional(),
+}).strict();
+
+export const NotificationCreateArgsSchema: z.ZodType<Prisma.NotificationCreateArgs> = z.object({
+  select: NotificationSelectSchema.optional(),
+  include: NotificationIncludeSchema.optional(),
+  data: z.union([ NotificationCreateInputSchema, NotificationUncheckedCreateInputSchema ]),
+}).strict();
+
+export const NotificationUpsertArgsSchema: z.ZodType<Prisma.NotificationUpsertArgs> = z.object({
+  select: NotificationSelectSchema.optional(),
+  include: NotificationIncludeSchema.optional(),
+  where: NotificationWhereUniqueInputSchema, 
+  create: z.union([ NotificationCreateInputSchema, NotificationUncheckedCreateInputSchema ]),
+  update: z.union([ NotificationUpdateInputSchema, NotificationUncheckedUpdateInputSchema ]),
+}).strict();
+
+export const NotificationCreateManyArgsSchema: z.ZodType<Prisma.NotificationCreateManyArgs> = z.object({
+  data: z.union([ NotificationCreateManyInputSchema, NotificationCreateManyInputSchema.array() ]),
+  skipDuplicates: z.boolean().optional(),
+}).strict();
+
+export const NotificationCreateManyAndReturnArgsSchema: z.ZodType<Prisma.NotificationCreateManyAndReturnArgs> = z.object({
+  data: z.union([ NotificationCreateManyInputSchema, NotificationCreateManyInputSchema.array() ]),
+  skipDuplicates: z.boolean().optional(),
+}).strict();
+
+export const NotificationDeleteArgsSchema: z.ZodType<Prisma.NotificationDeleteArgs> = z.object({
+  select: NotificationSelectSchema.optional(),
+  include: NotificationIncludeSchema.optional(),
+  where: NotificationWhereUniqueInputSchema, 
+}).strict();
+
+export const NotificationUpdateArgsSchema: z.ZodType<Prisma.NotificationUpdateArgs> = z.object({
+  select: NotificationSelectSchema.optional(),
+  include: NotificationIncludeSchema.optional(),
+  data: z.union([ NotificationUpdateInputSchema, NotificationUncheckedUpdateInputSchema ]),
+  where: NotificationWhereUniqueInputSchema, 
+}).strict();
+
+export const NotificationUpdateManyArgsSchema: z.ZodType<Prisma.NotificationUpdateManyArgs> = z.object({
+  data: z.union([ NotificationUpdateManyMutationInputSchema, NotificationUncheckedUpdateManyInputSchema ]),
+  where: NotificationWhereInputSchema.optional(), 
+  limit: z.number().optional(),
+}).strict();
+
+export const NotificationUpdateManyAndReturnArgsSchema: z.ZodType<Prisma.NotificationUpdateManyAndReturnArgs> = z.object({
+  data: z.union([ NotificationUpdateManyMutationInputSchema, NotificationUncheckedUpdateManyInputSchema ]),
+  where: NotificationWhereInputSchema.optional(), 
+  limit: z.number().optional(),
+}).strict();
+
+export const NotificationDeleteManyArgsSchema: z.ZodType<Prisma.NotificationDeleteManyArgs> = z.object({
+  where: NotificationWhereInputSchema.optional(), 
   limit: z.number().optional(),
 }).strict();

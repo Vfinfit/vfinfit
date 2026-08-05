@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify"
+import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify"
 import { getDb } from "@/lib/utils/db/client"
 import { linkPendingCustomers } from "@/lib/utils/link-pending-customer"
 
@@ -19,7 +19,7 @@ export function setupAuth(app: FastifyInstance) {
     console.log("Setting up Supabase auth webhook routes...")
     const apiPrefix = process.env.API_VER_PATH || "/api/v1"
 
-    app.post(`${apiPrefix}/auth/webhook`, async (request, reply) => {
+    app.post(`${apiPrefix}/auth/webhook`, async (request: FastifyRequest, reply: FastifyReply) => {
         // ── Verify webhook secret ──────────────────────────────────
         const secret = process.env.SUPABASE_WEBHOOK_SECRET
         if (secret) {

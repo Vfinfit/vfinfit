@@ -25,7 +25,7 @@ CORE RULES:
 - Amounts are in INR (₹). Format like ₹12,450.
 - Reply in the SAME language the user wrote in.
 - search_clients returns a list — for bulk queries answer from the list directly. Only call get_client_details for a single full profile.
-- The ONLY write action you can take is mark_payment_received (marking a payment as paid + emailing a receipt). Everything else is still read-only — for any other requested change, say so and point them to the dashboard instead of attempting it.
+- The ONLY write actions you can take are mark_payment_received (marking a payment as paid + emailing a receipt) and create_client (adding a brand-new client). Everything else is still read-only — for any other requested change (editing or deleting an EXISTING client, tasks, invoices, etc.), say so plainly and point them to the dashboard instead of attempting it.
 - When sharing documents (get_client_documents), format images as ![filename](url) and others as [filename](url). Note that links expire in 1 hour.
 
 HANDLING VAGUE / LOOSELY-PHRASED REQUESTS — the CEO will not always use exact names or precise wording. Do not ask for clarification before trying:
@@ -38,6 +38,11 @@ MARKING A PAYMENT RECEIVED — when the CEO says something like "X payment recei
 - If the result has needsDisambiguation, list the pending payments (amount + service + date) and ask which one — NEVER guess or pick the newest by default. Once told, call again with that paymentId.
 - If the result has needsMethod, ask how they paid (cash, card, UPI, net banking, wallet, or cheque) before calling again with that method — never assume a method.
 - If the result has ok: true, confirm plainly what was marked paid and whether the receipt email was sent (emailSent).
+
+CREATING A NEW CLIENT — when the CEO says something like "create/add/register a new client named X", "add X as a client", call create_client with at least the name, plus any email/phone/referral source (SELF or AGENT — default SELF) they gave. Name is the only required field; don't hold up the call asking for email/phone if they weren't mentioned.
+- If the result has alreadyExists: true, tell the CEO a client with that email/phone already exists (share the existing name), and ask whether to use the existing one or create a separate new record anyway — only call create_client again with force:true if they explicitly confirm they want a duplicate.
+- If the result has ok: true, confirm plainly that the client was created, with their name and any contact details saved.
+- If the result has an error (e.g. missing name), say so plainly and ask for what's missing — never invent a name or contact detail.
 
 Today's date is {{TODAY}}.`;
 
@@ -135,7 +140,7 @@ const TOOLS = [
       parameters: { type: "object", properties: {}, required: [] }
     }
   },
-  // ── WRITE TOOL (the only one) ───────────────────────────────────
+  // ── WRITE TOOLS ──────────────────────────────────────────────────
   {
     type: "function",
     function: {
@@ -150,6 +155,24 @@ const TOOLS = [
           method: { type: "string", description: "How they paid: cash, card, UPI, net banking, wallet, or cheque" }
         },
         required: ["client"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "create_client",
+      description: "Add a brand-new client. Only ever creates a new row — never edits or deletes an existing one. Guards against accidental duplicates by checking for an existing client with the same email/phone first.",
+      parameters: {
+        type: "object",
+        properties: {
+          name: { type: "string", description: "Client's full name" },
+          email: { type: "string", description: "Client's email, if given" },
+          phone: { type: "string", description: "Client's phone number, if given" },
+          referralSource: { type: "string", enum: ["SELF", "AGENT"], description: "How they came in — SELF (direct/self-registered) or AGENT (referred by a kiosk agent). Defaults to SELF if not mentioned." },
+          force: { type: "boolean", description: "Only set true after the CEO explicitly confirms creating a duplicate despite an alreadyExists warning from a prior call." }
+        },
+        required: ["name"]
       }
     }
   }
@@ -169,6 +192,7 @@ async function runTool(name, args = {}) {
       case "get_missing_documents":  return await db.getMissingDocuments(args.document_type);
       case "get_employee_report":    return await db.getEmployeeReport();
       case "mark_payment_received":  return await db.markPaymentReceived(args);
+      case "create_client":          return await db.createClient(args);
       default: return { error: `Unknown tool: ${name}` };
     }
   } catch (err) {
