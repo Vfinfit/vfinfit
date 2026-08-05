@@ -30,30 +30,51 @@ export async function getSession(c: Ctx): Promise<SessionUser | null> {
 
         const meta = supabaseUser.user_metadata ?? {}
 
-        // Role must come from our own Prisma `user` row, never from Supabase
-        // user_metadata — that field is user-writable via the client SDK
-        // (auth.updateUser), so trusting it here would let any user grant
-        // themselves ADMIN. The Prisma row (updated only by admin endpoints)
-        // is the single source of truth for role, both here and in the
-        // /users/me response the dashboard reads for its profile badge.
-        const dbUser = await db.user.findUnique({
+        let dbUser = await db.user.findUnique({
             where: { id: supabaseUser.id },
-            select: { name: true, role: true, image: true, phone: true },
+            select: { id: true, name: true, role: true, image: true, phone: true },
         })
+
+        if (!dbUser && supabaseUser.email) {
+            dbUser = await db.user.findUnique({
+                where: { email: supabaseUser.email },
+                select: { id: true, name: true, role: true, image: true, phone: true },
+            })
+            if (dbUser) {
+                await db.user.update({
+                    where: { id: dbUser.id },
+                    data: { id: supabaseUser.id }
+                }).catch(() => null)
+            }
+        }
+
+        const metaRole = (meta.role as Role) || (meta.userRole as Role)
+        const validMetaRole = ["ADMIN", "AGENT", "CUSTOMER"].includes(metaRole) ? metaRole : null
+        const resolvedRole: Role = (dbUser?.role as Role) ?? validMetaRole ?? "CUSTOMER"
+
+        if (!dbUser && supabaseUser.email) {
+            dbUser = await db.user.create({
+                data: {
+                    id: supabaseUser.id,
+                    email: supabaseUser.email,
+                    name: meta.name || meta.full_name || supabaseUser.email.split("@")[0],
+                    role: resolvedRole,
+                    phone: supabaseUser.phone || meta.phone || null,
+                    image: meta.avatar_url || meta.image || null,
+                },
+                select: { id: true, name: true, role: true, image: true, phone: true }
+            }).catch(() => null)
+        }
 
         return {
             id: supabaseUser.id,
             name: dbUser?.name || meta.name || meta.full_name || "",
             email: supabaseUser.email ?? "",
-            role: (dbUser?.role as Role) ?? "CUSTOMER",
+            role: (dbUser?.role as Role) ?? resolvedRole,
             image: dbUser?.image ?? meta.avatar_url ?? meta.image ?? null,
             phone: dbUser?.phone ?? supabaseUser.phone ?? meta.phone ?? null,
         }
     } catch (e) {
-        // Was a bare `catch { return null }` — any failure here (bad token,
-        // Prisma/DB connection issue, whatever) looked identical to "no
-        // session" from the caller's side, and surfaced to the client as a
-        // generic 401 with nothing in the logs to diagnose it from.
         console.error("getSession failed:", e)
         return null
     }

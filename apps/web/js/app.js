@@ -3285,7 +3285,12 @@ const FinfitApp = {
 
   async renderAgentWorkstation() {
     this.captureAgentLocation();
-    const res = await FinfitAPI.fetchAgentDashboard();
+    let res = null;
+    try {
+      res = await FinfitAPI.fetchAgentDashboard();
+    } catch (e) {
+      console.warn("fetchAgentDashboard fallback used:", e);
+    }
     const d = res?.data || {};
 
     let requests = [];
