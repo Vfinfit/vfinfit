@@ -3,8 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow, noarchive">
   <title>FinFit - Full-Screen Neo-Dark Fintech Dashboard</title>
   <link rel="icon" type="image/png" href="logo (2).png">
+
+  <!-- Sentry Error & Performance Monitoring (load first to catch earliest errors) -->
+  <script src="https://browser.sentry-cdn.com/10.69.0/bundle.tracing.min.js" crossorigin="anonymous"></script>
+  <script>
+    Sentry.init({
+      dsn: "https://6c296fd91b0250a1f4057a91439f9d46@o4511855144992768.ingest.de.sentry.io/4511855154036816",
+      integrations: [Sentry.browserTracingIntegration()],
+      tracesSampleRate: 0.2,
+    });
+  </script>
 
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -21,9 +32,9 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-  <!-- Invoice-to-PDF snapshot (for "Send to Client" email) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- Invoice-to-PDF snapshot (deferred for performance) -->
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script>
     window.SUPABASE_URL = "https://soxsxeubcnmkmilgkhus.supabase.co";
     window.SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNveHN4ZXViY25ta21pbGdraHVzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxMTQwNjQsImV4cCI6MjA5OTY5MDA2NH0.2iK9x25v9gs-AGEXSEdVlthZAXTUMdVE_ZaoUQ9T4xk";
@@ -87,10 +98,10 @@
 
           <!-- User Chip -->
           <div onclick="FinfitApp.openUserProfileModal()" class="user-chip cursor-pointer hover:bg-[#1E1E20] transition" title="User Profile & Settings">
-            <div id="user-avatar-el" class="user-avatar font-mono">AV</div>
+            <div id="user-avatar-el" class="user-avatar font-mono">--</div>
             <div>
-              <div id="user-name-el" class="text-[12.5px] font-medium text-white leading-tight">Alexander Vance</div>
-              <div id="user-role-badge" class="text-[11px] text-[#6B6B70]">admin@finfit.io</div>
+              <div id="user-name-el" class="text-[12.5px] font-medium text-white leading-tight">Loading...</div>
+              <div id="user-role-badge" class="text-[11px] text-[#6B6B70]">User</div>
             </div>
             <i class="fa-solid fa-chevron-down text-xs text-[#6B6B70] ml-1"></i>
           </div>

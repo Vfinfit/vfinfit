@@ -273,8 +273,15 @@ const FinfitApp = {
     roleSelector.title = "Only admins can switch portal views";
   },
 
-  redirectToLogin() {
+  async redirectToLogin() {
     localStorage.removeItem("finfit_auth_session");
+    if (window.Sentry && typeof window.Sentry.flush === "function") {
+      try {
+        await window.Sentry.flush(1000);
+      } catch (e) {
+        // Continue redirect even if telemetry flush times out
+      }
+    }
     window.location.replace("index.html?login=1");
   },
 
