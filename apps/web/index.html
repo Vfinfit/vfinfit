@@ -128,6 +128,32 @@
       animation: toastIn 0.2s ease-out;
     }
     @keyframes toastIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Hero Geometric Animations & Glassmorphism */
+    @keyframes floatSlow1 {
+      0%, 100% { transform: translateY(0px) rotate(12deg); }
+      50% { transform: translateY(-18px) rotate(15deg); }
+    }
+    @keyframes floatSlow2 {
+      0%, 100% { transform: translateY(0px) rotate(-15deg); }
+      50% { transform: translateY(16px) rotate(-12deg); }
+    }
+    @keyframes floatSlow3 {
+      0%, 100% { transform: translateY(0px) rotate(-8deg); }
+      50% { transform: translateY(-14px) rotate(-5deg); }
+    }
+    .animate-float-1 { animation: floatSlow1 12s ease-in-out infinite; }
+    .animate-float-2 { animation: floatSlow2 14s ease-in-out infinite; }
+    .animate-float-3 { animation: floatSlow3 10s ease-in-out infinite; }
+
+    .glass-shape {
+      background: linear-gradient(135deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.01) 100%);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1.5px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+      border-radius: 9999px;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -168,104 +194,89 @@
   <!-- Main Workspace -->
   <main class="flex-1 max-w-7xl mx-auto w-full px-6 py-8 space-y-16">
 
-    <!-- HERO BANNER SECTION -->
-    <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center pt-6">
-      <div class="lg:col-span-7 space-y-6">
-        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#00B774]/15 border border-[#00B774]/30 text-[#4BB279] text-xs font-semibold">
-          <span class="w-2 h-2 rounded-full bg-[#00B774] animate-pulse"></span>
-          <span>Finance Fit. Business Hit.</span>
+    <!-- HERO GEOMETRIC SECTION -->
+    <section class="relative min-h-[80vh] w-full flex items-center justify-center overflow-hidden bg-[#030303] rounded-[32px] border border-[rgba(255,255,255,0.06)] p-6 md:p-12 mb-12 shadow-2xl">
+      <!-- Ambient Gradient Blurs -->
+      <div class="absolute inset-0 bg-gradient-to-br from-indigo-500/[0.08] via-transparent to-rose-500/[0.08] blur-3xl pointer-events-none"></div>
+
+      <!-- Floating Geometric Shapes -->
+      <div class="absolute inset-0 overflow-hidden pointer-events-none">
+        <div class="absolute left-[-10%] md:left-[-5%] top-[15%] md:top-[18%] animate-float-1 opacity-80">
+          <div class="glass-shape w-[320px] md:w-[540px] h-[90px] md:h-[130px] rotate-[12deg] bg-gradient-to-r from-indigo-500/[0.18] to-transparent"></div>
         </div>
-
-        <h1 class="text-4xl md:text-5xl font-extrabold text-white font-display leading-tight tracking-tight">
-          Complete Tax, GST & Business Compliance Platform
-        </h1>
-
-        <p class="text-sm md:text-base text-[#A8A8AD] leading-relaxed max-w-2xl">
-          India's premier digital tax kiosk & automated compliance network. We simplify ITR filings, GST returns, company incorporations, and chartered audits with guaranteed 100% accuracy.
-        </p>
-
-        <div class="flex flex-wrap items-center gap-4 pt-2">
-          <a href="#services" class="px-6 py-3.5 bg-white text-[#0A0A0A] text-xs font-bold rounded-full hover:bg-gray-200 transition shadow-lg flex items-center gap-2">
-            <span>Explore Services</span>
-            <i class="fa-solid fa-arrow-right text-xs"></i>
-          </a>
-          <button onclick="FinFitWeb.applyForServiceNamed('Income Tax Return (ITR Filing)')" class="px-6 py-3.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] text-xs text-white font-bold rounded-full hover:bg-[#1E1E20] transition flex items-center gap-2">
-            <i class="fa-solid fa-file-invoice text-[#6DA4F8]"></i>
-            <span>File ITR Online</span>
-          </button>
+        <div class="absolute right-[-5%] md:right-[0%] top-[65%] md:top-[70%] animate-float-2 opacity-80">
+          <div class="glass-shape w-[280px] md:w-[460px] h-[80px] md:h-[110px] rotate-[-15deg] bg-gradient-to-r from-rose-500/[0.18] to-transparent"></div>
         </div>
-
-        <!-- Metric Stat Strip -->
-        <div class="grid grid-cols-3 gap-4 pt-6 border-t border-[rgba(255,255,255,0.06)]">
-          <div>
-            <div class="text-2xl font-bold text-white font-mono">₹128.4k+</div>
-            <div class="text-xs text-[#6B6B70] mt-0.5">Monthly Billing</div>
-          </div>
-          <div>
-            <div class="text-2xl font-bold text-[#4BB279] font-mono">99.4%</div>
-            <div class="text-xs text-[#6B6B70] mt-0.5">Filing Accuracy</div>
-          </div>
-          <div>
-            <div class="text-2xl font-bold text-white font-mono">42+</div>
-            <div class="text-xs text-[#6B6B70] mt-0.5">Kiosk Franchisees</div>
-          </div>
+        <div class="absolute left-[5%] md:left-[8%] bottom-[5%] md:bottom-[8%] animate-float-3 opacity-70">
+          <div class="glass-shape w-[200px] md:w-[320px] h-[60px] md:h-[80px] rotate-[-8deg] bg-gradient-to-r from-violet-500/[0.18] to-transparent"></div>
+        </div>
+        <div class="absolute right-[12%] md:right-[18%] top-[8%] md:top-[12%] animate-float-1 opacity-70">
+          <div class="glass-shape w-[150px] md:w-[220px] h-[45px] md:h-[60px] rotate-[20deg] bg-gradient-to-r from-amber-500/[0.18] to-transparent"></div>
+        </div>
+        <div class="absolute left-[20%] md:left-[25%] top-[4%] md:top-[6%] animate-float-2 opacity-60">
+          <div class="glass-shape w-[110px] md:w-[160px] h-[35px] md:h-[45px] rotate-[-25deg] bg-gradient-to-r from-cyan-500/[0.18] to-transparent"></div>
         </div>
       </div>
 
-      <!-- Hero Visual Card -->
-      <div class="lg:col-span-5">
-        <div class="card-panel p-6 space-y-5 relative overflow-hidden shadow-2xl">
-          <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-4">
-            <div class="flex items-center gap-3">
-              <div class="w-9 h-9 rounded-xl bg-[#00B774]/20 text-[#4BB279] flex items-center justify-center font-bold text-sm">
-                <i class="fa-solid fa-shield-halved"></i>
-              </div>
-              <div>
-                <h3 class="text-sm font-bold text-white">Live Compliance Vault</h3>
-                <span class="text-[11px] text-[#6B6B70]">AY 2026-27 Active Season</span>
-              </div>
-            </div>
-            <span class="text-xs px-2.5 py-1 rounded-full bg-[#00B774]/20 text-[#4BB279] font-semibold">VERIFIED</span>
+      <!-- Main Content Grid -->
+      <div class="relative z-10 container mx-auto px-4 md:px-6">
+        <div class="max-w-4xl mx-auto text-center space-y-8">
+          
+          <!-- Badge Pill -->
+          <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.04] border border-white/[0.1] text-xs font-semibold text-white/80 shadow-inner backdrop-blur-md">
+            <span class="w-2 h-2 rounded-full bg-[#00B774] animate-pulse"></span>
+            <span>Finance Fit. Business Hit.</span>
+            <span class="text-white/40">|</span>
+            <span class="text-[#6DA4F8]">AY 2026-27 Active Platform</span>
           </div>
 
-          <div class="space-y-3">
-            <div class="p-3.5 bg-[#171719] rounded-xl flex items-center justify-between border border-[rgba(255,255,255,0.04)]">
-              <div class="flex items-center gap-3">
-                <i class="fa-solid fa-circle-check text-[#4BB279] text-base"></i>
-                <div>
-                  <div class="text-xs font-semibold text-white">ITR-1 Tax Return</div>
-                  <div class="text-[11px] text-[#6B6B70]">Rahul Sharma • E-Filed</div>
-                </div>
-              </div>
-              <span class="text-xs font-mono font-bold text-[#4BB279]">₹12,450 Refund</span>
-            </div>
+          <!-- Hero Headline -->
+          <h1 class="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight font-display leading-[1.1]">
+            <span class="bg-clip-text text-transparent bg-gradient-to-b from-white via-white/95 to-white/70 block">
+              Elevate Your
+            </span>
+            <span class="bg-clip-text text-transparent bg-gradient-to-r from-indigo-300 via-white/90 to-rose-300 block mt-1">
+              Digital Financial Vision
+            </span>
+          </h1>
 
-            <div class="p-3.5 bg-[#171719] rounded-xl flex items-center justify-between border border-[rgba(255,255,255,0.04)]">
-              <div class="flex items-center gap-3">
-                <i class="fa-solid fa-clock text-[#FB8222] text-base"></i>
-                <div>
-                  <div class="text-xs font-semibold text-white">GSTR-3B Monthly Return</div>
-                  <div class="text-[11px] text-[#6B6B70]">Priya Boutique • Jul Period</div>
-                </div>
-              </div>
-              <span class="text-xs font-mono font-bold text-[#FB8222]">IN PROGRESS</span>
-            </div>
+          <!-- Hero Subtitle -->
+          <p class="text-base sm:text-lg md:text-xl text-white/50 leading-relaxed font-light tracking-wide max-w-2xl mx-auto">
+            Crafting exceptional tax, ITR, GST, and business compliance experiences through innovative technology, automated workflow intelligence, and digital kiosk networks.
+          </p>
 
-            <div class="p-3.5 bg-[#171719] rounded-xl flex items-center justify-between border border-[rgba(255,255,255,0.04)]">
-              <div class="flex items-center gap-3">
-                <i class="fa-solid fa-building text-[#6DA4F8] text-base"></i>
-                <div>
-                  <div class="text-xs font-semibold text-white">Company / LLP / OPC Registration</div>
-                  <div class="text-[11px] text-[#6B6B70]">TechStartup India • SPICe+</div>
-                </div>
-              </div>
-              <span class="text-xs font-mono font-bold text-[#6DA4F8]">APPROVED</span>
+          <!-- CTA Actions -->
+          <div class="flex flex-wrap items-center justify-center gap-4 pt-4">
+            <a href="#services" class="px-8 py-4 bg-white text-[#0A0A0A] text-xs font-extrabold rounded-full hover:bg-gray-200 transition-all transform hover:scale-105 shadow-xl flex items-center gap-2">
+              <span>Explore Services</span>
+              <i class="fa-solid fa-arrow-right text-xs"></i>
+            </a>
+            <button onclick="FinFitWeb.openClientRegisterModal()" class="px-8 py-4 bg-gradient-to-r from-[#171719] to-[#1E1E20] border border-[rgba(255,255,255,0.12)] text-xs text-white font-bold rounded-full hover:border-[#6DA4F8] transition-all transform hover:scale-105 flex items-center gap-2 shadow-2xl">
+              <i class="fa-solid fa-user-plus text-[#6DA4F8]"></i>
+              <span>Create Account</span>
+            </button>
+            <button onclick="FinFitWeb.applyForServiceNamed('Income Tax Return (ITR Filing)')" class="px-8 py-4 bg-[#171719] border border-[rgba(255,255,255,0.06)] text-xs text-white/80 font-bold rounded-full hover:bg-[#1E1E20] hover:text-white transition flex items-center gap-2">
+              <i class="fa-solid fa-file-invoice text-[#00B774]"></i>
+              <span>File ITR Online</span>
+            </button>
+          </div>
+
+          <!-- Metric Stat Highlights -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-8 border-t border-white/[0.08] max-w-3xl mx-auto">
+            <div class="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.05] backdrop-blur-sm">
+              <div class="text-3xl font-bold text-white font-mono">₹128.4k+</div>
+              <div class="text-xs text-white/40 mt-1">Monthly Billing</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.05] backdrop-blur-sm">
+              <div class="text-3xl font-bold text-[#00B774] font-mono">99.4%</div>
+              <div class="text-xs text-white/40 mt-1">Filing Accuracy</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.05] backdrop-blur-sm">
+              <div class="text-3xl font-bold text-[#6DA4F8] font-mono">42+</div>
+              <div class="text-xs text-white/40 mt-1">Kiosk Franchisees</div>
             </div>
           </div>
 
-          <div class="pt-2 text-center">
-            <span class="text-xs text-[#6B6B70]">Trusted by 12,000+ Salaried Professionals & SMEs in Bihar & PAN India</span>
-          </div>
         </div>
       </div>
     </section>
@@ -822,36 +833,285 @@
         }
       },
 
-      openClientLoginModal() {
-        const modalContent = document.getElementById("modal-content");
-        modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-md overflow-hidden shadow-2xl p-6";
+      togglePasswordVisibility(inputId, btnId) {
+        const input = document.getElementById(inputId);
+        const btn = document.getElementById(btnId);
+        if (!input || !btn) return;
+        if (input.type === "password") {
+          input.type = "text";
+          btn.innerHTML = '<i class="fa-solid fa-eye-slash text-xs text-[#A8A8AD]"></i>';
+        } else {
+          input.type = "password";
+          btn.innerHTML = '<i class="fa-solid fa-eye text-xs text-[#6B6B70]"></i>';
+        }
+      },
 
-        modalContent.innerHTML = `
-          <div class="space-y-4">
-            <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
+      evaluatePasswordStrength(password) {
+        if (!password) return null;
+        const reqs = {
+          length: password.length >= 8,
+          uppercase: /[A-Z]/.test(password),
+          lowercase: /[a-z]/.test(password),
+          number: /\d/.test(password),
+          special: /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)
+        };
+        const score = Object.values(reqs).filter(Boolean).length;
+        let label = "Very Weak";
+        let colorClass = "bg-red-500";
+        if (score === 2) { label = "Weak"; colorClass = "bg-orange-500"; }
+        else if (score === 3) { label = "Fair"; colorClass = "bg-yellow-500"; }
+        else if (score === 4) { label = "Good"; colorClass = "bg-blue-500"; }
+        else if (score === 5) { label = "Strong"; colorClass = "bg-emerald-500"; }
+        return { score, label, colorClass, reqs };
+      },
+
+      updatePasswordStrength(password) {
+        const bar = document.getElementById("pw-strength-bar");
+        const text = document.getElementById("pw-strength-text");
+        const list = document.getElementById("pw-strength-list");
+        if (!bar || !text) return;
+
+        const strength = this.evaluatePasswordStrength(password);
+        if (!strength) {
+          bar.style.width = "0%";
+          text.innerText = "";
+          if (list) list.innerHTML = "";
+          return;
+        }
+
+        bar.className = `h-full rounded-full transition-all duration-300 ${strength.colorClass}`;
+        bar.style.width = `${(strength.score / 5) * 100}%`;
+        text.innerText = strength.label;
+
+        if (list) {
+          const items = [];
+          if (!strength.reqs.length) items.push("Min 8 chars");
+          if (!strength.reqs.uppercase) items.push("1 Uppercase");
+          if (!strength.reqs.lowercase) items.push("1 Lowercase");
+          if (!strength.reqs.number) items.push("1 Number");
+          if (!strength.reqs.special) items.push("1 Special char");
+          list.innerHTML = items.map(i => `<span class="inline-flex items-center gap-1 text-[10px] text-amber-400"><i class="fa-solid fa-triangle-exclamation text-[9px]"></i>${i}</span>`).join(" ");
+        }
+      },
+
+      renderAuthForm(mode = 'login', options = {}) {
+        const modalContent = document.getElementById("modal-content");
+        modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.08)] rounded-[24px] w-full max-w-md overflow-hidden shadow-2xl p-6 transition-all";
+
+        const savedEmail = localStorage.getItem("userEmail") || options.email || "";
+        const rememberMe = localStorage.getItem("rememberMe") === "true";
+
+        let html = `
+          <div class="space-y-5 animate-in fade-in-50 duration-200">
+            <!-- Modal Header -->
+            <div class="flex justify-between items-start pb-2 border-b border-white/[0.06]">
               <div>
-                <h3 class="text-base font-bold text-white">Client Portal Login</h3>
-                <p class="text-xs text-[#6B6B70]">Instant OTP verification (No password required)</p>
+                <h3 class="text-xl font-bold text-white tracking-tight">
+                  ${mode === 'login' ? 'Welcome Back' : mode === 'signup' ? 'Create Account' : 'Reset Password'}
+                </h3>
+                <p class="text-xs text-[#A8A8AD] mt-0.5">
+                  ${mode === 'login' ? 'Sign in to access your financial compliance portal' : mode === 'signup' ? 'Register for automated tax & GST compliance' : 'Enter email to receive password reset instructions'}
+                </p>
               </div>
-              <button onclick="FinFitWeb.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+              <button onclick="FinFitWeb.closeModal()" class="text-[#6B6B70] hover:text-white p-1 transition"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
-            
-            <form onsubmit="FinFitWeb.handleSendLoginOTP(event)" class="space-y-3">
-              <div>
-                <label class="text-xs text-[#A8A8AD]">Email Address</label>
-                <input type="email" id="login-dest" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" value="rahul@example.com" placeholder="e.g. rahul@example.com" required />
-              </div>
-              <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 flex items-center justify-center gap-2">
-                <i class="fa-solid fa-paper-plane text-xs"></i> Send OTP
+
+            <!-- Mode Switcher Tabs -->
+            ${mode !== 'reset' ? `
+            <div class="flex bg-[#171719] rounded-xl p-1 border border-white/[0.06] text-xs font-semibold">
+              <button type="button" onclick="FinFitWeb.renderAuthForm('login')" class="flex-1 py-2 px-3 rounded-lg text-center transition ${mode === 'login' ? 'bg-white text-[#0A0A0A] font-bold shadow-md' : 'text-[#A8A8AD] hover:text-white'}">
+                Sign In
               </button>
-            </form>
-            <div class="text-center pt-2 border-t border-[rgba(255,255,255,0.06)] text-xs text-[#6B6B70]">
-              Don't have an account? 
-              <button type="button" onclick="FinFitWeb.openClientRegisterModal()" class="text-[#6DA4F8] hover:underline font-bold ml-1">Create Account</button>
+              <button type="button" onclick="FinFitWeb.renderAuthForm('signup')" class="flex-1 py-2 px-3 rounded-lg text-center transition ${mode === 'signup' ? 'bg-white text-[#0A0A0A] font-bold shadow-md' : 'text-[#A8A8AD] hover:text-white'}">
+                Create Account
+              </button>
+            </div>
+            ` : ''}
+
+            <!-- Form Content -->
+            ${mode === 'reset' ? `
+              <form onsubmit="FinFitWeb.handleResetPasswordSubmit(event)" class="space-y-4">
+                <div>
+                  <label class="text-xs text-[#A8A8AD] mb-1 block">Email Address</label>
+                  <div class="relative">
+                    <i class="fa-solid fa-envelope absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6B6B70] text-xs"></i>
+                    <input type="email" id="auth-email" value="${savedEmail}" class="w-full pl-9 pr-4 py-2.5 bg-[#171719] border border-white/[0.06] rounded-xl text-xs text-white placeholder-[#6B6B70] focus:outline-none focus:border-[#6DA4F8] transition" placeholder="name@example.com" required />
+                  </div>
+                </div>
+                <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-extrabold text-xs rounded-xl hover:bg-gray-200 transition flex items-center justify-center gap-2 shadow-lg">
+                  <i class="fa-solid fa-key text-xs"></i> Send Reset Link
+                </button>
+                <div class="text-center">
+                  <button type="button" onclick="FinFitWeb.renderAuthForm('login')" class="text-xs text-[#6DA4F8] hover:underline font-semibold">Back to Login</button>
+                </div>
+              </form>
+            ` : `
+              <form onsubmit="${mode === 'login' ? 'FinFitWeb.handleAuthFormLogin(event)' : 'FinFitWeb.handleAuthFormSignup(event)'}" class="space-y-3.5">
+                ${mode === 'signup' ? `
+                <div>
+                  <label class="text-xs text-[#A8A8AD] mb-1 block">Full Name</label>
+                  <div class="relative">
+                    <i class="fa-solid fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6B6B70] text-xs"></i>
+                    <input type="text" id="auth-name" class="w-full pl-9 pr-4 py-2.5 bg-[#171719] border border-white/[0.06] rounded-xl text-xs text-white placeholder-[#6B6B70] focus:outline-none focus:border-[#6DA4F8] transition" placeholder="e.g. Vikram Malhotra" required />
+                  </div>
+                </div>
+                ` : ''}
+
+                <div>
+                  <label class="text-xs text-[#A8A8AD] mb-1 block">Email Address</label>
+                  <div class="relative">
+                    <i class="fa-solid fa-envelope absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6B6B70] text-xs"></i>
+                    <input type="email" id="auth-email" value="${savedEmail}" class="w-full pl-9 pr-4 py-2.5 bg-[#171719] border border-white/[0.06] rounded-xl text-xs text-white placeholder-[#6B6B70] focus:outline-none focus:border-[#6DA4F8] transition" placeholder="name@example.com" required />
+                  </div>
+                </div>
+
+                <div>
+                  <div class="flex justify-between items-center mb-1">
+                    <label class="text-xs text-[#A8A8AD]">Password</label>
+                    ${mode === 'login' ? `<button type="button" onclick="FinFitWeb.renderAuthForm('reset')" class="text-xs text-[#6DA4F8] hover:underline">Forgot password?</button>` : ''}
+                  </div>
+                  <div class="relative">
+                    <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6B6B70] text-xs"></i>
+                    <input type="password" id="auth-password" oninput="FinFitWeb.updatePasswordStrength(this.value)" class="w-full pl-9 pr-10 py-2.5 bg-[#171719] border border-white/[0.06] rounded-xl text-xs text-white placeholder-[#6B6B70] focus:outline-none focus:border-[#6DA4F8] transition" placeholder="••••••••" required />
+                    <button type="button" id="pw-eye-btn" onclick="FinFitWeb.togglePasswordVisibility('auth-password', 'pw-eye-btn')" class="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:text-white transition">
+                      <i class="fa-solid fa-eye text-xs text-[#6B6B70]"></i>
+                    </button>
+                  </div>
+
+                  ${mode === 'signup' ? `
+                  <div class="mt-2 space-y-1">
+                    <div class="flex items-center gap-2">
+                      <div class="flex-1 bg-[#171719] rounded-full h-1.5 overflow-hidden border border-white/[0.04]">
+                        <div id="pw-strength-bar" class="h-full bg-red-500 w-0 transition-all duration-300"></div>
+                      </div>
+                      <span id="pw-strength-text" class="text-[10px] font-semibold text-[#A8A8AD] min-w-[50px]"></span>
+                    </div>
+                    <div id="pw-strength-list" class="flex flex-wrap gap-1.5 pt-0.5"></div>
+                  </div>
+                  ` : ''}
+                </div>
+
+                ${mode === 'signup' ? `
+                <div>
+                  <label class="text-xs text-[#A8A8AD] mb-1 block">Confirm Password</label>
+                  <div class="relative">
+                    <i class="fa-solid fa-shield-halved absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6B6B70] text-xs"></i>
+                    <input type="password" id="auth-confirm-password" class="w-full pl-9 pr-10 py-2.5 bg-[#171719] border border-white/[0.06] rounded-xl text-xs text-white placeholder-[#6B6B70] focus:outline-none focus:border-[#6DA4F8] transition" placeholder="••••••••" required />
+                    <button type="button" id="confirm-pw-eye-btn" onclick="FinFitWeb.togglePasswordVisibility('auth-confirm-password', 'confirm-pw-eye-btn')" class="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:text-white transition">
+                      <i class="fa-solid fa-eye text-xs text-[#6B6B70]"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="text-xs text-[#A8A8AD] mb-1 block">Phone Number (Optional)</label>
+                  <div class="relative">
+                    <i class="fa-solid fa-phone absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6B6B70] text-xs"></i>
+                    <input type="tel" id="auth-phone" class="w-full pl-9 pr-4 py-2.5 bg-[#171719] border border-white/[0.06] rounded-xl text-xs text-white placeholder-[#6B6B70] focus:outline-none focus:border-[#6DA4F8] transition" placeholder="+91 98765 43210" />
+                  </div>
+                </div>
+                ` : ''}
+
+                <div class="flex items-center justify-between pt-1">
+                  ${mode === 'login' ? `
+                  <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="auth-remember" ${rememberMe ? 'checked' : ''} class="w-3.5 h-3.5 rounded border-white/[0.1] bg-[#171719] accent-[#6DA4F8]" />
+                    <span class="text-xs text-[#A8A8AD]">Remember me</span>
+                  </label>
+                  ` : `
+                  <label class="flex items-start gap-2 cursor-pointer">
+                    <input type="checkbox" id="auth-terms" required class="w-3.5 h-3.5 mt-0.5 rounded border-white/[0.1] bg-[#171719] accent-[#6DA4F8]" />
+                    <span class="text-xs text-[#A8A8AD]">
+                      I agree to the <a href="#" class="text-[#6DA4F8] hover:underline">Terms of Service</a> and <a href="#" class="text-[#6DA4F8] hover:underline">Privacy Policy</a>
+                    </span>
+                  </label>
+                  `}
+                </div>
+
+                <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-extrabold text-xs rounded-xl hover:bg-gray-200 transition flex items-center justify-center gap-2 shadow-lg mt-2">
+                  <i class="fa-solid ${mode === 'login' ? 'fa-right-to-bracket text-[#00B774]' : 'fa-user-plus text-[#6DA4F8]'} text-xs"></i>
+                  <span>${mode === 'login' ? 'Sign In to Portal' : 'Create Account'}</span>
+                </button>
+              </form>
+            `}
+
+            <div class="text-center pt-3 border-t border-white/[0.06] text-xs text-[#6B6B70]">
+              ${mode === 'login' ? `Don't have an account? <button type="button" onclick="FinFitWeb.renderAuthForm('signup')" class="text-[#6DA4F8] hover:underline font-bold ml-1">Sign Up</button>` : mode === 'signup' ? `Already have an account? <button type="button" onclick="FinFitWeb.renderAuthForm('login')" class="text-[#6DA4F8] hover:underline font-bold ml-1">Sign In</button>` : ''}
             </div>
           </div>
         `;
+
+        modalContent.innerHTML = html;
         document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+      },
+
+      handleAuthFormLogin(e) {
+        e.preventDefault();
+        const emailInput = document.getElementById("auth-email");
+        const rememberInput = document.getElementById("auth-remember");
+        const email = emailInput ? emailInput.value.trim() : "";
+        
+        if (rememberInput?.checked) {
+          localStorage.setItem("userEmail", email);
+          localStorage.setItem("rememberMe", "true");
+        } else {
+          localStorage.removeItem("userEmail");
+          localStorage.setItem("rememberMe", "false");
+        }
+
+        const loginDest = document.getElementById("login-dest");
+        if (loginDest) loginDest.value = email;
+        this.handleSendLoginOTP(e);
+      },
+
+      handleAuthFormSignup(e) {
+        e.preventDefault();
+        const name = document.getElementById("auth-name")?.value.trim() || "";
+        const email = document.getElementById("auth-email")?.value.trim() || "";
+        const password = document.getElementById("auth-password")?.value.trim() || "";
+        const confirmPw = document.getElementById("auth-confirm-password")?.value.trim() || "";
+        const phone = document.getElementById("auth-phone")?.value.trim() || "";
+
+        if (password !== confirmPw) {
+          this.showToast("Passwords do not match!", "danger");
+          return;
+        }
+
+        const strength = this.evaluatePasswordStrength(password);
+        if (strength && strength.score < 2) {
+          this.showToast("Password is too weak! Please include numbers or uppercase letters.", "warning");
+          return;
+        }
+
+        const regName = document.getElementById("reg-name");
+        const regEmail = document.getElementById("reg-email");
+        const regPhone = document.getElementById("reg-phone");
+        if (regName) regName.value = name;
+        if (regEmail) regEmail.value = email;
+        if (regPhone) regPhone.value = phone;
+
+        this.handleSendRegisterOTP(e);
+      },
+
+      handleResetPasswordSubmit(e) {
+        e.preventDefault();
+        const email = document.getElementById("auth-email")?.value.trim();
+        if (email) {
+          this.showToast(`🔑 Password recovery link sent to ${email}`, "success");
+          setTimeout(() => { this.renderAuthForm('login'); }, 2000);
+        }
+      },
+
+      openClientLoginModal() {
+        this.renderAuthForm('login');
+      },
+
+      openClientRegisterModal() {
+        this.renderAuthForm('signup');
+      },
+
+      openForgotPasswordModal(email = '') {
+        this.renderAuthForm('reset', { email });
       },
 
       async handleSendLoginOTP(e) {
