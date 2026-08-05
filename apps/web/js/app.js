@@ -1100,43 +1100,178 @@ const FinfitApp = {
 
   async openCustomerFinanceInfo(customerId, name) {
     const modalContent = document.getElementById("modal-content");
-    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-sm overflow-hidden shadow-2xl p-6";
-    modalContent.innerHTML = `<div class="text-center text-xs text-[#6B6B70] py-6">Loading...</div>`;
+    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-xl overflow-hidden shadow-2xl p-6 transition-all duration-300";
+    modalContent.innerHTML = `<div class="text-center text-xs text-[#6B6B70] py-8 flex flex-col items-center gap-2"><i class="fa-solid fa-spinner fa-spin text-lg"></i> Loading financial records...</div>`;
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
 
-    let totalBilled = 0, totalPaid = 0;
+    let paymentsList = [];
     try {
       const sb = window.FinFitAuth && window.FinFitAuth.getClient();
       if (sb) {
-        const { data: payments } = await sb.from("payment").select("totalAmount,status").eq("customerId", customerId);
-        totalBilled = (payments || []).reduce((s, p) => s + Number(p.totalAmount || 0), 0);
-        totalPaid = (payments || []).filter((p) => p.status === "COMPLETED").reduce((s, p) => s + Number(p.totalAmount || 0), 0);
+        const { data } = await sb.from("payment")
+          .select("*, service_request(service(name))")
+          .eq("customerId", customerId)
+          .order("createdAt", { ascending: false });
+        paymentsList = data || [];
       }
     } catch (err) {
-      console.warn("Could not load payment totals (non-fatal):", err);
+      console.warn("Could not load payment records from Supabase (non-fatal):", err);
     }
+
+    if (!paymentsList.length && window.FinfitAPI && window.FinfitAPI.fetchInvoices) {
+      try {
+        const res = await window.FinfitAPI.fetchInvoices(customerId);
+        if (res && res.success && Array.isArray(res.data)) {
+          paymentsList = res.data;
+        }
+      } catch (e) {
+        console.warn("Could not fetch fallback invoices:", e);
+      }
+    }
+
+    const totalBilled = paymentsList.reduce((s, p) => s + Number(p.totalAmount || p.subtotal || p.amount || 0), 0);
+    const totalPaid = paymentsList.filter((p) => {
+      const st = String(p.status || "").toUpperCase();
+      return st === "COMPLETED" || st === "PAID" || st === "SUCCESS";
+    }).reduce((s, p) => s + Number(p.totalAmount || p.subtotal || p.amount || 0), 0);
     const dues = totalBilled - totalPaid;
+
+    this._activeCustomerFinanceData = { customerId, name, paymentsList, totalBilled, totalPaid, dues };
+
+    this.renderCustomerFinanceModal("summary");
+  },
+
+  renderCustomerFinanceModal(activeTab = "summary") {
+    const data = this._activeCustomerFinanceData;
+    if (!data) return;
+    const { name, paymentsList, totalBilled, totalPaid, dues } = data;
+    const modalContent = document.getElementById("modal-content");
+
+    if (activeTab === "history") {
+      modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-3xl overflow-hidden shadow-2xl p-6 transition-all duration-300";
+    } else {
+      modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-lg overflow-hidden shadow-2xl p-6 transition-all duration-300";
+    }
+
+    const historyRowsHtml = paymentsList.length > 0 ? paymentsList.map((p, idx) => {
+      const invId = p.invoiceNumber || p.id || `INV-${String(idx + 1).padStart(3, '0')}`;
+      const shortId = invId.length > 18 ? invId.slice(0, 10) + "..." : invId;
+      const serviceName = p.serviceName || p.service_request?.service?.name || "Financial / Consultancy Service";
+      
+      const rawDate = p.createdAt || p.issuedDate || p.paidAt || p.updatedAt;
+      const formattedDate = rawDate ? new Date(rawDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+      
+      const total = Number(p.totalAmount || p.subtotal || p.amount || 0);
+      const st = String(p.status || "PENDING").toUpperCase();
+      const isPaid = st === "COMPLETED" || st === "PAID" || st === "SUCCESS";
+      const dueAmt = isPaid ? 0 : total;
+
+      const statusBadge = isPaid
+        ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#00B774]/15 text-[#4BB279] border border-[#00B774]/20"><i class="fa-solid fa-circle-check text-[9px] mr-1"></i>PAID</span>`
+        : st === "FAILED" || st === "REJECTED"
+        ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#DE4645]/15 text-[#DE4645] border border-[#DE4645]/20"><i class="fa-solid fa-circle-xmark text-[9px] mr-1"></i>${st}</span>`
+        : `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#FB8222]/15 text-[#FB8222] border border-[#FB8222]/20"><i class="fa-solid fa-clock text-[9px] mr-1"></i>UNPAID</span>`;
+
+      return `
+        <tr class="border-b border-[rgba(255,255,255,0.04)] hover:bg-[#171719] transition-colors text-xs">
+          <td class="py-3 px-3 font-mono text-white font-medium" title="${this.esc(invId)}">${this.esc(shortId)}</td>
+          <td class="py-3 px-3 text-[#A8A8AD] whitespace-nowrap">${formattedDate}</td>
+          <td class="py-3 px-3 text-white max-w-[180px] truncate" title="${this.esc(serviceName)}">${this.esc(serviceName)}</td>
+          <td class="py-3 px-3 font-mono font-semibold text-white">₹${total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="py-3 px-3">${statusBadge}</td>
+          <td class="py-3 px-3 font-mono font-semibold ${dueAmt > 0 ? 'text-[#DE4645]' : 'text-[#4BB279]'}">₹${dueAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        </tr>
+      `;
+    }).join('') : `
+      <tr>
+        <td colspan="6" class="text-center py-8 text-xs text-[#6B6B70]">
+          <i class="fa-solid fa-receipt text-xl mb-2 block text-[#3A3A3E]"></i>
+          No detailed payment or invoice records found for this customer.
+        </td>
+      </tr>
+    `;
 
     modalContent.innerHTML = `
       <div class="space-y-4">
-        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
-          <h3 class="text-base font-bold text-white">${this.esc(name)} — Payment Summary</h3>
-          <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <!-- Modal Header -->
+        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3.5 gap-2 flex-wrap">
+          <div class="flex items-center gap-2">
+            <h3 class="text-base font-bold text-white">${this.esc(name)}</h3>
+            <span class="text-xs text-[#6B6B70]">• Financial Records</span>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <!-- Tabs Switcher -->
+            <div class="flex items-center p-0.5 bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.06)]">
+              <button onclick="FinfitApp.renderCustomerFinanceModal('summary')" class="px-3 py-1 text-xs font-semibold rounded-lg transition-all ${activeTab === 'summary' ? 'bg-[#252529] text-white shadow-sm' : 'text-[#8E8E93] hover:text-white'}">
+                <i class="fa-solid fa-chart-pie mr-1 text-[10px]"></i> Summary
+              </button>
+              <button onclick="FinfitApp.renderCustomerFinanceModal('history')" class="px-3 py-1 text-xs font-semibold rounded-lg transition-all ${activeTab === 'history' ? 'bg-[#252529] text-white shadow-sm' : 'text-[#8E8E93] hover:text-white'}">
+                <i class="fa-solid fa-receipt mr-1 text-[10px]"></i> More Info
+              </button>
+            </div>
+
+            <!-- Close Button -->
+            <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white transition-colors p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+          </div>
         </div>
-        <div class="space-y-2.5">
-          <div class="flex justify-between items-center p-3 bg-[#171719] rounded-xl">
-            <span class="text-xs text-[#A8A8AD]">Total Amount</span>
-            <span class="text-sm font-bold text-white font-mono">₹${totalBilled.toLocaleString()}</span>
+
+        <!-- Tab Content -->
+        ${activeTab === 'summary' ? `
+          <div class="space-y-3 pt-1">
+            <div class="flex justify-between items-center p-3.5 bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.03)]">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center text-xs"><i class="fa-solid fa-file-invoice-dollar"></i></div>
+                <span class="text-xs text-[#A8A8AD] font-medium">Total Billed Amount</span>
+              </div>
+              <span class="text-sm font-bold text-white font-mono">₹${totalBilled.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            </div>
+            <div class="flex justify-between items-center p-3.5 bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.03)]">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-[#00B774]/10 text-[#4BB279] flex items-center justify-center text-xs"><i class="fa-solid fa-circle-check"></i></div>
+                <span class="text-xs text-[#A8A8AD] font-medium">Paid Amount</span>
+              </div>
+              <span class="text-sm font-bold text-[#4BB279] font-mono">₹${totalPaid.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            </div>
+            <div class="flex justify-between items-center p-3.5 bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.03)]">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg ${dues > 0 ? 'bg-[#DE4645]/10 text-[#DE4645]' : 'bg-[#00B774]/10 text-[#4BB279]'} flex items-center justify-center text-xs"><i class="fa-solid ${dues > 0 ? 'fa-triangle-exclamation' : 'fa-check-double'}"></i></div>
+                <span class="text-xs text-[#A8A8AD] font-medium">Outstanding Dues</span>
+              </div>
+              <span class="text-sm font-bold ${dues > 0 ? 'text-[#DE4645]' : 'text-[#4BB279]'} font-mono">₹${dues.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            </div>
+
+            <div class="pt-2 text-right">
+              <button onclick="FinfitApp.renderCustomerFinanceModal('history')" class="text-xs text-[#6DA4F8] hover:underline inline-flex items-center gap-1 font-medium">
+                View detailed payment records & invoices <i class="fa-solid fa-arrow-right text-[10px]"></i>
+              </button>
+            </div>
           </div>
-          <div class="flex justify-between items-center p-3 bg-[#171719] rounded-xl">
-            <span class="text-xs text-[#A8A8AD]">Paid</span>
-            <span class="text-sm font-bold text-[#4BB279] font-mono">₹${totalPaid.toLocaleString()}</span>
+        ` : `
+          <div class="space-y-3">
+            <div class="flex justify-between items-center px-1">
+              <span class="text-xs text-[#8E8E93]">Full Payment & Invoice History (${paymentsList.length} records)</span>
+              <span class="text-xs font-semibold ${dues > 0 ? 'text-[#DE4645]' : 'text-[#4BB279]'} font-mono">Total Due: ₹${dues.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            </div>
+            <div class="max-h-[360px] overflow-y-auto rounded-xl border border-[rgba(255,255,255,0.06)] bg-[#141416]">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-[#19191C] border-b border-[rgba(255,255,255,0.06)] text-[11px] text-[#8E8E93] uppercase tracking-wider font-semibold sticky top-0 backdrop-blur-md">
+                    <th class="py-2.5 px-3">Invoice / ID</th>
+                    <th class="py-2.5 px-3">Issue Date</th>
+                    <th class="py-2.5 px-3">Service</th>
+                    <th class="py-2.5 px-3">Amount</th>
+                    <th class="py-2.5 px-3">Status</th>
+                    <th class="py-2.5 px-3">Dues</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${historyRowsHtml}
+                </tbody>
+              </table>
+            </div>
           </div>
-          <div class="flex justify-between items-center p-3 bg-[#171719] rounded-xl">
-            <span class="text-xs text-[#A8A8AD]">Dues</span>
-            <span class="text-sm font-bold ${dues > 0 ? 'text-[#DE4645]' : 'text-[#4BB279]'} font-mono">₹${dues.toLocaleString()}</span>
-          </div>
-        </div>
+        `}
       </div>
     `;
   },
