@@ -146,7 +146,19 @@ async function apiCall(endpoint, options = {}, _isRetry = false) {
       credentials: "include",
       headers
     });
-    const data = await res.json();
+    // A 401 rejected at the gateway/auth-middleware layer (before it reaches
+    // whatever sets the JSON success envelope) can come back with an empty
+    // or non-JSON body. res.json() would throw a SyntaxError for that case,
+    // which isn't a TypeError — it would skip both the mock fallback below
+    // AND the refresh-retry logic right below this, surfacing a raw parse
+    // error instead of either handling. Fall back to a status-based envelope
+    // so both paths stay reachable.
+    let data;
+    try {
+      data = await res.json();
+    } catch (parseErr) {
+      data = { success: false, error: `Request failed with status ${res.status}` };
+    }
     if (!data.success) {
       // A stale access token (e.g. a long-open tab where the SDK's
       // background auto-refresh timer got throttled) surfaces here as a
@@ -662,8 +674,11 @@ window.FinfitAPI = {
         const { error: userErr } = await sb.from("user").update(updateData).eq("id", currentAuthUser.id);
         if (userErr) return { success: false, error: userErr.message };
 
-        // 2. Update Supabase 'customer' table if customer record exists
-        await sb.from("customer").update(updateData).eq("userId", currentAuthUser.id);
+        // 2. Update Supabase 'customer' table if customer record exists. Same
+        // reasoning as step 1 — an unchecked error here means the customer's
+        // phone/email silently never updates even though this returns success.
+        const { error: custErr } = await sb.from("customer").update(updateData).eq("userId", currentAuthUser.id);
+        if (custErr) return { success: false, error: custErr.message };
 
         // 3. Update Supabase Auth user_metadata so session profile stays synced
         if (sb.auth && typeof sb.auth.updateUser === "function") {
@@ -683,7 +698,14 @@ window.FinfitAPI = {
 
         return { success: true, data: currentAuthUser };
       } catch (err) {
-        console.error("updateProfile Supabase error:", err);
+        // Steps 1/2 (the DB rows that matter) already returned above if they
+        // failed. An error reaching here means the DB write itself likely
+        // succeeded and only a later step (auth metadata sync, localStorage)
+        // threw — falling through to a second write via mutateCall below
+        // would resubmit to a REST endpoint that may not exist and could
+        // report failure even though the real update already went through.
+        console.error("updateProfile Supabase error (DB write likely succeeded, later step failed):", err);
+        return { success: true, data: currentAuthUser };
       }
     }
     return mutateCall("/users/me", { method: "PUT", body: JSON.stringify(data) });
@@ -697,12 +719,12 @@ window.FinfitAPI = {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
       const OPEN_STATUSES = ["PENDING", "IN_REVIEW", "DOCUMENTS_REQUIRED", "PROCESSING"];
-      const [{ count: totalCustomers }, { data: requests, error: reqErr }, { data: payments, error: payErr }] = await Promise.all([
+      const [{ count: totalCustomers, error: custErr }, { data: requests, error: reqErr }, { data: payments, error: payErr }] = await Promise.all([
         sb.from("customer").select("id", { count: "exact", head: true }),
         sb.from("service_request").select("status"),
         sb.from("payment").select("totalAmount, status"),
       ]);
-      if (!reqErr && !payErr) {
+      if (!custErr && !reqErr && !payErr) {
         const pending = (requests || []).filter((r) => OPEN_STATUSES.includes(r.status)).length;
         const completed = (requests || []).filter((r) => r.status === "COMPLETED").length;
         const rejected = (requests || []).filter((r) => r.status === "REJECTED" || r.status === "CANCELLED").length;
@@ -724,7 +746,7 @@ window.FinfitAPI = {
           },
         };
       }
-      console.error("fetchAdminDashboard Supabase fetch failed:", reqErr || payErr);
+      console.error("fetchAdminDashboard Supabase fetch failed:", custErr || reqErr || payErr);
     }
     try {
       return await apiCall("/dashboard/admin");
@@ -773,6 +795,9 @@ window.FinfitAPI = {
         }
       };
     } catch (err) {
+      if (err.message?.includes("401") || err.message?.includes("403") || err.message?.includes("500") || err.message?.includes("Database Connection Failed") || err.message?.includes("Unauthorized") || err.message?.includes("Forbidden")) {
+        throw err;
+      }
       console.warn("fetchAgentDashboard fallback used:", err);
       return {
         success: true,
@@ -823,14 +848,26 @@ window.FinfitAPI = {
     const res = await criticalApiCall(`/users/${userId}`, { method: "DELETE" });
     if (res.success) return res;
 
-    // Fallback: direct Supabase deletion if backend API endpoint is unreachable or errors out
+    // Fallback: direct Supabase deletion if backend API endpoint is unreachable or errors out.
+    // Every step's error is checked (not just the final one) — otherwise a
+    // failed kiosk/customer cascade delete can report full success while
+    // leaving orphaned rows pointing at a now-deleted user.
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
       try {
-        await sb.from("kiosk").delete().eq("agentId", userId);
-        await sb.from("customer").delete().eq("userId", userId);
-        const { error } = await sb.from("user").delete().eq("id", userId);
-        if (!error) return { success: true, message: "User deleted from database" };
+        const steps = [
+          ["kiosk", sb.from("kiosk").delete().eq("agentId", userId)],
+          ["customer", sb.from("customer").delete().eq("userId", userId)],
+          ["user", sb.from("user").delete().eq("id", userId)],
+        ];
+        for (const [table, query] of steps) {
+          const { error } = await query;
+          if (error) {
+            console.error(`deleteUser: ${table} delete failed:`, error);
+            return { success: false, error: `Could not delete ${table} records: ${error.message}` };
+          }
+        }
+        return { success: true, message: "User deleted from database" };
       } catch (e) {
         console.warn("Client side deleteUser fallback error:", e);
       }
@@ -1101,7 +1138,11 @@ window.FinfitAPI = {
         combined.push(d);
       }
     }
-    return { success: true, data: combined, error: readError };
+    // success is honest about readError even though the current caller
+    // (openCustomerDocumentsModal) already checks .error directly and
+    // still shows whatever combined data is available — this just keeps
+    // the contract correct for any other/future caller that trusts .success.
+    return { success: !readError, data: combined, error: readError };
   },
   fetchCustomerServiceRequests: async (customerId) => {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
@@ -1351,7 +1392,7 @@ window.FinfitAPI = {
         console.warn("Supabase fetchInvoices fallback failed:", err);
       }
     }
-    const mockInvoices = (MOCK_DATA && MOCK_DATA.invoices) || [];
+    const mockInvoices = (mockDB && mockDB.invoices) || [];
     const filtered = customerId ? mockInvoices.filter(i => i.customerId === customerId) : mockInvoices;
     return { success: true, data: filtered };
   },
@@ -1613,9 +1654,9 @@ window.FinfitAPI = {
         console.warn("Supabase createRequest fallback failed:", err);
       }
     }
-    if (MOCK_DATA) {
-      if (!MOCK_DATA.requests) MOCK_DATA.requests = [];
-      MOCK_DATA.requests.unshift(newReq);
+    if (mockDB) {
+      if (!mockDB.requests) mockDB.requests = [];
+      mockDB.requests.unshift(newReq);
     }
     return { success: true, data: newReq };
   },

@@ -118,29 +118,16 @@ window.FinFitAuth = {
     const sb = getSupabase();
     if (!sb) return { error: "Supabase not initialised" };
 
-    // 1. Try standard email OTP
-    let res = await sb.auth.verifyOtp({
+    // Every caller sends the OTP via signInWithOtp() with shouldCreateUser:
+    // false, which always issues an "email" type code — there's no
+    // magiclink/signup flow in this app. A single verify call means a wrong
+    // code only consumes one real attempt against Supabase's rate limit,
+    // instead of three, before the user is told to request a new code.
+    const res = await sb.auth.verifyOtp({
       email: destination,
       token,
       type: "email",
     });
-
-    // 2. Retry with alternative OTP types (magiclink / signup) if needed
-    if (res.error) {
-      res = await sb.auth.verifyOtp({
-        email: destination,
-        token,
-        type: "magiclink",
-      });
-    }
-
-    if (res.error) {
-      res = await sb.auth.verifyOtp({
-        email: destination,
-        token,
-        type: "signup",
-      });
-    }
 
     if (res.error) return { error: res.error.message };
     return { data: res.data, user: res.data?.user, session: res.data?.session };

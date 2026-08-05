@@ -31,10 +31,17 @@ window.FinfitAnimations = {
     const el = document.getElementById(elementId);
     if (!el || typeof gsap === "undefined") return;
 
+    // Kill any tween already running for this element so two quick successive
+    // calls (e.g. two fast API refreshes) don't leave competing tweens both
+    // writing to el.innerText, which flickers and can strand a stale value.
+    // The tween targets a fresh local `obj`, not `el`, each call — so the
+    // running instance is tracked directly on the element to kill it.
+    if (el._counterTween) el._counterTween.kill();
+
     const obj = { val: 0 };
     const numericTarget = typeof targetValue === "number" ? targetValue : parseFloat(targetValue) || 0;
 
-    gsap.to(obj, {
+    el._counterTween = gsap.to(obj, {
       val: numericTarget,
       duration: 0.7,
       ease: "power2.out",
