@@ -920,16 +920,16 @@ const FinfitApp = {
           <div id="finbot-messages" class="finbot-messages"></div>
 
           <div id="finbot-chips" class="finbot-chips">
-            <button data-q="Give me a quick company overview">📊 Overview</button>
-            <button data-q="Which filings are pending or overdue? Who are they for?">⏰ Pending filings</button>
-            <button data-q="How much payment is due from clients? List the outstanding invoices.">💰 Dues</button>
-            <button data-q="Show me the revenue report month by month">📈 Revenue</button>
-            <button data-q="How is each employee performing?">👥 Team</button>
+            <button data-q="Give me a quick company overview">Overview</button>
+            <button data-q="Which filings are pending or overdue? Who are they for?">Pending filings</button>
+            <button data-q="How much payment is due from clients? List the outstanding invoices.">Dues</button>
+            <button data-q="Show me the revenue report month by month">Revenue</button>
+            <button data-q="How is each employee performing?">Team</button>
           </div>
 
           <div id="finbot-upload-panel" class="finbot-upload hidden">
             <div class="finbot-upfile">
-              <span id="finbot-up-icon">📄</span>
+              <span id="finbot-up-icon"><i class="fa-solid fa-file-pdf"></i></span>
               <div class="finbot-upmeta">
                 <b id="finbot-up-name">file.pdf</b>
                 <small id="finbot-up-size">0 KB</small>
@@ -3764,7 +3764,7 @@ const FinfitApp = {
                     <div>Amount: <b class="text-white">₹${Number(r.totalAmount || r.amount || 0).toLocaleString()}</b></div>
                     <div>Submitted: ${r.createdAt ? new Date(r.createdAt).toLocaleDateString() : 'Just now'}</div>
                     ${r.documents && r.documents.length > 0 ? `<div>Documents: ${r.documents.map(d => `<span class="inline-block px-1.5 py-0.5 bg-[#1E1E20] rounded text-[9px] mr-1">${this.esc(d.displayName)}</span>`).join("")}</div>` : ""}
-                    ${r.deliverables && r.deliverables.length > 0 ? `<div class="mt-2 pt-2 border-t border-[rgba(255,255,255,0.06)]">Deliverables: ${r.deliverables.map(d => `<a href="${this.esc(d.fileUrl)}" target="_blank" class="text-[#6DA4F8] hover:underline text-[10px] mr-2">📎 ${this.esc(d.fileName)}</a>`).join("")}</div>` : ""}
+                    ${r.deliverables && r.deliverables.length > 0 ? `<div class="mt-2 pt-2 border-t border-[rgba(255,255,255,0.06)]">Deliverables: ${r.deliverables.map(d => `<a href="${this.esc(d.fileUrl)}" target="_blank" class="text-[#6DA4F8] hover:underline text-[10px] mr-2">${this.esc(d.fileName)}</a>`).join("")}</div>` : ""}
                   </div>
                 </div>
               `).join("")}
@@ -3929,8 +3929,8 @@ const FinfitApp = {
       </head>
       <body>
         <div class="no-print" style="max-width:900px; margin:0 auto 16px auto; display:flex; justify-content:space-between; align-items:center;">
-          <div style="font-size:13px; font-weight:700; color:#0f6b5c;">📋 Official Bill of Supply Invoice</div>
-          <button onclick="window.print()" style="padding:8px 20px; background:#0f6b5c; color:#fff; border:none; border-radius:6px; font-weight:700; font-size:12px; cursor:pointer;">🖨️ Print / Save as PDF</button>
+          <div style="font-size:13px; font-weight:700; color:#0f6b5c;">Official Bill of Supply Invoice</div>
+          <button onclick="window.print()" style="padding:8px 20px; background:#0f6b5c; color:#fff; border:none; border-radius:6px; font-weight:700; font-size:12px; cursor:pointer;">Print / Save as PDF</button>
         </div>
         <div class="sheet">
           <p class="inv-title">BILL OF SUPPLY</p>

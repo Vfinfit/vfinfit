@@ -18,58 +18,62 @@ const mockDB = {
   users: [
     { id: "usr_admin_01", name: "Alexander Vance", email: "admin@finfit.io", phone: "+91 9876543210", role: "ADMIN", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-01-10" },
     { id: "usr_agent_01", name: "Rajesh Kumar", email: "kiosk_delhi@finfit.io", phone: "+91 9811223344", role: "AGENT", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-02-01" },
-    { id: "usr_cust_01", name: "Rahul Sharma", email: "rahul@example.com", phone: "+91 9988776655", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-15" },
-    { id: "usr_cust_02", name: "Priya Malhotra", email: "priya@example.com", phone: "+91 9811002233", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: false, createdAt: "2026-04-10" }
+    { id: "usr_cust_01", name: "Poonam Kumari", email: "pinamkumari141973@gmail.com", phone: "+91 9905358031", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-01" },
+    { id: "usr_cust_02", name: "Variz Singh", email: "singh.variz31@gmail.com", phone: "+91 9905358035", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-05" },
+    { id: "usr_cust_03", name: "Little Petals", email: "petalslittle00@gmail.com", phone: "+91 9876501234", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-10" },
+    { id: "usr_cust_04", name: "Student Client 24BCS10978", email: "24bcs10978@gmail.com", phone: "+91 9812345678", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-15" },
+    { id: "usr_cust_05", name: "Ease AI Automation", email: "ease.aitomation.ai@gmail.com", phone: "+91 9711223344", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-20" },
+    { id: "usr_cust_06", name: "Variz Singh Direct", email: "varizsingh31@gmail.com", phone: "+91 9905358036", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-25" },
+    { id: "usr_cust_07", name: "Rahul Sharma", email: "rahul.sharma@example.com", phone: "+91 9988776655", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-04-01" },
+    { id: "usr_cust_08", name: "Priya Malhotra", email: "priya.malhotra@example.com", phone: "+91 9811002233", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: false, createdAt: "2026-04-10" }
   ],
 
   customers: [
-    { id: "cust_01", userId: "usr_cust_01", name: "Rahul Sharma", email: "rahul@example.com", phone: "+91 9988776655", referralSource: "AGENT", referredByKioskId: "kiosk_delhi_01", createdAt: "2026-03-15" },
-    { id: "cust_02", userId: "usr_cust_02", name: "Priya Malhotra", email: "priya@example.com", phone: "+91 9811002233", referralSource: "SELF", referredByKioskId: null, createdAt: "2026-04-10" }
+    { id: "cust_01", userId: "usr_cust_01", name: "Poonam Kumari", email: "pinamkumari141973@gmail.com", phone: "+91 9905358031", referralSource: "AGENT", referredByKioskId: "kiosk_delhi_01", createdAt: "2026-03-01" },
+    { id: "cust_02", userId: "usr_cust_02", name: "Variz Singh", email: "singh.variz31@gmail.com", phone: "+91 9905358035", referralSource: "KIOSK", referredByKioskId: "kiosk_delhi_01", createdAt: "2026-03-05" },
+    { id: "cust_03", userId: "usr_cust_03", name: "Little Petals", email: "petalslittle00@gmail.com", phone: "+91 9876501234", referralSource: "DIRECT", referredByKioskId: null, createdAt: "2026-03-10" },
+    { id: "cust_04", userId: "usr_cust_04", name: "Student Client 24BCS10978", email: "24bcs10978@gmail.com", phone: "+91 9812345678", referralSource: "SELF", referredByKioskId: null, createdAt: "2026-03-15" },
+    { id: "cust_05", userId: "usr_cust_05", name: "Ease AI Automation", email: "ease.aitomation.ai@gmail.com", phone: "+91 9711223344", referralSource: "DIRECT", referredByKioskId: null, createdAt: "2026-03-20" },
+    { id: "cust_06", userId: "usr_cust_06", name: "Variz Singh Direct", email: "varizsingh31@gmail.com", phone: "+91 9905358036", referralSource: "AGENT", referredByKioskId: "kiosk_mumbai_02", createdAt: "2026-03-25" },
+    { id: "cust_07", userId: "usr_cust_07", name: "Rahul Sharma", email: "rahul.sharma@example.com", phone: "+91 9988776655", referralSource: "AGENT", referredByKioskId: "kiosk_delhi_01", createdAt: "2026-04-01" },
+    { id: "cust_08", userId: "usr_cust_08", name: "Priya Malhotra", email: "priya.malhotra@example.com", phone: "+91 9811002233", referralSource: "SELF", referredByKioskId: null, createdAt: "2026-04-10" },
+    { id: "cust_09", userId: "usr_cust_09", name: "Amit Verma", email: "amit.verma@example.com", phone: "+91 9123456780", referralSource: "KIOSK", referredByKioskId: "kiosk_bengaluru_03", createdAt: "2026-04-15" },
+    { id: "cust_10", userId: "usr_cust_10", name: "Sunita Rao", email: "sunita.rao@example.com", phone: "+91 9845098765", referralSource: "DIRECT", referredByKioskId: null, createdAt: "2026-04-20" }
   ],
 
   services: [
     { id: "srv_tax_01", name: "Income Tax Filing (ITR-1/4)", description: "Complete individual tax computation, deduction optimization, and e-filing.", isActive: true, price: 1499 },
     { id: "srv_gst_02", name: "GST Registration & Monthly Returns", description: "Seamless GST registration and automated GSTR-1 / GSTR-3B filings.", isActive: true, price: 2999 },
     { id: "srv_comp_03", name: "Private Limited Company Incorporation", description: "End-to-end incorporation including Name Reservation, DSC, DIN, and SPICe+ form.", isActive: true, price: 7999 },
-    { id: "srv_audit_04", name: "Financial Audit & Balance Sheet Certification", description: "Certified chartered accountant audit statement and balance sheet verification.", isActive: true, price: 12500 }
+    { id: "srv_audit_04", name: "Financial Audit & Balance Sheet Certification", description: "Certified chartered accountant audit statement and balance sheet verification.", isActive: true, price: 12500 },
+    { id: "srv_tm_05", name: "Trademark Registration & Brand Protection", description: "Brand name & logo trademark search, drafting, filing and government liaison.", isActive: true, price: 4500 },
+    { id: "srv_roc_06", name: "Annual ROC Compliance & Secretarial Audit", description: "Mandatory annual ROC filings (AOC-4 & MGT-7) and director DIN e-KYC compliance.", isActive: true, price: 6999 },
+    { id: "srv_msme_07", name: "MSME Udyam & ZED Certification", description: "Government MSME Udyam registration and zero-defect zero-effect certification.", isActive: true, price: 999 },
+    { id: "srv_fssai_08", name: "FSSAI Food License Registration", description: "Basic & State FSSAI food business registration and hygiene rating audit.", isActive: true, price: 2499 },
+    { id: "srv_pay_09", name: "Corporate Payroll & TDS Returns", description: "Automated monthly payroll processing, Form 16 issuance and TDS quarterly filing.", isActive: true, price: 3499 },
+    { id: "srv_rep_10", name: "Tax Notice Representation & Scrutiny", description: "Expert CA response drafting and e-proceedings representation for Income Tax notices.", isActive: true, price: 8999 }
   ],
 
   invoices: [
-    {
-      id: "INV-2026-001",
-      customerId: "cust_01",
-      customerName: "Rahul Sharma",
-      customerEmail: "rahul@example.com",
-      customerPhone: "+91 9988776655",
-      serviceName: "Income Tax Filing (ITR-1/4)",
-      subtotal: 1499,
-      taxAmount: 269.82,
-      discountAmount: 299.80,
-      totalAmount: 1469.02,
-      status: "PAID",
-      issuedDate: "2026-07-20",
-      dueDate: "2026-07-27"
-    },
-    {
-      id: "INV-2026-002",
-      customerId: "cust_02",
-      customerName: "Priya Malhotra",
-      customerEmail: "priya@example.com",
-      customerPhone: "+91 9811002233",
-      serviceName: "GST Registration & Monthly Returns",
-      subtotal: 2999,
-      taxAmount: 539.82,
-      discountAmount: 0,
-      totalAmount: 3538.82,
-      status: "PAID",
-      issuedDate: "2026-07-18",
-      dueDate: "2026-07-25"
-    }
+    { id: "INV-2026-001", customerId: "cust_01", customerName: "Poonam Kumari", customerEmail: "pinamkumari141973@gmail.com", customerPhone: "+91 9905358031", serviceName: "Income Tax Filing (ITR-1/4)", subtotal: 1499, taxAmount: 269.82, discountAmount: 0, totalAmount: 1768.82, status: "PAID", issuedDate: "2026-07-20", dueDate: "2026-07-27" },
+    { id: "INV-2026-002", customerId: "cust_02", customerName: "Variz Singh", customerEmail: "singh.variz31@gmail.com", customerPhone: "+91 9905358035", serviceName: "GST Registration & Monthly Returns", subtotal: 2999, taxAmount: 539.82, discountAmount: 0, totalAmount: 3538.82, status: "PAID", issuedDate: "2026-07-18", dueDate: "2026-07-25" },
+    { id: "INV-2026-003", customerId: "cust_03", customerName: "Little Petals", customerEmail: "petalslittle00@gmail.com", customerPhone: "+91 9876501234", serviceName: "Private Limited Company Incorporation", subtotal: 7999, taxAmount: 1439.82, discountAmount: 0, totalAmount: 9438.82, status: "UNPAID", issuedDate: "2026-07-22", dueDate: "2026-07-29" },
+    { id: "INV-2026-004", customerId: "cust_04", customerName: "Student Client 24BCS10978", customerEmail: "24bcs10978@gmail.com", customerPhone: "+91 9812345678", serviceName: "MSME Udyam & ZED Certification", subtotal: 999, taxAmount: 179.82, discountAmount: 0, totalAmount: 1178.82, status: "PAID", issuedDate: "2026-07-24", dueDate: "2026-07-31" },
+    { id: "INV-2026-005", customerId: "cust_05", customerName: "Ease AI Automation", customerEmail: "ease.aitomation.ai@gmail.com", customerPhone: "+91 9711223344", serviceName: "Corporate Payroll & TDS Returns", subtotal: 3499, taxAmount: 629.82, discountAmount: 0, totalAmount: 4128.82, status: "UNPAID", issuedDate: "2026-07-25", dueDate: "2026-08-01" },
+    { id: "INV-2026-006", customerId: "cust_06", customerName: "Variz Singh Direct", customerEmail: "varizsingh31@gmail.com", customerPhone: "+91 9905358036", serviceName: "Financial Audit & Certification", subtotal: 12500, taxAmount: 2250.00, discountAmount: 0, totalAmount: 14750.00, status: "PAID", issuedDate: "2026-07-26", dueDate: "2026-08-02" },
+    { id: "INV-2026-007", customerId: "cust_07", customerName: "Rahul Sharma", customerEmail: "rahul.sharma@example.com", customerPhone: "+91 9988776655", serviceName: "Income Tax Filing (ITR-1/4)", subtotal: 1499, taxAmount: 269.82, discountAmount: 0, totalAmount: 1768.82, status: "PAID", issuedDate: "2026-07-27", dueDate: "2026-08-03" },
+    { id: "INV-2026-008", customerId: "cust_08", customerName: "Priya Malhotra", customerEmail: "priya.malhotra@example.com", customerPhone: "+91 9811002233", serviceName: "GST Registration & Monthly Returns", subtotal: 2999, taxAmount: 539.82, discountAmount: 0, totalAmount: 3538.82, status: "OVERDUE", issuedDate: "2026-07-10", dueDate: "2026-07-17" },
+    { id: "INV-2026-009", customerId: "cust_09", customerName: "Amit Verma", customerEmail: "amit.verma@example.com", customerPhone: "+91 9123456780", serviceName: "Trademark Registration & Brand Protection", subtotal: 4500, taxAmount: 810.00, discountAmount: 0, totalAmount: 5310.00, status: "PAID", issuedDate: "2026-07-28", dueDate: "2026-08-04" },
+    { id: "INV-2026-010", customerId: "cust_10", customerName: "Sunita Rao", customerEmail: "sunita.rao@example.com", customerPhone: "+91 9845098765", serviceName: "Annual ROC Compliance & Secretarial Audit", subtotal: 6999, taxAmount: 1259.82, discountAmount: 0, totalAmount: 8258.82, status: "UNPAID", issuedDate: "2026-07-29", dueDate: "2026-08-05" }
   ],
 
   documentTypes: [
     { id: "doc_pan", name: "PAN Card", description: "Permanent Account Number copy", isRequired: true, fields: [{ id: "f_pan_no", name: "PAN Number", type: "TEXT", required: true }] },
-    { id: "doc_aadhaar", name: "Aadhaar Card", description: "Government Identification Document", isRequired: true, fields: [{ id: "f_aadhaar_no", name: "Aadhaar Number", type: "PHONE", required: true }] }
+    { id: "doc_aadhaar", name: "Aadhaar Card", description: "Government Identification Document", isRequired: true, fields: [{ id: "f_aadhaar_no", name: "Aadhaar Number", type: "PHONE", required: true }] },
+    { id: "doc_bank", name: "Bank Statement", description: "6 months bank statement", isRequired: true, fields: [{ id: "f_bank_acc", name: "Account Number", type: "TEXT", required: true }] },
+    { id: "doc_form16", name: "Form 16 / Salary Certificate", description: "Employer salary tax deduction certificate", isRequired: false, fields: [{ id: "f_tan_no", name: "Employer TAN", type: "TEXT", required: false }] },
+    { id: "doc_biz_lic", name: "Business Registration License", description: "Trade license or MSME certificate", isRequired: false, fields: [{ id: "f_lic_no", name: "License Number", type: "TEXT", required: false }] },
+    { id: "doc_gst_cert", name: "GST Certificate", description: "GSTIN Registration Copy", isRequired: false, fields: [{ id: "f_gstin", name: "GSTIN", type: "TEXT", required: false }] }
   ],
 
   requests: [
@@ -78,34 +82,229 @@ const mockDB = {
       serviceId: "srv_tax_01",
       serviceName: "Income Tax Filing (ITR-1/4)",
       customerId: "cust_01",
-      customerName: "Rahul Sharma",
-      customerEmail: "rahul@example.com",
-      customerPhone: "+91 9988776655",
-      status: "PROCESSING",
+      customerName: "Poonam Kumari",
+      customerEmail: "pinamkumari141973@gmail.com",
+      customerPhone: "+91 9905358031",
+      status: "PENDING",
       amount: 1499,
       taxAmount: 269.82,
-      discountAmount: 299.80,
-      totalAmount: 1469.02,
+      discountAmount: 0,
+      totalAmount: 1768.82,
       submittedByKioskId: "kiosk_delhi_01",
-      adminNotes: "Client documents verified. Processing tax computation with IT department.",
-      createdAt: "2026-07-20T14:30:00Z",
+      adminNotes: "Received Income Tax Return request. Verifying Form 16 documents.",
+      createdAt: "2026-08-01T10:15:00Z",
       documents: [
-        { id: "srd_01", documentTypeId: "doc_aadhaar", documentTypeName: "Aadhaar Card", displayName: "Aadhaar_Card_Rahul_Sharma.pdf", status: "APPROVED", reviewedBy: "Alexander Vance", reviewedAt: "2026-07-21T10:00:00Z", fileUrl: "https://example.com/docs/aadhaar_rahul.pdf", fieldValues: [{ name: "Aadhaar Number", value: "998877665544" }] },
-        { id: "srd_02", documentTypeId: "doc_pan", documentTypeName: "PAN Card", displayName: "PAN_Card_Rahul_Sharma.pdf", status: "APPROVED", reviewedBy: "Alexander Vance", reviewedAt: "2026-07-21T10:05:00Z", fileUrl: "https://example.com/docs/pan_rahul.pdf", fieldValues: [{ name: "PAN Number", value: "ABCDE1234F" }] }
+        { id: "srd_01", documentTypeId: "doc_aadhaar", documentTypeName: "Aadhaar Card", displayName: "Aadhaar_Poonam_Kumari.pdf", status: "APPROVED", reviewedBy: "Alexander Vance", reviewedAt: "2026-08-01T10:30:00Z", fileUrl: "https://example.com/docs/aadhaar_poonam.pdf", fieldValues: [{ name: "Aadhaar Number", value: "990535803100" }] },
+        { id: "srd_02", documentTypeId: "doc_pan", documentTypeName: "PAN Card", displayName: "PAN_Poonam_Kumari.pdf", status: "APPROVED", reviewedBy: "Alexander Vance", reviewedAt: "2026-08-01T10:35:00Z", fileUrl: "https://example.com/docs/pan_poonam.pdf", fieldValues: [{ name: "PAN Number", value: "PKUMA1419P" }] }
       ],
-      payments: [
-        { id: "pay_01", totalAmount: 1469.02, taxAmount: 269.82, discountAmount: 299.80, method: "UPI", status: "COMPLETED", paidAt: "2026-07-20T14:32:00Z", gatewayTransactionId: "payu_tx_99812" }
-      ],
+      payments: [{ id: "pay_01", totalAmount: 1768.82, taxAmount: 269.82, discountAmount: 0, method: "UPI", status: "COMPLETED", paidAt: "2026-08-01T10:20:00Z", gatewayTransactionId: "payu_tx_99812" }],
       deliverables: [],
-      commissions: [
-        { id: "com_01", agentName: "Rajesh Kumar (Delhi Kiosk)", role: "PRIMARY", amount: 220, status: "PENDING", requestId: "req_99812" }
-      ]
+      commissions: [{ id: "com_01", agentName: "Rajesh Kumar (Delhi Kiosk)", role: "PRIMARY", amount: 220, status: "PENDING", requestId: "req_99812" }]
+    },
+    {
+      id: "req_99813",
+      serviceId: "srv_gst_02",
+      serviceName: "GST Registration & Monthly Returns",
+      customerId: "cust_02",
+      customerName: "Variz Singh",
+      customerEmail: "singh.variz31@gmail.com",
+      customerPhone: "+91 9905358035",
+      status: "PROCESSING",
+      amount: 2999,
+      taxAmount: 539.82,
+      discountAmount: 0,
+      totalAmount: 3538.82,
+      submittedByKioskId: "kiosk_delhi_01",
+      adminNotes: "GST portal application submitted. Awaiting ARN verification.",
+      createdAt: "2026-08-02T11:00:00Z",
+      documents: [
+        { id: "srd_03", documentTypeId: "doc_pan", documentTypeName: "PAN Card", displayName: "PAN_Variz_Singh.pdf", status: "APPROVED", reviewedBy: "Alexander Vance", reviewedAt: "2026-08-02T11:30:00Z", fileUrl: "https://example.com/docs/pan_variz.pdf", fieldValues: [{ name: "PAN Number", value: "VSING3131V" }] }
+      ],
+      payments: [{ id: "pay_02", totalAmount: 3538.82, taxAmount: 539.82, discountAmount: 0, method: "UPI", status: "COMPLETED", paidAt: "2026-08-02T11:05:00Z", gatewayTransactionId: "payu_tx_99813" }],
+      deliverables: [],
+      commissions: [{ id: "com_02", agentName: "Rajesh Kumar (Delhi Kiosk)", role: "PRIMARY", amount: 450, status: "PENDING", requestId: "req_99813" }]
+    },
+    {
+      id: "req_99814",
+      serviceId: "srv_comp_03",
+      serviceName: "Private Limited Company Incorporation",
+      customerId: "cust_03",
+      customerName: "Little Petals",
+      customerEmail: "petalslittle00@gmail.com",
+      customerPhone: "+91 9876501234",
+      status: "COMPLETED",
+      amount: 7999,
+      taxAmount: 1439.82,
+      discountAmount: 0,
+      totalAmount: 9438.82,
+      submittedByKioskId: null,
+      adminNotes: "Certificate of Incorporation & PAN/TAN issued by MCA.",
+      createdAt: "2026-07-28T09:00:00Z",
+      documents: [],
+      payments: [{ id: "pay_03", totalAmount: 9438.82, taxAmount: 1439.82, discountAmount: 0, method: "NETBANKING", status: "COMPLETED", paidAt: "2026-07-28T09:10:00Z", gatewayTransactionId: "payu_tx_99814" }],
+      deliverables: [{ id: "del_01", fileName: "Certificate_of_Incorporation_Little_Petals.pdf", fileUrl: "https://example.com/docs/coi_little_petals.pdf", fileSize: "2.4 MB" }],
+      commissions: []
+    },
+    {
+      id: "req_99815",
+      serviceId: "srv_msme_07",
+      serviceName: "MSME Udyam & ZED Certification",
+      customerId: "cust_04",
+      customerName: "Student Client 24BCS10978",
+      customerEmail: "24bcs10978@gmail.com",
+      customerPhone: "+91 9812345678",
+      status: "APPROVED",
+      amount: 999,
+      taxAmount: 179.82,
+      discountAmount: 0,
+      totalAmount: 1178.82,
+      submittedByKioskId: null,
+      adminNotes: "Udyam registration certificate generated.",
+      createdAt: "2026-08-03T15:20:00Z",
+      documents: [],
+      payments: [{ id: "pay_04", totalAmount: 1178.82, taxAmount: 179.82, discountAmount: 0, method: "UPI", status: "COMPLETED", paidAt: "2026-08-03T15:22:00Z", gatewayTransactionId: "payu_tx_99815" }],
+      deliverables: [],
+      commissions: []
+    },
+    {
+      id: "req_99816",
+      serviceId: "srv_pay_09",
+      serviceName: "Corporate Payroll & TDS Returns",
+      customerId: "cust_05",
+      customerName: "Ease AI Automation",
+      customerEmail: "ease.aitomation.ai@gmail.com",
+      customerPhone: "+91 9711223344",
+      status: "PROCESSING",
+      amount: 3499,
+      taxAmount: 629.82,
+      discountAmount: 0,
+      totalAmount: 4128.82,
+      submittedByKioskId: null,
+      adminNotes: "Quarterly TDS return computation under review.",
+      createdAt: "2026-08-04T12:00:00Z",
+      documents: [],
+      payments: [{ id: "pay_05", totalAmount: 4128.82, taxAmount: 629.82, discountAmount: 0, method: "CARD", status: "COMPLETED", paidAt: "2026-08-04T12:05:00Z", gatewayTransactionId: "payu_tx_99816" }],
+      deliverables: [],
+      commissions: []
+    },
+    {
+      id: "req_99817",
+      serviceId: "srv_audit_04",
+      serviceName: "Financial Audit & Balance Sheet Certification",
+      customerId: "cust_06",
+      customerName: "Variz Singh Direct",
+      customerEmail: "varizsingh31@gmail.com",
+      customerPhone: "+91 9905358036",
+      status: "PENDING",
+      amount: 12500,
+      taxAmount: 2250.00,
+      discountAmount: 0,
+      totalAmount: 14750.00,
+      submittedByKioskId: "kiosk_mumbai_02",
+      adminNotes: "Audit engagement letter generated. Awaiting client signature.",
+      createdAt: "2026-08-05T09:45:00Z",
+      documents: [],
+      payments: [{ id: "pay_06", totalAmount: 14750.00, taxAmount: 2250.00, discountAmount: 0, method: "NETBANKING", status: "COMPLETED", paidAt: "2026-08-05T09:50:00Z", gatewayTransactionId: "payu_tx_99817" }],
+      deliverables: [],
+      commissions: [{ id: "com_03", agentName: "Vikram Mehta (Mumbai Kiosk)", role: "PRIMARY", amount: 1500, status: "PENDING", requestId: "req_99817" }]
+    },
+    {
+      id: "req_99818",
+      serviceId: "srv_tax_01",
+      serviceName: "Income Tax Filing (ITR-1/4)",
+      customerId: "cust_07",
+      customerName: "Rahul Sharma",
+      customerEmail: "rahul.sharma@example.com",
+      customerPhone: "+91 9988776655",
+      status: "APPROVED",
+      amount: 1499,
+      taxAmount: 269.82,
+      discountAmount: 0,
+      totalAmount: 1768.82,
+      submittedByKioskId: "kiosk_delhi_01",
+      adminNotes: "ITR acknowledgement filed successfully.",
+      createdAt: "2026-07-20T14:30:00Z",
+      documents: [],
+      payments: [{ id: "pay_07", totalAmount: 1768.82, taxAmount: 269.82, discountAmount: 0, method: "UPI", status: "COMPLETED", paidAt: "2026-07-20T14:32:00Z", gatewayTransactionId: "payu_tx_99818" }],
+      deliverables: [],
+      commissions: []
+    },
+    {
+      id: "req_99819",
+      serviceId: "srv_gst_02",
+      serviceName: "GST Registration & Monthly Returns",
+      customerId: "cust_08",
+      customerName: "Priya Malhotra",
+      customerEmail: "priya.malhotra@example.com",
+      customerPhone: "+91 9811002233",
+      status: "REJECTED",
+      amount: 2999,
+      taxAmount: 539.82,
+      discountAmount: 0,
+      totalAmount: 3538.82,
+      submittedByKioskId: null,
+      adminNotes: "Address proof document rejected by GST officer. Re-submission required.",
+      createdAt: "2026-07-15T11:00:00Z",
+      documents: [],
+      payments: [],
+      deliverables: [],
+      commissions: []
+    },
+    {
+      id: "req_99820",
+      serviceId: "srv_tm_05",
+      serviceName: "Trademark Registration & Brand Protection",
+      customerId: "cust_09",
+      customerName: "Amit Verma",
+      customerEmail: "amit.verma@example.com",
+      customerPhone: "+91 9123456780",
+      status: "PENDING",
+      amount: 4500,
+      taxAmount: 810.00,
+      discountAmount: 0,
+      totalAmount: 5310.00,
+      submittedByKioskId: "kiosk_bengaluru_03",
+      adminNotes: "Trademark search report prepared.",
+      createdAt: "2026-08-05T14:10:00Z",
+      documents: [],
+      payments: [{ id: "pay_08", totalAmount: 5310.00, taxAmount: 810.00, discountAmount: 0, method: "UPI", status: "COMPLETED", paidAt: "2026-08-05T14:15:00Z", gatewayTransactionId: "payu_tx_99820" }],
+      deliverables: [],
+      commissions: []
+    },
+    {
+      id: "req_99821",
+      serviceId: "srv_roc_06",
+      serviceName: "Annual ROC Compliance & Secretarial Audit",
+      customerId: "cust_10",
+      customerName: "Sunita Rao",
+      customerEmail: "sunita.rao@example.com",
+      customerPhone: "+91 9845098765",
+      status: "COMPLETED",
+      amount: 6999,
+      taxAmount: 1259.82,
+      discountAmount: 0,
+      totalAmount: 8258.82,
+      submittedByKioskId: null,
+      adminNotes: "MGT-7 & AOC-4 submitted to MCA portal.",
+      createdAt: "2026-07-29T16:00:00Z",
+      documents: [],
+      payments: [{ id: "pay_09", totalAmount: 8258.82, taxAmount: 1259.82, discountAmount: 0, method: "NETBANKING", status: "COMPLETED", paidAt: "2026-07-29T16:05:00Z", gatewayTransactionId: "payu_tx_99821" }],
+      deliverables: [],
+      commissions: []
     }
   ],
 
   offers: [
     { id: "off_01", code: "FINFIT20", discountType: "PERCENTAGE", value: 20, description: "20% discount on all filings", isActive: true },
-    { id: "off_02", code: "AGENTFLAT500", discountType: "FLAT", value: 500, description: "Flat ₹500 discount for kiosk referrals", isActive: true }
+    { id: "off_02", code: "AGENTFLAT500", discountType: "FLAT", value: 500, description: "Flat ₹500 discount for kiosk referrals", isActive: true },
+    { id: "off_03", code: "MONSOON30", discountType: "PERCENTAGE", value: 30, description: "30% off tax return filings", isActive: true },
+    { id: "off_04", code: "STARTUP1000", discountType: "FLAT", value: 1000, description: "Flat ₹1000 off Pvt Ltd incorporation", isActive: true },
+    { id: "off_05", code: "EARLYBIRD15", discountType: "PERCENTAGE", value: 15, description: "15% off annual audits", isActive: true },
+    { id: "off_06", code: "TAXSAVER", discountType: "FLAT", value: 300, description: "Flat ₹300 off ITR filings", isActive: true },
+    { id: "off_07", code: "FESTIVE25", discountType: "PERCENTAGE", value: 25, description: "25% festival discount", isActive: false },
+    { id: "off_08", code: "CORPORATE50", discountType: "PERCENTAGE", value: 50, description: "Flat 50% for bulk payroll services", isActive: true },
+    { id: "off_09", code: "KIOSKFREE", discountType: "PERCENTAGE", value: 100, description: "100% discount on MSME registration", isActive: true },
+    { id: "off_10", code: "VIPDEAL", discountType: "FLAT", value: 2000, description: "Flat ₹2000 off Tax Notice representation", isActive: true }
   ],
 
   taxes: [
@@ -113,18 +312,36 @@ const mockDB = {
   ],
 
   leads: [
-    { id: "ld_01", clientName: "Amit Verma", clientPhone: "+91 9123456780", serviceInterest: "Income Tax Filing", status: "PENDING", createdAt: "2026-07-22" }
+    { id: "ld_01", clientName: "Poonam Kumari", clientPhone: "+91 9905358031", serviceInterest: "Income Tax Filing", status: "PENDING", createdAt: "2026-08-01" },
+    { id: "ld_02", clientName: "Variz Singh", clientPhone: "+91 9905358035", serviceInterest: "GST Registration & Returns", status: "CONTACTED", createdAt: "2026-08-02" },
+    { id: "ld_03", clientName: "Little Petals", clientPhone: "+91 9876501234", serviceInterest: "Pvt Ltd Incorporation", status: "CONVERTED", createdAt: "2026-07-28" },
+    { id: "ld_04", clientName: "Student Client 24BCS10978", clientPhone: "+91 9812345678", serviceInterest: "MSME Registration", status: "CONVERTED", createdAt: "2026-08-03" },
+    { id: "ld_05", clientName: "Ease AI Automation", clientPhone: "+91 9711223344", serviceInterest: "Corporate Payroll", status: "IN_PROGRESS", createdAt: "2026-08-04" },
+    { id: "ld_06", clientName: "Variz Singh Direct", clientPhone: "+91 9905358036", serviceInterest: "Financial Audit", status: "PENDING", createdAt: "2026-08-05" },
+    { id: "ld_07", clientName: "Rahul Sharma", clientPhone: "+91 9988776655", serviceInterest: "Income Tax Filing", status: "CONVERTED", createdAt: "2026-07-20" },
+    { id: "ld_08", clientName: "Priya Malhotra", clientPhone: "+91 9811002233", serviceInterest: "GST Monthly Returns", status: "REJECTED", createdAt: "2026-07-15" },
+    { id: "ld_09", clientName: "Amit Verma", clientPhone: "+91 9123456780", serviceInterest: "Trademark Registration", status: "CONTACTED", createdAt: "2026-08-05" },
+    { id: "ld_10", clientName: "Sunita Rao", clientPhone: "+91 9845098765", serviceInterest: "Annual ROC Compliance", status: "CONVERTED", createdAt: "2026-07-29" }
   ],
 
   kiosks: [
-    { id: "kiosk_delhi_01", agentId: "usr_agent_01", agentName: "Rajesh Kumar", city: "New Delhi", address: "Connaught Place Financial Hub, Block C", latitude: "28.6139", longitude: "77.2090", customerCount: 42, createdAt: "2026-02-01" }
+    { id: "kiosk_delhi_01", agentId: "usr_agent_01", agentName: "Rajesh Kumar", city: "New Delhi", address: "Connaught Place Financial Hub, Block C", latitude: "28.6139", longitude: "77.2090", customerCount: 42, createdAt: "2026-02-01" },
+    { id: "kiosk_mumbai_02", agentId: "usr_agent_02", agentName: "Vikram Mehta", city: "Mumbai", address: "Bandra Kurla Complex, G-Block", latitude: "19.0674", longitude: "72.8685", customerCount: 38, createdAt: "2026-02-15" },
+    { id: "kiosk_bengaluru_03", agentId: "usr_agent_03", agentName: "Ananya Reddy", city: "Bengaluru", address: "Indiranagar 100ft Road, Tech Corridor", latitude: "12.9784", longitude: "77.6408", customerCount: 55, createdAt: "2026-03-01" },
+    { id: "kiosk_hyderabad_04", agentId: "usr_agent_04", agentName: "Suresh Rao", city: "Hyderabad", address: "HITEC City Cyber Towers", latitude: "17.4504", longitude: "78.3808", customerCount: 29, createdAt: "2026-03-10" },
+    { id: "kiosk_chennai_05", agentId: "usr_agent_05", agentName: "Karthik Swamy", city: "Chennai", address: "T. Nagar Commercial Center", latitude: "13.0418", longitude: "80.2341", customerCount: 31, createdAt: "2026-03-15" },
+    { id: "kiosk_kolkata_06", agentId: "usr_agent_06", agentName: "Subhash Bose", city: "Kolkata", address: "Salt Lake Sector V", latitude: "22.5726", longitude: "88.4331", customerCount: 24, createdAt: "2026-03-20" },
+    { id: "kiosk_pune_07", agentId: "usr_agent_07", agentName: "Neha Joshi", city: "Pune", address: "Hinjewadi IT Park Phase 1", latitude: "18.5912", longitude: "73.7389", customerCount: 46, createdAt: "2026-04-01" },
+    { id: "kiosk_ahmedabad_08", agentId: "usr_agent_08", agentName: "Jigar Patel", city: "Ahmedabad", address: "CG Road Business Hub", latitude: "23.0225", longitude: "72.5714", customerCount: 33, createdAt: "2026-04-05" },
+    { id: "kiosk_jaipur_09", agentId: "usr_agent_09", agentName: "Mahesh Sharma", city: "Jaipur", address: "MI Road Commercial Plaza", latitude: "26.9124", longitude: "75.7873", customerCount: 19, createdAt: "2026-04-10" },
+    { id: "kiosk_surat_10", agentId: "usr_agent_10", agentName: "Harish Shah", city: "Surat", address: "Ring Road Diamond Market", latitude: "21.1702", longitude: "72.8311", customerCount: 27, createdAt: "2026-04-15" }
   ],
 
   agentWallet: {
     agentId: "usr_agent_01",
-    availableBalance: 3450.00,
-    totalEarned: 18900.00,
-    pendingEarnings: 3450.00,
+    availableBalance: 8450.00,
+    totalEarned: 32900.00,
+    pendingEarnings: 4200.00,
     withdrawals: []
   }
 };
@@ -248,15 +465,18 @@ function syncMockDBFromStorage() {
     const stored = localStorage.getItem("finfit_mockDB");
     if (stored) {
       const parsed = JSON.parse(stored);
-      if (parsed.users) mockDB.users = parsed.users;
-      if (parsed.customers) mockDB.customers = parsed.customers;
-      if (parsed.services) mockDB.services = parsed.services;
-      if (parsed.invoices) mockDB.invoices = parsed.invoices;
+      if (parsed.users && parsed.users.length >= 10) mockDB.users = parsed.users;
+      if (parsed.customers && parsed.customers.length >= 10) mockDB.customers = parsed.customers;
+      if (parsed.services && parsed.services.length >= 10) mockDB.services = parsed.services;
+      if (parsed.invoices && parsed.invoices.length >= 10) mockDB.invoices = parsed.invoices;
       if (parsed.documentTypes) mockDB.documentTypes = parsed.documentTypes;
-      if (parsed.requests) mockDB.requests = parsed.requests;
-      if (parsed.offers) mockDB.offers = parsed.offers;
-      if (parsed.kiosks) mockDB.kiosks = parsed.kiosks;
+      if (parsed.requests && parsed.requests.length >= 10) mockDB.requests = parsed.requests;
+      if (parsed.offers && parsed.offers.length >= 10) mockDB.offers = parsed.offers;
+      if (parsed.kiosks && parsed.kiosks.length >= 10) mockDB.kiosks = parsed.kiosks;
+      if (parsed.leads && parsed.leads.length >= 10) mockDB.leads = parsed.leads;
     }
+    // Save updated full seed dataset
+    localStorage.setItem("finfit_mockDB", JSON.stringify(mockDB));
   } catch(e) {}
 }
 

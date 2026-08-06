@@ -33,9 +33,10 @@
   --r-tile: 14px;
   --r-full: 999px;
 
-  --font-sans: 'Inter', -apple-system, sans-serif;
-  --font-display: 'Sora', sans-serif;
-  --font-mono: 'IBM Plex Mono', monospace;
+  --font-sans: 'Helvetica', 'Arial', 'Calibri', -apple-system, sans-serif;
+  --font-serif: 'Georgia', 'Garamond', 'Baskerville', 'Times New Roman', serif;
+  --font-display: 'Georgia', 'Helvetica', 'Arial', 'Calibri', sans-serif;
+  --font-mono: 'Courier New', Courier, monospace;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }

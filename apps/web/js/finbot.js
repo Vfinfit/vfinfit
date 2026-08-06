@@ -81,7 +81,7 @@ window.FinBotWidget = (() => {
     str = str.replace(/\[([^\]]+)\]\((data:[^\s)]+|https?:\/\/[^\s)]+)\)/gi, (match, text, url) => {
       const idx = links.length;
       const safeUrl = sanitizeUrl(url);
-      links.push(`<a class="finbot-chatlink" href="${esc(safeUrl)}" target="_blank" rel="noopener">📎 ${esc(text)}</a>`);
+      links.push(`<a class="finbot-chatlink" href="${esc(safeUrl)}" target="_blank" rel="noopener">${esc(text)}</a>`);
       return `___MEDIA_LINK_${idx}___`;
     });
 
@@ -155,7 +155,7 @@ window.FinBotWidget = (() => {
     if (!box) return;
     box.innerHTML = "";
     if (history.length === 0) {
-      addMsg("bot", "Namaste BOSS 🙏 I'm **FinBot** — connected to the Mr Finfit dashboard.\nAsk me anything about clients, filings, revenue or dues.");
+      addMsg("bot", "Namaste. I'm **FinBot** — connected to the Mr Finfit dashboard.\nAsk me anything about clients, filings, revenue or dues.");
       return;
     }
     history.forEach(m => addMsg(m.role === "user" ? "user" : "bot", m.content));
@@ -187,15 +187,15 @@ window.FinBotWidget = (() => {
   // failure: a wrong-but-confident answer can get acted on as if it were real.
   function getFallbackResponse(status) {
     if (status === 401 || status === 403) {
-      return `🔒 FinBot rejected this request (not authorized). Try refreshing the page and signing in again.`;
+      return `FinBot rejected this request (not authorized). Try refreshing the page and signing in again.`;
     }
     if (status === "timeout") {
-      return `⌛ FinBot's backend took too long to respond. It may be waking up from sleep — try again in a few seconds.`;
+      return `FinBot's backend took too long to respond. It may be waking up from sleep — try again in a few seconds.`;
     }
     if (typeof status === "number" && status >= 500) {
-      return `⚠️ FinBot's backend hit an internal error. Try again — if it keeps happening, check the server logs.`;
+      return `FinBot's backend hit an internal error. Try again — if it keeps happening, check the server logs.`;
     }
-    return `⚠️ Couldn't reach FinBot's backend to answer that. Check the connection status above (⚙ Settings) and try again — I won't guess at an answer.`;
+    return `Couldn't reach FinBot's backend to answer that. Check the connection status above (Settings) and try again — I won't guess at an answer.`;
   }
 
   function fetchWithTimeout(url, opts = {}, ms = 20000) {
@@ -221,7 +221,7 @@ window.FinBotWidget = (() => {
 
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (!sb) {
-      return `⚠️ Unable to connect to Supabase client to assign task.`;
+      return `Unable to connect to Supabase client to assign task.`;
     }
 
     try {
@@ -313,18 +313,18 @@ window.FinBotWidget = (() => {
       }
 
       if (assignedResults.length === 0) {
-        return `⚠️ Couldn't assign "**${taskTitle}**" to anyone — no matching employee or user, or the task insert was rejected. Check the browser console for the exact error.`;
+        return `Couldn't assign "**${taskTitle}**" to anyone — no matching employee or user, or the task insert was rejected. Check the browser console for the exact error.`;
       }
 
       const assignedList = assignedResults.join(", ");
       const notifLine = notifyFailures.length === 0
-        ? `• **Notification**: Sent to Dashboard Notifications Tab (Bell icon 🔔)`
-        : `• **Notification**: ⚠️ Failed for ${notifyFailures.join(", ")} — the task was saved, but no bell notification was created.`;
+        ? `• **Notification**: Sent to Dashboard Notifications Tab (Bell icon)`
+        : `• **Notification**: Failed for ${notifyFailures.join(", ")} — the task was saved, but no bell notification was created.`;
 
-      return `✅ Task "**${taskTitle}**" assigned to **${assignedList}** successfully!\n\n📋 **Assignment Summary**:\n• **Task**: ${taskTitle}\n• **Assigned To**: ${assignedList}\n• **Status**: Todo (Pending)\n• **Employee Record**: \`last_assigned\` timestamp updated\n${notifLine}`;
+      return `Task "**${taskTitle}**" assigned to **${assignedList}** successfully!\n\n**Assignment Summary**:\n• **Task**: ${taskTitle}\n• **Assigned To**: ${assignedList}\n• **Status**: Todo (Pending)\n• **Employee Record**: \`last_assigned\` timestamp updated\n${notifLine}`;
     } catch (err) {
       console.error("parseTaskAssignment error:", err);
-      return `⚠️ Error assigning task: ${err.message || "Unexpected failure"}`;
+      return `Error assigning task: ${err.message || "Unexpected failure"}`;
     }
   }
 
@@ -372,7 +372,7 @@ window.FinBotWidget = (() => {
       const approvedCount = ctx.requests.filter(r => r.status === 'APPROVED' || r.status === 'COMPLETED').length;
       const rejectedCount = ctx.requests.filter(r => r.status === 'REJECTED' || r.status === 'CANCELLED').length;
 
-      let reply = `📋 **Service Requests Breakdown** (Total ${ctx.requests.length}):\n` +
+      let reply = `**Service Requests Breakdown** (Total ${ctx.requests.length}):\n` +
         `• **Pending**: ${pendingCount}\n` +
         `• **Approved / Completed**: ${approvedCount}\n` +
         `• **Rejected**: ${rejectedCount}\n\n` +
@@ -382,8 +382,6 @@ window.FinBotWidget = (() => {
       sample.forEach(r => {
         const cName = r.customerName || r.customer?.name || r.customer?.user?.name || "Client";
         const sName = r.serviceName || r.service?.name || "Service";
-        // Was `|| 1500`, which quoted a made-up rupee figure to the CEO for
-        // every request that has no payment row yet.
         const raw = r.totalAmount ?? r.amount;
         const amt = (raw === null || raw === undefined || raw === '') ? "not billed yet" : `₹${Number(raw).toLocaleString()}`;
         reply += `• **#${(r.id || '').slice(0, 8)}** — ${cName} (${sName}) — Status: **${r.status || 'PENDING'}** — ${amt}\n`;
@@ -393,7 +391,7 @@ window.FinBotWidget = (() => {
 
     // 2. Customers & Client Directory
     if (/client|customer|directory|who\s+are\s+the\s+clients|user/i.test(q) && ctx.customers.length > 0) {
-      let reply = `👥 **Customer Directory** (Total ${ctx.customers.length} Registered Clients):\n\n`;
+      let reply = `**Customer Directory** (Total ${ctx.customers.length} Registered Clients):\n\n`;
       const sample = ctx.customers.slice(0, 10);
       sample.forEach(c => {
         reply += `• **${c.name}** — Phone: \`${c.phone || 'N/A'}\` — Email: \`${c.email || 'N/A'}\` (Source: ${c.referralSource || 'DIRECT'})\n`;
@@ -403,7 +401,7 @@ window.FinBotWidget = (() => {
 
     // 3. Kiosks & Agent Network Locations
     if (/kiosk|agent|location|kharar|branch|network/i.test(q) && ctx.kiosks.length > 0) {
-      let reply = `🏪 **Kiosk & Agent Network** (Total ${ctx.kiosks.length} Agents):\n\n`;
+      let reply = `**Kiosk & Agent Network** (Total ${ctx.kiosks.length} Agents):\n\n`;
       ctx.kiosks.forEach(k => {
         const loc = k.city || k.address || "Kharar, Punjab";
         reply += `• **${k.agentName || 'Agent Kiosk'}** — Location: **${loc}** — Status: **${k.status || 'Active'}** — Lifetime Revenue: **₹${Number(k.totalRevenue || 0).toLocaleString()}**\n`;
@@ -417,7 +415,7 @@ window.FinBotWidget = (() => {
       const earned = Number(ctx.wallet.totalEarned ?? 0);
       const pendingComms = ctx.commissions.filter(c => c.status === "PENDING").reduce((sum, c) => sum + Number(c.amount || 0), 0);
 
-      let reply = `💰 **Earnings & Wallet Summary**:\n` +
+      let reply = `**Earnings & Wallet Summary**:\n` +
         `• **Available Balance**: ₹${bal.toLocaleString()}\n` +
         `• **Total Earned**: ₹${earned.toLocaleString()}\n` +
         `• **Pending Commissions**: ₹${pendingComms.toLocaleString()}\n\n` +
@@ -436,7 +434,7 @@ window.FinBotWidget = (() => {
 
     // 5. Services Catalogue & Pricing
     if (/service|catalogue|pricing|price|cost|filing\s+fee/i.test(q) && ctx.services.length > 0) {
-      let reply = `📑 **FinFit Services Catalogue & Pricing**:\n\n`;
+      let reply = `**FinFit Services Catalogue & Pricing**:\n\n`;
       ctx.services.forEach(s => {
         reply += `• **${s.name}**: ₹${Number(s.price || 0).toLocaleString()} — ${s.description || 'Professional financial service'}\n`;
       });
@@ -492,12 +490,12 @@ window.FinBotWidget = (() => {
 
     // 4. Company Overview Fallback
     if (/company\s+overview|give\s+me\s+a\s+quick\s+company\s+overview|overview/i.test(q)) {
-      const summary = `📊 **Company Overview**:\n\n` +
+      const summary = `**Company Overview**:\n\n` +
         `• **Total Clients**: ${liveCtx.customers.length}\n` +
         `• **Total Service Requests**: ${liveCtx.requests.length}\n` +
         `• **Active Kiosks & Agents**: ${liveCtx.kiosks.length}\n` +
         `• **Available Wallet Balance**: ₹${Number(liveCtx.wallet.balance || 0).toLocaleString()}\n` +
-        `• **Status**: Dashboard live & fully operational 🚀`;
+        `• **Status**: Dashboard live & fully operational`;
 
       if (typing) typing.remove();
       addMsg("bot", summary);
@@ -569,7 +567,7 @@ window.FinBotWidget = (() => {
     const f = pickedFile;
     const clientQ = ($("finbot-up-client") || {}).value?.trim() || "";
     const docType = ($("finbot-up-type") || {}).value || "other";
-    addMsg("user", `📎 Uploading **${f.name}** (${fmtSize(f.size)})${clientQ ? " for client **" + clientQ + "**" : ""}`);
+    addMsg("user", `Uploading **${f.name}** (${fmtSize(f.size)})${clientQ ? " for client **" + clientQ + "**" : ""}`);
     const typing = addTyping();
 
     try {
@@ -605,16 +603,16 @@ window.FinBotWidget = (() => {
       if (typing) typing.remove();
       if (r.ok && d && !d.error) {
         addMsg("bot", d.linked
-          ? `✅ **${f.name}** saved and linked to **${d.client}**.`
+          ? `**${f.name}** saved and linked to **${d.client}**.`
           : d.client
-            ? `⚠️ **${f.name}** saved to storage for **${d.client}**, but ${d.note || "linking to the documents table failed."}`
-            : `✅ **${f.name}** saved to storage (unlinked — no client given).`);
+            ? `**${f.name}** saved to storage for **${d.client}**, but ${d.note || "linking to the documents table failed."}`
+            : `**${f.name}** saved to storage (unlinked — no client given).`);
         pickedFile = null;
         const panel = $("finbot-upload-panel");
         if (panel) panel.classList.add("hidden");
         if ($("finbot-up-client")) $("finbot-up-client").value = "";
       } else {
-        addMsg("bot", d && d.error ? `⚠️ Upload failed: ${d.error}` : getFallbackResponse(r.status));
+        addMsg("bot", d && d.error ? `Upload failed: ${d.error}` : getFallbackResponse(r.status));
       }
     } catch (err) {
       if (typing) typing.remove();
@@ -637,7 +635,7 @@ window.FinBotWidget = (() => {
       const u = new URL(input);
       url = u.origin;
     } catch {
-      addMsg("err", "⚠️ That doesn't look like a valid URL. Example: **finfit-agent.vercel.app** or **localhost:3000**");
+      addMsg("err", "That doesn't look like a valid URL. Example: **finfit-agent.vercel.app** or **localhost:3000**");
       return;
     }
     API = url;
@@ -647,7 +645,7 @@ window.FinBotWidget = (() => {
     const statusEl = $("finbot-status");
     if (statusEl) statusEl.innerHTML = `<span class="finbot-dot on"></span> checking…`;
     checkHealth();
-    addMsg("bot", "Server URL updated to **" + esc(API) + "** ✅");
+    addMsg("bot", "Server URL updated to **" + esc(API) + "**");
   }
 
   let eventsBound = false;
@@ -699,7 +697,7 @@ window.FinBotWidget = (() => {
         resetWidget();
         // Confirm the click did something. Clearing an already-short chat back
         // to the same greeting looks identical to a dead button otherwise.
-        addMsg("bot", "🆕 **New chat started.** The previous conversation has been cleared.");
+        addMsg("bot", "**New chat started.** The previous conversation has been cleared.");
         if (window.FinfitApp && window.FinfitApp.showToast) {
           window.FinfitApp.showToast("FinBot: started a new chat.", "info");
         }
@@ -773,8 +771,8 @@ window.FinBotWidget = (() => {
         const f = fileInput.files[0];
         fileInput.value = "";
         if (!f) return;
-        if (!OK_MIME[f.type]) return addMsg("err", "⚠️ Only JPG, PNG or PDF files are supported.");
-        if (f.size > MAX_FILE) return addMsg("err", `⚠️ **${f.name}** is ${fmtSize(f.size)} — max is 3 MB.`);
+        if (!OK_MIME[f.type]) return addMsg("err", "Only JPG, PNG or PDF files are supported.");
+        if (f.size > MAX_FILE) return addMsg("err", `**${f.name}** is ${fmtSize(f.size)} — max is 3 MB.`);
         pickedFile = f;
         const panel = $("finbot-upload-panel");
         if ($("finbot-up-name")) $("finbot-up-name").textContent = f.name;

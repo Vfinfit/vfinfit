@@ -45,9 +45,10 @@
   --r-cell: 8px;
   --r-full: 999px;
 
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-display: 'Sora', sans-serif;
-  --font-mono: 'IBM Plex Mono', monospace;
+  --font-sans: 'Helvetica', 'Arial', 'Calibri', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: 'Georgia', 'Garamond', 'Baskerville', 'Times New Roman', serif;
+  --font-display: 'Georgia', 'Helvetica', 'Arial', 'Calibri', sans-serif;
+  --font-mono: 'Courier New', Courier, monospace;
 
   --ease: cubic-bezier(.4,0,.2,1);
   --dur-base: 160ms;

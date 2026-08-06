@@ -50,7 +50,7 @@ export function resolveServices(app: FastifyInstance) {
 
     // Print the table to the console with the prefix noted
     if (activeRoutes.length > 0) {
-        console.log(`\n🗺️  Registered Service Routes (Prefix: ${apiPrefix}):`)
+        console.log(`\nRegistered Service Routes (Prefix: ${apiPrefix}):`)
         console.table(activeRoutes)
         console.log("\n")
     }

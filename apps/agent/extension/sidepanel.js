@@ -1,7 +1,7 @@
 // ============================================================
 // FinBot side panel — talks to the FinFit backend
 // ============================================================
-let API = "https://finfit-agent.vercel.app"; // overridable in ⚙ settings (supports tunnels)
+let API = "https://finfit-agent.vercel.app"; // overridable in settings (supports tunnels)
 // Shared secret so /api/chat isn't wide open to the internet. Not a real
 // secret (visible to anyone who unpacks this extension) — it just keeps
 // random strangers off the endpoint. The mobile app's real per-user login
@@ -87,13 +87,13 @@ document.getElementById("saveApi").addEventListener("click", () => {
   url = url.replace(/\s+/g, "").replace(/^([htps]*[:/]+)+/i, "");
   url = (/^(localhost|127\.|192\.168\.|10\.)/i.test(url) ? "http://" : "https://") + url;
   try { const u = new URL(url); if (!u.hostname.includes(".") && u.hostname !== "localhost") throw 0; url = u.origin; }
-  catch { return addMsg("err", "⚠️ That doesn't look like a valid URL. Example: **finfit-agent.vercel.app** or **localhost:3000**"); }
+  catch { return addMsg("err", "That doesn't look like a valid URL. Example: **finfit-agent.vercel.app** or **localhost:3000**"); }
   API = url;
   storage.set({ finbotApi: API });
   settingsEl.classList.add("hidden");
   statusEl.innerHTML = `<span class="dot off"></span> checking…`;
   checkHealth();
-  addMsg("bot", "Server URL updated to **" + API + "** ✅");
+  addMsg("bot", "Server URL updated to **" + API + "**");
 });
 
 // ---------- restore saved server URL + previous chat ----------
@@ -134,15 +134,15 @@ function esc(s) {
 // which made it impossible to tell "server is down" apart from "auth broke".
 function getFallbackResponse(status) {
   if (status === 401 || status === 403) {
-    return `🔒 FinBot rejected this request (not authorized). Try reloading the extension in chrome://extensions — if that doesn't help, the shared key may be out of sync with the server.`;
+    return `FinBot rejected this request (not authorized). Try reloading the extension in chrome://extensions — if that doesn't help, the shared key may be out of sync with the server.`;
   }
   if (status === "timeout") {
-    return `⌛ FinBot's backend took too long to respond. It may be waking up from sleep — try again in a few seconds.`;
+    return `FinBot's backend took too long to respond. It may be waking up from sleep — try again in a few seconds.`;
   }
   if (typeof status === "number" && status >= 500) {
-    return `⚠️ FinBot's backend hit an internal error. Try again — if it keeps happening, check the server logs.`;
+    return `FinBot's backend hit an internal error. Try again — if it keeps happening, check the server logs.`;
   }
-  return `⚠️ Couldn't reach FinBot's backend to answer that. Check the connection status above (⚙ Settings) and try again — I won't guess at an answer.`;
+  return `Couldn't reach FinBot's backend to answer that. Check the connection status above (Settings) and try again — I won't guess at an answer.`;
 }
 
 // Wrap fetch with a timeout so a hung connection can't leave the UI stuck
@@ -170,7 +170,7 @@ function md(s) {
   const links = [];
   str = str.replace(/\[([^\]]+)\]\((data:[^\s)]+|https?:\/\/[^\s)]+)\)/gi, (match, text, url) => {
     const idx = links.length;
-    links.push(`<a class="chatlink" href="${url.trim()}" target="_blank" rel="noopener">📎 ${esc(text)}</a>`);
+    links.push(`<a class="chatlink" href="${url.trim()}" target="_blank" rel="noopener">${esc(text)}</a>`);
     return `___MEDIA_LINK_${idx}___`;
   });
 
@@ -289,12 +289,12 @@ fileInput.addEventListener("change", () => {
   const f = fileInput.files[0];
   fileInput.value = ""; // allow re-picking the same file
   if (!f) return;
-  if (!OK_MIME.includes(f.type)) return addMsg("err", "⚠️ Only JPG, PNG or PDF files are supported.");
-  if (f.size > MAX_FILE) return addMsg("err", `⚠️ **${f.name}** is ${fmtSize(f.size)} — max is 3 MB.`);
+  if (!OK_MIME.includes(f.type)) return addMsg("err", "Only JPG, PNG or PDF files are supported.");
+  if (f.size > MAX_FILE) return addMsg("err", `**${f.name}** is ${fmtSize(f.size)} — max is 3 MB.`);
   pickedFile = f;
   upName.textContent = f.name;
   upSize.textContent = fmtSize(f.size);
-  upIcon.textContent = f.type === "application/pdf" ? "📄" : "🖼️";
+  upIcon.textContent = f.type === "application/pdf" ? "PDF" : "IMG";
   upPanel.classList.remove("hidden");
   upClient.focus();
 });
@@ -310,7 +310,7 @@ upSend.addEventListener("click", async () => {
 
   const f = pickedFile;
   const clientQ = upClient.value.trim();
-  addMsg("user", `📎 Uploading **${f.name}** (${fmtSize(f.size)})${clientQ ? " for client **" + clientQ + "**" : ""}`);
+  addMsg("user", `Uploading **${f.name}** (${fmtSize(f.size)})${clientQ ? " for client **" + clientQ + "**" : ""}`);
   const typing = addTyping();
 
   try {
@@ -343,13 +343,13 @@ upSend.addEventListener("click", async () => {
     }
     typing.remove();
     if (!r.ok || d.error) {
-      addMsg("err", d.error ? `⚠️ Upload failed: ${d.error}` : getFallbackResponse(r.status));
+      addMsg("err", d.error ? `Upload failed: ${d.error}` : getFallbackResponse(r.status));
     } else {
       addMsg("bot", d.linked
-        ? `✅ **${f.name}** saved and linked to **${d.client}** (${upType.options[upType.selectedIndex].text}).`
+        ? `**${f.name}** saved and linked to **${d.client}** (${upType.options[upType.selectedIndex].text}).`
         : d.client
-          ? `⚠️ **${f.name}** saved to storage for **${d.client}**, but ${d.note || "linking to the documents table failed."}`
-          : `✅ **${f.name}** saved to storage (unlinked — no client given).`);
+          ? `**${f.name}** saved to storage for **${d.client}**, but ${d.note || "linking to the documents table failed."}`
+          : `**${f.name}** saved to storage (unlinked — no client given).`);
       pickedFile = null;
       upPanel.classList.add("hidden");
       upClient.value = "";
@@ -378,6 +378,6 @@ clearBtn.addEventListener("click", () => {
   history = [];
   storage.remove("finbotHistory");
   chatEl.innerHTML = "";
-  addMsg("bot", "Fresh start, BOSS. What do you want to know? 📊");
+  addMsg("bot", "Fresh start. What do you want to know?");
 });
 inputEl.focus();
