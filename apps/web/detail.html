@@ -16,7 +16,7 @@
             clay: {
               bg: '#141416',
               card: '#1B1B1E',
-              accent: '#B8965A',
+              accent: '#5C7FA3',
               success: '#6B8560',
               warning: '#B8863B',
               danger: '#9C4A45',
@@ -72,12 +72,12 @@
     }
 
     .clay-pill-btn:hover {
-      color: #B8965A;
+      color: #5C7FA3;
       transform: translateY(-2px);
     }
   </style>
 </head>
-<body class="min-h-screen relative selection:bg-[#B8965A]/30 selection:text-white">
+<body class="min-h-screen relative selection:bg-[#5C7FA3]/30 selection:text-white">
 
   <!-- Interactive Kinetic Grid Canvas -->
   <canvas id="kinetic-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-85"></canvas>
@@ -90,7 +90,7 @@
       <a href="index.html" class="clay-pill-btn px-5 py-2.5 text-xs font-bold text-white flex items-center gap-2">
         <i class="fa-solid fa-arrow-left"></i> <span>Back to All Manuals</span>
       </a>
-      <span id="detail-tag" class="clay-badge px-3.5 py-1.5 text-xs font-mono text-[#B8965A] font-bold">MANUAL SPECIFICATION</span>
+      <span id="detail-tag" class="clay-badge px-3.5 py-1.5 text-xs font-mono text-[#5C7FA3] font-bold">MANUAL SPECIFICATION</span>
     </header>
 
     <!-- Component Content Wrapper -->
@@ -101,7 +101,7 @@
         <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-white/5 pb-6 mb-6">
           <div>
             <div class="flex items-center gap-2 mb-2">
-              <span id="detail-module-badge" class="px-3 py-1 text-[11px] font-bold rounded-full bg-[#B8965A]/20 text-[#B8965A] border border-[#B8965A]/30 uppercase font-mono">KIOSK WORKSTATION</span>
+              <span id="detail-module-badge" class="px-3 py-1 text-[11px] font-bold rounded-full bg-[#5C7FA3]/20 text-[#5C7FA3] border border-[#5C7FA3]/30 uppercase font-mono">KIOSK WORKSTATION</span>
               <span id="detail-scope" class="text-xs text-gray-400">System Scope: Workstation Operations</span>
             </div>
             <h1 id="detail-title" class="text-2xl sm:text-4xl font-extrabold text-white">Component Specification Detail</h1>
@@ -132,7 +132,7 @@
           
           <div class="clay-card p-6 bg-[#161619]/90 border border-white/5">
             <h3 class="text-base font-bold text-white mb-3 flex items-center gap-2">
-              <i class="fa-solid fa-gears text-[#B8965A]"></i> 1. Core Workflow & Operational Description
+              <i class="fa-solid fa-gears text-[#5C7FA3]"></i> 1. Core Workflow & Operational Description
             </h3>
             <div id="detail-workflow" class="space-y-2 text-gray-300">
               <p>Loading component workflow description...</p>
@@ -191,7 +191,7 @@
     const COMPONENT_DATA = {
       'kiosk-1': {
         module: 'KIOSK & AGENT NETWORK',
-        badgeColor: '#B8965A',
+        badgeColor: '#5C7FA3',
         scope: 'System Scope: User Provisioning & Kiosk Architecture',
         title: '1:1 Architecture Synonymity & Provisioning',
         subtitle: 'In FinFit CRM, Kiosks and Agents are 1:1 synonymous. Setting a user role to AGENT auto-provisions a linked Kiosk record and Agent Wallet in Prisma DB.',
@@ -337,7 +337,7 @@
       },
       'kiosk-6': {
         module: 'KIOSK & AGENT NETWORK',
-        badgeColor: '#B8965A',
+        badgeColor: '#5C7FA3',
         scope: 'System Scope: FinFit AI Assistant Integration',
         title: 'FinFit AI Assistant (FinBot) Integration',
         subtitle: 'FinBot has full real-time access to Kiosk CRM data, allowing agents to query pending requests, wallet balances, and task assignments.',
@@ -389,7 +389,7 @@
       },
       'client-2': {
         module: 'CLIENT PORTAL',
-        badgeColor: '#B8965A',
+        badgeColor: '#5C7FA3',
         scope: 'System Scope: Application Progress Tracker',
         title: 'Live Application Status Progress Tracker',
         subtitle: 'Track application progress with live status badges: PENDING, PROCESSING, APPROVED, COMPLETED, or REJECTED with notes.',
@@ -466,7 +466,7 @@
       },
       'client-5': {
         module: 'CLIENT PORTAL',
-        badgeColor: '#B8965A',
+        badgeColor: '#5C7FA3',
         scope: 'System Scope: Tax Filing Deliverables',
         title: 'Completed Tax Filing Deliverables',
         subtitle: 'Securely access and download finished tax return acknowledgment receipts (ITR-V), GST confirmations, and certified CA certificates.',
@@ -537,7 +537,7 @@
       },
       'admin-2': {
         module: 'ADMIN CONTROL TOWER',
-        badgeColor: '#B8965A',
+        badgeColor: '#5C7FA3',
         scope: 'System Scope: Service Requests Approval Pipeline',
         title: 'Service Requests Manager & Direct Approve/Reject',
         subtitle: 'Review all client service applications with direct Approve (Green) and Reject (Red) action buttons on every request row.',
@@ -681,7 +681,7 @@
       document.getElementById('detail-module-badge').textContent = data.module;
       document.getElementById('detail-module-badge').style.backgroundColor = `${data.badgeColor}20`;
       document.getElementById('detail-module-badge').style.color = data.badgeColor;
-      document.getElementById('detail-[#B8965A]');
+      document.getElementById('detail-[#5C7FA3]');
       document.getElementById('detail-scope').textContent = data.scope;
       document.getElementById('detail-title').textContent = data.title;
       document.getElementById('detail-subtitle').textContent = data.subtitle;
