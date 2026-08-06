@@ -162,6 +162,11 @@
   <script src="js/animations.js"></script>
   <script src="js/finbot.js"></script>
   <script src="js/app.js"></script>
-  <script src="js/glass.js"></script>
+  <!-- glass.js temporarily disabled — its MutationObserver-driven nav-pill
+       animation is the prime suspect for a "Page Unresponsive" main-thread
+       hang reported in production. CSS-only fallback below still applies
+       (.nav-item.active:not(.pill-ready)) so the UI isn't broken without it.
+       Re-enable once the freeze is root-caused. -->
+  <!-- <script src="js/glass.js"></script> -->
 </body>
 </html>
