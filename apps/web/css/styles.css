@@ -24,20 +24,20 @@
   --text-quaternary: #37363A;
   --text-on-inverse: #0A0A0A;
 
-  --accent-blue: #6DA4F8;
-  --accent-blue-strong: #76AAFF;
-  --accent-blue-muted: #6495E0;
-  --accent-blue-link: #5B93F0;
+  --accent-blue: #B8965A;
+  --accent-blue-strong: #C9A961;
+  --accent-blue-muted: #A8814A;
+  --accent-blue-link: #C2A26B;
 
-  --success: #00B774;
-  --success-soft: #48C783;
-  --success-badge-bg: #69CB96;
-  --success-text: #4BB279;
-  --warning: #FB8222;
-  --warning-soft: #FD802D;
-  --danger: #DE4645;
-  --data-yellow: #E2B621;
-  --data-purple: #A78BFA;
+  --success: #5B7553;
+  --success-soft: #6B8560;
+  --success-badge-bg: #8FA588;
+  --success-text: #6B8560;
+  --warning: #B8863B;
+  --warning-soft: #C4954A;
+  --danger: #9C4A45;
+  --data-yellow: #B8965A;
+  --data-purple: #A89684;
 
   --r-frame: 0px;
   --r-card: 16px;
@@ -52,6 +52,73 @@
 
   --ease: cubic-bezier(.4,0,.2,1);
   --dur-base: 160ms;
+
+  /* ── GLASS DESIGN SYSTEM TOKENS ──────────────────────────────────────
+     Two surfaces, by density:
+       "light"  — airy, low-opacity, higher blur. Chrome/nav only (sidebar,
+                  header, search pill, tooltips) — nothing the user reads
+                  numbers off of sits here.
+       "heavy"  — higher-opacity, lower blur. Card panels, tables, modals —
+                  anywhere financial figures or form data render, contrast
+                  must survive the blur. See "Legibility" rules below. */
+  --glass-bg-light: rgba(255, 255, 255, 0.04);
+  --glass-bg-medium: rgba(255, 255, 255, 0.06);
+  --glass-bg-heavy: rgba(23, 23, 25, 0.72);
+  --glass-bg-heavy-hover: rgba(28, 28, 31, 0.8);
+
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-bright: rgba(255, 255, 255, 0.22); /* specular edge */
+  --glass-border-hover: rgba(255, 255, 255, 0.16);
+
+  --glass-blur-sm: 8px;
+  --glass-blur-md: 16px;
+  --glass-blur-lg: 28px;
+  --glass-saturate: 160%;
+  --glass-saturate-hover: 190%;
+
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
+  --glass-shadow-hover: 0 16px 48px rgba(0, 0, 0, 0.4);
+
+  --glass-radius-sm: var(--r-tile);
+  --glass-radius-md: var(--r-card);
+  --glass-radius-lg: 28px;
+
+  /* Springy ease-out for the "liquid" wake-up interactions — nav pill morph,
+     card hover lift, button press. Opacity/color transitions elsewhere keep
+     --ease so state changes don't all feel bouncy. */
+  --glass-spring: 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Scaffolded for a future light theme — the app is dark-only today, but the
+   glass tokens are split from the start so light mode doesn't require
+   re-deriving every rgba() by hand later. */
+[data-theme="light"] {
+  --glass-bg-light: rgba(10, 10, 10, 0.03);
+  --glass-bg-medium: rgba(10, 10, 10, 0.05);
+  --glass-bg-heavy: rgba(255, 255, 255, 0.78);
+  --glass-bg-heavy-hover: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(10, 10, 10, 0.08);
+  --glass-border-bright: rgba(10, 10, 10, 0.14);
+  --glass-border-hover: rgba(10, 10, 10, 0.16);
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+  --glass-shadow-hover: 0 16px 48px rgba(0, 0, 0, 0.14);
+}
+
+/* prefers-reduced-transparency: swap every glass token to a near-opaque
+   solid and the fallback rule below drops backdrop-filter entirely — same
+   layout/radius/shadow, just no glass. No JS toggle wired up for this yet
+   (would need a settings panel that doesn't exist in this app currently) —
+   flagged as a scope cut, see summary. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-bg-light: var(--surface-1);
+    --glass-bg-medium: var(--surface-2);
+    --glass-bg-heavy: var(--surface-1);
+    --glass-bg-heavy-hover: var(--surface-2);
+    --glass-border: var(--border-card);
+    --glass-border-bright: var(--border-strong);
+  }
+  .glass-mesh-bg { display: none; }
 }
 
 * {
@@ -96,7 +163,7 @@ button::before, .btn::before, input[type="button"]::before, input[type="submit"]
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background-color: var(--accent-blue-strong, #6DA4F8);
+  background-color: var(--accent-blue-strong, #B8965A);
   opacity: 0;
   transform: scale(1);
   transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
@@ -116,7 +183,7 @@ button:hover::before, .btn:hover::before, input[type="button"]:hover::before, in
 
 button:hover, .btn:hover {
   transform: translateY(-1.5px);
-  box-shadow: 0 4px 16px rgba(109, 164, 248, 0.22);
+  box-shadow: 0 4px 16px rgba(184, 150, 90, 0.22);
 }
 
 button:active, .btn:active {
@@ -128,27 +195,150 @@ button > *, .btn > * {
   z-index: 1;
 }
 
+/* Focus-visible: a solid high-contrast ring, not a glow — a soft glow washes
+   out against a blurred glass background and becomes near-invisible for
+   keyboard users. Applies to every interactive element, glass or not. */
+button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+}
+
+/* Opt-in full liquid-glass button surface — for buttons that sit directly on
+   the mesh background rather than inside an already-solid card (most
+   buttons in this app inherit a Tailwind bg-* utility per-instance, so this
+   isn't applied globally to avoid muddying colors this pass didn't audit).
+   Add class="btn glass-btn" to upgrade a specific button. */
+.glass-btn {
+  background-color: var(--glass-bg-medium);
+  backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border) !important;
+  color: var(--text-primary);
+}
+.glass-btn:hover { background-color: var(--glass-bg-heavy); border-color: var(--glass-border-hover) !important; }
+.glass-btn:disabled { opacity: 0.5; cursor: not-allowed !important; transform: none !important; }
+
 .app-frame {
   width: 100vw;
   height: 100vh;
   max-width: 100%;
-  background-color: var(--bg-frame);
+  /* Transparent, not var(--bg-frame) — .glass-mesh-bg sits fixed behind this
+     (see body, first child) and needs to show through every glass surface.
+     body's own background-color is the solid fallback if the mesh fails to
+     paint for any reason, so this is never a flash-of-white risk. */
+  background-color: transparent;
   border-radius: 0;
   border: none;
   display: flex;
   overflow: hidden;
   position: relative;
+  z-index: 1;
+}
+
+/* ── GLASS MESH BACKGROUND ────────────────────────────────────────────
+   Glassmorphism needs visual richness behind it to blur — a flat #0A0A0A
+   fill makes every glass panel read as a plain grey smudge. Three large,
+   soft, low-opacity blobs in the brand's brass/forest-green/oxblood family
+   sit fixed behind .app-frame so every glass surface has something to
+   catch. CSS radial-gradients only, no images — cheap to paint, and only
+   3 elements ever get `filter: blur()` regardless of how many glass
+   panels are on screen. */
+.glass-mesh-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background-color: var(--bg-page);
+}
+
+.glass-mesh-bg span {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.16;
+  will-change: transform;
+}
+
+.glass-mesh-bg span:nth-child(1) {
+  width: 640px; height: 640px;
+  top: -180px; left: -120px;
+  background: radial-gradient(circle, var(--accent-blue) 0%, transparent 70%);
+  animation: mesh-drift-1 34s ease-in-out infinite;
+}
+.glass-mesh-bg span:nth-child(2) {
+  width: 560px; height: 560px;
+  bottom: -160px; right: -100px;
+  background: radial-gradient(circle, var(--success) 0%, transparent 70%);
+  animation: mesh-drift-2 40s ease-in-out infinite;
+}
+.glass-mesh-bg span:nth-child(3) {
+  width: 480px; height: 480px;
+  top: 40%; left: 50%;
+  background: radial-gradient(circle, var(--danger) 0%, transparent 70%);
+  opacity: 0.08;
+  animation: mesh-drift-3 46s ease-in-out infinite;
+}
+
+@keyframes mesh-drift-1 { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(60px, 40px); } }
+@keyframes mesh-drift-2 { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-50px, -60px); } }
+@keyframes mesh-drift-3 { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -40px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-mesh-bg span { animation: none; }
+}
+
+/* ── LIQUID GLASS BASE MIXIN (applied via class, no preprocessor here) ──
+   Every glass surface shares: blur+saturate backdrop, translucent fill,
+   a 1px border that reads as a glass edge, and a specular highlight
+   layer (::before) — a soft light arc along the top, like light hitting
+   a curved lens. Content sits in its own stacking layer so blur/highlight
+   never soften text. */
+.glass-light, .glass-heavy {
+  position: relative;
+  backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
+  transition: background-color var(--glass-spring), border-color var(--glass-spring), box-shadow var(--glass-spring), backdrop-filter var(--glass-spring);
+}
+
+.glass-light::before, .glass-heavy::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(180deg, var(--glass-border-bright) 0%, transparent 40%);
+  opacity: 0.5;
+  z-index: 0;
+}
+
+.glass-light > *, .glass-heavy > * { position: relative; z-index: 1; }
+
+.glass-light { background-color: var(--glass-bg-light); backdrop-filter: blur(var(--glass-blur-lg)) saturate(var(--glass-saturate)); -webkit-backdrop-filter: blur(var(--glass-blur-lg)) saturate(var(--glass-saturate)); }
+.glass-heavy { background-color: var(--glass-bg-heavy); }
+
+/* No backdrop-filter support (older Firefox/Safari): degrade to a solid
+   panel using the same border/radius/shadow tokens rather than a broken
+   see-through smudge. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-light { background-color: var(--surface-1); }
+  .glass-heavy { background-color: var(--surface-1); }
+  .glass-light::before, .glass-heavy::before { display: none; }
 }
 
 .sidebar-rail {
   width: 72px;
-  background-color: var(--surface-1);
-  border-right: 1px solid var(--border-subtle);
+  background-color: var(--glass-bg-light);
+  backdrop-filter: blur(var(--glass-blur-lg)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur-lg)) saturate(var(--glass-saturate));
+  border-right: 1px solid var(--glass-border);
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 24px 0;
   z-index: 20;
+  position: relative;
 }
 
 .nav-logo {
@@ -173,6 +363,33 @@ button > *, .btn > * {
   flex-direction: column;
   gap: 18px;
   align-items: center;
+  position: relative;
+}
+
+/* The morphing liquid-glass indicator behind the active nav item — a single
+   shared element that glass.js slides/resizes to the active item's position
+   (getBoundingClientRect diff) instead of every item carrying its own
+   static highlight. See js/glass.js initNavPill(). */
+.nav-pill-indicator {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-tile);
+  background-color: var(--glass-bg-heavy);
+  backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate-hover));
+  -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate-hover));
+  border: 1px solid var(--accent-blue);
+  box-shadow: 0 0 0 1px rgba(184, 150, 90, 0.15), 0 4px 16px rgba(184, 150, 90, 0.2);
+  transition: transform var(--glass-spring), opacity var(--dur-base) var(--ease);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+}
+
+.nav-pill-indicator.ready { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-pill-indicator { transition: opacity var(--dur-base) var(--ease); }
 }
 
 .nav-item {
@@ -188,20 +405,31 @@ button > *, .btn > * {
   cursor: pointer;
   transition: all var(--dur-base) var(--ease);
   font-size: 18px;
+  position: relative;
+  z-index: 1;
 }
 
 .nav-item:hover { color: var(--text-secondary); }
-.nav-item.active { background-color: var(--surface-inverse); color: var(--text-on-inverse); }
+.nav-item.active { color: var(--accent-blue); }
+
+/* Fallback highlight for browsers/paths where the JS pill hasn't
+   positioned itself yet (first paint) — invisible once .nav-pill-indicator
+   is ready, since that's the source of truth after JS runs. */
+.nav-item.active:not(.pill-ready) { background-color: var(--glass-bg-medium); }
 
 .nav-bottom { margin-top: auto; }
 
 .main-stage {
   flex: 1;
-  background-color: var(--bg-app);
+  /* Transparent — see .app-frame comment. The main content area is where
+     most card-panels live, so this is the one that matters most for the
+     mesh to actually be visible/blurrable behind glass. */
+  background-color: transparent;
   display: flex;
   flex-direction: column;
   min-width: 0;
   height: 100vh;
+  position: relative;
 }
 
 .header-bar {
@@ -210,7 +438,12 @@ button > *, .btn > * {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--glass-border);
+  background-color: var(--glass-bg-light);
+  backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
+  position: relative;
+  z-index: 10;
 }
 
 .header-title {
@@ -231,13 +464,21 @@ button > *, .btn > * {
   width: 260px;
   height: 44px;
   border-radius: var(--r-full);
-  background-color: var(--surface-2);
-  border: 1px solid var(--border-card);
+  background-color: var(--glass-bg-medium);
+  backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
   display: flex;
   align-items: center;
   padding: 0 16px;
   gap: 10px;
   cursor: pointer;
+  transition: background-color var(--glass-spring), border-color var(--glass-spring);
+}
+
+.search-pill:hover {
+  background-color: var(--glass-bg-heavy);
+  border-color: var(--glass-border-hover);
 }
 
 .search-pill input {
@@ -252,20 +493,28 @@ button > *, .btn > * {
 .user-chip {
   height: 48px;
   border-radius: var(--r-full);
-  background-color: var(--surface-2);
-  border: 1px solid var(--border-card);
+  background-color: var(--glass-bg-medium);
+  backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
   display: flex;
   align-items: center;
   padding: 6px 16px 6px 6px;
   gap: 10px;
   cursor: pointer;
+  transition: background-color var(--glass-spring), border-color var(--glass-spring);
+}
+
+.user-chip:hover {
+  background-color: var(--glass-bg-heavy);
+  border-color: var(--glass-border-hover);
 }
 
 .user-avatar {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #3B82F6, #8B5CF6);
+  background: linear-gradient(135deg, var(--accent-blue), var(--success));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -278,14 +527,23 @@ button > *, .btn > * {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background-color: var(--surface-2);
-  border: 1px solid var(--border-card);
+  background-color: var(--glass-bg-medium);
+  backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--text-secondary);
   position: relative;
   cursor: pointer;
+  transition: background-color var(--glass-spring), border-color var(--glass-spring), color var(--dur-base) var(--ease);
+}
+
+.notification-btn:hover {
+  background-color: var(--glass-bg-heavy);
+  border-color: var(--glass-border-hover);
+  color: var(--text-primary);
 }
 
 .notification-badge {
@@ -322,19 +580,88 @@ button > *, .btn > * {
   min-height: 380px;
 }
 
+/* GlassCard — the dashboard's primary widget surface. Uses --glass-bg-heavy
+   (higher opacity, lower blur) per the legibility rule: this is where
+   revenue figures, request statuses, and client data render, so contrast
+   must survive the blur even before any scrim. At rest: static
+   glassmorphism. On hover: liquid glass wake-up — blur/saturation bump,
+   specular sweep, lift shadow, subtle scale. */
 .card-panel {
-  background-color: var(--surface-1);
-  border: 1px solid var(--border-card);
+  background-color: var(--glass-bg-heavy);
+  backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
   border-radius: var(--r-card);
   padding: 24px;
   display: flex;
   flex-direction: column;
   position: relative;
   overflow: hidden;
-  transition: border-color var(--dur-base) var(--ease);
+  box-shadow: var(--glass-shadow);
+  transition: border-color var(--glass-spring), background-color var(--glass-spring), box-shadow var(--glass-spring), transform var(--glass-spring), backdrop-filter var(--glass-spring);
 }
 
-.card-panel:hover { border-color: var(--border-strong); }
+/* Top-edge specular arc — static "light hitting glass" cue, always present. */
+.card-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(180deg, var(--glass-border-bright) 0%, transparent 35%);
+  opacity: 0.4;
+  z-index: 0;
+  transition: opacity var(--glass-spring);
+}
+
+/* Cursor-tracked specular highlight — glass.js sets --mx/--my (0-100%) on
+   mousemove within the card; this radial gradient follows the cursor like
+   light reflecting off a lens. Pointer-only: mobile/kiosk never sets
+   --mx/--my so this layer stays inert there (no mousemove = no cost). */
+.card-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), var(--glass-border-bright), transparent 45%);
+  transition: opacity var(--dur-base) var(--ease);
+}
+
+.card-panel > * { position: relative; z-index: 1; }
+
+@media (hover: hover) {
+  .card-panel:hover {
+    border-color: var(--glass-border-hover);
+    background-color: var(--glass-bg-heavy-hover);
+    backdrop-filter: blur(var(--glass-blur-lg)) saturate(var(--glass-saturate-hover));
+    -webkit-backdrop-filter: blur(var(--glass-blur-lg)) saturate(var(--glass-saturate-hover));
+    box-shadow: var(--glass-shadow-hover);
+    transform: translateY(-2px) scale(1.01);
+    will-change: transform;
+  }
+  .card-panel:hover::after { opacity: 0.6; }
+}
+
+/* Touch devices (kiosk/mobile client): no hover, so the wake-up state is
+   driven by :active instead — an immediate press reaction gives tactile
+   confirmation a tap registered, matching the kiosk panel's touch rules. */
+@media (hover: none) {
+  .card-panel:active {
+    border-color: var(--glass-border-hover);
+    background-color: var(--glass-bg-heavy-hover);
+    transform: scale(0.99);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-panel, .card-panel:hover, .card-panel:active {
+    transform: none;
+    transition: border-color var(--dur-base) var(--ease), background-color var(--dur-base) var(--ease), box-shadow var(--dur-base) var(--ease);
+  }
+}
 
 .card-header {
   display: flex;
@@ -600,13 +927,54 @@ button > *, .btn > * {
 
 .cmd-backdrop.active { opacity: 1; pointer-events: auto; }
 
+/* GlassModal — floating glass surface with a scale+blur-in entrance rather
+   than a flat fade. Uses --glass-bg-heavy: command palette results and
+   modal form fields are exactly the "reading data on glass" case the
+   legibility rule is about. */
 .cmd-dialog {
   width: 100%;
   max-width: 640px;
-  background: var(--surface-1);
-  border: 1px solid var(--border-strong);
+  background-color: var(--glass-bg-heavy);
+  backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border-hover);
   border-radius: var(--r-card);
+  box-shadow: var(--glass-shadow-hover);
   overflow: hidden;
+  position: relative;
+  transform: scale(0.96);
+  opacity: 0;
+  transition: transform var(--glass-spring), opacity var(--dur-base) var(--ease);
+}
+
+.cmd-backdrop.active .cmd-dialog { transform: scale(1); opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cmd-dialog { transition: opacity var(--dur-base) var(--ease); transform: none !important; }
+}
+
+/* The "Universal Modal" (#modal-backdrop / #modal-content) is toggled via
+   Tailwind's opacity-0/pointer-events-none on the *backdrop* from ~16 call
+   sites in app.js — left untouched so none of them break. This dialog's
+   entrance state keys off the backdrop losing opacity-0, independent of
+   that toggle. */
+.glass-universal-dialog {
+  background-color: var(--glass-bg-heavy);
+  backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border-hover);
+  border-radius: var(--glass-radius-lg);
+  box-shadow: var(--glass-shadow-hover);
+  position: relative;
+  transform: scale(0.96);
+  opacity: 0;
+  transition: transform var(--glass-spring), opacity var(--dur-base) var(--ease);
+}
+
+#modal-backdrop:not(.opacity-0) .glass-universal-dialog { transform: scale(1); opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-universal-dialog { transition: opacity var(--dur-base) var(--ease); transform: none !important; }
 }
 
 .toast-container {
@@ -619,9 +987,13 @@ button > *, .btn > * {
   gap: 8px;
 }
 
+/* GlassTooltip-tier surface — toasts are short-lived, low-density, chrome
+   rather than data, so the lighter/medium glass reads fine here. */
 .toast {
-  background: var(--surface-2);
-  border: 1px solid var(--border-card);
+  background-color: var(--glass-bg-medium);
+  backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
   border-radius: var(--r-tile);
   padding: 14px 20px;
   color: var(--text-primary);
@@ -629,6 +1001,17 @@ button > *, .btn > * {
   display: flex;
   align-items: center;
   gap: 12px;
+  box-shadow: var(--glass-shadow);
+  animation: toast-in var(--glass-spring);
+}
+
+@keyframes toast-in {
+  from { transform: translateY(12px) scale(0.97); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
 }
 
 /* Printable Official Invoice Modal Styling */
@@ -720,7 +1103,7 @@ button > *, .btn > * {
 .finbot-msg.bot { align-self: flex-start; background-color: var(--surface-2); border: 1px solid var(--border-card); border-bottom-left-radius: 4px; }
 .finbot-msg.user { align-self: flex-end; background-color: var(--surface-3); color: var(--text-primary); border-bottom-right-radius: 4px; }
 .finbot-msg.user b { color: var(--text-primary); }
-.finbot-msg.err { align-self: flex-start; background-color: rgba(222, 70, 69, 0.12); border: 1px solid rgba(222, 70, 69, 0.3); color: #F0A8A7; }
+.finbot-msg.err { align-self: flex-start; background-color: rgba(156, 74, 69, 0.12); border: 1px solid rgba(156, 74, 69, 0.3); color: #F0A8A7; }
 
 .finbot-typing { display: flex; gap: 4px; padding: 11px 14px; }
 .finbot-typing i { width: 6px; height: 6px; border-radius: 50%; background-color: var(--accent-blue); opacity: .35; animation: finbot-blink 1.2s infinite; }
@@ -788,11 +1171,79 @@ button > *, .btn > * {
 }
 
 /* ==========================================================================
+   PER-PANEL GLASS THEME — one shared token set + component layer above,
+   these blocks are the only per-panel deltas. Driven by body[data-role],
+   set in FinfitApp.switchRole() (js/app.js). ADMIN gets no override block —
+   everything built above IS the admin baseline (full liquid hover layer,
+   heavy glass on data surfaces, standard touch targets).
+   ========================================================================== */
+
+/* AGENT = Kiosk panel — public walk-in touchscreen, no mouse. No :hover
+   states fire here at all (see the existing `@media (hover: none)` rules
+   already covering :active feedback); this block only adds the two things
+   that are role-specific rather than input-specific: bigger touch targets
+   and higher-contrast glass everywhere (lobby lighting, non-technical
+   users), not just on data surfaces. */
+body[data-role="AGENT"] .nav-item {
+  width: 60px;
+  height: 60px;
+  font-size: 22px;
+}
+body[data-role="AGENT"] .nav-pill-indicator { width: 60px; height: 60px; }
+body[data-role="AGENT"] .notification-btn,
+body[data-role="AGENT"] .user-avatar { width: 52px; height: 52px; }
+body[data-role="AGENT"] .sidebar-rail,
+body[data-role="AGENT"] .header-bar {
+  background-color: var(--glass-bg-medium);
+  border-color: var(--glass-border-hover);
+}
+body[data-role="AGENT"] button,
+body[data-role="AGENT"] .btn {
+  min-height: 48px;
+}
+/* Kiosk sessions reset between walk-ins — every transition on this panel
+   stays fast and simple rather than the admin's slower springy motion, so a
+   new visitor never waits on a lingering animation from the last session. */
+body[data-role="AGENT"] {
+  --glass-spring: 220ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* CUSTOMER = Client panel — external customers looking at their own money.
+   Airier, calmer chrome than Admin's denser default; data cards (payments,
+   requests) still use --glass-bg-heavy per the legibility rule, this only
+   lightens the non-data surfaces around them. */
+body[data-role="CUSTOMER"] .sidebar-rail,
+body[data-role="CUSTOMER"] .header-bar {
+  backdrop-filter: blur(var(--glass-blur-lg)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur-lg)) saturate(var(--glass-saturate));
+}
+body[data-role="CUSTOMER"] .card-panel {
+  border-radius: var(--glass-radius-lg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-role="AGENT"] { --glass-spring: 1ms; }
+}
+
+/* ==========================================================================
    MOBILE / PHONE VIEWPORT — the dashboard above is desktop-only by default
    (fixed grid-template-columns, fixed header widths). These overrides make
    it usable on a phone without touching the desktop layout at all.
    ========================================================================== */
 @media (max-width: 860px) {
+  /* Client panel is the one used on real customer phones — kiosk-sized touch
+     targets here too, and the same fast/no-cursor-tracking treatment kiosk
+     gets, since backdrop-filter + animation both cost more battery on
+     mobile hardware than desktop. */
+  body[data-role="CUSTOMER"] .nav-item,
+  body[data-role="CUSTOMER"] .notification-btn,
+  body[data-role="CUSTOMER"] button,
+  body[data-role="CUSTOMER"] .btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  body[data-role="CUSTOMER"] .card-panel::after { display: none; }
+
   .grid-row-1 { grid-template-columns: 1fr; min-height: 0; }
   .grid-row-2 { grid-template-columns: 1fr; min-height: 0; }
 
