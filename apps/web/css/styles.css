@@ -79,6 +79,55 @@ body {
 
 .tabular-nums { font-variant-numeric: tabular-nums; }
 
+/* Interactive Hover Button Global Style */
+button, .btn, input[type="button"], input[type="submit"] {
+  position: relative !important;
+  overflow: hidden !important;
+  cursor: pointer !important;
+  transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1) !important;
+  user-select: none;
+}
+
+button::before, .btn::before, input[type="button"]::before, input[type="submit"]::before {
+  content: '';
+  position: absolute;
+  left: 20%;
+  top: 40%;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background-color: var(--accent-blue-strong, #6DA4F8);
+  opacity: 0;
+  transform: scale(1);
+  transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+button:hover::before, .btn:hover::before, input[type="button"]:hover::before, input[type="submit"]:hover::before {
+  left: 0%;
+  top: 0%;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  transform: scale(1.8);
+  opacity: 0.25;
+}
+
+button:hover, .btn:hover {
+  transform: translateY(-1.5px);
+  box-shadow: 0 4px 16px rgba(109, 164, 248, 0.22);
+}
+
+button:active, .btn:active {
+  transform: translateY(0) scale(0.97);
+}
+
+button > *, .btn > * {
+  position: relative;
+  z-index: 1;
+}
+
 .app-frame {
   width: 100vw;
   height: 100vh;
