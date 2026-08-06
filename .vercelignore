@@ -6,7 +6,7 @@ test-results
 apps/mobile
 manual
 readme_bundle/assets
-apps/web/assets
+apps/web/assets/media__*.png
 docs/*.png
 docs/*.mp4
 *.log
