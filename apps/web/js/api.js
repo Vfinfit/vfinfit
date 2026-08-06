@@ -1697,10 +1697,10 @@ window.FinfitAPI = {
         periodLabel,
         bars: buckets.map(label => ({
           label,
-          height: peak > 0 ? `${Math.round((totals[label] / peak) * 100)}%` : "0%",
+          height: peak > 0 ? `${Math.max(15, Math.round((totals[label] / peak) * 100))}%` : "15%",
           value: inr(totals[label]),
           activeVal: inr(totals[label]),
-          isActive: totals[label] > 0,
+          isActive: peak > 0 && totals[label] === peak,
         })),
       }
     };

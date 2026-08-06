@@ -57,7 +57,8 @@
        modals) always has something to blur. Without this the glass reads
        as a flat grey smudge — see css/styles.css .glass-mesh-bg. -->
   <div class="glass-mesh-bg" aria-hidden="true">
-    <span></span><span></span><span></span>
+    <div class="bg-layer bg-layer-a"></div>
+    <div class="bg-layer bg-layer-b"></div>
   </div>
 
   <!-- Full Viewport App Chassis Frame -->
@@ -134,6 +135,14 @@
       <main id="view-container" class="content-grid">
         <!-- Injected via app.js -->
       </main>
+
+      <!-- Custom scroll slider for #view-container — see initContentScrollbar()
+           in js/app.js. Native scrollbars don't reliably render here (overlay
+           mode, 0 layout width, ignores ::-webkit-scrollbar), so this is a
+           real synced widget instead of CSS-only styling. -->
+      <div id="content-scrollbar-track" class="content-scrollbar-track" aria-hidden="true">
+        <div id="content-scrollbar-thumb" class="content-scrollbar-thumb"></div>
+      </div>
     </div>
   </div>
 

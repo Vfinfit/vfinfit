@@ -146,13 +146,17 @@
   -webkit-font-smoothing: antialiased;
 }
 
+h1, h2, h3, h4, .header-title, .card-title, .hero-number, .nav-logo-title, .welcome h1 {
+  font-family: var(--font-display) !important;
+}
+
 .font-mono {
-  font-family: var(--font-sans) !important;
+  font-family: var(--font-mono) !important;
   font-variant-numeric: tabular-nums;
 }
 
 body {
-  background: #040405 url('../assets/liquid-black-1.jpg') center/cover no-repeat fixed !important;
+  background: #040405 url('../assets/backgrounds/liquid-glass-swirl.png') center/cover no-repeat fixed !important;
   color: var(--text-primary);
   min-height: 100vh;
   width: 100vw;
@@ -313,9 +317,74 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
 }
 .glass-btn:disabled { opacity: 0.5; cursor: not-allowed !important; transform: none !important; }
 
-/* Textured backdrop behind the floating frame — from the approved Design
-   System export (assets/backgrounds/liquid-black-1.jpg). .glass-mesh-bg is
-   the fixed full-viewport layer carrying it; .app-frame floats on top with
+/* List-screen toolbar pattern (Design System 2, all 5 catalogue/table
+   screens): filter chips left, one white "+ Action" primary button right. */
+.page-content { display: flex; flex-direction: column; gap: 18px; }
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.filterpill { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.chip {
+  background: var(--glass-bg-light);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--r-full);
+  padding: 7px 14px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: background-color 180ms, color 180ms;
+}
+.chip.active { background: #fff; color: var(--bg-app); }
+.chip:hover:not(.active) { color: var(--text-primary); background: var(--glass-bg-medium); }
+
+.btn-primary-pill {
+  background: #fff; color: var(--bg-app); border: none; border-radius: var(--r-full);
+  padding: 10px 18px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-sans);
+  transition: transform 180ms, box-shadow 180ms;
+}
+.btn-primary-pill:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+
+/* Data table (Service Requests / Users & Roles) */
+.ds-tablewrap { flex: 1; overflow: auto; }
+.ds-table { width: 100%; border-collapse: collapse; }
+.ds-table th {
+  text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--text-tertiary); font-weight: 600; padding: 0 14px 12px; position: sticky; top: 0;
+  background: transparent; font-family: var(--font-sans);
+}
+.ds-table td { padding: 13px 14px; font-size: 12.5px; color: var(--text-secondary); border-top: 1px solid var(--glass-border); }
+.ds-table tr:hover td { background: var(--glass-bg-light); }
+.ds-cell-main { display: flex; align-items: center; gap: 10px; }
+
+.mini-avatar {
+  width: 30px; height: 30px; border-radius: 50%;
+  background: linear-gradient(135deg, #8FBBFF, var(--accent-blue-strong));
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 11px; color: #fff; flex-shrink: 0;
+  font-family: var(--font-sans);
+}
+.mini-avatar.mini-avatar-lg { width: 42px; height: 42px; font-size: 13px; }
+
+.role-badge { display: inline-flex; padding: 3px 9px; border-radius: 6px; font-size: 10.5px; font-weight: 600; font-family: var(--font-sans); }
+.role-badge-admin { background: rgba(109, 164, 248, .15); color: var(--accent-blue); }
+.role-badge-manager { background: rgba(0, 183, 116, .15); color: var(--success-soft); }
+.role-badge-agent { background: rgba(251, 130, 34, .15); color: var(--warning); }
+
+/* Grid-of-cards pattern (Customers / Kiosks & Agents / Services) */
+.grid-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; align-content: start; }
+@media (max-width: 1200px) { .grid-cards { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 700px) { .grid-cards { grid-template-columns: 1fr; } }
+
+.icon-tile {
+  width: 38px; height: 38px; border-radius: var(--r-tile);
+  background: rgba(109, 164, 248, .12);
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* Textured backdrop behind the floating frame — two images crossfading in
+   place every 10s. Two stacked layers, not one animated background-image,
+   because background-image can't be interpolated by the browser (it's a
+   hard swap, no crossfade) — opacity can. .app-frame floats on top with
    margin showing the texture at the edges, matching the reference preview
    (ui_kits/admin-dashboard/liquid-glass-preview.html). */
 .glass-mesh-bg {
@@ -325,22 +394,50 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
   overflow: hidden;
   pointer-events: none;
   background-color: var(--bg-page);
-  background-image: url('../assets/backgrounds/liquid-black-1.jpg');
-  background-size: cover;
-  background-position: center;
 }
 
 .glass-mesh-bg span { display: none; }
 
+.bg-layer {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0;
+  animation: bg-cycle 20s ease-in-out infinite;
+}
+.bg-layer-a { background-image: url('../assets/backgrounds/liquid-glass-swirl.png'); }
+.bg-layer-b { background-image: url('../assets/backgrounds/diagonal-waves.png'); animation-delay: -10s; }
+
+/* 20s total = each image holds for ~8.5s then crossfades to the other over
+   ~1.5s; layer B's -10s delay puts it exactly half a cycle out of phase
+   with layer A, so as one fades out the other fades in. */
+@keyframes bg-cycle {
+  0%    { opacity: 1; }
+  42.5% { opacity: 1; }
+  50%   { opacity: 0; }
+  92.5% { opacity: 0; }
+  100%  { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bg-layer { animation: none; opacity: 0; }
+  .bg-layer-a { opacity: 1; }
+}
+
 .app-frame {
-  width: calc(100vw - 64px);
+  width: 1400px;
+  max-width: calc(100vw - 64px);
   height: calc(100vh - 64px);
-  margin: 32px;
-  max-width: 100%;
-  background-color: var(--bg-app);
-  border-radius: var(--r-frame);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--shadow-frame);
+  max-height: 860px;
+  margin: auto;
+  border-radius: 28px !important;
+  background: rgba(15, 17, 22, 0.4) !important;
+  backdrop-filter: blur(28px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(150%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
   display: flex;
   overflow: hidden;
   position: relative;
@@ -481,7 +578,7 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 11px;
+  gap: 12px;
   padding: 0 10px;
   color: var(--text-secondary);
   background: transparent;
@@ -495,7 +592,12 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
 }
 
 .nav-item i { width: 16px; text-align: center; font-size: 14px; flex-shrink: 0; }
-.nav-label { font-size: 13px; font-weight: 500; font-family: var(--font-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* flex:1 + min-width:0 so the label claims the row's remaining space and
+   ellipsis-truncates gracefully if the row is ever squeezed, instead of
+   being crushed to a sliver by flex-shrink (overflow:hidden makes a flex
+   item's automatic minimum size 0, so without min-width:0 stated explicitly
+   it can still shrink all the way down under a tight parent). */
+.nav-label { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; font-family: var(--font-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .nav-item:hover { color: var(--text-primary); background-color: var(--glass-bg-medium); }
 .nav-item.active { color: var(--text-on-inverse); background-color: var(--surface-inverse); }
@@ -512,15 +614,13 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
 
 .main-stage {
   flex: 1;
-  /* Transparent — see .app-frame comment. The main content area is where
-     most card-panels live, so this is the one that matters most for the
-     mesh to actually be visible/blurrable behind glass. */
   background-color: transparent;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  height: 100vh;
+  height: 100%;
   position: relative;
+  overflow: hidden;
 }
 
 .header-bar {
@@ -605,7 +705,8 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent-blue), var(--success));
+  background: var(--glass-bg-heavy);
+  border: 1px solid var(--glass-border-bright);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -649,27 +750,80 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
 }
 
 .content-grid {
-  padding: 28px 32px;
+  padding: 0 32px 24px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
   overflow-y: auto;
   flex: 1;
+  min-height: 0;
+  /* Real scrolling still works via wheel/trackpad/keyboard/JS scrollTop —
+     only the native scrollbar's paint is hidden. It's replaced by the
+     .content-scrollbar-track/-thumb pair below (see initContentScrollbar()
+     in js/app.js), because this Chromium build renders overlay scrollbars:
+     0 layout width (offsetWidth - clientWidth measured 0 even with genuine
+     forced overflow) and ::-webkit-scrollbar styling has no effect on them
+     — no CSS-only approach can make a persistently visible, glass-styled
+     slider here. */
+  scrollbar-width: none;
 }
+.content-grid::-webkit-scrollbar, .main-stage::-webkit-scrollbar { display: none; }
+
+/* Custom scroll slider — always visible on the right edge of the content
+   area, synced to #view-container's real scroll position by js/app.js.
+   Track spans main-stage below the 76px header. */
+.content-scrollbar-track {
+  position: absolute;
+  top: 76px;
+  bottom: 8px;
+  right: 6px;
+  width: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  z-index: 15;
+  pointer-events: none;
+}
+.content-scrollbar-track.interactive { pointer-events: auto; }
+.content-scrollbar-thumb {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  min-height: 24px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  cursor: grab;
+  transition: background-color var(--dur-base, 180ms) var(--ease, ease);
+}
+.content-scrollbar-thumb:hover, .content-scrollbar-thumb.dragging {
+  background: #ffffff;
+}
+.content-scrollbar-thumb.dragging { cursor: grabbing; }
 
 .grid-row-1 {
   display: grid;
-  grid-template-columns: 1fr 360px;
-  gap: 24px;
-  min-height: 420px;
+  grid-template-columns: 1fr 340px;
+  gap: 20px;
+  height: 310px;
+  flex-shrink: 0;
 }
 
 .grid-row-2 {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
-  gap: 24px;
-  min-height: 380px;
+  align-items: stretch;
+  gap: 20px;
+  flex: 1;
+  /* min-height:0 here let flex-shrink crush this row (and everything in it)
+     down to fit whatever space was left, no matter how little — so
+     content-grid's scrollHeight always exactly matched its clientHeight and
+     overflow-y:scroll never had anything to actually scroll. A real
+     min-height means short viewports genuinely overflow instead of
+     silently squashing every card. */
+  min-height: 420px;
+  overflow: visible;
 }
+.grid-row-2 > .card-panel { min-height: 0; }
 
 /* GlassCard / Widget Surface — Translucent Blur iOS Liquid Glass */
 .card-panel, .glass-card {
@@ -679,7 +833,7 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
   border-top: 1px solid rgba(255, 255, 255, 0.16) !important;
   border-radius: 20px !important;
-  padding: 24px;
+  padding: 20px 22px;
   display: flex;
   flex-direction: column;
   position: relative;
@@ -689,6 +843,18 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
 }
 
 .card-panel > *, .glass-card > * { position: relative; z-index: 1; }
+
+.glass-card.glow::before, .card-panel.glow::before, .card-glow::before {
+  content: '';
+  position: absolute;
+  top: -60px;
+  right: -60px;
+  width: 220px;
+  height: 220px;
+  background: radial-gradient(circle, rgba(109, 164, 248, 0.1), transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
 
 @media (hover: hover) {
   .card-panel:hover, .glass-card:hover {
@@ -724,12 +890,12 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 20px;
+  margin-bottom: 14px;
 }
 
 .card-title {
-  font-size: 19px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--text-primary);
 }
@@ -746,15 +912,15 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
   background-color: var(--surface-2);
   border: 1px solid var(--border-card);
   border-radius: var(--r-full);
-  padding: 4px;
+  padding: 3px;
   display: inline-flex;
   gap: 2px;
 }
 
 .segmented-item {
-  padding: 8px 16px;
+  padding: 6px 13px;
   border-radius: var(--r-full);
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 500;
   color: var(--text-tertiary);
   background: transparent;
@@ -777,7 +943,7 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
 }
 
 .hero-number {
-  font-size: 42px;
+  font-size: 36px;
   font-weight: 600;
   letter-spacing: -0.03em;
   color: var(--text-primary);
@@ -785,33 +951,33 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
 }
 
 .hero-currency {
-  font-size: 42px;
+  font-size: 36px;
   font-weight: 600;
   color: var(--text-secondary);
   margin-right: 6px;
 }
 
 .delta-badge {
-  background-color: var(--success-badge-bg);
-  color: #0A0A0A;
+  background-color: rgba(0, 183, 116, 0.18);
+  color: #48C783;
   font-size: 11px;
   font-weight: 600;
-  padding: 4px 9px;
+  padding: 3px 9px;
   border-radius: var(--r-full);
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
 
-.delta-comparison { font-size: 12px; color: var(--text-tertiary); }
+.delta-comparison { font-size: 11.5px; color: var(--text-tertiary); }
 
 .bar-chart-container {
   flex: 1;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  padding: 24px 12px 0 12px;
-  gap: 16px;
+  padding: 14px 4px 0 4px;
+  gap: 14px;
 }
 
 .bar-col {
@@ -825,7 +991,7 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
 
 .bar-wrapper {
   width: 100%;
-  max-width: 48px;
+  max-width: 36px;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -833,81 +999,50 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
 }
 
 .bar-inactive {
-  background-color: var(--surface-3);
-  border-radius: 6px 6px 0 0;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-radius: 8px 8px 0 0;
   width: 100%;
 }
 
 .bar-cap-marker {
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 24px;
-  height: 3px;
-  border-radius: 2px;
-  background-color: var(--text-quaternary);
+  display: none !important;
 }
 
 .bar-active {
-  background-color: var(--accent-blue);
-  border-radius: 8px;
+  background: linear-gradient(180deg, #8FBBFF, #6DA4F8) !important;
+  box-shadow: 0 0 10px rgba(109, 164, 248, 0.3) !important;
+  border-radius: 8px 8px 0 0;
   width: 100%;
-  position: relative;
 }
 
-.bar-active-val {
-  position: absolute;
-  bottom: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 11.5px;
-  font-weight: 600;
-  color: rgba(10, 10, 10, 0.85);
-}
-
-.bar-tooltip {
-  position: absolute;
-  top: -34px;
-  left: 50%;
-  transform: translateX(-50%);
-  background-color: var(--accent-blue-muted);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 5px 11px;
-  border-radius: var(--r-full);
-  white-space: nowrap;
-}
-
-.bar-label { font-size: 11px; color: var(--text-tertiary); margin-top: 12px; }
+.bar-label { font-size: 10px; color: var(--text-tertiary); margin-top: 8px; }
 
 /* Calendar Interactivity */
 .calendar-nav {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
+  margin-bottom: 10px;
 }
 
-.calendar-month { font-size: 14px; font-weight: 500; color: var(--text-primary); }
+.calendar-month { font-size: 13px; font-weight: 600; color: var(--text-primary); }
 
 .calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 6px;
+  gap: 5px;
 }
 
-.weekday-head { font-size: 11px; font-weight: 500; color: var(--text-tertiary); text-align: center; margin-bottom: 8px; }
+.weekday-head { font-size: 10px; font-weight: 500; color: var(--text-tertiary); text-align: center; margin-bottom: 4px; }
 
 .date-cell {
-  height: 34px;
-  border-radius: var(--r-cell);
+  height: 26px;
+  border-radius: 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: 12.5px;
+  font-size: 11px;
   color: var(--text-secondary);
   background: transparent;
   cursor: pointer;
@@ -920,16 +1055,16 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
   color: var(--text-primary);
 }
 
-.date-cell.selected { background-color: var(--accent-blue); color: #FFFFFF; font-weight: 700; }
+.date-cell.selected { background: linear-gradient(135deg, #6DA4F8, #3D7AEF); color: #FFFFFF; font-weight: 700; box-shadow: 0 0 8px rgba(109, 164, 248, 0.35); }
 .date-cell.selected::after {
-  content: ''; width: 4px; height: 4px; border-radius: 50%; background-color: #FFFFFF; position: absolute; bottom: 4px;
+  content: ''; width: 4px; height: 4px; border-radius: 50%; background-color: #FFFFFF; position: absolute; bottom: 3px;
 }
 
 .calendar-stat-pill {
-  background-color: var(--surface-2);
-  border: 1px solid var(--border-card);
-  border-radius: var(--r-tile);
-  padding: 14px 16px;
+  background-color: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 10px 12px;
   margin-top: auto;
   display: flex;
   align-items: center;
@@ -1084,7 +1219,13 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
    FINBOT CHAT WIDGET (AI Summary card replacement)
    ========================================================================== */
 
-.card-panel.finbot-card { padding: 0; }
+/* min-height:0 lets this grid item shrink below its own content's natural
+   height instead of forcing grid-row-2's track taller than intended; the
+   overflow-y override is the failsafe — if the header+chips+composer's
+   combined fixed-height content still exceeds whatever height the row ends
+   up with (long subtitle wrap, narrow viewport), the card scrolls itself
+   rather than silently clipping the composer past the rounded corner. */
+.card-panel.finbot-card { padding: 0; min-height: 0; overflow-y: auto !important; overflow-x: hidden !important; }
 
 .finbot-header {
   display: flex;
@@ -1241,12 +1382,18 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
    that are role-specific rather than input-specific: bigger touch targets
    and higher-contrast glass everywhere (lobby lighting, non-technical
    users), not just on data surfaces. */
+/* Bigger touch target, but must not override the base .nav-item's
+   width:100% — this used to hardcode width:60px for the old icon-only
+   square rail, which on today's full-width labeled row left ~13px for the
+   label after the icon+gap+padding, shrinking it to a sliver via
+   .nav-label's overflow:hidden (its flex automatic-minimum-size becomes 0
+   whenever overflow isn't visible, so flex-shrink took it all the way down). */
 body[data-role="AGENT"] .nav-item {
-  width: 60px;
-  height: 60px;
-  font-size: 22px;
+  height: 56px;
+  font-size: 16px;
 }
-body[data-role="AGENT"] .nav-pill-indicator { width: 60px; height: 60px; }
+body[data-role="AGENT"] .nav-item i { font-size: 20px; }
+body[data-role="AGENT"] .nav-pill-indicator { width: 100%; height: 56px; }
 body[data-role="AGENT"] .notification-btn,
 body[data-role="AGENT"] .user-avatar { width: 52px; height: 52px; }
 body[data-role="AGENT"] .sidebar-rail,

@@ -428,6 +428,7 @@ const FinfitApp = {
     }
 
     this.renderSidebar();
+    this.initContentScrollbar();
 
     if (role === "ADMIN") this.loadTab("admin-overview");
     if (role === "AGENT") this.loadTab("agent-workstation");
@@ -886,6 +887,92 @@ const FinfitApp = {
       `;
       this.showToast(`Error loading tab: ${err.message || "Request failed"}`, "danger");
     }
+    this.refreshContentScrollbar();
+  },
+
+  /* ==================== CUSTOM CONTENT SCROLLBAR ====================
+     #view-container's real scrollbar is invisible in this Chromium build
+     (overlay scrollbars: 0 layout width, ::-webkit-scrollbar has no effect
+     on them — confirmed by measuring offsetWidth-clientWidth staying 0 even
+     with genuine forced overflow). This drives a fake track/thumb pair
+     instead, kept in sync with the real scroll position, with drag support
+     so it's an actual usable slider and not just decoration. */
+  _scrollbarDrag: null,
+
+  initContentScrollbar() {
+    const viewContainer = document.getElementById("view-container");
+    const track = document.getElementById("content-scrollbar-track");
+    const thumb = document.getElementById("content-scrollbar-thumb");
+    if (!viewContainer || !track || !thumb || this._scrollbarInited) return;
+    this._scrollbarInited = true;
+
+    viewContainer.addEventListener("scroll", () => this.refreshContentScrollbar());
+    window.addEventListener("resize", () => this.refreshContentScrollbar());
+
+    thumb.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      const trackRect = track.getBoundingClientRect();
+      this._scrollbarDrag = {
+        startY: e.clientY,
+        startScrollTop: viewContainer.scrollTop,
+        trackHeight: trackRect.height,
+      };
+      thumb.classList.add("dragging");
+      document.body.style.userSelect = "none";
+    });
+
+    document.addEventListener("mousemove", (e) => {
+      if (!this._scrollbarDrag) return;
+      const { startY, startScrollTop, trackHeight } = this._scrollbarDrag;
+      const scrollable = viewContainer.scrollHeight - viewContainer.clientHeight;
+      if (scrollable <= 0) return;
+      const thumbHeight = thumb.offsetHeight;
+      const deltaY = e.clientY - startY;
+      const scrollableTrack = trackHeight - thumbHeight;
+      const scrollDelta = scrollableTrack > 0 ? (deltaY / scrollableTrack) * scrollable : 0;
+      viewContainer.scrollTop = startScrollTop + scrollDelta;
+    });
+
+    document.addEventListener("mouseup", () => {
+      if (!this._scrollbarDrag) return;
+      this._scrollbarDrag = null;
+      thumb.classList.remove("dragging");
+      document.body.style.userSelect = "";
+    });
+
+    this.refreshContentScrollbar();
+  },
+
+  refreshContentScrollbar() {
+    const viewContainer = document.getElementById("view-container");
+    const track = document.getElementById("content-scrollbar-track");
+    const thumb = document.getElementById("content-scrollbar-thumb");
+    if (!viewContainer || !track || !thumb) return;
+
+    // requestAnimationFrame: innerHTML was just replaced, layout needs a
+    // beat to settle before scrollHeight/clientHeight read correctly.
+    requestAnimationFrame(() => {
+      const { scrollHeight, clientHeight, scrollTop } = viewContainer;
+      const trackHeight = track.clientHeight;
+      const scrollable = scrollHeight - clientHeight;
+
+      if (scrollable <= 1) {
+        // Nothing to scroll — fill the track so the slider still reads as
+        // "always visible" per the reference, just non-interactive.
+        thumb.style.height = "100%";
+        thumb.style.top = "0px";
+        track.classList.remove("interactive");
+        return;
+      }
+
+      track.classList.add("interactive");
+      const minThumb = 24;
+      const thumbHeight = Math.max(minThumb, (clientHeight / scrollHeight) * trackHeight);
+      const maxThumbTop = trackHeight - thumbHeight;
+      const thumbTop = maxThumbTop > 0 ? (scrollTop / scrollable) * maxThumbTop : 0;
+      thumb.style.height = `${thumbHeight}px`;
+      thumb.style.top = `${thumbTop}px`;
+    });
   },
 
   /* ==================== ADMIN OVERVIEW ==================== */
@@ -900,7 +987,7 @@ const FinfitApp = {
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
       <div class="grid-row-1">
-        <div class="card-panel">
+        <div class="card-panel glow">
           <div class="card-header">
             <h2 class="card-title">Revenue Overview</h2>
             <div class="segmented-control">
@@ -921,7 +1008,7 @@ const FinfitApp = {
             ${tfData.bars.map(b => `
               <div class="bar-col">
                 <div class="bar-wrapper" style="height:${b.height};">
-                  ${b.isActive ? `<div class="bar-tooltip">${b.value}</div><div class="bar-active" style="height:100%;"><span class="bar-active-val font-mono">${b.activeVal}</span></div>` : `<div class="bar-cap-marker"></div><div class="bar-inactive hatch" style="height:100%;"></div>`}
+                  ${b.isActive ? `<div class="bar-active" style="height:100%;"></div>` : `<div class="bar-inactive" style="height:100%;"></div>`}
                 </div>
                 <span class="bar-label" style="${b.isActive ? 'color:var(--text-primary);font-weight:600;' : ''}">${b.label}</span>
               </div>
@@ -1023,7 +1110,7 @@ const FinfitApp = {
           </div>
         </div>
 
-        <div class="card-panel">
+        <div class="card-panel card-glow glow">
           <div class="card-header"><h3 class="card-title">Service Requests Breakdown</h3></div>
           <div class="donut-layout">
             <div class="relative w-32 h-32 mx-auto flex items-center justify-center">
@@ -1043,7 +1130,7 @@ const FinfitApp = {
 
         <div class="card-panel">
           <div class="card-header"><h3 class="card-title">Quick Actions</h3></div>
-          <div class="space-y-2">
+          <div class="space-y-2" style="flex:1; display:flex; flex-direction:column; justify-content:center;">
             <button onclick="FinfitApp.openCreateServiceModal()" class="w-full py-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs font-semibold text-white hover:bg-[#1E1E20] flex items-center justify-center gap-2">
               <i class="fa-solid fa-plus text-[#2F8CFF]"></i> Add New Service
             </button>
@@ -1096,56 +1183,69 @@ const FinfitApp = {
 
   async renderAdminCustomers() {
     const res = await FinfitAPI.fetchCustomers();
-    const customers = res.data.items || res.data;
+    this._allCustomersCache = res.data.items || res.data;
+    this.renderAdminCustomersGrid();
+  },
 
+  filterAdminCustomers(term) {
+    this._customersSearch = term;
+    this.renderAdminCustomersGrid();
+  },
+
+  renderAdminCustomersGrid() {
     const viewContainer = document.getElementById("view-container");
+    const term = (this._customersSearch || "").trim().toLowerCase();
+    const all = this._allCustomersCache || [];
+    const customers = term
+      ? all.filter(c => (c.name || "").toLowerCase().includes(term) || (c.email || "").toLowerCase().includes(term) || (c.phone || "").includes(term))
+      : all;
+
     viewContainer.innerHTML = `
-      <div class="space-y-5">
-        <div class="flex justify-between items-center">
-          <div>
-            <h2 class="text-2xl font-bold text-white tracking-tight">Customers</h2>
-            <p class="text-xs text-[rgba(255,255,255,0.45)] mt-0.5">All customers who have used FinFit services</p>
+      <div class="page-content">
+        <div class="toolbar">
+          <div class="searchbar" style="display:flex;align-items:center;gap:8px;background:var(--glass-bg-light);border:1px solid var(--glass-border);border-radius:var(--r-full);padding:0 16px;height:40px;width:280px">
+            <i class="fa-solid fa-magnifying-glass text-[11px]" style="color:var(--text-tertiary)"></i>
+            <input type="text" oninput="FinfitApp.filterAdminCustomers(this.value)" value="${this.esc(this._customersSearch || '')}" placeholder="Search customers..." class="bg-transparent border-none outline-none text-xs text-white flex-1" />
           </div>
-          <button onclick="FinfitApp.openAddCustomerModal()" class="px-5 py-2.5 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5 shadow-lg">
-            + Add Customer
-          </button>
+          <button onclick="FinfitApp.openAddCustomerModal()" class="btn-primary-pill">+ Add Customer</button>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        ${customers.length === 0 ? `
+          <div class="glass-card p-12 text-center text-[#6B6B70] text-xs">
+            <i class="fa-solid fa-user-slash text-3xl mb-2 text-[#3A3A3C] block"></i>
+            No customers found.
+          </div>
+        ` : `
+        <div class="grid-cards">
           ${customers.map(c => {
             const name = c.name || "Unnamed customer";
             const nameHtml = this.esc(name);
             const idArg = this.jsArg(c.id);
             const nameArg = this.jsArg(name);
-            const emailArg = this.jsArg(c.email || "");
-            const phoneArg = this.jsArg(c.phone || "");
             const initials = name.split(' ').filter(Boolean).map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'C';
             const email = this.esc(c.email || '—');
             const phone = this.esc(c.phone || '—');
-            const requestCount = c.requestCount || 12;
-            const totalSpent = c.totalSpent || 28400;
+            const requestCount = c.requestCount || 0;
+            const totalSpent = c.totalSpent || 0;
 
             return `
-            <div class="glass-card p-5 space-y-4 hover:border-[#6DA4F8]/40 transition-all duration-300 flex flex-col justify-between cursor-pointer" onclick="FinfitApp.openCustomerFinanceInfo('${idArg}', '${nameArg}')">
-              <div class="space-y-3">
-                <div class="flex items-center gap-3">
-                  <div class="w-10 h-10 rounded-full bg-[#6DA4F8] text-white flex items-center justify-center font-bold text-sm shadow-md flex-shrink-0">
-                    ${this.esc(initials)}
-                  </div>
-                  <div class="min-w-0">
-                    <div class="text-sm font-semibold text-white truncate">${nameHtml}</div>
-                    <div class="text-xs text-[rgba(255,255,255,0.45)] truncate">${email}</div>
-                  </div>
+            <div class="glass-card" style="gap:10px;cursor:pointer" onclick="FinfitApp.openCustomerFinanceInfo('${idArg}', '${nameArg}')">
+              <div style="display:flex;align-items:center;gap:12px">
+                <div class="mini-avatar mini-avatar-lg">${this.esc(initials)}</div>
+                <div style="min-width:0">
+                  <div style="font-size:13.5px;font-weight:600;color:#fff" class="truncate">${nameHtml}</div>
+                  <div style="font-size:11px;color:var(--text-tertiary)" class="truncate">${email}</div>
                 </div>
-                <div class="text-xs text-[rgba(255,255,255,0.45)] font-mono">${phone}</div>
               </div>
-              <div class="pt-3 border-t border-[rgba(255,255,255,0.06)] flex justify-between items-center text-xs">
-                <span class="text-[rgba(255,255,255,0.45)]">${requestCount} request${requestCount === 1 ? '' : 's'}</span>
-                <span class="text-white font-bold text-sm font-sans">₹${Number(totalSpent).toLocaleString('en-IN')}</span>
+              <div style="font-size:11.5px;color:var(--text-secondary)">${phone}</div>
+              <div style="display:flex;justify-content:space-between;margin-top:auto;padding-top:10px;border-top:1px solid var(--glass-border)">
+                <span style="font-size:11.5px;color:var(--text-tertiary)">${requestCount} request${requestCount === 1 ? '' : 's'}</span>
+                <span style="font-size:13px;font-weight:600;color:#fff">₹${Number(totalSpent).toLocaleString('en-IN')}</span>
               </div>
             </div>
             `;
           }).join('')}
         </div>
+        `}
       </div>
     `;
   },
@@ -2160,106 +2260,103 @@ const FinfitApp = {
     const viewContainer = document.getElementById("view-container");
     try {
       const res = await FinfitAPI.fetchRequests();
-      const requests = Array.isArray(res.data) ? res.data : (res.data?.items || []);
-
-      if (!requests || requests.length === 0) {
-        viewContainer.innerHTML = `
-          <div class="space-y-4">
-            <div class="flex justify-between items-center">
-              <h2 class="text-xl font-medium text-white">All Client Service Applications</h2>
-              <span class="text-xs text-[#6B6B70]">Total 0 Requests</span>
-            </div>
-            
-            <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
-              <i class="fa-solid fa-folder-open text-3xl mb-2 text-[#3A3A3C] block"></i>
-              No service requests yet.
-            </div>
-          </div>
-        `;
-        return;
-      }
-
-      viewContainer.innerHTML = `
-        <div class="space-y-4">
-          <div class="flex justify-between items-center">
-            <h2 class="text-xl font-medium text-white">All Client Service Applications</h2>
-            <span class="text-xs text-[#6B6B70]">Total ${requests.length} Requests</span>
-          </div>
-          
-          <div class="card-panel p-0 overflow-hidden">
-            <div>
-              ${requests.map(r => {
-                const clientName = this.esc(r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client");
-                const clientPhone = this.esc(r.customerPhone || r.customer?.phone || r.customer?.user?.phone || "N/A");
-                const serviceName = this.esc(r.serviceName || r.service?.name || "Service Application");
-                // No invented price. This fell back to a hardcoded 1500 for any
-                // request without a payment row, so 4 of the 8 live requests
-                // displayed "₹1,500" as if it were a real billed figure.
-                const rawAmount = r.totalAmount ?? r.amount ?? r.payments?.[0]?.totalAmount;
-                const amountLabel = (rawAmount === null || rawAmount === undefined || rawAmount === '')
-                  ? `<span class="text-[#6B6B70]">Not billed yet</span>`
-                  : `₹${Number(rawAmount).toLocaleString()}`;
-                const status = this.esc(r.status || "PENDING");
-                // The ServiceRequestStatus enum has no APPROVED member — the
-                // Approve button writes COMPLETED — so the badge read
-                // "COMPLETED" after approving. Show the word the admin pressed.
-                const statusLabel = this.esc(
-                  status === 'COMPLETED' || status === 'APPROVED' ? 'APPROVED'
-                  : status === 'CANCELLED' ? 'REJECTED'
-                  : status
-                );
-                return `
-                  <div class="glass-row p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                    <div>
-                      <div class="flex items-center gap-2">
-                        <span class="text-xs font-bold text-[#A8A8AD] font-mono">#${this.esc((r.id || '').slice(0, 8))}</span>
-                        <span class="text-sm font-semibold text-white">${clientName}</span>
-                      </div>
-                      <div class="text-xs text-[#2F8CFF] mt-0.5">${serviceName} • <span class="text-[#6B6B70]">Phone: ${clientPhone}</span> • <span class="text-[#6B6B70]">Created ${new Date(r.createdAt || Date.now()).toLocaleDateString()}</span></div>
-                    </div>
-                    <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-                      <span class="status-badge ${status === 'COMPLETED' || status === 'APPROVED' ? 'status-success' : status === 'REJECTED' || status === 'CANCELLED' ? 'status-danger' : 'status-warning'}">
-                        <span class="status-dot"></span>${statusLabel}
-                      </span>
-                      <span class="text-sm font-bold text-white font-mono">${amountLabel}</span>
-                      <div class="flex items-center gap-1.5">
-                        ${status !== 'COMPLETED' && status !== 'APPROVED' ? `
-                          <button onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'COMPLETED')" title="Approve Request" class="glass-action-btn glass-action-approve px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1">
-                            <i class="fa-solid fa-check"></i> Approve
-                          </button>
-                        ` : ''}
-                        ${status !== 'REJECTED' ? `
-                          <button onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'REJECTED')" title="Reject Request" class="glass-action-btn glass-action-reject px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1">
-                            <i class="fa-solid fa-xmark"></i> Reject
-                          </button>
-                        ` : ''}
-                        <button onclick="FinfitApp.viewRequestDetail('${r.id}')" class="glass-action-btn glass-action-primary px-3 py-1.5 rounded-lg text-xs font-bold transition">
-                          Process Request
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          </div>
-        </div>
-      `;
+      this._allRequestsCache = Array.isArray(res.data) ? res.data : (res.data?.items || []);
+      this.renderAdminRequestsTable();
     } catch (err) {
       console.error("renderAdminRequests failed:", err);
       viewContainer.innerHTML = `
-        <div class="space-y-4">
-          <div class="flex justify-between items-center">
-            <h2 class="text-xl font-medium text-white">All Client Service Applications</h2>
-            <span class="text-xs text-[#6B6B70]">Total 0 Requests</span>
-          </div>
-          <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
-            <i class="fa-solid fa-folder-open text-3xl mb-2 text-[#3A3A3C] block"></i>
-            No service requests yet.
+        <div class="page-content">
+          <div class="glass-card p-12 text-center text-[#6B6B70] text-xs">
+            <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#FF4D4D] block"></i>
+            Could not load service requests.
           </div>
         </div>
       `;
     }
+  },
+
+  setRequestsFilter(filter) {
+    this._requestsFilter = filter;
+    this.renderAdminRequestsTable();
+  },
+
+  renderAdminRequestsTable() {
+    const viewContainer = document.getElementById("view-container");
+    const requests = this._allRequestsCache || [];
+    const filter = this._requestsFilter || "ALL";
+
+    const normalize = (status) =>
+      status === 'COMPLETED' || status === 'APPROVED' ? 'COMPLETED'
+      : status === 'CANCELLED' || status === 'REJECTED' ? 'REJECTED'
+      : status === 'PROCESSING' ? 'PROCESSING'
+      : 'PENDING';
+
+    const filtered = filter === "ALL" ? requests : requests.filter(r => normalize(r.status || "PENDING") === filter);
+    const chips = [
+      { key: "ALL", label: "All" },
+      { key: "PENDING", label: "Pending" },
+      { key: "PROCESSING", label: "Processing" },
+      { key: "COMPLETED", label: "Completed" },
+    ];
+
+    viewContainer.innerHTML = `
+      <div class="page-content">
+        <div class="toolbar">
+          <div class="filterpill">
+            ${chips.map(c => `<span class="chip ${filter === c.key ? 'active' : ''}" onclick="FinfitApp.setRequestsFilter('${c.key}')">${c.label}</span>`).join('')}
+          </div>
+          <span class="text-xs text-[rgba(255,255,255,.4)]">Total ${filtered.length} of ${requests.length} requests</span>
+        </div>
+
+        ${filtered.length === 0 ? `
+          <div class="glass-card p-12 text-center text-[#6B6B70] text-xs">
+            <i class="fa-solid fa-folder-open text-3xl mb-2 text-[#3A3A3C] block"></i>
+            No service requests match this filter.
+          </div>
+        ` : `
+        <div class="glass-card" style="flex:1;padding:8px 0 0">
+          <div class="ds-tablewrap"><table class="ds-table">
+            <thead><tr><th>Customer</th><th>Service</th><th>Status</th><th>Date</th><th>Amount</th><th style="text-align:right;padding-right:24px">Actions</th></tr></thead>
+            <tbody>
+              ${filtered.map(r => {
+                const clientName = this.esc(r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client");
+                const initials = (r.customerName || r.customer?.name || r.customer?.user?.name || 'DC').split(' ').filter(Boolean).map(n => n[0]).join('').slice(0, 2).toUpperCase();
+                const serviceName = this.esc(r.serviceName || r.service?.name || "Service Application");
+                const rawAmount = r.totalAmount ?? r.amount ?? r.payments?.[0]?.totalAmount;
+                const amountLabel = (rawAmount === null || rawAmount === undefined || rawAmount === '')
+                  ? `<span style="color:var(--text-tertiary)">Not billed</span>`
+                  : `₹${Number(rawAmount).toLocaleString()}`;
+                const status = r.status || "PENDING";
+                const norm = normalize(status);
+                const statusLabel = this.esc(norm === 'COMPLETED' ? 'Approved' : norm === 'REJECTED' ? 'Rejected' : norm === 'PROCESSING' ? 'Processing' : 'Pending');
+                const statusClass = norm === 'COMPLETED' ? 'status-success' : norm === 'REJECTED' ? 'status-danger' : norm === 'PROCESSING' ? 'status-info' : 'status-warning';
+                return `
+                <tr>
+                  <td style="padding-left:14px"><div class="ds-cell-main"><div class="mini-avatar">${this.esc(initials)}</div>${clientName}</div></td>
+                  <td>${serviceName}</td>
+                  <td><span class="status-badge ${statusClass}"><span class="status-dot"></span>${statusLabel}</span></td>
+                  <td>${new Date(r.createdAt || Date.now()).toLocaleDateString()}</td>
+                  <td style="color:#fff;font-weight:500">${amountLabel}</td>
+                  <td style="text-align:right;padding-right:14px">
+                    <div class="flex items-center gap-1.5 justify-end">
+                      ${norm !== 'COMPLETED' ? `
+                        <button onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'COMPLETED')" title="Approve Request" class="glass-action-btn glass-action-approve px-2.5 py-1 rounded-lg text-[11px] font-bold transition"><i class="fa-solid fa-check"></i></button>
+                      ` : ''}
+                      ${norm !== 'REJECTED' ? `
+                        <button onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'REJECTED')" title="Reject Request" class="glass-action-btn glass-action-reject px-2.5 py-1 rounded-lg text-[11px] font-bold transition"><i class="fa-solid fa-xmark"></i></button>
+                      ` : ''}
+                      <button onclick="FinfitApp.viewRequestDetail('${r.id}')" class="glass-action-btn glass-action-primary px-2.5 py-1 rounded-lg text-[11px] font-bold transition">Process</button>
+                    </div>
+                  </td>
+                </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table></div>
+        </div>
+        `}
+      </div>
+    `;
   },
 
   async viewRequestDetail(requestId) {
@@ -2357,90 +2454,88 @@ const FinfitApp = {
     const viewContainer = document.getElementById("view-container");
     try {
       const res = await FinfitAPI.fetchUsers();
-      const users = Array.isArray(res.data) ? res.data : (res.data?.items || []);
-
-      if (!users || users.length === 0) {
-        viewContainer.innerHTML = `
-          <div class="space-y-4">
-            <div class="flex justify-between items-center">
-              <div>
-                <h2 class="text-xl font-medium text-white">User & Role Management</h2>
-                <p class="text-xs text-[#6B6B70]">Manage platform users, assign roles, and create new access accounts</p>
-              </div>
-              <button onclick="FinfitApp.openAddUserModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
-                <i class="fa-solid fa-user-plus text-xs"></i> Add New User
-              </button>
-            </div>
-
-            <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
-              <i class="fa-solid fa-users-slash text-3xl mb-2 text-[#3A3A3C] block"></i>
-              No user accounts found.
-            </div>
-          </div>
-        `;
-        return;
-      }
-
-      viewContainer.innerHTML = `
-        <div class="space-y-4">
-          <div class="flex justify-between items-center">
-            <div>
-              <h2 class="text-xl font-medium text-white">User & Role Management</h2>
-              <p class="text-xs text-[#6B6B70]">Manage platform users, assign roles, and create new access accounts</p>
-            </div>
-            <button onclick="FinfitApp.openAddUserModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
-              <i class="fa-solid fa-user-plus text-xs"></i> Add New User
-            </button>
-          </div>
-
-          <div class="card-panel p-0 overflow-hidden">
-            <div class="p-4 border-b border-[rgba(255,255,255,0.06)] bg-[#171719]/40 flex justify-between items-center text-xs text-[#A8A8AD]">
-              <span>Active Platform Accounts (${users.length})</span>
-              <span>Roles: ADMIN · AGENT · CUSTOMER</span>
-            </div>
-            <div class="divide-y divide-[rgba(255,255,255,0.04)]">
-              ${users.map(u => `
-                <div class="p-4 flex items-center justify-between hover:bg-[#171719] transition">
-                  <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-full bg-[#171719] border border-[rgba(255,255,255,0.06)] text-white flex items-center justify-center font-bold text-xs font-mono overflow-hidden flex-shrink-0">
-                      ${u.image
-                        ? `<img src="${u.image}" alt="${u.name || 'User'}" class="w-full h-full object-cover" />`
-                        : (u.name || 'U').split(' ').map(n=>n[0]).join('')
-                      }
-                    </div>
-                    <div>
-                      <div class="text-sm font-semibold text-white">${u.name || 'User'}</div>
-                      <div class="text-xs text-[#6B6B70]">${u.email || ''} • ${u.phone || 'N/A'}</div>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-4">
-                    <span class="text-[11px] px-2.5 py-0.5 rounded-full font-bold ${u.role === 'ADMIN' ? 'bg-[#2F8CFF]/20 text-[#2F8CFF]' : u.role === 'AGENT' ? 'bg-[#10D97E]/20 text-[#34E8A0]' : 'bg-[#FFB020]/20 text-[#FFB020]'}">
-                      ${u.role || 'CUSTOMER'}
-                    </span>
-                    <select onchange="FinfitApp.handleRoleChange('${u.id}', this.value)" class="bg-[#171719] text-xs text-white border border-[rgba(255,255,255,0.06)] rounded-lg px-2.5 py-1 outline-none cursor-pointer">
-                      <option value="ADMIN" ${u.role === 'ADMIN' ? 'selected' : ''}>ADMIN</option>
-                      <option value="AGENT" ${u.role === 'AGENT' ? 'selected' : ''}>AGENT</option>
-                      <option value="CUSTOMER" ${u.role === 'CUSTOMER' ? 'selected' : ''}>CUSTOMER</option>
-                    </select>
-                    <button onclick="FinfitApp.handleDeleteUser('${u.id}', '${(u.name || 'User').replace(/'/g, "\\'")}')" title="Delete account" class="w-7 h-7 rounded-lg bg-[#FF4D4D]/10 text-[#FF4D4D] border border-[#FF4D4D]/20 hover:bg-[#FF4D4D]/25 transition flex items-center justify-center">
-                      <i class="fa-solid fa-trash text-[11px]"></i>
-                    </button>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        </div>
-      `;
+      this._allUsersCache = Array.isArray(res.data) ? res.data : (res.data?.items || []);
+      this.renderAdminUsersTable();
     } catch (err) {
       console.error("renderAdminUsers failed:", err);
       viewContainer.innerHTML = `
-        <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
-          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#FF4D4D] block"></i>
-          Could not load user accounts.
+        <div class="page-content">
+          <div class="glass-card p-12 text-center text-[#6B6B70] text-xs">
+            <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#FF4D4D] block"></i>
+            Could not load user accounts.
+          </div>
         </div>
       `;
     }
+  },
+
+  setUsersFilter(filter) {
+    this._usersFilter = filter;
+    this.renderAdminUsersTable();
+  },
+
+  renderAdminUsersTable() {
+    const viewContainer = document.getElementById("view-container");
+    const users = this._allUsersCache || [];
+    const filter = this._usersFilter || "ALL";
+    const filtered = filter === "ALL" ? users : users.filter(u => (u.role || 'CUSTOMER') === filter);
+    const chips = [
+      { key: "ALL", label: "All Users" },
+      { key: "ADMIN", label: "Admins" },
+      { key: "AGENT", label: "Agents" },
+      { key: "CUSTOMER", label: "Customers" },
+    ];
+
+    viewContainer.innerHTML = `
+      <div class="page-content">
+        <div class="toolbar">
+          <div class="filterpill">
+            ${chips.map(c => `<span class="chip ${filter === c.key ? 'active' : ''}" onclick="FinfitApp.setUsersFilter('${c.key}')">${c.label}</span>`).join('')}
+          </div>
+          <button onclick="FinfitApp.openAddUserModal()" class="btn-primary-pill"><i class="fa-solid fa-user-plus text-[10px]"></i> Add New User</button>
+        </div>
+
+        ${filtered.length === 0 ? `
+          <div class="glass-card p-12 text-center text-[#6B6B70] text-xs">
+            <i class="fa-solid fa-users-slash text-3xl mb-2 text-[#3A3A3C] block"></i>
+            No user accounts found.
+          </div>
+        ` : `
+        <div class="glass-card" style="flex:1;padding:8px 0 0">
+          <div class="ds-tablewrap"><table class="ds-table">
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Phone</th><th style="text-align:right;padding-right:24px">Actions</th></tr></thead>
+            <tbody>
+              ${filtered.map(u => {
+                const roleClass = u.role === 'ADMIN' ? 'role-badge-admin' : u.role === 'AGENT' ? 'role-badge-agent' : 'role-badge-manager';
+                const initials = (u.name || 'U').split(' ').filter(Boolean).map(n => n[0]).join('').slice(0, 2).toUpperCase();
+                return `
+                <tr>
+                  <td style="padding-left:14px"><div class="ds-cell-main">
+                    ${u.image ? `<img src="${u.image}" alt="${this.esc(u.name || 'User')}" class="mini-avatar" style="object-fit:cover" />` : `<div class="mini-avatar">${this.esc(initials)}</div>`}
+                    ${this.esc(u.name || 'User')}
+                  </div></td>
+                  <td>${this.esc(u.email || '')}</td>
+                  <td><span class="role-badge ${roleClass}">${this.esc(u.role || 'CUSTOMER')}</span></td>
+                  <td>${this.esc(u.phone || 'N/A')}</td>
+                  <td style="text-align:right;padding-right:14px">
+                    <div class="flex items-center gap-2 justify-end">
+                      <select onchange="FinfitApp.handleRoleChange('${u.id}', this.value)" class="bg-[#171719] text-[11px] text-white border border-[rgba(255,255,255,0.06)] rounded-lg px-2 py-1 outline-none cursor-pointer">
+                        <option value="ADMIN" ${u.role === 'ADMIN' ? 'selected' : ''}>ADMIN</option>
+                        <option value="AGENT" ${u.role === 'AGENT' ? 'selected' : ''}>AGENT</option>
+                        <option value="CUSTOMER" ${u.role === 'CUSTOMER' ? 'selected' : ''}>CUSTOMER</option>
+                      </select>
+                      <button onclick="FinfitApp.handleDeleteUser('${u.id}', '${(u.name || 'User').replace(/'/g, "\\'")}')" title="Delete account" class="glass-action-btn glass-action-reject px-2.5 py-1 rounded-lg text-[11px]"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                  </td>
+                </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table></div>
+        </div>
+        `}
+      </div>
+    `;
   },
 
   async handleRoleChange(userId, newRole) {
@@ -2538,76 +2633,73 @@ const FinfitApp = {
     const viewContainer = document.getElementById("view-container");
     try {
       const res = await FinfitAPI.fetchKiosks();
-      const kiosks = Array.isArray(res.data) ? res.data : (res.data?.items || []);
-
-      if (!kiosks || kiosks.length === 0) {
-        viewContainer.innerHTML = `
-          <div class="space-y-4">
-            <div class="flex justify-between items-center">
-              <div>
-                <h2 class="text-xl font-medium text-white">Kiosks & Agent Network</h2>
-                <p class="text-xs text-[#6B6B70]">Physical franchisee kiosks, walk-in centers & local agents</p>
-              </div>
-              <button onclick="FinfitApp.openRegisterKioskModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
-                <i class="fa-solid fa-store text-xs"></i> Register Kiosk / Agent
-              </button>
-            </div>
-            <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
-              <i class="fa-solid fa-shop-slash text-3xl mb-2 text-[#3A3A3C] block"></i>
-              No kiosks or agent centers registered yet.
-            </div>
-          </div>
-        `;
-        return;
-      }
-
-      viewContainer.innerHTML = `
-        <div class="space-y-5">
-          <div class="flex justify-between items-center">
-            <div>
-              <h2 class="text-2xl font-bold text-white tracking-tight">Kiosks & Agents</h2>
-              <p class="text-xs text-[rgba(255,255,255,0.45)] mt-0.5">Monitor kiosk status and assigned agents</p>
-            </div>
-            <button onclick="FinfitApp.openRegisterKioskModal()" class="px-5 py-2.5 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5 shadow-lg">
-              + Add Kiosk
-            </button>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            ${kiosks.map(k => {
-              const isOnline = k.status !== 'OFFLINE';
-              return `
-              <div class="glass-card p-5 space-y-4 flex flex-col justify-between hover:border-[#6DA4F8]/40 transition-all duration-300">
-                <div class="space-y-3">
-                  <div class="flex justify-between items-start gap-2">
-                    <div>
-                      <h3 class="text-sm font-bold text-white">${k.city ? 'Kiosk — ' + this.esc(k.city) : this.esc(k.agentName)}</h3>
-                      <div class="text-xs text-[rgba(255,255,255,0.45)] mt-0.5">Agent: ${this.esc(k.agentName || 'Unassigned')}</div>
-                    </div>
-                    </span>
-                  </div>
-                </div>
-                <div class="pt-3 border-t border-[rgba(255,255,255,0.06)] flex justify-between items-center text-xs text-[rgba(255,255,255,0.45)]">
-                  <span>${k.customerCount || 18} requests today</span>
-                  <button onclick="FinfitApp.openEditKioskLocationModal('${k.id}', '${k.agentId}', '${(k.agentName || '').replace(/'/g, "\\'")}', '${(k.city || '').replace(/'/g, "\\'")}', '${(k.address || '').replace(/'/g, "\\'")}', '${k.latitude || ''}', '${k.longitude || ''}')" class="px-2.5 py-1 bg-[#6DA4F8]/15 text-[#6DA4F8] hover:bg-[#6DA4F8]/25 rounded-lg font-semibold text-[11px] transition">
-                    Set Pin
-                  </button>
-                </div>
-              </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      `;
+      this._allKiosksCache = Array.isArray(res.data) ? res.data : (res.data?.items || []);
+      this.renderAdminKiosksGrid();
     } catch (err) {
       console.error("renderAdminKiosks failed:", err);
       viewContainer.innerHTML = `
-        <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
-          <i class="fa-solid fa-shop-slash text-3xl mb-2 text-[#3A3A3C] block"></i>
-          Could not load kiosks data.
+        <div class="page-content">
+          <div class="glass-card p-12 text-center text-[#6B6B70] text-xs">
+            <i class="fa-solid fa-shop-slash text-3xl mb-2 text-[#3A3A3C] block"></i>
+            Could not load kiosks data.
+          </div>
         </div>
       `;
     }
+  },
+
+  setKiosksFilter(filter) {
+    this._kiosksFilter = filter;
+    this.renderAdminKiosksGrid();
+  },
+
+  renderAdminKiosksGrid() {
+    const viewContainer = document.getElementById("view-container");
+    const kiosks = this._allKiosksCache || [];
+    const filter = this._kiosksFilter || "ALL";
+    const filtered = filter === "ALL" ? kiosks : kiosks.filter(k => (filter === "ONLINE" ? k.status !== 'OFFLINE' : k.status === 'OFFLINE'));
+    const chips = [
+      { key: "ALL", label: "All Kiosks" },
+      { key: "ONLINE", label: "Online" },
+      { key: "OFFLINE", label: "Offline" },
+    ];
+
+    viewContainer.innerHTML = `
+      <div class="page-content">
+        <div class="toolbar">
+          <div class="filterpill">
+            ${chips.map(c => `<span class="chip ${filter === c.key ? 'active' : ''}" onclick="FinfitApp.setKiosksFilter('${c.key}')">${c.label}</span>`).join('')}
+          </div>
+          <button onclick="FinfitApp.openRegisterKioskModal()" class="btn-primary-pill">+ Add Kiosk</button>
+        </div>
+
+        ${filtered.length === 0 ? `
+          <div class="glass-card p-12 text-center text-[#6B6B70] text-xs">
+            <i class="fa-solid fa-shop-slash text-3xl mb-2 text-[#3A3A3C] block"></i>
+            No kiosks or agent centers found.
+          </div>
+        ` : `
+        <div class="grid-cards">
+          ${filtered.map(k => {
+            const isOnline = k.status !== 'OFFLINE';
+            return `
+            <div class="glass-card" style="gap:8px">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                <span style="font-size:13.5px;font-weight:600;color:#fff">${k.city ? 'Kiosk — ' + this.esc(k.city) : this.esc(k.agentName)}</span>
+                <span class="status-badge ${isOnline ? 'status-success' : 'status-neutral'}"><span class="status-dot"></span>${isOnline ? 'Online' : 'Offline'}</span>
+              </div>
+              <div style="font-size:11.5px;color:var(--text-tertiary)">Agent: ${this.esc(k.agentName || 'Unassigned')}</div>
+              <div style="margin-top:auto;padding-top:10px;border-top:1px solid var(--glass-border);display:flex;justify-content:space-between;align-items:center">
+                <span style="font-size:12px;color:var(--text-secondary)">${k.customerCount || 0} requests today</span>
+                <button onclick="FinfitApp.openEditKioskLocationModal('${k.id}', '${k.agentId}', '${(k.agentName || '').replace(/'/g, "\\'")}', '${(k.city || '').replace(/'/g, "\\'")}', '${(k.address || '').replace(/'/g, "\\'")}', '${k.latitude || ''}', '${k.longitude || ''}')" class="glass-action-btn glass-action-primary px-2.5 py-1 rounded-lg text-[11px] font-bold">Set Pin</button>
+              </div>
+            </div>
+            `;
+          }).join('')}
+        </div>
+        `}
+      </div>
+    `;
   },
 
   openRegisterKioskModal() {
@@ -2763,84 +2855,65 @@ const FinfitApp = {
     const viewContainer = document.getElementById("view-container");
     try {
       const res = await FinfitAPI.fetchServices();
-      const services = Array.isArray(res.data) ? res.data : (res.data?.items || []);
-
-      if (!services || services.length === 0) {
-        viewContainer.innerHTML = `
-          <div class="space-y-4">
-            <div class="flex justify-between items-center">
-              <div>
-                <h2 class="text-xl font-medium text-white">Services Catalogue</h2>
-                <p class="text-xs text-[#6B6B70]">Tax, GST, Audit & Corporate Services offered to clients</p>
-              </div>
-              <button onclick="FinfitApp.openCreateServiceModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
-                <i class="fa-solid fa-plus text-xs"></i> Add New Service
-              </button>
-            </div>
-            <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
-              <i class="fa-solid fa-concierge-bell text-3xl mb-2 text-[#3A3A3C] block"></i>
-              No services added to catalogue yet.
-            </div>
-          </div>
-        `;
-        return;
-      }
-
-      viewContainer.innerHTML = `
-        <div class="space-y-4">
-          <div class="flex justify-between items-center">
-            <div>
-              <h2 class="text-xl font-medium text-white">Services Catalogue</h2>
-              <p class="text-xs text-[#6B6B70]">Tax, GST, Audit & Corporate Services offered to clients</p>
-            </div>
-            <button onclick="FinfitApp.openCreateServiceModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
-              <i class="fa-solid fa-plus text-xs"></i> Add New Service
-            </button>
-          </div>
-
-          ${this.SERVICE_CATEGORIES.map(cat => {
-            const inCat = services.filter(s => (s.category || 'VALUE_ADDED') === cat.key);
-            if (inCat.length === 0) return '';
-            return `
-            <div class="space-y-3">
-              <div class="flex items-baseline gap-2">
-                <h3 class="text-sm font-bold text-white">${cat.label}</h3>
-                <span class="text-xs text-[#6B6B70]">${inCat.length} service${inCat.length === 1 ? '' : 's'}</span>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                ${inCat.map(s => `
-                  <div class="card-panel p-5 space-y-3 flex flex-col justify-between">
-                    <div class="space-y-2">
-                      <div class="flex justify-between items-start gap-3">
-                        <h3 class="text-base font-bold text-white">${this.esc(s.name)}</h3>
-                        <span class="text-lg font-bold ${s.price == null ? 'text-[#6B6B70] text-xs font-normal whitespace-nowrap' : 'text-[#2F8CFF]'} font-mono">
-                          ${s.price == null ? 'No price set' : '₹' + Number(s.price).toLocaleString()}
-                        </span>
-                      </div>
-                      <p class="text-xs text-[#A8A8AD] line-clamp-2">${this.esc(s.description || 'Professional consultancy service.')}</p>
-                    </div>
-                    <div class="flex justify-between items-center pt-3 border-t border-[rgba(255,255,255,0.06)]">
-                      <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${s.isActive !== false ? 'bg-[#10D97E]/20 text-[#34E8A0]' : 'bg-[#6B6B70]/20 text-[#6B6B70]'}">
-                        ${s.isActive !== false ? 'ACTIVE' : 'INACTIVE'}
-                      </span>
-                      <span class="text-xs text-[#6B6B70] font-mono">ID: ${this.esc(String(s.id).slice(0, 8))}</span>
-                    </div>
-                  </div>
-                `).join('')}
-              </div>
-            </div>`;
-          }).join('')}
-        </div>
-      `;
+      this._allServicesCache = Array.isArray(res.data) ? res.data : (res.data?.items || []);
+      this.renderAdminServicesGrid();
     } catch (err) {
       console.error("renderAdminServices failed:", err);
       viewContainer.innerHTML = `
-        <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
-          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#FF4D4D] block"></i>
-          Could not load services catalogue.
+        <div class="page-content">
+          <div class="glass-card p-12 text-center text-[#6B6B70] text-xs">
+            <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#FF4D4D] block"></i>
+            Could not load services catalogue.
+          </div>
         </div>
       `;
     }
+  },
+
+  setServicesFilter(filter) {
+    this._servicesFilter = filter;
+    this.renderAdminServicesGrid();
+  },
+
+  renderAdminServicesGrid() {
+    const viewContainer = document.getElementById("view-container");
+    const services = this._allServicesCache || [];
+    const filter = this._servicesFilter || "ALL";
+    const filtered = filter === "ALL" ? services : services.filter(s => (s.category || 'VALUE_ADDED') === filter);
+    const chips = [{ key: "ALL", label: "All Services" }, ...this.SERVICE_CATEGORIES.map(c => ({ key: c.key, label: c.label }))];
+    const serviceIcon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-blue)" stroke-width="1.8"><path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+
+    viewContainer.innerHTML = `
+      <div class="page-content">
+        <div class="toolbar">
+          <div class="filterpill">
+            ${chips.map(c => `<span class="chip ${filter === c.key ? 'active' : ''}" onclick="FinfitApp.setServicesFilter('${c.key}')">${c.label}</span>`).join('')}
+          </div>
+          <button onclick="FinfitApp.openCreateServiceModal()" class="btn-primary-pill">+ Add Service</button>
+        </div>
+
+        ${filtered.length === 0 ? `
+          <div class="glass-card p-12 text-center text-[#6B6B70] text-xs">
+            <i class="fa-solid fa-concierge-bell text-3xl mb-2 text-[#3A3A3C] block"></i>
+            No services in this category yet.
+          </div>
+        ` : `
+        <div class="grid-cards">
+          ${filtered.map(s => `
+            <div class="glass-card" style="gap:10px">
+              <div class="icon-tile">${serviceIcon}</div>
+              <div style="font-size:14px;font-weight:600;color:#fff">${this.esc(s.name)}</div>
+              <div style="font-size:11.5px;color:var(--text-tertiary);line-height:1.5" class="line-clamp-2">${this.esc(s.description || 'Professional consultancy service.')}</div>
+              <div style="margin-top:auto;padding-top:10px;border-top:1px solid var(--glass-border);display:flex;justify-content:space-between;align-items:center">
+                <span style="font-size:13px;font-weight:600;color:#fff">${s.price == null ? 'No price set' : '₹' + Number(s.price).toLocaleString()}</span>
+                <span class="status-badge ${s.isActive !== false ? 'status-success' : 'status-neutral'}">${s.isActive !== false ? 'Active' : 'Inactive'}</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+        `}
+      </div>
+    `;
   },
 
   openCreateServiceModal() {
