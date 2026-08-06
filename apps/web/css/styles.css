@@ -406,20 +406,24 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
   background-position: center;
   background-repeat: no-repeat;
   opacity: 0;
-  animation: bg-cycle 20s ease-in-out infinite;
+  animation: bg-cycle 40s ease-in-out infinite;
 }
 .bg-layer-a { background-image: url('../assets/backgrounds/liquid-glass-swirl.png'); }
 .bg-layer-b { background-image: url('../assets/backgrounds/diagonal-waves.png'); animation-delay: -10s; }
+.bg-layer-c { background-image: url('../assets/backgrounds/foggy-forest.jpg'); animation-delay: -20s; }
+.bg-layer-d { background-image: url('../assets/backgrounds/fern-leaves.jpg'); animation-delay: -30s; }
 
-/* 20s total = each image holds for ~8.5s then crossfades to the other over
-   ~1.5s; layer B's -10s delay puts it exactly half a cycle out of phase
-   with layer A, so as one fades out the other fades in. */
+/* 4 layers, 40s total = each image holds for ~8.5s then crossfades to the
+   next over ~1.5s (same per-image timing as the original 2-image/20s
+   cycle). Each layer's negative animation-delay is a quarter of the cycle
+   (10s) further along than the last, spacing the four evenly so exactly one
+   is ever fully visible at a time. */
 @keyframes bg-cycle {
-  0%    { opacity: 1; }
-  42.5% { opacity: 1; }
-  50%   { opacity: 0; }
-  92.5% { opacity: 0; }
-  100%  { opacity: 1; }
+  0%     { opacity: 1; }
+  21.25% { opacity: 1; }
+  25%    { opacity: 0; }
+  96.25% { opacity: 0; }
+  100%   { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -625,8 +629,13 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
 }
 
 .header-bar {
-  height: 76px;
-  padding: 0 32px;
+  /* Padding-driven height (design spec: padding:26px 32px 20px), not a bare
+     height:76px — a fixed height with align-items:center only worked by
+     coincidence at the one content height it was tuned for. flex-shrink:0
+     stops it being squeezed if .main-stage's own height is ever tight. */
+  min-height: 76px;
+  padding: 26px 32px 20px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -761,7 +770,9 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
 }
 
 .content-grid {
-  padding: 0 32px 24px;
+  /* Top padding was 0 — the header-bar's own border-bottom sat flush against
+     the first card's top edge with no breathing room at all. */
+  padding: 20px 32px 24px;
   display: flex;
   flex-direction: column;
   gap: 20px;
