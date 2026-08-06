@@ -8,6 +8,20 @@ document.addEventListener("DOMContentLoaded", () => {
   FinfitApp.init();
 });
 
+// Race any promise against a timeout instead of letting a stalled network
+// call (a Supabase request that never resolves or rejects, just hangs) block
+// checkAuthGuard forever — which left the dashboard stuck on its static
+// "Loading..." placeholder with no error shown, indistinguishable from a
+// working app that's merely slow. Every await in the critical auth path
+// below is wrapped with this so the UI always reaches either a working
+// state or renderAuthFailure(), never an infinite hang.
+function withTimeout(promise, ms, label) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)),
+  ]);
+}
+
 const FinfitApp = {
   authRole: null,
   activeRole: null,
@@ -68,20 +82,42 @@ const FinfitApp = {
       return;
     }
 
-    const session = await window.FinFitAuth.getSession();
+    let session, profile;
+    try {
+      session = await withTimeout(window.FinFitAuth.getSession(), 8000, "getSession()");
+    } catch (err) {
+      console.error("checkAuthGuard: getSession stalled:", err);
+      document.body.classList.remove("auth-pending");
+      this.renderAuthFailure("Couldn't reach the login server. Check your connection and retry.");
+      return;
+    }
     if (!session) {
       this.redirectToLogin();
       return;
     }
 
-    const profile = await window.FinFitAuth.getCurrentUserProfile();
+    try {
+      profile = await withTimeout(window.FinFitAuth.getCurrentUserProfile(), 8000, "getCurrentUserProfile()");
+    } catch (err) {
+      console.error("checkAuthGuard: getCurrentUserProfile stalled:", err);
+      document.body.classList.remove("auth-pending");
+      this.renderAuthFailure("Couldn't reach the login server. Check your connection and retry.");
+      return;
+    }
     if (!profile) {
       this.redirectToLogin();
       return;
     }
 
     document.body.classList.remove("auth-pending");
-    await this.linkCustomerRecord(session, profile);
+    try {
+      await withTimeout(this.linkCustomerRecord(session, profile), 8000, "linkCustomerRecord()");
+    } catch (err) {
+      // Best-effort by design (see linkCustomerRecord's own try/catch) — a
+      // stall here shouldn't block the dashboard from loading, just skip the
+      // profile enrichment and continue with what we already have.
+      console.warn("checkAuthGuard: linkCustomerRecord stalled, continuing without it:", err);
+    }
 
     // Server-authoritative role resolution. Never trust client localStorage or
     // which login tab was used.
@@ -96,10 +132,11 @@ const FinfitApp = {
 
     try {
       if (sb) {
-        const { data: dbUser, error: dbErr } = await sb.from("user")
-          .select("role")
-          .eq("id", session.user.id)
-          .maybeSingle();
+        const { data: dbUser, error: dbErr } = await withTimeout(
+          sb.from("user").select("role").eq("id", session.user.id).maybeSingle(),
+          8000,
+          "role lookup"
+        );
         if (dbErr) console.warn("Role lookup via Supabase failed, falling back to /users/me:", dbErr);
         if (dbUser?.role) serverRole = dbUser.role;
       }
@@ -107,7 +144,7 @@ const FinfitApp = {
       if (!serverRole) {
         // apiCall throws on a denial rather than faking data, so this needs to
         // be inside the try.
-        const me = await FinfitAPI.fetchCurrentUser();
+        const me = await withTimeout(FinfitAPI.fetchCurrentUser(), 8000, "/users/me");
         if (me?.success && me.data?.role) serverRole = me.data.role;
       }
     } catch (err) {
