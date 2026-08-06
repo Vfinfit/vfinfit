@@ -2183,7 +2183,7 @@ const FinfitApp = {
           </div>
           
           <div class="card-panel p-0 overflow-hidden">
-            <div class="divide-y divide-[rgba(255,255,255,0.04)]">
+            <div>
               ${requests.map(r => {
                 const clientName = this.esc(r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client");
                 const clientPhone = this.esc(r.customerPhone || r.customer?.phone || r.customer?.user?.phone || "N/A");
@@ -2205,7 +2205,7 @@ const FinfitApp = {
                   : status
                 );
                 return `
-                  <div class="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:bg-[#171719] transition">
+                  <div class="glass-row p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                     <div>
                       <div class="flex items-center gap-2">
                         <span class="text-xs font-bold text-[#A8A8AD] font-mono">#${this.esc((r.id || '').slice(0, 8))}</span>
@@ -2214,22 +2214,22 @@ const FinfitApp = {
                       <div class="text-xs text-[#5C7FA3] mt-0.5">${serviceName} • <span class="text-[#6B6B70]">Phone: ${clientPhone}</span> • <span class="text-[#6B6B70]">Created ${new Date(r.createdAt || Date.now()).toLocaleDateString()}</span></div>
                     </div>
                     <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-                      <span class="text-xs px-2.5 py-1 rounded-full font-bold ${status === 'COMPLETED' || status === 'APPROVED' ? 'bg-[#5B7553]/20 text-[#6B8560]' : status === 'REJECTED' || status === 'CANCELLED' ? 'bg-[#9C4A45]/20 text-[#9C4A45]' : 'bg-[#B8863B]/20 text-[#B8863B]'}">
+                      <span class="glass-pill text-xs px-2.5 py-1 rounded-full font-bold ${status === 'COMPLETED' || status === 'APPROVED' ? 'bg-[#5B7553]/20 text-[#6B8560]' : status === 'REJECTED' || status === 'CANCELLED' ? 'bg-[#9C4A45]/20 text-[#9C4A45]' : 'bg-[#B8863B]/20 text-[#B8863B]'}">
                         ${statusLabel}
                       </span>
                       <span class="text-sm font-bold text-white font-mono">${amountLabel}</span>
                       <div class="flex items-center gap-1.5">
                         ${status !== 'COMPLETED' && status !== 'APPROVED' ? `
-                          <button onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'COMPLETED')" title="Approve Request" class="px-3 py-1.5 bg-[#5B7553]/20 text-[#6B8560] hover:bg-[#5B7553]/30 rounded-lg text-xs font-bold transition flex items-center gap-1">
+                          <button onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'COMPLETED')" title="Approve Request" class="glass-action-btn px-3 py-1.5 bg-[#5B7553]/20 text-[#6B8560] hover:bg-[#5B7553]/30 rounded-lg text-xs font-bold transition flex items-center gap-1">
                             <i class="fa-solid fa-check"></i> Approve
                           </button>
                         ` : ''}
                         ${status !== 'REJECTED' ? `
-                          <button onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'REJECTED')" title="Reject Request" class="px-3 py-1.5 bg-[#9C4A45]/20 text-[#9C4A45] hover:bg-[#9C4A45]/30 rounded-lg text-xs font-bold transition flex items-center gap-1">
+                          <button onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'REJECTED')" title="Reject Request" class="glass-action-btn px-3 py-1.5 bg-[#9C4A45]/20 text-[#9C4A45] hover:bg-[#9C4A45]/30 rounded-lg text-xs font-bold transition flex items-center gap-1">
                             <i class="fa-solid fa-xmark"></i> Reject
                           </button>
                         ` : ''}
-                        <button onclick="FinfitApp.viewRequestDetail('${r.id}')" class="px-3 py-1.5 bg-[#5C7FA3]/20 text-[#5C7FA3] hover:bg-[#5C7FA3]/30 rounded-lg text-xs font-bold transition">
+                        <button onclick="FinfitApp.viewRequestDetail('${r.id}')" class="glass-action-btn glass-action-primary px-3 py-1.5 bg-[#5C7FA3]/20 text-[#5C7FA3] hover:bg-[#5C7FA3]/30 rounded-lg text-xs font-bold transition">
                           Process Request
                         </button>
                       </div>

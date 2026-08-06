@@ -5,9 +5,9 @@
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Sora:wght@400;500;600;700;800&display=swap');
 
 :root {
-  --bg-page: #080808;
-  --bg-frame: #080808;
-  --bg-app: #0A0A0A;
+  --bg-page: #000000;
+  --bg-frame: #000000;
+  --bg-app: #000000;
   --surface-1: #111113;
   --surface-2: #171719;
   --surface-3: #1E1E20;
@@ -79,19 +79,11 @@
   --glass-transition: 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Ambient Background Gradient Mesh */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: 
-    radial-gradient(circle at 15% 15%, rgba(109, 164, 248, 0.05), transparent 45%),
-    radial-gradient(circle at 85% 85%, rgba(167, 139, 250, 0.04), transparent 45%),
-    radial-gradient(circle at 50% 40%, rgba(109, 164, 248, 0.03), transparent 60%);
-  filter: blur(40px);
-}
+/* Pitch-black shell, no colored ambient mesh — Liquid Glass on true black
+   gets its material read from the glass surfaces themselves (blur, border,
+   specular, glow), not from tinted backdrop content. A prior version put
+   low-opacity blue/purple blobs here; removed per direction to keep the
+   background genuinely flat black rather than introducing any color cast. */
 
 /* Scaffolded for a future light theme — the app is dark-only today, but the
    glass tokens are split from the start so light mode doesn't require
@@ -220,6 +212,48 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
   color: var(--text-primary);
 }
 .glass-btn:hover { background-color: var(--glass-bg-heavy); border-color: var(--glass-border-hover) !important; }
+
+/* GlassRow — for individual items inside a list-style .card-panel (e.g. the
+   Service Requests table), where the outer container is one big card and
+   rows need their own lighter glass identity rather than inheriting the
+   parent's. Add alongside existing Tailwind hover utilities. */
+.glass-row {
+  background-color: transparent;
+  border-top: 1px solid var(--glass-border);
+  transition: background-color var(--glass-spring, 300ms), border-color var(--glass-spring, 300ms);
+}
+.glass-row:first-child { border-top: none; }
+.glass-row:hover {
+  background-color: var(--glass-bg-light) !important;
+  border-top-color: var(--glass-border-hover);
+}
+@media (hover: none) {
+  .glass-row:active { background-color: var(--glass-bg-medium) !important; }
+}
+
+/* GlassPill — layers blur/translucency onto a status badge without
+   disturbing its semantic status color (Tailwind bg-COLOR/20 etc. stay,
+   this class is additive). */
+.glass-pill {
+  backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
+}
+
+/* GlassActionBtn — same idea for the Approve/Reject/Process action buttons:
+   adds glass texture (blur, border, hover lift) on top of their existing
+   Tailwind semantic color, doesn't replace it. Process Request (primary
+   action) gets the strongest glow since it's the main path through the row. */
+.glass-action-btn {
+  backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
+  transition: transform var(--glass-spring, 300ms), box-shadow var(--glass-spring, 300ms), border-color var(--glass-spring, 300ms);
+}
+@media (hover: hover) {
+  .glass-action-btn:hover { transform: translateY(-1px); border-color: var(--glass-border-hover); }
+  .glass-action-btn.glass-action-primary:hover { box-shadow: var(--glass-glow-hover, 0 0 24px rgba(92,127,163,0.25)); }
+}
 .glass-btn:disabled { opacity: 0.5; cursor: not-allowed !important; transform: none !important; }
 
 .app-frame {
@@ -256,41 +290,12 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
   background-color: var(--bg-page);
 }
 
-.glass-mesh-bg span {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(90px);
-  opacity: 0.16;
-  will-change: transform;
-}
-
-.glass-mesh-bg span:nth-child(1) {
-  width: 640px; height: 640px;
-  top: -180px; left: -120px;
-  background: radial-gradient(circle, var(--accent-blue) 0%, transparent 70%);
-  animation: mesh-drift-1 34s ease-in-out infinite;
-}
-.glass-mesh-bg span:nth-child(2) {
-  width: 560px; height: 560px;
-  bottom: -160px; right: -100px;
-  background: radial-gradient(circle, var(--success) 0%, transparent 70%);
-  animation: mesh-drift-2 40s ease-in-out infinite;
-}
-.glass-mesh-bg span:nth-child(3) {
-  width: 480px; height: 480px;
-  top: 40%; left: 50%;
-  background: radial-gradient(circle, var(--danger) 0%, transparent 70%);
-  opacity: 0.08;
-  animation: mesh-drift-3 46s ease-in-out infinite;
-}
-
-@keyframes mesh-drift-1 { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(60px, 40px); } }
-@keyframes mesh-drift-2 { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-50px, -60px); } }
-@keyframes mesh-drift-3 { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -40px); } }
-
-@media (prefers-reduced-motion: reduce) {
-  .glass-mesh-bg span { animation: none; }
-}
+/* Colored drifting blobs removed — pitch black means pitch black, no blue/
+   green/red color cast behind the glass. .glass-mesh-bg is now just a flat
+   var(--bg-page) (#000000) fill; kept as an element (rather than deleting
+   the div from dashboard.html) only so app-frame/main-stage's transparency
+   still resolves to something, not because it does anything visually. */
+.glass-mesh-bg span { display: none; }
 
 /* ── LIQUID GLASS BASE MIXIN (applied via class, no preprocessor here) ──
    Every glass surface shares: blur+saturate backdrop, translucent fill,
