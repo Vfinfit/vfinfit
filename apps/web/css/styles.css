@@ -5,81 +5,99 @@
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Sora:wght@400;500;600;700;800&display=swap');
 
 :root {
-  --bg-page: #000000;
-  --bg-frame: #000000;
-  --bg-app: #000000;
+  /* ── FinFit Design System tokens — from the approved Design System export
+     (design/p/40ae217e), adopted verbatim. Blue is the single reserved
+     accent (selection states, one AI/glow moment) — everything else stays
+     glass / white / black, ~98% black & white per that direction. ── */
+  --bg-page: #0A0A0A;
+  --bg-frame: #0A0A0A;
+  --bg-app: #0A0A0A;
   --surface-1: #111113;
   --surface-2: #171719;
   --surface-3: #1E1E20;
   --surface-inverse: #FFFFFF;
 
-  --border-card: rgba(255, 255, 255, 0.06);
-  --border-subtle: rgba(255, 255, 255, 0.04);
-  --border-strong: rgba(255, 255, 255, 0.10);
-  --frame-highlight: rgba(255, 255, 255, 0.12);
+  --border-card: rgba(255, 255, 255, 0.08);
+  --border-subtle: rgba(255, 255, 255, 0.05);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --frame-highlight: rgba(255, 255, 255, 0.06);
 
   --text-primary: #FFFFFF;
-  --text-secondary: #A8A8AD;
-  --text-tertiary: #6B6B70;
-  --text-quaternary: #37363A;
+  --text-secondary: rgba(255, 255, 255, 0.55);
+  --text-tertiary: rgba(255, 255, 255, 0.35);
+  --text-quaternary: rgba(255, 255, 255, 0.35);
   --text-on-inverse: #0A0A0A;
 
-  --accent-blue: #2F8CFF;
-  --accent-blue-strong: #5BA3FF;
-  --accent-blue-muted: #1E63B8;
-  --accent-blue-link: #4A9BFF;
+  --accent-blue: #6DA4F8;
+  --accent-blue-strong: #3D7AEF;
+  --accent-blue-muted: #2258D6;
+  --accent-blue-link: #6DA4F8;
+  --accent-blue-light: #A8C8FB;
+  --accent-blue-navy: #132C63;
 
-  --success: #10D97E;
-  --success-soft: #34E8A0;
-  --success-badge-bg: #6EF0B8;
-  --success-text: #34E8A0;
-  --warning: #FFB020;
-  --warning-soft: #FFC24D;
-  --danger: #FF4D4D;
-  --data-yellow: #FFD23D;
-  --data-purple: #B794F6;
+  --success: #00B774;
+  --success-soft: #48C783;
+  --success-badge-bg: #48C783;
+  --success-text: #48C783;
+  --warning: #FB8222;
+  --warning-soft: #FB8222;
+  --danger: #DE4645;
+  --data-yellow: #FB8222;
+  --data-purple: #6DA4F8;
+  --data-grey: #4A4A4F;
 
-  --r-frame: 0px;
-  --r-card: 16px;
+  --r-frame: 28px;
+  --r-card: 20px;
   --r-tile: 12px;
   --r-cell: 8px;
   --r-full: 999px;
 
-  --font-sans: 'Helvetica', 'Arial', 'Calibri', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: 'Sora', sans-serif;
+  --font-sans: 'Inter', -apple-system, 'Segoe UI', sans-serif;
   --font-serif: 'Georgia', 'Garamond', 'Baskerville', 'Times New Roman', serif;
-  --font-display: 'Georgia', 'Helvetica', 'Arial', 'Calibri', sans-serif;
-  --font-mono: 'Helvetica', 'Arial', 'Calibri', -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
 
   --ease: cubic-bezier(.4,0,.2,1);
-  --dur-base: 160ms;
+  --dur-fast: 140ms;
+  --dur-base: 180ms;
+  --dur-slow: 260ms;
 
-  /* ── LIQUID GLASS DESIGN SYSTEM TOKENS (DARK MODE) ────────────────────────────
-     Sharper pass: less blur (crisper edges), higher saturate (more "liquid"
-     color pull-through), and much brighter borders/glow so the glass reads
-     as defined material against pitch black instead of a faint grey haze. */
-  --glass-bg-light: rgba(255, 255, 255, 0.05);
-  --glass-bg-medium: rgba(255, 255, 255, 0.09);
-  --glass-bg-heavy: rgba(255, 255, 255, 0.14);
+  /* ── LIQUID GLASS TOKENS — from the same export's tokens/glass.css.
+     Deliberately subtle (0.04 / 0.07 surfaces, 20px blur) — this is airy
+     frosted glass, not the heavier/brighter treatment from earlier passes. */
+  --glass-bg-light: rgba(255, 255, 255, 0.04);
+  --glass-bg-medium: rgba(255, 255, 255, 0.07);
+  --glass-bg-heavy: rgba(255, 255, 255, 0.07);
+  --glass-surface: rgba(255, 255, 255, 0.04);
+  --glass-surface-strong: rgba(255, 255, 255, 0.07);
 
-  --glass-border: rgba(255, 255, 255, 0.14);
-  --glass-border-bright: rgba(255, 255, 255, 0.38);
-  --glass-border-hover: rgba(255, 255, 255, 0.5);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-bright: rgba(255, 255, 255, 0.14);
+  --glass-border-hover: rgba(255, 255, 255, 0.2);
 
-  --glass-blur-sm: 6px;
-  --glass-blur-md: 12px;
-  --glass-blur-lg: 18px;
-  --glass-saturate: 200%;
-  --glass-saturate-hover: 240%;
+  --glass-blur-sm: 12px;
+  --glass-blur-md: 20px;
+  --glass-blur-lg: 40px;
+  --glass-blur-frame: 40px;
+  --glass-saturate: 140%;
+  --glass-saturate-hover: 160%;
 
-  --glass-glow: 0 0 20px rgba(47, 140, 255, 0.12), 0 8px 24px rgba(0, 0, 0, 0.5);
-  --glass-glow-hover: 0 0 36px rgba(47, 140, 255, 0.28), 0 12px 32px rgba(0, 0, 0, 0.6);
+  --glass-glow-blue: rgba(109, 164, 248, 0.14);
+  --glass-glow-blue-soft: rgba(109, 164, 248, 0.08);
+  --orb-blue-1: rgba(109, 164, 248, 0.16);
+  --orb-blue-2: rgba(61, 122, 239, 0.1);
 
-  --glass-radius-sm: 10px;
-  --glass-radius-md: 16px;
-  --glass-radius-lg: 22px;
+  --glass-glow: 0 0 14px rgba(109, 164, 248, 0.4);
+  --glass-glow-hover: 0 0 20px rgba(109, 164, 248, 0.5);
+  --shadow-frame: 0 40px 120px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .06);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, .06);
 
-  --glass-spring: 300ms cubic-bezier(0.22, 1, 0.36, 1);
-  --glass-transition: 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  --glass-radius-sm: var(--r-tile);
+  --glass-radius-md: var(--r-card);
+  --glass-radius-lg: var(--r-frame);
+
+  --glass-spring: 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  --glass-transition: 180ms cubic-bezier(.4,0,.2,1);
 }
 
 /* Pitch-black shell, no colored ambient mesh — Liquid Glass on true black
@@ -162,7 +180,7 @@ button::before, .btn::before, input[type="button"]::before, input[type="submit"]
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background-color: var(--accent-blue-strong, #2F8CFF);
+  background-color: var(--accent-blue-strong, #3D7AEF);
   opacity: 0;
   transform: scale(1);
   transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
@@ -182,7 +200,7 @@ button:hover::before, .btn:hover::before, input[type="button"]:hover::before, in
 
 button:hover, .btn:hover {
   transform: translateY(-1.5px);
-  box-shadow: 0 4px 16px rgba(47, 140, 255, 0.22);
+  box-shadow: 0 4px 16px rgba(109, 164, 248, 0.22);
 }
 
 button:active, .btn:active {
@@ -243,6 +261,28 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
   border: 1px solid var(--glass-border);
 }
 
+/* StatusBadge — from the Design System export's StatusBadge.jsx: tinted
+   background at low opacity + colored text + a small dot, no blur. "Status
+   is never color-only" per the component's own subtitle — the dot plus
+   label together carry meaning, not just a color chip. */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-badge, 11px);
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--r-full);
+  font-family: var(--font-sans);
+}
+.status-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: currentColor; }
+
+.status-success { background: rgba(0, 183, 116, .18); color: var(--success-soft); }
+.status-warning { background: rgba(251, 130, 34, .18); color: var(--warning); }
+.status-danger { background: rgba(222, 70, 69, .18); color: var(--danger); }
+.status-info { background: rgba(109, 164, 248, .18); color: var(--accent-blue); }
+.status-neutral { background: rgba(255, 255, 255, .08); color: var(--text-secondary); }
+
 /* GlassActionBtn — ghost/outline style: near-invisible neutral fill, a thin
    bright border in the action's semantic color, and the color itself doing
    the work via text/icon rather than a solid tinted background. Closer to
@@ -258,14 +298,14 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
   transition: transform var(--glass-spring, 300ms), box-shadow var(--glass-spring, 300ms), border-color var(--glass-spring, 300ms), background-color var(--glass-spring, 300ms);
 }
 
-.glass-action-approve { border-color: rgba(16, 217, 126, 0.4); color: #34E8A0 !important; }
-.glass-action-approve:hover { background-color: rgba(16, 217, 126, 0.12) !important; border-color: rgba(16, 217, 126, 0.7); }
+.glass-action-approve { border-color: rgba(0, 183, 116, 0.4); color: var(--success-soft) !important; }
+.glass-action-approve:hover { background-color: rgba(0, 183, 116, 0.12) !important; border-color: rgba(0, 183, 116, 0.7); }
 
-.glass-action-reject { border-color: rgba(255, 77, 77, 0.4); color: #FF6B6B !important; }
-.glass-action-reject:hover { background-color: rgba(255, 77, 77, 0.12) !important; border-color: rgba(255, 77, 77, 0.7); }
+.glass-action-reject { border-color: rgba(222, 70, 69, 0.4); color: var(--danger) !important; }
+.glass-action-reject:hover { background-color: rgba(222, 70, 69, 0.12) !important; border-color: rgba(222, 70, 69, 0.7); }
 
-.glass-action-primary { border-color: rgba(47, 140, 255, 0.4); color: #5BA3FF !important; }
-.glass-action-primary:hover { background-color: rgba(47, 140, 255, 0.12) !important; border-color: rgba(47, 140, 255, 0.7); }
+.glass-action-primary { border-color: rgba(109, 164, 248, 0.4); color: var(--accent-blue) !important; }
+.glass-action-primary:hover { background-color: rgba(109, 164, 248, 0.12) !important; border-color: rgba(109, 164, 248, 0.7); }
 
 @media (hover: hover) {
   .glass-action-btn:hover { transform: translateY(-1px); border-color: var(--glass-border-hover); }
@@ -273,31 +313,11 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
 }
 .glass-btn:disabled { opacity: 0.5; cursor: not-allowed !important; transform: none !important; }
 
-.app-frame {
-  width: 100vw;
-  height: 100vh;
-  max-width: 100%;
-  /* Transparent, not var(--bg-frame) — .glass-mesh-bg sits fixed behind this
-     (see body, first child) and needs to show through every glass surface.
-     body's own background-color is the solid fallback if the mesh fails to
-     paint for any reason, so this is never a flash-of-white risk. */
-  background-color: transparent;
-  border-radius: 0;
-  border: none;
-  display: flex;
-  overflow: hidden;
-  position: relative;
-  z-index: 1;
-}
-
-/* ── GLASS MESH BACKGROUND ────────────────────────────────────────────
-   Glassmorphism needs visual richness behind it to blur — a flat #0A0A0A
-   fill makes every glass panel read as a plain grey smudge. Three large,
-   soft, low-opacity blobs in the brand's brass/forest-green/oxblood family
-   sit fixed behind .app-frame so every glass surface has something to
-   catch. CSS radial-gradients only, no images — cheap to paint, and only
-   3 elements ever get `filter: blur()` regardless of how many glass
-   panels are on screen. */
+/* Textured backdrop behind the floating frame — from the approved Design
+   System export (assets/backgrounds/liquid-black-1.jpg). .glass-mesh-bg is
+   the fixed full-viewport layer carrying it; .app-frame floats on top with
+   margin showing the texture at the edges, matching the reference preview
+   (ui_kits/admin-dashboard/liquid-glass-preview.html). */
 .glass-mesh-bg {
   position: fixed;
   inset: 0;
@@ -305,14 +325,31 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
   overflow: hidden;
   pointer-events: none;
   background-color: var(--bg-page);
+  background-image: url('../assets/backgrounds/liquid-black-1.jpg');
+  background-size: cover;
+  background-position: center;
 }
 
-/* Colored drifting blobs removed — pitch black means pitch black, no blue/
-   green/red color cast behind the glass. .glass-mesh-bg is now just a flat
-   var(--bg-page) (#000000) fill; kept as an element (rather than deleting
-   the div from dashboard.html) only so app-frame/main-stage's transparency
-   still resolves to something, not because it does anything visually. */
 .glass-mesh-bg span { display: none; }
+
+.app-frame {
+  width: calc(100vw - 64px);
+  height: calc(100vh - 64px);
+  margin: 32px;
+  max-width: 100%;
+  background-color: var(--bg-app);
+  border-radius: var(--r-frame);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-frame);
+  display: flex;
+  overflow: hidden;
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 860px) {
+  .app-frame { width: 100vw; height: 100vh; margin: 0; border-radius: 0; border: none; box-shadow: none; }
+}
 
 /* ── LIQUID GLASS BASE MIXIN (applied via class, no preprocessor here) ──
    Every glass surface shares: blur+saturate backdrop, translucent fill,
@@ -353,59 +390,78 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
   .glass-light::before, .glass-heavy::before { display: none; }
 }
 
+/* Labeled sidebar list — from the approved Design System preview
+   (liquid-glass-preview.html): a wide panel with icon+label rows grouped
+   under uppercase section headers, not the old 72px icon-only rail. */
 .sidebar-rail {
-  width: 72px;
+  width: 240px;
   background-color: var(--glass-bg-light);
   backdrop-filter: blur(var(--glass-blur-lg)) saturate(var(--glass-saturate));
   -webkit-backdrop-filter: blur(var(--glass-blur-lg)) saturate(var(--glass-saturate));
   border-right: 1px solid var(--glass-border);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  padding: 24px 0;
+  align-items: stretch;
+  padding: 20px 14px;
   z-index: 20;
   position: relative;
+  flex-shrink: 0;
 }
 
 .nav-logo {
-  width: 62px;
-  height: 56px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  margin-bottom: 28px;
+  gap: 10px;
+  margin-bottom: 24px;
   cursor: pointer;
-  padding: 0 2px;
+  padding: 4px 6px;
 }
 
 .nav-logo img {
-  width: 100%;
-  height: 100%;
+  width: 34px;
+  height: 34px;
   object-fit: contain;
+  flex-shrink: 0;
+}
+
+.nav-logo-text { display: flex; flex-direction: column; line-height: 1.15; }
+.nav-logo-title { font-family: var(--font-display); font-weight: 700; font-size: 14px; color: var(--text-primary); }
+.nav-logo-sub { font-size: 10.5px; color: var(--text-tertiary); }
+
+.nav-section { margin-bottom: 4px; }
+.nav-section-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  padding: 12px 10px 6px;
 }
 
 .nav-stack {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  align-items: center;
+  gap: 2px;
+  align-items: stretch;
   position: relative;
+  overflow-y: auto;
+  flex: 1;
 }
 
 /* The morphing liquid-glass indicator behind the active nav item — a single
    shared element that glass.js slides/resizes to the active item's position
    (getBoundingClientRect diff) instead of every item carrying its own
    static highlight. See js/glass.js initNavPill(). */
+/* Active state matches the design system's Button "primary" variant used
+   throughout (nav, segmented control): solid white fill, dark text/icon —
+   not a blue highlight. Blue stays reserved for the single sparing accent
+   (links, selection dot, one glow moment) per the design direction. */
 .nav-pill-indicator {
   position: absolute;
   width: 44px;
   height: 44px;
   border-radius: var(--r-tile);
-  background-color: var(--glass-bg-heavy);
-  backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate-hover));
-  -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate-hover));
-  border: 1px solid var(--accent-blue);
-  box-shadow: 0 0 0 1px rgba(47, 140, 255, 0.15), 0 4px 16px rgba(47, 140, 255, 0.2);
+  background-color: var(--surface-inverse);
   transition: transform var(--glass-spring), opacity var(--dur-base) var(--ease);
   pointer-events: none;
   z-index: 0;
@@ -419,31 +475,40 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
 }
 
 .nav-item {
-  width: 44px;
-  height: 44px;
+  width: 100%;
+  height: 40px;
   border-radius: var(--r-tile);
   display: flex;
   align-items: center;
-  justify-content: center;
-  color: var(--text-quaternary);
+  justify-content: flex-start;
+  gap: 11px;
+  padding: 0 10px;
+  color: var(--text-secondary);
   background: transparent;
   border: none;
   cursor: pointer;
   transition: all var(--dur-base) var(--ease);
-  font-size: 18px;
+  font-size: 14px;
   position: relative;
   z-index: 1;
+  text-align: left;
 }
 
-.nav-item:hover { color: var(--text-secondary); }
-.nav-item.active { color: var(--accent-blue); }
+.nav-item i { width: 16px; text-align: center; font-size: 14px; flex-shrink: 0; }
+.nav-label { font-size: 13px; font-weight: 500; font-family: var(--font-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Fallback highlight for browsers/paths where the JS pill hasn't
-   positioned itself yet (first paint) — invisible once .nav-pill-indicator
-   is ready, since that's the source of truth after JS runs. */
-.nav-item.active:not(.pill-ready) { background-color: var(--glass-bg-medium); }
+.nav-item:hover { color: var(--text-primary); background-color: var(--glass-bg-medium); }
+.nav-item.active { color: var(--text-on-inverse); background-color: var(--surface-inverse); }
+.nav-item.active:hover { background-color: var(--surface-inverse); }
 
-.nav-bottom { margin-top: auto; }
+.nav-bottom {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--glass-border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
 
 .main-stage {
   flex: 1;
@@ -1102,7 +1167,7 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
 .finbot-msg.bot { align-self: flex-start; background-color: var(--surface-2); border: 1px solid var(--border-card); border-bottom-left-radius: 4px; }
 .finbot-msg.user { align-self: flex-end; background-color: var(--surface-3); color: var(--text-primary); border-bottom-right-radius: 4px; }
 .finbot-msg.user b { color: var(--text-primary); }
-.finbot-msg.err { align-self: flex-start; background-color: rgba(255, 77, 77, 0.12); border: 1px solid rgba(255, 77, 77, 0.3); color: #F0A8A7; }
+.finbot-msg.err { align-self: flex-start; background-color: rgba(222, 70, 69, 0.12); border: 1px solid rgba(222, 70, 69, 0.3); color: var(--danger); }
 
 .finbot-typing { display: flex; gap: 4px; padding: 11px 14px; }
 .finbot-typing i { width: 6px; height: 6px; border-radius: 50%; background-color: var(--accent-blue); opacity: .35; animation: finbot-blink 1.2s infinite; }
@@ -1257,9 +1322,13 @@ body[data-role="CUSTOMER"] .card-panel {
   .user-chip > div:not(.user-avatar) { display: none; }
   .user-chip .fa-chevron-down { display: none; }
 
-  .sidebar-rail { width: 56px; }
-  .nav-item { width: 38px; height: 38px; }
-  .nav-logo { width: 32px; height: 32px; }
+  /* Labeled list doesn't fit small screens — collapse back to a narrow
+     icon-only rail, same as the pre-labeled-sidebar mobile behavior. */
+  .sidebar-rail { width: 56px; padding: 16px 8px; }
+  .nav-item { width: 38px; height: 38px; padding: 0; justify-content: center; }
+  .nav-label, .nav-section-label, .nav-logo-text { display: none; }
+  .nav-logo { width: 32px; height: 32px; padding: 0; margin-bottom: 16px; }
+  .nav-logo img { width: 32px; height: 32px; }
 
   .card-panel { padding: 16px; }
   .bar-chart-container { padding: 16px 4px 0 4px; }

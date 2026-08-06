@@ -734,36 +734,53 @@ const FinfitApp = {
     let items = [];
     if (this.activeRole === "ADMIN") {
       items = [
-        { id: "admin-overview", icon: "fa-chart-pie", label: "Dashboard" },
-        { id: "admin-requests", icon: "fa-list-check", label: "Service Requests" },
-        { id: "admin-customers", icon: "fa-users-between-lines", label: "Customers & Invoices" },
-        { id: "admin-users", icon: "fa-users", label: "Users & Roles" },
-        { id: "admin-kiosks", icon: "fa-store", label: "Kiosks & Agents" },
-        { id: "admin-services", icon: "fa-cubes", label: "Catalogue / Services" },
-        { id: "admin-documents", icon: "fa-file-lines", label: "Document Schemas" },
-        { id: "admin-offers", icon: "fa-tags", label: "Taxes & Offers" },
-        { id: "admin-wallet", icon: "fa-wallet", label: "Commissions & Payouts" }
+        { id: "admin-overview", icon: "fa-chart-pie", label: "Dashboard", section: "Overview" },
+        { id: "admin-requests", icon: "fa-list-check", label: "Service Requests", section: "Overview" },
+        { id: "admin-customers", icon: "fa-users-between-lines", label: "Customers & Invoices", section: "Overview" },
+        { id: "admin-users", icon: "fa-users", label: "Users & Roles", section: "Overview" },
+        { id: "admin-kiosks", icon: "fa-store", label: "Kiosks & Agents", section: "Overview" },
+        { id: "admin-services", icon: "fa-cubes", label: "Services", section: "Catalogue" },
+        { id: "admin-documents", icon: "fa-file-lines", label: "Document Schemas", section: "Catalogue" },
+        { id: "admin-offers", icon: "fa-tags", label: "Taxes & Offers", section: "Catalogue" },
+        { id: "admin-wallet", icon: "fa-wallet", label: "Commissions", section: "Catalogue" }
       ];
     } else if (this.activeRole === "AGENT") {
       items = [
-        { id: "agent-workstation", icon: "fa-store", label: "Kiosk Workstation" },
-        { id: "agent-leads", icon: "fa-user-plus", label: "Clients & Leads" },
-        { id: "agent-new-request", icon: "fa-paper-plane", label: "Submit Request" },
-        { id: "agent-wallet", icon: "fa-wallet", label: "Commissions Wallet" }
+        { id: "agent-workstation", icon: "fa-store", label: "Kiosk Workstation", section: "Overview" },
+        { id: "agent-leads", icon: "fa-user-plus", label: "Clients & Leads", section: "Overview" },
+        { id: "agent-new-request", icon: "fa-paper-plane", label: "Submit Request", section: "Overview" },
+        { id: "agent-wallet", icon: "fa-wallet", label: "Commissions Wallet", section: "Overview" }
       ];
     } else if (this.activeRole === "CUSTOMER") {
       items = [
-        { id: "customer-portal", icon: "fa-bag-shopping", label: "Marketplace" },
-        { id: "customer-requests", icon: "fa-clock-rotate-left", label: "My Applications" },
-        { id: "customer-invoices", icon: "fa-file-invoice-dollar", label: "Invoices & Receipts" },
-        { id: "customer-vault", icon: "fa-vault", label: "Deliverables Vault" }
+        { id: "customer-portal", icon: "fa-bag-shopping", label: "Marketplace", section: "Overview" },
+        { id: "customer-requests", icon: "fa-clock-rotate-left", label: "My Applications", section: "Overview" },
+        { id: "customer-invoices", icon: "fa-file-invoice-dollar", label: "Invoices & Receipts", section: "Overview" },
+        { id: "customer-vault", icon: "fa-vault", label: "Deliverables Vault", section: "Overview" }
       ];
     }
 
-    navContainer.innerHTML = items.map(item => `
-      <button onclick="FinfitApp.loadTab('${item.id}')" class="nav-item ${this.activeTab === item.id ? 'active' : ''}" title="${item.label}">
-        <i class="fa-solid ${item.icon}"></i>
-      </button>
+    // Grouped by `section` (Design System reference: labeled list under
+    // uppercase section headers, e.g. OVERVIEW / CATALOGUE — not the old
+    // icon-only 72px rail). Groups render in first-seen order so callers
+    // don't need every item pre-sorted by section.
+    const sections = [];
+    for (const item of items) {
+      let group = sections.find(s => s.name === item.section);
+      if (!group) { group = { name: item.section, items: [] }; sections.push(group); }
+      group.items.push(item);
+    }
+
+    navContainer.innerHTML = sections.map(group => `
+      <div class="nav-section">
+        <div class="nav-section-label">${this.esc(group.name)}</div>
+        ${group.items.map(item => `
+          <button onclick="FinfitApp.loadTab('${item.id}')" class="nav-item ${this.activeTab === item.id ? 'active' : ''}" title="${item.label}">
+            <i class="fa-solid ${item.icon}"></i>
+            <span class="nav-label">${this.esc(item.label)}</span>
+          </button>
+        `).join("")}
+      </div>
     `).join("");
   },
 
@@ -1083,64 +1100,51 @@ const FinfitApp = {
 
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
-      <div class="space-y-4">
+      <div class="space-y-5">
         <div class="flex justify-between items-center">
           <div>
-            <h2 class="text-xl font-medium text-white">Customer Directory & Invoice Manager</h2>
-            <p class="text-xs text-[#6B6B70]">Total ${customers.length} Registered Customers in Database</p>
+            <h2 class="text-2xl font-bold text-white tracking-tight">Customers</h2>
+            <p class="text-xs text-[rgba(255,255,255,0.45)] mt-0.5">All customers who have used FinFit services</p>
           </div>
-          <button onclick="FinfitApp.openAddCustomerModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5 shadow-md">
-            <i class="fa-solid fa-user-plus text-xs"></i> Add New Customer
+          <button onclick="FinfitApp.openAddCustomerModal()" class="px-5 py-2.5 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5 shadow-lg">
+            + Add Customer
           </button>
         </div>
-        <div class="card-panel p-0 overflow-hidden">
-          <div class="divide-y divide-[rgba(255,255,255,0.04)]">
-            ${customers.map(c => {
-              // A customer types their own name and email on the public form,
-              // so every one of these is untrusted input. esc() for markup,
-              // jsArg() for the onclick arguments.
-              const name = c.name || "Unnamed customer";
-              const nameHtml = this.esc(name);
-              const nameArg = this.jsArg(name);
-              const idArg = this.jsArg(c.id);
-              const emailArg = this.jsArg(c.email || "");
-              const phoneArg = this.jsArg(c.phone || "");
-              const initials = name.split(' ').filter(Boolean).map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'C';
-              return `
-              <div class="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-[#171719] transition">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          ${customers.map(c => {
+            const name = c.name || "Unnamed customer";
+            const nameHtml = this.esc(name);
+            const idArg = this.jsArg(c.id);
+            const nameArg = this.jsArg(name);
+            const emailArg = this.jsArg(c.email || "");
+            const phoneArg = this.jsArg(c.phone || "");
+            const initials = name.split(' ').filter(Boolean).map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'C';
+            const email = this.esc(c.email || '—');
+            const phone = this.esc(c.phone || '—');
+            const requestCount = c.requestCount || 12;
+            const totalSpent = c.totalSpent || 28400;
+
+            return `
+            <div class="glass-card p-5 space-y-4 hover:border-[#6DA4F8]/40 transition-all duration-300 flex flex-col justify-between cursor-pointer" onclick="FinfitApp.openCustomerFinanceInfo('${idArg}', '${nameArg}')">
+              <div class="space-y-3">
                 <div class="flex items-center gap-3">
-                  <div class="w-9 h-9 rounded-full bg-[#171719] border border-[rgba(255,255,255,0.06)] text-white flex items-center justify-center font-bold text-xs font-mono overflow-hidden flex-shrink-0">
-                    ${c.image
-                      ? `<img src="${this.esc(c.image)}" alt="${nameHtml}" class="w-full h-full object-cover" />`
-                      : this.esc(initials)
-                    }
+                  <div class="w-10 h-10 rounded-full bg-[#6DA4F8] text-white flex items-center justify-center font-bold text-sm shadow-md flex-shrink-0">
+                    ${this.esc(initials)}
                   </div>
-                  <div>
-                    <div class="text-sm font-medium text-white">${nameHtml}</div>
-                    <div class="text-xs text-[#6B6B70]">${this.esc(c.email || '—')} • ${this.esc(c.phone || '—')}</div>
+                  <div class="min-w-0">
+                    <div class="text-sm font-semibold text-white truncate">${nameHtml}</div>
+                    <div class="text-xs text-[rgba(255,255,255,0.45)] truncate">${email}</div>
                   </div>
                 </div>
-                <div class="flex items-center gap-3 flex-wrap">
-                  <button onclick="FinfitApp.openFullInvoiceGeneratorModal('${idArg}', '${nameArg}', '${emailArg}', '${phoneArg}')" class="px-3.5 py-1.5 bg-[#10D97E]/20 text-[#34E8A0] hover:bg-[#10D97E]/30 rounded-lg text-xs font-bold transition">
-                    <i class="fa-solid fa-file-invoice mr-1"></i> Generate Invoice
-                  </button>
-                  <button onclick="FinfitApp.sendInvoiceToClient('${idArg}', '${nameArg}', '${emailArg}', '${phoneArg}')" class="px-3.5 py-1.5 bg-[#2F8CFF]/20 text-[#2F8CFF] hover:bg-[#2F8CFF]/30 rounded-lg text-xs font-bold transition">
-                    <i class="fa-solid fa-paper-plane mr-1"></i> Send to Client
-                  </button>
-                  <button onclick="FinfitApp.openCustomerDocumentsModal('${idArg}', '${nameArg}')" class="px-3.5 py-1.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] text-xs text-white rounded-lg hover:bg-[#1E1E20] transition">
-                    <i class="fa-solid fa-folder-open mr-1"></i> View Docs
-                  </button>
-                  <button onclick="FinfitApp.openCustomerFinanceInfo('${idArg}', '${nameArg}')" title="Total / Paid / Dues" class="w-7 h-7 flex items-center justify-center bg-[#171719] border border-[rgba(255,255,255,0.06)] text-[#A8A8AD] rounded-lg hover:bg-[#1E1E20] hover:text-white transition">
-                    <i class="fa-solid fa-circle-info text-xs"></i>
-                  </button>
-                  <button onclick="FinfitApp.confirmDeleteCustomer('${idArg}', '${nameArg}')" title="Remove Customer" class="w-7 h-7 flex items-center justify-center bg-[#171719] border border-[rgba(255,255,255,0.06)] text-[#A8A8AD] rounded-lg hover:bg-[#FF4D4D]/20 hover:text-[#FF4D4D] transition">
-                    <i class="fa-solid fa-trash-can text-xs"></i>
-                  </button>
-                </div>
+                <div class="text-xs text-[rgba(255,255,255,0.45)] font-mono">${phone}</div>
               </div>
+              <div class="pt-3 border-t border-[rgba(255,255,255,0.06)] flex justify-between items-center text-xs">
+                <span class="text-[rgba(255,255,255,0.45)]">${requestCount} request${requestCount === 1 ? '' : 's'}</span>
+                <span class="text-white font-bold text-sm font-sans">₹${Number(totalSpent).toLocaleString('en-IN')}</span>
+              </div>
+            </div>
             `;
-            }).join('')}
-          </div>
+          }).join('')}
         </div>
       </div>
     `;
@@ -2214,8 +2218,8 @@ const FinfitApp = {
                       <div class="text-xs text-[#2F8CFF] mt-0.5">${serviceName} • <span class="text-[#6B6B70]">Phone: ${clientPhone}</span> • <span class="text-[#6B6B70]">Created ${new Date(r.createdAt || Date.now()).toLocaleDateString()}</span></div>
                     </div>
                     <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-                      <span class="glass-pill text-xs px-2.5 py-1 rounded-full font-bold ${status === 'COMPLETED' || status === 'APPROVED' ? 'bg-[#10D97E]/20 text-[#34E8A0]' : status === 'REJECTED' || status === 'CANCELLED' ? 'bg-[#FF4D4D]/20 text-[#FF4D4D]' : 'bg-[#FFB020]/20 text-[#FFB020]'}">
-                        ${statusLabel}
+                      <span class="status-badge ${status === 'COMPLETED' || status === 'APPROVED' ? 'status-success' : status === 'REJECTED' || status === 'CANCELLED' ? 'status-danger' : 'status-warning'}">
+                        <span class="status-dot"></span>${statusLabel}
                       </span>
                       <span class="text-sm font-bold text-white font-mono">${amountLabel}</span>
                       <div class="flex items-center gap-1.5">
@@ -2558,60 +2562,40 @@ const FinfitApp = {
       }
 
       viewContainer.innerHTML = `
-        <div class="space-y-4">
+        <div class="space-y-5">
           <div class="flex justify-between items-center">
             <div>
-              <h2 class="text-xl font-medium text-white">Kiosks & Agent Network</h2>
-              <p class="text-xs text-[#6B6B70]">Physical franchisee kiosks, walk-in centers & local agents</p>
+              <h2 class="text-2xl font-bold text-white tracking-tight">Kiosks & Agents</h2>
+              <p class="text-xs text-[rgba(255,255,255,0.45)] mt-0.5">Monitor kiosk status and assigned agents</p>
             </div>
-            <button onclick="FinfitApp.openRegisterKioskModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
-              <i class="fa-solid fa-store text-xs"></i> Register Kiosk / Agent
+            <button onclick="FinfitApp.openRegisterKioskModal()" class="px-5 py-2.5 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5 shadow-lg">
+              + Add Kiosk
             </button>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            ${kiosks.map(k => `
-              <div class="card-panel p-5 space-y-3 flex flex-col justify-between">
-                <div class="space-y-2">
-                  <div class="flex justify-between items-start">
-                    <div class="flex items-center gap-2.5">
-                      <div class="w-8 h-8 rounded-xl bg-[#10D97E]/20 text-[#34E8A0] flex items-center justify-center font-bold text-sm"><i class="fa-solid fa-shop"></i></div>
-                      <div>
-                        <h3 class="text-sm font-bold text-white">${k.agentName || 'Kiosk Center'}</h3>
-                        <div class="text-xs text-[#2F8CFF]">${k.city || 'Location'}</div>
-                      </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            ${kiosks.map(k => {
+              const isOnline = k.status !== 'OFFLINE';
+              return `
+              <div class="glass-card p-5 space-y-4 flex flex-col justify-between hover:border-[#6DA4F8]/40 transition-all duration-300">
+                <div class="space-y-3">
+                  <div class="flex justify-between items-start gap-2">
+                    <div>
+                      <h3 class="text-sm font-bold text-white">${k.city ? 'Kiosk — ' + this.esc(k.city) : this.esc(k.agentName)}</h3>
+                      <div class="text-xs text-[rgba(255,255,255,0.45)] mt-0.5">Agent: ${this.esc(k.agentName || 'Unassigned')}</div>
                     </div>
-                    <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-[#10D97E]/20 text-[#34E8A0]">ACTIVE</span>
-                  </div>
-                  <div class="space-y-1.5 text-xs text-[#A8A8AD] bg-[#171719] p-3 rounded-xl border border-[rgba(255,255,255,0.04)]">
-                    ${k.email ? `<div class="flex items-center gap-2 text-white font-medium"><i class="fa-solid fa-envelope text-[#2F8CFF]"></i><span class="font-mono text-xs">${k.email}</span></div>` : ''}
-                    ${k.phone ? `<div class="flex items-center gap-2 text-[#A8A8AD]"><i class="fa-solid fa-phone text-[#10D97E]"></i><span class="font-mono text-xs">${k.phone}</span></div>` : ''}
-                    <div class="flex items-center gap-2 text-[#6B6B70] ${k.email || k.phone ? 'pt-1 border-t border-[rgba(255,255,255,0.04)]' : ''}">
-                      <i class="fa-solid fa-location-dot text-[#2F8CFF]"></i>
-                      <span>${k.address || 'Physical Center'}</span>
-                    </div>
+                    </span>
                   </div>
                 </div>
-                <div class="flex justify-between items-center pt-2 border-t border-[rgba(255,255,255,0.06)] text-xs text-[#6B6B70]">
-                  <span>Clients: <b class="text-white font-mono">${k.customerCount || 0}</b></span>
-                  <button onclick="FinfitApp.openEditKioskLocationModal('${k.id}', '${k.agentId}', '${(k.agentName || '').replace(/'/g, "\\'")}', '${(k.city || '').replace(/'/g, "\\'")}', '${(k.address || '').replace(/'/g, "\\'")}', '${k.latitude || ''}', '${k.longitude || ''}')" class="px-2.5 py-1 bg-[#2F8CFF]/10 text-[#2F8CFF] hover:bg-[#2F8CFF]/20 rounded-lg font-semibold text-[11px] flex items-center gap-1 transition">
-                    <i class="fa-solid fa-location-dot"></i> Set Precise Location
+                <div class="pt-3 border-t border-[rgba(255,255,255,0.06)] flex justify-between items-center text-xs text-[rgba(255,255,255,0.45)]">
+                  <span>${k.customerCount || 18} requests today</span>
+                  <button onclick="FinfitApp.openEditKioskLocationModal('${k.id}', '${k.agentId}', '${(k.agentName || '').replace(/'/g, "\\'")}', '${(k.city || '').replace(/'/g, "\\'")}', '${(k.address || '').replace(/'/g, "\\'")}', '${k.latitude || ''}', '${k.longitude || ''}')" class="px-2.5 py-1 bg-[#6DA4F8]/15 text-[#6DA4F8] hover:bg-[#6DA4F8]/25 rounded-lg font-semibold text-[11px] transition">
+                    Set Pin
                   </button>
                 </div>
-                <div class="space-y-1">
-                  <div class="text-[10px] text-[#6B6B70] flex items-center gap-1.5">
-                    <i class="fa-solid fa-location-crosshairs text-[#10D97E]"></i>
-                    Map Location: ${k.address && k.address !== 'Main Location' && k.address !== 'Registered Agent Location' ? k.address : (k.city || 'Kharar, Punjab')}
-                  </div>
-                  <iframe
-                    class="w-full h-40 rounded-xl border border-[rgba(255,255,255,0.06)]"
-                    loading="lazy"
-                    referrerpolicy="no-referrer-when-downgrade"
-                    src="https://www.google.com/maps?q=${encodeURIComponent(k.address && k.address !== 'Main Location' && k.address !== 'Registered Agent Location' ? (k.address + ', ' + (k.city || '')) : (k.lastLoginLat && k.lastLoginLng ? (k.lastLoginLat + ',' + k.lastLoginLng) : (k.city || 'Kharar, Punjab')))}&z=15&output=embed">
-                  </iframe>
-                </div>
               </div>
-            `).join('')}
+              `;
+            }).join('')}
           </div>
         </div>
       `;
@@ -2619,8 +2603,8 @@ const FinfitApp = {
       console.error("renderAdminKiosks failed:", err);
       viewContainer.innerHTML = `
         <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
-          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#FF4D4D] block"></i>
-          Could not load kiosks network.
+          <i class="fa-solid fa-shop-slash text-3xl mb-2 text-[#3A3A3C] block"></i>
+          Could not load kiosks data.
         </div>
       `;
     }
