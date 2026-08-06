@@ -2220,16 +2220,16 @@ const FinfitApp = {
                       <span class="text-sm font-bold text-white font-mono">${amountLabel}</span>
                       <div class="flex items-center gap-1.5">
                         ${status !== 'COMPLETED' && status !== 'APPROVED' ? `
-                          <button onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'COMPLETED')" title="Approve Request" class="glass-action-btn px-3 py-1.5 bg-[#10D97E]/20 text-[#34E8A0] hover:bg-[#10D97E]/30 rounded-lg text-xs font-bold transition flex items-center gap-1">
+                          <button onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'COMPLETED')" title="Approve Request" class="glass-action-btn glass-action-approve px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1">
                             <i class="fa-solid fa-check"></i> Approve
                           </button>
                         ` : ''}
                         ${status !== 'REJECTED' ? `
-                          <button onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'REJECTED')" title="Reject Request" class="glass-action-btn px-3 py-1.5 bg-[#FF4D4D]/20 text-[#FF4D4D] hover:bg-[#FF4D4D]/30 rounded-lg text-xs font-bold transition flex items-center gap-1">
+                          <button onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'REJECTED')" title="Reject Request" class="glass-action-btn glass-action-reject px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1">
                             <i class="fa-solid fa-xmark"></i> Reject
                           </button>
                         ` : ''}
-                        <button onclick="FinfitApp.viewRequestDetail('${r.id}')" class="glass-action-btn glass-action-primary px-3 py-1.5 bg-[#2F8CFF]/20 text-[#2F8CFF] hover:bg-[#2F8CFF]/30 rounded-lg text-xs font-bold transition">
+                        <button onclick="FinfitApp.viewRequestDetail('${r.id}')" class="glass-action-btn glass-action-primary px-3 py-1.5 rounded-lg text-xs font-bold transition">
                           Process Request
                         </button>
                       </div>

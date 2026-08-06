@@ -243,16 +243,30 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
   border: 1px solid var(--glass-border);
 }
 
-/* GlassActionBtn — same idea for the Approve/Reject/Process action buttons:
-   adds glass texture (blur, border, hover lift) on top of their existing
-   Tailwind semantic color, doesn't replace it. Process Request (primary
-   action) gets the strongest glow since it's the main path through the row. */
+/* GlassActionBtn — ghost/outline style: near-invisible neutral fill, a thin
+   bright border in the action's semantic color, and the color itself doing
+   the work via text/icon rather than a solid tinted background. Closer to
+   Apple's own control buttons than the earlier solid-tint chip look, and
+   reads as "premium" rather than "alert". Overrides the Tailwind bg-COLOR/20
+   fills still present in the HTML (kept as a fallback for JS without this
+   CSS loaded) via !important. */
 .glass-action-btn {
+  background-color: rgba(255, 255, 255, 0.05) !important;
   backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate));
   -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate));
   border: 1px solid var(--glass-border);
-  transition: transform var(--glass-spring, 300ms), box-shadow var(--glass-spring, 300ms), border-color var(--glass-spring, 300ms);
+  transition: transform var(--glass-spring, 300ms), box-shadow var(--glass-spring, 300ms), border-color var(--glass-spring, 300ms), background-color var(--glass-spring, 300ms);
 }
+
+.glass-action-approve { border-color: rgba(16, 217, 126, 0.4); color: #34E8A0 !important; }
+.glass-action-approve:hover { background-color: rgba(16, 217, 126, 0.12) !important; border-color: rgba(16, 217, 126, 0.7); }
+
+.glass-action-reject { border-color: rgba(255, 77, 77, 0.4); color: #FF6B6B !important; }
+.glass-action-reject:hover { background-color: rgba(255, 77, 77, 0.12) !important; border-color: rgba(255, 77, 77, 0.7); }
+
+.glass-action-primary { border-color: rgba(47, 140, 255, 0.4); color: #5BA3FF !important; }
+.glass-action-primary:hover { background-color: rgba(47, 140, 255, 0.12) !important; border-color: rgba(47, 140, 255, 0.7); }
+
 @media (hover: hover) {
   .glass-action-btn:hover { transform: translateY(-1px); border-color: var(--glass-border-hover); }
   .glass-action-btn.glass-action-primary:hover { box-shadow: var(--glass-glow-hover, 0 0 24px rgba(47, 140, 255,0.25)); }
