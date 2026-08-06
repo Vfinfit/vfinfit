@@ -152,7 +152,7 @@
 }
 
 body {
-  background-color: var(--bg-page);
+  background: #040405 url('../assets/liquid-black-1.jpg') center/cover no-repeat fixed !important;
   color: var(--text-primary);
   min-height: 100vh;
   width: 100vw;
@@ -671,41 +671,34 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
   min-height: 380px;
 }
 
-/* GlassCard — the dashboard's primary widget surface. Uses --glass-bg-heavy
-   (higher opacity, lower blur) per the legibility rule: this is where
-   revenue figures, request statuses, and client data render, so contrast
-   must survive the blur even before any scrim. At rest: static
-   glassmorphism. On hover: liquid glass wake-up — blur/saturation bump,
-   specular sweep, lift shadow, subtle scale. */
-.card-panel {
-  background-color: var(--glass-bg-heavy);
-  backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
-  border: 1px solid var(--glass-border);
-  border-radius: var(--r-card);
+/* GlassCard / Widget Surface — Translucent Blur iOS Liquid Glass */
+.card-panel, .glass-card {
+  background: rgba(255, 255, 255, 0.04) !important;
+  backdrop-filter: blur(20px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 20px !important;
   padding: 24px;
   display: flex;
   flex-direction: column;
   position: relative;
   overflow: hidden;
-  box-shadow: var(--glass-shadow);
-  transition: border-color var(--glass-spring), background-color var(--glass-spring), box-shadow var(--glass-spring), transform var(--glass-spring), backdrop-filter var(--glass-spring);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 20px 50px rgba(0, 0, 0, 0.4) !important;
+  transition: all 300ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
-/* Specular top-edge highlight — clean light reflection without floating overlay boxes */
-.card-panel {
-  border-top: 1px solid var(--glass-border-bright) !important;
-}
-
-.card-panel > * { position: relative; z-index: 1; }
+.card-panel > *, .glass-card > * { position: relative; z-index: 1; }
 
 @media (hover: hover) {
-  .card-panel:hover {
-    border-color: var(--glass-border-hover);
-    background-color: var(--glass-bg-heavy);
-    backdrop-filter: blur(var(--glass-blur-lg)) saturate(var(--glass-saturate-hover));
-    -webkit-backdrop-filter: blur(var(--glass-blur-lg)) saturate(var(--glass-saturate-hover));
-    box-shadow: var(--glass-glow-hover);
+  .card-panel:hover, .glass-card:hover {
+    background: rgba(255, 255, 255, 0.07) !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
+    border-top-color: rgba(255, 255, 255, 0.28) !important;
+    backdrop-filter: blur(28px) saturate(160%) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(160%) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 24px rgba(109, 164, 248, 0.15) !important;
+    transform: translateY(-2px) scale(1.005) !important;
   }
 }
 
