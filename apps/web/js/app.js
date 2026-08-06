@@ -470,21 +470,21 @@ const FinfitApp = {
       : initials;
 
     const modalContent = document.getElementById("modal-content");
-    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-md overflow-hidden shadow-2xl p-6";
+    modalContent.parentElement.className = "profile-modal-panel w-full max-w-md overflow-hidden p-6";
 
     modalContent.innerHTML = `
       <div class="space-y-5">
-        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
+        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.08)] pb-3">
           <div class="flex items-center gap-2">
-            <i class="fa-solid fa-user-gear text-[#2F8CFF]"></i>
+            <i class="fa-solid fa-user-gear text-[#6DA4F8]"></i>
             <h3 class="text-base font-bold text-white">User Profile & Account</h3>
           </div>
           <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
         </div>
 
-        <div class="flex items-center gap-4 bg-[#171719] p-4 rounded-xl border border-[rgba(255,255,255,0.06)]">
+        <div class="profile-modal-subcard flex items-center gap-4 p-4">
           <div class="relative">
-            <div id="profile-avatar-preview" class="w-14 h-14 rounded-full bg-[#2F8CFF]/20 text-[#2F8CFF] font-mono text-xl font-bold flex items-center justify-center border border-[#2F8CFF]/30 overflow-hidden">
+            <div id="profile-avatar-preview" class="w-14 h-14 rounded-full bg-[#6DA4F8]/20 text-[#6DA4F8] font-mono text-xl font-bold flex items-center justify-center border border-[#6DA4F8]/30 overflow-hidden">
               ${avatarInner}
             </div>
             <button type="button" onclick="document.getElementById('profile-avatar-input').click()" title="Change photo"
@@ -505,22 +505,22 @@ const FinfitApp = {
         <form onsubmit="FinfitApp.handleUpdateProfileSubmit(event)" class="space-y-3">
           <div>
             <label class="text-xs text-[#A8A8AD]">Full Name</label>
-            <input type="text" id="profile-name" value="${user.name}" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" required />
+            <input type="text" id="profile-name" value="${user.name}" class="w-full p-2.5 bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.08)] rounded-xl text-xs text-white mt-1" required />
           </div>
           <div>
             <label class="text-xs text-[#A8A8AD]">Email Address</label>
-            <input type="email" id="profile-email" value="${user.email}" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" required />
+            <input type="email" id="profile-email" value="${user.email}" class="w-full p-2.5 bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.08)] rounded-xl text-xs text-white mt-1" required />
           </div>
           <div>
             <label class="text-xs text-[#A8A8AD]">Phone Number</label>
-            <input type="tel" id="profile-phone" value="${user.phone || '+91 9876543210'}" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" required />
+            <input type="tel" id="profile-phone" value="${user.phone || '+91 9876543210'}" class="w-full p-2.5 bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.08)] rounded-xl text-xs text-white mt-1" required />
           </div>
-          
+
           <div class="pt-2 flex gap-2">
             <button type="submit" class="flex-1 py-2.5 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition">
               Save Profile Changes
             </button>
-            <button type="button" onclick="FinfitApp.handleLogout()" class="px-4 py-2.5 bg-[#FF4D4D]/15 text-[#FF4D4D] border border-[#FF4D4D]/30 font-bold text-xs rounded-full hover:bg-[#FF4D4D]/25 transition">
+            <button type="button" onclick="FinfitApp.handleLogout()" class="px-4 py-2.5 bg-[rgba(222,70,69,0.15)] text-[#DE4645] font-bold text-xs rounded-full hover:bg-[rgba(222,70,69,0.25)] transition">
               Log Out
             </button>
           </div>
