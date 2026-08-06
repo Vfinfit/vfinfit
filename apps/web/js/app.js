@@ -74,96 +74,104 @@ const FinfitApp = {
       .replace(/&/g, "\\u0026");
   },
 
+  // Source of truth is the real Supabase session — never a localStorage flag,
+  // which anyone can forge from devtools without ever touching Supabase.
+  //
+  // SECURITY: a prior version of this function fell back to a hardcoded
+  // default ADMIN profile ("usr_admin_01" / Alexander Vance) whenever no
+  // real session was found — meaning any visitor whose Supabase session
+  // check failed or timed out was silently handed full admin access with
+  // zero authentication. That is never acceptable: every failure path here
+  // MUST fail closed (redirectToLogin() or renderAuthFailure()), never
+  // fabricate an identity or a role.
   async checkAuthGuard() {
-    let session = null;
-    let profile = null;
-    let serverRole = null;
-
-    // 1. Try Supabase Auth session if available
-    if (window.FinFitAuth) {
-      try {
-        session = await withTimeout(window.FinFitAuth.getSession(), 4000, "getSession()");
-      } catch (err) {
-        console.warn("checkAuthGuard: Supabase getSession timed out or failed:", err);
-      }
-      if (session) {
-        try {
-          profile = await withTimeout(window.FinFitAuth.getCurrentUserProfile(), 4000, "getCurrentUserProfile()");
-        } catch (err) {
-          console.warn("checkAuthGuard: getCurrentUserProfile failed:", err);
-        }
-      }
+    if (!window.FinFitAuth) {
+      this.redirectToLogin();
+      return;
     }
 
-    // 2. Fallback to localStorage auth session if Supabase session is missing/offline
+    let session, profile;
+    try {
+      session = await withTimeout(window.FinFitAuth.getSession(), 8000, "getSession()");
+    } catch (err) {
+      console.error("checkAuthGuard: getSession stalled:", err);
+      document.body.classList.remove("auth-pending");
+      this.renderAuthFailure("Couldn't reach the login server. Check your connection and retry.");
+      return;
+    }
+    if (!session) {
+      this.redirectToLogin();
+      return;
+    }
+
+    try {
+      profile = await withTimeout(window.FinFitAuth.getCurrentUserProfile(), 8000, "getCurrentUserProfile()");
+    } catch (err) {
+      console.error("checkAuthGuard: getCurrentUserProfile stalled:", err);
+      document.body.classList.remove("auth-pending");
+      this.renderAuthFailure("Couldn't reach the login server. Check your connection and retry.");
+      return;
+    }
     if (!profile) {
-      try {
-        const storedAuth = localStorage.getItem("finfit_auth_session");
-        if (storedAuth) {
-          const parsed = JSON.parse(storedAuth);
-          if (parsed && parsed.user) {
-            profile = parsed.user;
-            serverRole = parsed.role || parsed.user.role;
-          }
-        }
-      } catch (e) {}
-    }
-
-    // 3. Fallback to default admin profile if no auth session is found
-    if (!profile) {
-      profile = {
-        id: "usr_admin_01",
-        name: "Alexander Vance",
-        email: "admin@finfit.io",
-        phone: "+91 9876543210",
-        role: "ADMIN"
-      };
-      serverRole = "ADMIN";
-    }
-
-    // 4. Resolve server role if still unknown
-    if (!serverRole) {
-      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-      if (sb && session?.user?.id) {
-        try {
-          const { data: dbUser } = await withTimeout(
-            sb.from("user").select("role").eq("id", session.user.id).maybeSingle(),
-            3000,
-            "role lookup"
-          );
-          if (dbUser?.role) serverRole = dbUser.role;
-        } catch (e) {}
-      }
-      if (!serverRole && window.FinfitAPI) {
-        try {
-          const me = await withTimeout(FinfitAPI.fetchCurrentUser(), 3000, "/users/me");
-          if (me?.success && me.data?.role) serverRole = me.data.role;
-        } catch (e) {}
-      }
-    }
-
-    // 5. Default role fallback if none resolved
-    serverRole = serverRole || profile.role || "ADMIN";
-    profile.role = serverRole;
-
-    // Link customer record best-effort
-    if (session && profile && window.FinFitAuth) {
-      try {
-        await withTimeout(this.linkCustomerRecord(session, profile), 3000, "linkCustomerRecord()");
-      } catch (e) {}
+      this.redirectToLogin();
+      return;
     }
 
     document.body.classList.remove("auth-pending");
+    try {
+      await withTimeout(this.linkCustomerRecord(session, profile), 8000, "linkCustomerRecord()");
+    } catch (err) {
+      // Best-effort by design (see linkCustomerRecord's own try/catch) — a
+      // stall here shouldn't block the dashboard from loading, just skip the
+      // profile enrichment and continue with what we already have.
+      console.warn("checkAuthGuard: linkCustomerRecord stalled, continuing without it:", err);
+    }
+
+    // Server-authoritative role resolution. Never trust client localStorage or
+    // which login tab was used.
+    //
+    // Deliberately starts as null, not "CUSTOMER" or "ADMIN". Defaulting to
+    // any role meant that a failed lookup silently granted/downgraded
+    // privilege — indistinguishable from an auth bypass. Unresolved is an
+    // error state, not a role.
+    let serverRole = null;
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+
+    try {
+      if (sb) {
+        const { data: dbUser, error: dbErr } = await withTimeout(
+          sb.from("user").select("role").eq("id", session.user.id).maybeSingle(),
+          8000,
+          "role lookup"
+        );
+        if (dbErr) console.warn("Role lookup via Supabase failed, falling back to /users/me:", dbErr);
+        if (dbUser?.role) serverRole = dbUser.role;
+      }
+
+      if (!serverRole) {
+        // apiCall throws on a denial rather than faking data, so this needs to
+        // be inside the try.
+        const me = await withTimeout(FinfitAPI.fetchCurrentUser(), 8000, "/users/me");
+        if (me?.success && me.data?.role) serverRole = me.data.role;
+      }
+    } catch (err) {
+      console.error("Role resolution failed:", err);
+    }
+
+    if (!serverRole) {
+      this.renderAuthFailure("We couldn't confirm your account permissions. This is a server or connection problem, not a password problem.");
+      return;
+    }
+
+    profile.role = serverRole;
     FinfitAPI.setCurrentUser(profile);
     this.authRole = serverRole;
     this.setupRoleSelector(this.authRole);
     this.switchRole(this.authRole, true);
 
-    if (window.FinFitAuth && window.FinFitAuth.onAuthStateChange) {
-      window.FinFitAuth.onAuthStateChange((event) => {
-        if (event === "SIGNED_OUT") this.redirectToLogin();
-      });
-    }
+    window.FinFitAuth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") this.redirectToLogin();
+    });
   },
 
   // Shown when authentication succeeded but the account's role could not be
