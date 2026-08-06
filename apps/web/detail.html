@@ -16,10 +16,10 @@
             clay: {
               bg: '#141416',
               card: '#1B1B1E',
-              accent: '#5C7FA3',
-              success: '#6B8560',
-              warning: '#B8863B',
-              danger: '#9C4A45',
+              accent: '#2F8CFF',
+              success: '#34E8A0',
+              warning: '#FFB020',
+              danger: '#FF4D4D',
               purple: '#9B51E0'
             }
           }
@@ -72,12 +72,12 @@
     }
 
     .clay-pill-btn:hover {
-      color: #5C7FA3;
+      color: #2F8CFF;
       transform: translateY(-2px);
     }
   </style>
 </head>
-<body class="min-h-screen relative selection:bg-[#5C7FA3]/30 selection:text-white">
+<body class="min-h-screen relative selection:bg-[#2F8CFF]/30 selection:text-white">
 
   <!-- Interactive Kinetic Grid Canvas -->
   <canvas id="kinetic-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-85"></canvas>
@@ -90,7 +90,7 @@
       <a href="index.html" class="clay-pill-btn px-5 py-2.5 text-xs font-bold text-white flex items-center gap-2">
         <i class="fa-solid fa-arrow-left"></i> <span>Back to All Manuals</span>
       </a>
-      <span id="detail-tag" class="clay-badge px-3.5 py-1.5 text-xs font-mono text-[#5C7FA3] font-bold">MANUAL SPECIFICATION</span>
+      <span id="detail-tag" class="clay-badge px-3.5 py-1.5 text-xs font-mono text-[#2F8CFF] font-bold">MANUAL SPECIFICATION</span>
     </header>
 
     <!-- Component Content Wrapper -->
@@ -101,7 +101,7 @@
         <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-white/5 pb-6 mb-6">
           <div>
             <div class="flex items-center gap-2 mb-2">
-              <span id="detail-module-badge" class="px-3 py-1 text-[11px] font-bold rounded-full bg-[#5C7FA3]/20 text-[#5C7FA3] border border-[#5C7FA3]/30 uppercase font-mono">KIOSK WORKSTATION</span>
+              <span id="detail-module-badge" class="px-3 py-1 text-[11px] font-bold rounded-full bg-[#2F8CFF]/20 text-[#2F8CFF] border border-[#2F8CFF]/30 uppercase font-mono">KIOSK WORKSTATION</span>
               <span id="detail-scope" class="text-xs text-gray-400">System Scope: Workstation Operations</span>
             </div>
             <h1 id="detail-title" class="text-2xl sm:text-4xl font-extrabold text-white">Component Specification Detail</h1>
@@ -120,7 +120,7 @@
         <div class="mb-8">
           <div class="flex items-center justify-between mb-3">
             <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider font-mono">Real UI Component Screenshot</h3>
-            <span class="text-[11px] text-[#6B8560] font-bold flex items-center gap-1.5"><i class="fa-solid fa-circle text-[8px] animate-pulse"></i> Live Dashboard Capture</span>
+            <span class="text-[11px] text-[#34E8A0] font-bold flex items-center gap-1.5"><i class="fa-solid fa-circle text-[8px] animate-pulse"></i> Live Dashboard Capture</span>
           </div>
           <div class="clay-card p-2 overflow-hidden bg-[#111113] border border-white/10 group">
             <img id="detail-screenshot" src="assets/media__1785579397109.png" alt="Component UI Preview" class="w-full h-auto rounded-2xl object-cover shadow-2xl transition duration-300 group-hover:scale-[1.01]" />
@@ -132,7 +132,7 @@
           
           <div class="clay-card p-6 bg-[#161619]/90 border border-white/5">
             <h3 class="text-base font-bold text-white mb-3 flex items-center gap-2">
-              <i class="fa-solid fa-gears text-[#5C7FA3]"></i> 1. Core Workflow & Operational Description
+              <i class="fa-solid fa-gears text-[#2F8CFF]"></i> 1. Core Workflow & Operational Description
             </h3>
             <div id="detail-workflow" class="space-y-2 text-gray-300">
               <p>Loading component workflow description...</p>
@@ -142,7 +142,7 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div class="clay-card p-6 bg-[#161619]/90 border border-white/5">
               <h3 class="text-base font-bold text-white mb-3 flex items-center gap-2">
-                <i class="fa-solid fa-database text-[#6B8560]"></i> 2. Database Schema & Tables
+                <i class="fa-solid fa-database text-[#34E8A0]"></i> 2. Database Schema & Tables
               </h3>
               <div id="detail-database" class="font-mono text-xs text-gray-400 space-y-1.5">
                 <p>Loading database schema mapping...</p>
@@ -151,7 +151,7 @@
 
             <div class="clay-card p-6 bg-[#161619]/90 border border-white/5">
               <h3 class="text-base font-bold text-white mb-3 flex items-center gap-2">
-                <i class="fa-solid fa-network-wired text-[#B8863B]"></i> 3. API Endpoints & Routes
+                <i class="fa-solid fa-network-wired text-[#FFB020]"></i> 3. API Endpoints & Routes
               </h3>
               <div id="detail-endpoints" class="font-mono text-xs text-gray-400 space-y-1.5">
                 <p>Loading API endpoints...</p>
@@ -191,7 +191,7 @@
     const COMPONENT_DATA = {
       'kiosk-1': {
         module: 'KIOSK & AGENT NETWORK',
-        badgeColor: '#5C7FA3',
+        badgeColor: '#2F8CFF',
         scope: 'System Scope: User Provisioning & Kiosk Architecture',
         title: '1:1 Architecture Synonymity & Provisioning',
         subtitle: 'In FinFit CRM, Kiosks and Agents are 1:1 synonymous. Setting a user role to AGENT auto-provisions a linked Kiosk record and Agent Wallet in Prisma DB.',
@@ -222,7 +222,7 @@
       },
       'kiosk-2': {
         module: 'KIOSK & AGENT NETWORK',
-        badgeColor: '#B8863B',
+        badgeColor: '#FFB020',
         scope: 'System Scope: Geolocation & Hardware GPS Capture',
         title: 'Location Capture & Hardware GPS Pin Editor',
         subtitle: 'Captures high-accuracy GPS coordinates on login and provides a pin editor to override ISP regional routing mislocations (e.g. Ludhiana node routing for Kharar Wi-Fi).',
@@ -250,7 +250,7 @@
       },
       'kiosk-3': {
         module: 'KIOSK & AGENT NETWORK',
-        badgeColor: '#6B8560',
+        badgeColor: '#34E8A0',
         scope: 'System Scope: Service Requests & Document Uploads',
         title: 'Application Submission & 300KB File Validation',
         subtitle: 'Enables Kiosk agents to submit financial filing requests with direct Client Name input and real-time Aadhaar/PAN file uploads under 300KB.',
@@ -309,7 +309,7 @@
       },
       'kiosk-5': {
         module: 'KIOSK & AGENT NETWORK',
-        badgeColor: '#9C4A45',
+        badgeColor: '#FF4D4D',
         scope: 'System Scope: Admin Approval Pipeline',
         title: 'Admin Approval & Customer Directory Shift',
         subtitle: 'When an Admin approves a service request, the client automatically shifts to the Customer Directory, and commissions are credited.',
@@ -337,7 +337,7 @@
       },
       'kiosk-6': {
         module: 'KIOSK & AGENT NETWORK',
-        badgeColor: '#5C7FA3',
+        badgeColor: '#2F8CFF',
         scope: 'System Scope: FinFit AI Assistant Integration',
         title: 'FinFit AI Assistant (FinBot) Integration',
         subtitle: 'FinBot has full real-time access to Kiosk CRM data, allowing agents to query pending requests, wallet balances, and task assignments.',
@@ -389,7 +389,7 @@
       },
       'client-2': {
         module: 'CLIENT PORTAL',
-        badgeColor: '#5C7FA3',
+        badgeColor: '#2F8CFF',
         scope: 'System Scope: Application Progress Tracker',
         title: 'Live Application Status Progress Tracker',
         subtitle: 'Track application progress with live status badges: PENDING, PROCESSING, APPROVED, COMPLETED, or REJECTED with notes.',
@@ -414,7 +414,7 @@
       },
       'client-3': {
         module: 'CLIENT PORTAL',
-        badgeColor: '#6B8560',
+        badgeColor: '#34E8A0',
         scope: 'System Scope: Document Vault & Validation',
         title: 'Document Vault & Compliance (<300KB Uploads)',
         subtitle: 'Upload Aadhaar, PAN, Form 16, Bank Statements, and P&L files with strict client-side validation enforcing file size <300KB.',
@@ -440,7 +440,7 @@
       },
       'client-4': {
         module: 'CLIENT PORTAL',
-        badgeColor: '#B8863B',
+        badgeColor: '#FFB020',
         scope: 'System Scope: Invoices & PayU Online Payments',
         title: 'Invoices & PayU Online Payments',
         subtitle: 'Review itemized billing invoices, GST (18%) tax breakdowns, and process online payments via PayU UPI and cards.',
@@ -466,7 +466,7 @@
       },
       'client-5': {
         module: 'CLIENT PORTAL',
-        badgeColor: '#5C7FA3',
+        badgeColor: '#2F8CFF',
         scope: 'System Scope: Tax Filing Deliverables',
         title: 'Completed Tax Filing Deliverables',
         subtitle: 'Securely access and download finished tax return acknowledgment receipts (ITR-V), GST confirmations, and certified CA certificates.',
@@ -512,7 +512,7 @@
       },
       'admin-1': {
         module: 'ADMIN CONTROL TOWER',
-        badgeColor: '#6B8560',
+        badgeColor: '#34E8A0',
         scope: 'System Scope: Financial Analytics & Timeframe Controls',
         title: 'Revenue Analytics & Timeframe Overview',
         subtitle: 'Real-time revenue metrics with interactive weekly, monthly, and yearly timeframe controls, growth percentage badges, and calendar navigation.',
@@ -537,7 +537,7 @@
       },
       'admin-2': {
         module: 'ADMIN CONTROL TOWER',
-        badgeColor: '#5C7FA3',
+        badgeColor: '#2F8CFF',
         scope: 'System Scope: Service Requests Approval Pipeline',
         title: 'Service Requests Manager & Direct Approve/Reject',
         subtitle: 'Review all client service applications with direct Approve (Green) and Reject (Red) action buttons on every request row.',
@@ -589,7 +589,7 @@
       },
       'admin-4': {
         module: 'ADMIN CONTROL TOWER',
-        badgeColor: '#B8863B',
+        badgeColor: '#FFB020',
         scope: 'System Scope: Kiosks Network & Map Pins',
         title: 'Kiosks Map Pin Editor & Hardware GPS',
         subtitle: 'Monitor Kiosk revenues and override ISP gateway mislocations using the "Set Precise Location Pin" editor (e.g. Kharar, Punjab).',
@@ -615,7 +615,7 @@
       },
       'admin-5': {
         module: 'ADMIN CONTROL TOWER',
-        badgeColor: '#9C4A45',
+        badgeColor: '#FF4D4D',
         scope: 'System Scope: 13-Table Transactional Cascade Delete',
         title: '13-Table Transactional Cascade Deletion',
         subtitle: 'Executes a strict 13-table transactional cascade delete to remove user, agent, or customer accounts without Postgres P2003 foreign key errors.',
@@ -640,7 +640,7 @@
       },
       'admin-6': {
         module: 'ADMIN CONTROL TOWER',
-        badgeColor: '#6B8560',
+        badgeColor: '#34E8A0',
         scope: 'System Scope: AI Task Assignment Engine',
         title: 'FinBot AI Task Assignment Engine',
         subtitle: 'Admins can instruct FinBot to query live CRM metrics or assign tasks directly to staff members (e.g. Assign task "Verify ITR" to Tanishka).',
@@ -681,7 +681,7 @@
       document.getElementById('detail-module-badge').textContent = data.module;
       document.getElementById('detail-module-badge').style.backgroundColor = `${data.badgeColor}20`;
       document.getElementById('detail-module-badge').style.color = data.badgeColor;
-      document.getElementById('detail-[#5C7FA3]');
+      document.getElementById('detail-[#2F8CFF]');
       document.getElementById('detail-scope').textContent = data.scope;
       document.getElementById('detail-title').textContent = data.title;
       document.getElementById('detail-subtitle').textContent = data.subtitle;

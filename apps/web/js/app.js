@@ -475,7 +475,7 @@ const FinfitApp = {
       <div class="space-y-5">
         <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
           <div class="flex items-center gap-2">
-            <i class="fa-solid fa-user-gear text-[#5C7FA3]"></i>
+            <i class="fa-solid fa-user-gear text-[#2F8CFF]"></i>
             <h3 class="text-base font-bold text-white">User Profile & Account</h3>
           </div>
           <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
@@ -483,7 +483,7 @@ const FinfitApp = {
 
         <div class="flex items-center gap-4 bg-[#171719] p-4 rounded-xl border border-[rgba(255,255,255,0.06)]">
           <div class="relative">
-            <div id="profile-avatar-preview" class="w-14 h-14 rounded-full bg-[#5C7FA3]/20 text-[#5C7FA3] font-mono text-xl font-bold flex items-center justify-center border border-[#5C7FA3]/30 overflow-hidden">
+            <div id="profile-avatar-preview" class="w-14 h-14 rounded-full bg-[#2F8CFF]/20 text-[#2F8CFF] font-mono text-xl font-bold flex items-center justify-center border border-[#2F8CFF]/30 overflow-hidden">
               ${avatarInner}
             </div>
             <button type="button" onclick="document.getElementById('profile-avatar-input').click()" title="Change photo"
@@ -495,7 +495,7 @@ const FinfitApp = {
           <div>
             <div class="text-base font-bold text-white">${user.name}</div>
             <div class="text-xs text-[#6B6B70]">${user.email}</div>
-            <div class="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full font-bold bg-[#5B7553]/20 text-[#6B8560]">
+            <div class="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full font-bold bg-[#10D97E]/20 text-[#34E8A0]">
               ${user.role} ACCOUNT
             </div>
           </div>
@@ -519,7 +519,7 @@ const FinfitApp = {
             <button type="submit" class="flex-1 py-2.5 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition">
               Save Profile Changes
             </button>
-            <button type="button" onclick="FinfitApp.handleLogout()" class="px-4 py-2.5 bg-[#9C4A45]/15 text-[#9C4A45] border border-[#9C4A45]/30 font-bold text-xs rounded-full hover:bg-[#9C4A45]/25 transition">
+            <button type="button" onclick="FinfitApp.handleLogout()" class="px-4 py-2.5 bg-[#FF4D4D]/15 text-[#FF4D4D] border border-[#FF4D4D]/30 font-bold text-xs rounded-full hover:bg-[#FF4D4D]/25 transition">
               Log Out
             </button>
           </div>
@@ -660,7 +660,7 @@ const FinfitApp = {
             time: timeAgo(n.created_at),
             rawTime: new Date(n.created_at || Date.now()).getTime(),
             icon: n.type === "TASK_ASSIGNED" ? "fa-list-check" : "fa-bell",
-            color: n.type === "TASK_ASSIGNED" ? "text-[#B8863B]" : "text-[#5C7FA3]"
+            color: n.type === "TASK_ASSIGNED" ? "text-[#FFB020]" : "text-[#2F8CFF]"
           }));
         }
       } catch (e) {
@@ -675,7 +675,7 @@ const FinfitApp = {
         time: timeAgo(n.createdAt),
         rawTime: new Date(n.createdAt || Date.now()).getTime(),
         icon: "fa-file-circle-plus",
-        color: "text-[#5C7FA3]",
+        color: "text-[#2F8CFF]",
       }));
       notifications = [...notifications, ...appNotifs];
     }
@@ -690,11 +690,11 @@ const FinfitApp = {
       <div class="space-y-4">
         <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
           <div class="flex items-center gap-2">
-            <i class="fa-solid fa-bell text-[#B8863B]"></i>
+            <i class="fa-solid fa-bell text-[#FFB020]"></i>
             <h3 class="text-base font-bold text-white">System Notifications</h3>
           </div>
           <div class="flex items-center gap-2">
-            <button onclick="FinfitApp.markNotificationsRead()" class="text-xs text-[#5C7FA3] hover:underline font-semibold">Mark all read</button>
+            <button onclick="FinfitApp.markNotificationsRead()" class="text-xs text-[#2F8CFF] hover:underline font-semibold">Mark all read</button>
             <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white ml-2"><i class="fa-solid fa-xmark text-lg"></i></button>
           </div>
         </div>
@@ -932,7 +932,7 @@ const FinfitApp = {
               <div class="text-[11px] text-[#6B6B70]">Selected Day (${this.selectedCalendarDay}) Payouts</div>
               <div id="calendar-payout-val" class="text-xl font-bold text-white font-mono leading-none mt-0.5">₹${(this.selectedCalendarDay * 195).toLocaleString()}</div>
             </div>
-            <span class="text-xs font-bold text-[#6B8560]">▲ 12%</span>
+            <span class="text-xs font-bold text-[#34E8A0]">▲ 12%</span>
           </div>
         </div>
       </div>
@@ -941,7 +941,7 @@ const FinfitApp = {
         <div class="card-panel finbot-card" id="finbot-card">
           <div class="finbot-header">
             <div class="finbot-title-group">
-              <i class="fa-solid fa-sparkles text-[#5C7FA3]"></i>
+              <i class="fa-solid fa-sparkles text-[#2F8CFF]"></i>
               <div>
                 <h3 class="card-title finbot-title">FinBot</h3>
                 <div class="finbot-subtitle">Mr Finfit CEO Assistant</div>
@@ -1012,14 +1012,14 @@ const FinfitApp = {
             <div class="relative w-32 h-32 mx-auto flex items-center justify-center">
               <svg width="120" height="120" viewBox="0 0 42 42" class="transform -rotate-90">
                 <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="#171719" stroke-width="5"></circle>
-                <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="#5B7553" stroke-width="5" stroke-dasharray="50 50" stroke-dashoffset="0"></circle>
-                <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="#B8863B" stroke-width="5" stroke-dasharray="50 50" stroke-dashoffset="-50"></circle>
+                <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="#10D97E" stroke-width="5" stroke-dasharray="50 50" stroke-dashoffset="0"></circle>
+                <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="#FFB020" stroke-width="5" stroke-dasharray="50 50" stroke-dashoffset="-50"></circle>
               </svg>
               <div class="donut-center-text"><div class="text-base font-bold text-white font-mono">${data.serviceRequests.total}</div><div class="text-[10px] text-[#6B6B70]">Total</div></div>
             </div>
             <div class="legend-stack">
-              <div class="legend-row"><span class="legend-dot" style="background:#5B7553;"></span> Completed (${data.serviceRequests.completed})</div>
-              <div class="legend-row"><span class="legend-dot" style="background:#B8863B;"></span> Processing (${data.serviceRequests.processing})</div>
+              <div class="legend-row"><span class="legend-dot" style="background:#10D97E;"></span> Completed (${data.serviceRequests.completed})</div>
+              <div class="legend-row"><span class="legend-dot" style="background:#FFB020;"></span> Processing (${data.serviceRequests.processing})</div>
             </div>
           </div>
         </div>
@@ -1028,7 +1028,7 @@ const FinfitApp = {
           <div class="card-header"><h3 class="card-title">Quick Actions</h3></div>
           <div class="space-y-2">
             <button onclick="FinfitApp.openCreateServiceModal()" class="w-full py-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs font-semibold text-white hover:bg-[#1E1E20] flex items-center justify-center gap-2">
-              <i class="fa-solid fa-plus text-[#5C7FA3]"></i> Add New Service
+              <i class="fa-solid fa-plus text-[#2F8CFF]"></i> Add New Service
             </button>
             <button onclick="FinfitApp.loadTab('admin-requests')" class="w-full py-2.5 bg-white text-[#0A0A0A] rounded-xl font-bold text-xs hover:bg-gray-200">
               View All Service Requests
@@ -1121,10 +1121,10 @@ const FinfitApp = {
                   </div>
                 </div>
                 <div class="flex items-center gap-3 flex-wrap">
-                  <button onclick="FinfitApp.openFullInvoiceGeneratorModal('${idArg}', '${nameArg}', '${emailArg}', '${phoneArg}')" class="px-3.5 py-1.5 bg-[#5B7553]/20 text-[#6B8560] hover:bg-[#5B7553]/30 rounded-lg text-xs font-bold transition">
+                  <button onclick="FinfitApp.openFullInvoiceGeneratorModal('${idArg}', '${nameArg}', '${emailArg}', '${phoneArg}')" class="px-3.5 py-1.5 bg-[#10D97E]/20 text-[#34E8A0] hover:bg-[#10D97E]/30 rounded-lg text-xs font-bold transition">
                     <i class="fa-solid fa-file-invoice mr-1"></i> Generate Invoice
                   </button>
-                  <button onclick="FinfitApp.sendInvoiceToClient('${idArg}', '${nameArg}', '${emailArg}', '${phoneArg}')" class="px-3.5 py-1.5 bg-[#5C7FA3]/20 text-[#5C7FA3] hover:bg-[#5C7FA3]/30 rounded-lg text-xs font-bold transition">
+                  <button onclick="FinfitApp.sendInvoiceToClient('${idArg}', '${nameArg}', '${emailArg}', '${phoneArg}')" class="px-3.5 py-1.5 bg-[#2F8CFF]/20 text-[#2F8CFF] hover:bg-[#2F8CFF]/30 rounded-lg text-xs font-bold transition">
                     <i class="fa-solid fa-paper-plane mr-1"></i> Send to Client
                   </button>
                   <button onclick="FinfitApp.openCustomerDocumentsModal('${idArg}', '${nameArg}')" class="px-3.5 py-1.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] text-xs text-white rounded-lg hover:bg-[#1E1E20] transition">
@@ -1133,7 +1133,7 @@ const FinfitApp = {
                   <button onclick="FinfitApp.openCustomerFinanceInfo('${idArg}', '${nameArg}')" title="Total / Paid / Dues" class="w-7 h-7 flex items-center justify-center bg-[#171719] border border-[rgba(255,255,255,0.06)] text-[#A8A8AD] rounded-lg hover:bg-[#1E1E20] hover:text-white transition">
                     <i class="fa-solid fa-circle-info text-xs"></i>
                   </button>
-                  <button onclick="FinfitApp.confirmDeleteCustomer('${idArg}', '${nameArg}')" title="Remove Customer" class="w-7 h-7 flex items-center justify-center bg-[#171719] border border-[rgba(255,255,255,0.06)] text-[#A8A8AD] rounded-lg hover:bg-[#9C4A45]/20 hover:text-[#9C4A45] transition">
+                  <button onclick="FinfitApp.confirmDeleteCustomer('${idArg}', '${nameArg}')" title="Remove Customer" class="w-7 h-7 flex items-center justify-center bg-[#171719] border border-[rgba(255,255,255,0.06)] text-[#A8A8AD] rounded-lg hover:bg-[#FF4D4D]/20 hover:text-[#FF4D4D] transition">
                     <i class="fa-solid fa-trash-can text-xs"></i>
                   </button>
                 </div>
@@ -1215,10 +1215,10 @@ const FinfitApp = {
       const dueAmt = isPaid ? 0 : total;
 
       const statusBadge = isPaid
-        ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#5B7553]/15 text-[#6B8560] border border-[#5B7553]/20"><i class="fa-solid fa-circle-check text-[9px] mr-1"></i>PAID</span>`
+        ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#10D97E]/15 text-[#34E8A0] border border-[#10D97E]/20"><i class="fa-solid fa-circle-check text-[9px] mr-1"></i>PAID</span>`
         : st === "FAILED" || st === "REJECTED"
-        ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#9C4A45]/15 text-[#9C4A45] border border-[#9C4A45]/20"><i class="fa-solid fa-circle-xmark text-[9px] mr-1"></i>${st}</span>`
-        : `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#B8863B]/15 text-[#B8863B] border border-[#B8863B]/20"><i class="fa-solid fa-clock text-[9px] mr-1"></i>UNPAID</span>`;
+        ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#FF4D4D]/15 text-[#FF4D4D] border border-[#FF4D4D]/20"><i class="fa-solid fa-circle-xmark text-[9px] mr-1"></i>${st}</span>`
+        : `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#FFB020]/15 text-[#FFB020] border border-[#FFB020]/20"><i class="fa-solid fa-clock text-[9px] mr-1"></i>UNPAID</span>`;
 
       return `
         <tr class="border-b border-[rgba(255,255,255,0.04)] hover:bg-[#171719] transition-colors text-xs">
@@ -1227,7 +1227,7 @@ const FinfitApp = {
           <td class="py-3 px-3 text-white max-w-[180px] truncate" title="${this.esc(serviceName)}">${this.esc(serviceName)}</td>
           <td class="py-3 px-3 font-mono font-semibold text-white">₹${total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
           <td class="py-3 px-3">${statusBadge}</td>
-          <td class="py-3 px-3 font-mono font-semibold ${dueAmt > 0 ? 'text-[#9C4A45]' : 'text-[#6B8560]'}">₹${dueAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="py-3 px-3 font-mono font-semibold ${dueAmt > 0 ? 'text-[#FF4D4D]' : 'text-[#34E8A0]'}">₹${dueAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
         </tr>
       `;
     }).join('') : `
@@ -1276,21 +1276,21 @@ const FinfitApp = {
             </div>
             <div class="flex justify-between items-center p-3.5 bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.03)]">
               <div class="flex items-center gap-2.5">
-                <div class="w-8 h-8 rounded-lg bg-[#5B7553]/10 text-[#6B8560] flex items-center justify-center text-xs"><i class="fa-solid fa-circle-check"></i></div>
+                <div class="w-8 h-8 rounded-lg bg-[#10D97E]/10 text-[#34E8A0] flex items-center justify-center text-xs"><i class="fa-solid fa-circle-check"></i></div>
                 <span class="text-xs text-[#A8A8AD] font-medium">Paid Amount</span>
               </div>
-              <span class="text-sm font-bold text-[#6B8560] font-mono">₹${totalPaid.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              <span class="text-sm font-bold text-[#34E8A0] font-mono">₹${totalPaid.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
             </div>
             <div class="flex justify-between items-center p-3.5 bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.03)]">
               <div class="flex items-center gap-2.5">
-                <div class="w-8 h-8 rounded-lg ${dues > 0 ? 'bg-[#9C4A45]/10 text-[#9C4A45]' : 'bg-[#5B7553]/10 text-[#6B8560]'} flex items-center justify-center text-xs"><i class="fa-solid ${dues > 0 ? 'fa-triangle-exclamation' : 'fa-check-double'}"></i></div>
+                <div class="w-8 h-8 rounded-lg ${dues > 0 ? 'bg-[#FF4D4D]/10 text-[#FF4D4D]' : 'bg-[#10D97E]/10 text-[#34E8A0]'} flex items-center justify-center text-xs"><i class="fa-solid ${dues > 0 ? 'fa-triangle-exclamation' : 'fa-check-double'}"></i></div>
                 <span class="text-xs text-[#A8A8AD] font-medium">Outstanding Dues</span>
               </div>
-              <span class="text-sm font-bold ${dues > 0 ? 'text-[#9C4A45]' : 'text-[#6B8560]'} font-mono">₹${dues.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              <span class="text-sm font-bold ${dues > 0 ? 'text-[#FF4D4D]' : 'text-[#34E8A0]'} font-mono">₹${dues.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
             </div>
 
             <div class="pt-2 text-right">
-              <button onclick="FinfitApp.renderCustomerFinanceModal('history')" class="text-xs text-[#5C7FA3] hover:underline inline-flex items-center gap-1 font-medium">
+              <button onclick="FinfitApp.renderCustomerFinanceModal('history')" class="text-xs text-[#2F8CFF] hover:underline inline-flex items-center gap-1 font-medium">
                 View detailed payment records & invoices <i class="fa-solid fa-arrow-right text-[10px]"></i>
               </button>
             </div>
@@ -1299,7 +1299,7 @@ const FinfitApp = {
           <div class="space-y-3">
             <div class="flex justify-between items-center px-1">
               <span class="text-xs text-[#8E8E93]">Full Payment & Invoice History (${paymentsList.length} records)</span>
-              <span class="text-xs font-semibold ${dues > 0 ? 'text-[#9C4A45]' : 'text-[#6B8560]'} font-mono">Total Due: ₹${dues.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              <span class="text-xs font-semibold ${dues > 0 ? 'text-[#FF4D4D]' : 'text-[#34E8A0]'} font-mono">Total Due: ₹${dues.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
             </div>
             <div class="max-h-[360px] overflow-y-auto rounded-xl border border-[rgba(255,255,255,0.06)] bg-[#141416]">
               <table class="w-full text-left border-collapse">
@@ -1520,7 +1520,7 @@ const FinfitApp = {
         </div>
 
         <form onsubmit="FinfitApp.handleAdminUploadDocument(event, '${this.jsArg(customerId)}')" class="p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl space-y-2.5">
-          <div class="text-xs font-bold text-white flex items-center gap-1.5"><i class="fa-solid fa-upload text-[#5C7FA3]"></i> Upload Document on Customer's Behalf</div>
+          <div class="text-xs font-bold text-white flex items-center gap-1.5"><i class="fa-solid fa-upload text-[#2F8CFF]"></i> Upload Document on Customer's Behalf</div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
               <label class="text-[10px] text-[#A8A8AD]">Document Name</label>
@@ -1543,7 +1543,7 @@ const FinfitApp = {
         </form>
 
         ${docsRes.error ? `
-          <div class="p-4 text-xs text-[#9C4A45] bg-[#9C4A45]/10 border border-[#9C4A45]/20 rounded-xl">
+          <div class="p-4 text-xs text-[#FF4D4D] bg-[#FF4D4D]/10 border border-[#FF4D4D]/20 rounded-xl">
             <i class="fa-solid fa-triangle-exclamation mr-1"></i>
             Couldn't load this customer's stored documents: ${docsRes.error}
             <div class="text-[#A8A8AD] mt-1">Anything listed below may be incomplete.</div>
@@ -1563,13 +1563,13 @@ const FinfitApp = {
               return `
                 <div class="p-4 flex items-center justify-between hover:bg-[#1E1E20] transition">
                   <div class="flex items-center gap-3 min-w-0 flex-1 mr-4">
-                    <div class="w-9 h-9 rounded-xl bg-[#5C7FA3]/15 text-[#5C7FA3] flex-shrink-0 flex items-center justify-center font-bold text-sm">
+                    <div class="w-9 h-9 rounded-xl bg-[#2F8CFF]/15 text-[#2F8CFF] flex-shrink-0 flex items-center justify-center font-bold text-sm">
                       <i class="fa-solid ${name.match(/\.(png|jpg|jpeg|gif|webp|svg)/i) || (d.fileUrl || '').includes('image') ? 'fa-file-image' : 'fa-file-pdf'}"></i>
                     </div>
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center gap-2">
                         <span id="doc-name-text-${this.esc(docId)}" class="text-sm font-bold text-white truncate">${this.esc(name)}</span>
-                        <button onclick="FinfitApp.promptRenameDocument('${docIdArg}', '${nameArg}')" class="text-[#6B6B70] hover:text-[#5C7FA3] text-xs p-1" title="Rename Document">
+                        <button onclick="FinfitApp.promptRenameDocument('${docIdArg}', '${nameArg}')" class="text-[#6B6B70] hover:text-[#2F8CFF] text-xs p-1" title="Rename Document">
                           <i class="fa-solid fa-pen"></i>
                         </button>
                       </div>
@@ -1577,10 +1577,10 @@ const FinfitApp = {
                     </div>
                   </div>
                   <div class="flex items-center gap-2 flex-shrink-0">
-                    <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${d.status === 'APPROVED' ? 'bg-[#5B7553]/20 text-[#6B8560]' : 'bg-[#B8863B]/20 text-[#B8863B]'}">
+                    <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${d.status === 'APPROVED' ? 'bg-[#10D97E]/20 text-[#34E8A0]' : 'bg-[#FFB020]/20 text-[#FFB020]'}">
                       ${this.esc(d.status || 'SUBMITTED')}
                     </span>
-                    <button onclick="FinfitApp.promptRenameDocument('${docIdArg}', '${nameArg}')" class="px-2.5 py-1.5 bg-[#171719] text-[#5C7FA3] hover:bg-[#1E1E20] border border-[rgba(255,255,255,0.06)] rounded-lg text-xs font-bold transition flex items-center gap-1">
+                    <button onclick="FinfitApp.promptRenameDocument('${docIdArg}', '${nameArg}')" class="px-2.5 py-1.5 bg-[#171719] text-[#2F8CFF] hover:bg-[#1E1E20] border border-[rgba(255,255,255,0.06)] rounded-lg text-xs font-bold transition flex items-center gap-1">
                       <i class="fa-solid fa-pen text-[10px]"></i> Rename
                     </button>
                     <button onclick="FinfitApp.previewDocumentFile('${nameArg}', '${fileUrlArg}', '${docIdArg}')" class="px-3.5 py-1.5 bg-white text-[#0A0A0A] font-bold text-xs rounded-lg hover:bg-gray-200 transition flex items-center gap-1.5">
@@ -1641,7 +1641,7 @@ const FinfitApp = {
       <div class="space-y-4">
         <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
           <div class="flex items-center gap-3">
-            <i class="fa-solid ${isImage ? 'fa-image text-[#5C7FA3]' : 'fa-file-pdf text-[#B8863B]'} text-lg"></i>
+            <i class="fa-solid ${isImage ? 'fa-image text-[#2F8CFF]' : 'fa-file-pdf text-[#FFB020]'} text-lg"></i>
             <div>
               <h3 id="preview-file-title" class="text-base font-bold text-white">${fileName || 'Document Preview'}</h3>
               <p class="text-xs text-[#6B6B70]">${isImage ? 'Image File' : isPdf ? 'PDF Document' : 'Document File'}</p>
@@ -1649,7 +1649,7 @@ const FinfitApp = {
           </div>
           <div class="flex items-center gap-2">
             ${docId ? `
-              <button onclick="FinfitApp.promptRenameDocument('${docId}', '${safeNameEsc}')" class="px-3 py-1.5 bg-[#171719] text-[#5C7FA3] hover:bg-[#1E1E20] border border-[rgba(255,255,255,0.06)] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+              <button onclick="FinfitApp.promptRenameDocument('${docId}', '${safeNameEsc}')" class="px-3 py-1.5 bg-[#171719] text-[#2F8CFF] hover:bg-[#1E1E20] border border-[rgba(255,255,255,0.06)] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
                 <i class="fa-solid fa-pen"></i> Rename
               </button>
             ` : ''}
@@ -1667,7 +1667,7 @@ const FinfitApp = {
             <iframe src="${safeUrl}" class="w-full h-[65vh] rounded-lg border-0"></iframe>
           ` : `
             <div class="text-center p-8 space-y-3">
-              <i class="fa-solid fa-file-lines text-4xl text-[#5C7FA3]"></i>
+              <i class="fa-solid fa-file-lines text-4xl text-[#2F8CFF]"></i>
               <div class="text-sm font-bold text-white">${fileName}</div>
               <a href="${safeUrl}" download="${fileName}" class="inline-block px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200">Download File to View</a>
             </div>
@@ -1964,7 +1964,7 @@ const FinfitApp = {
     modalContent.innerHTML = `
       <div class="relative w-full h-[90vh] bg-[#111113]">
         <div class="absolute top-2 right-4 z-50 flex items-center gap-2">
-          <button onclick="FinfitApp.sendInvoiceToClient('${this.jsArg(customerId)}', '${this.jsArg(name)}', '${this.jsArg(email)}', '${this.jsArg(phone)}'); FinfitApp.closeModal();" class="px-3 py-1.5 bg-[#5B7553] text-white text-xs font-bold rounded-lg hover:bg-[#009E63] transition shadow-md flex items-center gap-1">
+          <button onclick="FinfitApp.sendInvoiceToClient('${this.jsArg(customerId)}', '${this.jsArg(name)}', '${this.jsArg(email)}', '${this.jsArg(phone)}'); FinfitApp.closeModal();" class="px-3 py-1.5 bg-[#10D97E] text-white text-xs font-bold rounded-lg hover:bg-[#009E63] transition shadow-md flex items-center gap-1">
             <i class="fa-solid fa-paper-plane text-xs"></i> Send to Client Panel
           </button>
           <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white text-2xl font-bold px-2">×</button>
@@ -2211,25 +2211,25 @@ const FinfitApp = {
                         <span class="text-xs font-bold text-[#A8A8AD] font-mono">#${this.esc((r.id || '').slice(0, 8))}</span>
                         <span class="text-sm font-semibold text-white">${clientName}</span>
                       </div>
-                      <div class="text-xs text-[#5C7FA3] mt-0.5">${serviceName} • <span class="text-[#6B6B70]">Phone: ${clientPhone}</span> • <span class="text-[#6B6B70]">Created ${new Date(r.createdAt || Date.now()).toLocaleDateString()}</span></div>
+                      <div class="text-xs text-[#2F8CFF] mt-0.5">${serviceName} • <span class="text-[#6B6B70]">Phone: ${clientPhone}</span> • <span class="text-[#6B6B70]">Created ${new Date(r.createdAt || Date.now()).toLocaleDateString()}</span></div>
                     </div>
                     <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-                      <span class="glass-pill text-xs px-2.5 py-1 rounded-full font-bold ${status === 'COMPLETED' || status === 'APPROVED' ? 'bg-[#5B7553]/20 text-[#6B8560]' : status === 'REJECTED' || status === 'CANCELLED' ? 'bg-[#9C4A45]/20 text-[#9C4A45]' : 'bg-[#B8863B]/20 text-[#B8863B]'}">
+                      <span class="glass-pill text-xs px-2.5 py-1 rounded-full font-bold ${status === 'COMPLETED' || status === 'APPROVED' ? 'bg-[#10D97E]/20 text-[#34E8A0]' : status === 'REJECTED' || status === 'CANCELLED' ? 'bg-[#FF4D4D]/20 text-[#FF4D4D]' : 'bg-[#FFB020]/20 text-[#FFB020]'}">
                         ${statusLabel}
                       </span>
                       <span class="text-sm font-bold text-white font-mono">${amountLabel}</span>
                       <div class="flex items-center gap-1.5">
                         ${status !== 'COMPLETED' && status !== 'APPROVED' ? `
-                          <button onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'COMPLETED')" title="Approve Request" class="glass-action-btn px-3 py-1.5 bg-[#5B7553]/20 text-[#6B8560] hover:bg-[#5B7553]/30 rounded-lg text-xs font-bold transition flex items-center gap-1">
+                          <button onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'COMPLETED')" title="Approve Request" class="glass-action-btn px-3 py-1.5 bg-[#10D97E]/20 text-[#34E8A0] hover:bg-[#10D97E]/30 rounded-lg text-xs font-bold transition flex items-center gap-1">
                             <i class="fa-solid fa-check"></i> Approve
                           </button>
                         ` : ''}
                         ${status !== 'REJECTED' ? `
-                          <button onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'REJECTED')" title="Reject Request" class="glass-action-btn px-3 py-1.5 bg-[#9C4A45]/20 text-[#9C4A45] hover:bg-[#9C4A45]/30 rounded-lg text-xs font-bold transition flex items-center gap-1">
+                          <button onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'REJECTED')" title="Reject Request" class="glass-action-btn px-3 py-1.5 bg-[#FF4D4D]/20 text-[#FF4D4D] hover:bg-[#FF4D4D]/30 rounded-lg text-xs font-bold transition flex items-center gap-1">
                             <i class="fa-solid fa-xmark"></i> Reject
                           </button>
                         ` : ''}
-                        <button onclick="FinfitApp.viewRequestDetail('${r.id}')" class="glass-action-btn glass-action-primary px-3 py-1.5 bg-[#5C7FA3]/20 text-[#5C7FA3] hover:bg-[#5C7FA3]/30 rounded-lg text-xs font-bold transition">
+                        <button onclick="FinfitApp.viewRequestDetail('${r.id}')" class="glass-action-btn glass-action-primary px-3 py-1.5 bg-[#2F8CFF]/20 text-[#2F8CFF] hover:bg-[#2F8CFF]/30 rounded-lg text-xs font-bold transition">
                           Process Request
                         </button>
                       </div>
@@ -2276,7 +2276,7 @@ const FinfitApp = {
             <div>
               <div class="flex items-center gap-2">
                 <h2 class="text-xl font-bold text-white">Application #${req.id}</h2>
-                <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-[#171719] text-[#5C7FA3] border border-[rgba(255,255,255,0.06)]">${req.status}</span>
+                <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-[#171719] text-[#2F8CFF] border border-[rgba(255,255,255,0.06)]">${req.status}</span>
               </div>
               <p class="text-xs text-[#6B6B70]">${req.serviceName} • ${req.customerName} (${req.customerPhone})</p>
             </div>
@@ -2410,7 +2410,7 @@ const FinfitApp = {
                     </div>
                   </div>
                   <div class="flex items-center gap-4">
-                    <span class="text-[11px] px-2.5 py-0.5 rounded-full font-bold ${u.role === 'ADMIN' ? 'bg-[#5C7FA3]/20 text-[#5C7FA3]' : u.role === 'AGENT' ? 'bg-[#5B7553]/20 text-[#6B8560]' : 'bg-[#B8863B]/20 text-[#B8863B]'}">
+                    <span class="text-[11px] px-2.5 py-0.5 rounded-full font-bold ${u.role === 'ADMIN' ? 'bg-[#2F8CFF]/20 text-[#2F8CFF]' : u.role === 'AGENT' ? 'bg-[#10D97E]/20 text-[#34E8A0]' : 'bg-[#FFB020]/20 text-[#FFB020]'}">
                       ${u.role || 'CUSTOMER'}
                     </span>
                     <select onchange="FinfitApp.handleRoleChange('${u.id}', this.value)" class="bg-[#171719] text-xs text-white border border-[rgba(255,255,255,0.06)] rounded-lg px-2.5 py-1 outline-none cursor-pointer">
@@ -2418,7 +2418,7 @@ const FinfitApp = {
                       <option value="AGENT" ${u.role === 'AGENT' ? 'selected' : ''}>AGENT</option>
                       <option value="CUSTOMER" ${u.role === 'CUSTOMER' ? 'selected' : ''}>CUSTOMER</option>
                     </select>
-                    <button onclick="FinfitApp.handleDeleteUser('${u.id}', '${(u.name || 'User').replace(/'/g, "\\'")}')" title="Delete account" class="w-7 h-7 rounded-lg bg-[#9C4A45]/10 text-[#9C4A45] border border-[#9C4A45]/20 hover:bg-[#9C4A45]/25 transition flex items-center justify-center">
+                    <button onclick="FinfitApp.handleDeleteUser('${u.id}', '${(u.name || 'User').replace(/'/g, "\\'")}')" title="Delete account" class="w-7 h-7 rounded-lg bg-[#FF4D4D]/10 text-[#FF4D4D] border border-[#FF4D4D]/20 hover:bg-[#FF4D4D]/25 transition flex items-center justify-center">
                       <i class="fa-solid fa-trash text-[11px]"></i>
                     </button>
                   </div>
@@ -2432,7 +2432,7 @@ const FinfitApp = {
       console.error("renderAdminUsers failed:", err);
       viewContainer.innerHTML = `
         <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
-          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#9C4A45] block"></i>
+          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#FF4D4D] block"></i>
           Could not load user accounts.
         </div>
       `;
@@ -2575,32 +2575,32 @@ const FinfitApp = {
                 <div class="space-y-2">
                   <div class="flex justify-between items-start">
                     <div class="flex items-center gap-2.5">
-                      <div class="w-8 h-8 rounded-xl bg-[#5B7553]/20 text-[#6B8560] flex items-center justify-center font-bold text-sm"><i class="fa-solid fa-shop"></i></div>
+                      <div class="w-8 h-8 rounded-xl bg-[#10D97E]/20 text-[#34E8A0] flex items-center justify-center font-bold text-sm"><i class="fa-solid fa-shop"></i></div>
                       <div>
                         <h3 class="text-sm font-bold text-white">${k.agentName || 'Kiosk Center'}</h3>
-                        <div class="text-xs text-[#5C7FA3]">${k.city || 'Location'}</div>
+                        <div class="text-xs text-[#2F8CFF]">${k.city || 'Location'}</div>
                       </div>
                     </div>
-                    <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-[#5B7553]/20 text-[#6B8560]">ACTIVE</span>
+                    <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-[#10D97E]/20 text-[#34E8A0]">ACTIVE</span>
                   </div>
                   <div class="space-y-1.5 text-xs text-[#A8A8AD] bg-[#171719] p-3 rounded-xl border border-[rgba(255,255,255,0.04)]">
-                    ${k.email ? `<div class="flex items-center gap-2 text-white font-medium"><i class="fa-solid fa-envelope text-[#5C7FA3]"></i><span class="font-mono text-xs">${k.email}</span></div>` : ''}
-                    ${k.phone ? `<div class="flex items-center gap-2 text-[#A8A8AD]"><i class="fa-solid fa-phone text-[#5B7553]"></i><span class="font-mono text-xs">${k.phone}</span></div>` : ''}
+                    ${k.email ? `<div class="flex items-center gap-2 text-white font-medium"><i class="fa-solid fa-envelope text-[#2F8CFF]"></i><span class="font-mono text-xs">${k.email}</span></div>` : ''}
+                    ${k.phone ? `<div class="flex items-center gap-2 text-[#A8A8AD]"><i class="fa-solid fa-phone text-[#10D97E]"></i><span class="font-mono text-xs">${k.phone}</span></div>` : ''}
                     <div class="flex items-center gap-2 text-[#6B6B70] ${k.email || k.phone ? 'pt-1 border-t border-[rgba(255,255,255,0.04)]' : ''}">
-                      <i class="fa-solid fa-location-dot text-[#5C7FA3]"></i>
+                      <i class="fa-solid fa-location-dot text-[#2F8CFF]"></i>
                       <span>${k.address || 'Physical Center'}</span>
                     </div>
                   </div>
                 </div>
                 <div class="flex justify-between items-center pt-2 border-t border-[rgba(255,255,255,0.06)] text-xs text-[#6B6B70]">
                   <span>Clients: <b class="text-white font-mono">${k.customerCount || 0}</b></span>
-                  <button onclick="FinfitApp.openEditKioskLocationModal('${k.id}', '${k.agentId}', '${(k.agentName || '').replace(/'/g, "\\'")}', '${(k.city || '').replace(/'/g, "\\'")}', '${(k.address || '').replace(/'/g, "\\'")}', '${k.latitude || ''}', '${k.longitude || ''}')" class="px-2.5 py-1 bg-[#5C7FA3]/10 text-[#5C7FA3] hover:bg-[#5C7FA3]/20 rounded-lg font-semibold text-[11px] flex items-center gap-1 transition">
+                  <button onclick="FinfitApp.openEditKioskLocationModal('${k.id}', '${k.agentId}', '${(k.agentName || '').replace(/'/g, "\\'")}', '${(k.city || '').replace(/'/g, "\\'")}', '${(k.address || '').replace(/'/g, "\\'")}', '${k.latitude || ''}', '${k.longitude || ''}')" class="px-2.5 py-1 bg-[#2F8CFF]/10 text-[#2F8CFF] hover:bg-[#2F8CFF]/20 rounded-lg font-semibold text-[11px] flex items-center gap-1 transition">
                     <i class="fa-solid fa-location-dot"></i> Set Precise Location
                   </button>
                 </div>
                 <div class="space-y-1">
                   <div class="text-[10px] text-[#6B6B70] flex items-center gap-1.5">
-                    <i class="fa-solid fa-location-crosshairs text-[#5B7553]"></i>
+                    <i class="fa-solid fa-location-crosshairs text-[#10D97E]"></i>
                     Map Location: ${k.address && k.address !== 'Main Location' && k.address !== 'Registered Agent Location' ? k.address : (k.city || 'Kharar, Punjab')}
                   </div>
                   <iframe
@@ -2619,7 +2619,7 @@ const FinfitApp = {
       console.error("renderAdminKiosks failed:", err);
       viewContainer.innerHTML = `
         <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
-          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#9C4A45] block"></i>
+          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#FF4D4D] block"></i>
           Could not load kiosks network.
         </div>
       `;
@@ -2722,7 +2722,7 @@ const FinfitApp = {
               <input type="text" id="edit-ksk-lng" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 font-mono" placeholder="76.6473" value="${currentLng || ''}" />
             </div>
           </div>
-          <button type="button" onclick="FinfitApp.detectPreciseGps('${agentId}')" class="w-full py-2 bg-[#5C7FA3]/10 text-[#5C7FA3] hover:bg-[#5C7FA3]/20 font-bold text-xs rounded-xl transition flex items-center justify-center gap-1.5 mt-1">
+          <button type="button" onclick="FinfitApp.detectPreciseGps('${agentId}')" class="w-full py-2 bg-[#2F8CFF]/10 text-[#2F8CFF] hover:bg-[#2F8CFF]/20 font-bold text-xs rounded-xl transition flex items-center justify-center gap-1.5 mt-1">
             <i class="fa-solid fa-location-crosshairs"></i> Detect Hardware GPS
           </button>
           <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 mt-2">Save Location Pin</button>
@@ -2829,14 +2829,14 @@ const FinfitApp = {
                     <div class="space-y-2">
                       <div class="flex justify-between items-start gap-3">
                         <h3 class="text-base font-bold text-white">${this.esc(s.name)}</h3>
-                        <span class="text-lg font-bold ${s.price == null ? 'text-[#6B6B70] text-xs font-normal whitespace-nowrap' : 'text-[#5C7FA3]'} font-mono">
+                        <span class="text-lg font-bold ${s.price == null ? 'text-[#6B6B70] text-xs font-normal whitespace-nowrap' : 'text-[#2F8CFF]'} font-mono">
                           ${s.price == null ? 'No price set' : '₹' + Number(s.price).toLocaleString()}
                         </span>
                       </div>
                       <p class="text-xs text-[#A8A8AD] line-clamp-2">${this.esc(s.description || 'Professional consultancy service.')}</p>
                     </div>
                     <div class="flex justify-between items-center pt-3 border-t border-[rgba(255,255,255,0.06)]">
-                      <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${s.isActive !== false ? 'bg-[#5B7553]/20 text-[#6B8560]' : 'bg-[#6B6B70]/20 text-[#6B6B70]'}">
+                      <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${s.isActive !== false ? 'bg-[#10D97E]/20 text-[#34E8A0]' : 'bg-[#6B6B70]/20 text-[#6B6B70]'}">
                         ${s.isActive !== false ? 'ACTIVE' : 'INACTIVE'}
                       </span>
                       <span class="text-xs text-[#6B6B70] font-mono">ID: ${this.esc(String(s.id).slice(0, 8))}</span>
@@ -2852,7 +2852,7 @@ const FinfitApp = {
       console.error("renderAdminServices failed:", err);
       viewContainer.innerHTML = `
         <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
-          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#9C4A45] block"></i>
+          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#FF4D4D] block"></i>
           Could not load services catalogue.
         </div>
       `;
@@ -2949,7 +2949,7 @@ const FinfitApp = {
               ${docTypes.map(d => `
                 <div class="p-4 flex items-center justify-between hover:bg-[#171719] transition">
                   <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-full bg-[#171719] border border-[rgba(255,255,255,0.06)] text-[#5C7FA3] flex items-center justify-center font-bold text-sm">
+                    <div class="w-9 h-9 rounded-full bg-[#171719] border border-[rgba(255,255,255,0.06)] text-[#2F8CFF] flex items-center justify-center font-bold text-sm">
                       <i class="fa-solid fa-file-contract"></i>
                     </div>
                     <div>
@@ -2958,7 +2958,7 @@ const FinfitApp = {
                     </div>
                   </div>
                   <div class="flex items-center gap-3">
-                    <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${d.isRequired ? 'bg-[#5B7553]/20 text-[#6B8560]' : 'bg-[#B8863B]/20 text-[#B8863B]'}">
+                    <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${d.isRequired ? 'bg-[#10D97E]/20 text-[#34E8A0]' : 'bg-[#FFB020]/20 text-[#FFB020]'}">
                       ${d.isRequired ? 'MANDATORY' : 'OPTIONAL'}
                     </span>
                   </div>
@@ -2972,7 +2972,7 @@ const FinfitApp = {
       console.error("renderAdminDocuments failed:", err);
       viewContainer.innerHTML = `
         <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
-          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#9C4A45] block"></i>
+          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#FF4D4D] block"></i>
           Could not load document schemas.
         </div>
       `;
@@ -2999,7 +2999,7 @@ const FinfitApp = {
             <input type="text" id="doc-desc" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="Employer salary certificate for tax deduction" required />
           </div>
           <div class="flex items-center gap-2 pt-1">
-            <input type="checkbox" id="doc-required" checked class="w-4 h-4 accent-[#5B7553]" />
+            <input type="checkbox" id="doc-required" checked class="w-4 h-4 accent-[#10D97E]" />
             <label for="doc-required" class="text-xs text-white font-medium">Mark as mandatory for client applications</label>
           </div>
           <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 mt-2">Save Document Schema</button>
@@ -3070,13 +3070,13 @@ const FinfitApp = {
                 <div class="space-y-2">
                   <div class="flex justify-between items-center">
                     <span class="text-sm font-bold text-white font-mono bg-[#171719] px-3 py-1 rounded-lg border border-[rgba(255,255,255,0.06)]">${o.code || 'COUPON'}</span>
-                    <span class="text-sm font-bold text-[#6B8560]">${o.discountType === 'PERCENTAGE' ? (o.value || 0) + '%' : '₹' + (o.value || 0)} OFF</span>
+                    <span class="text-sm font-bold text-[#34E8A0]">${o.discountType === 'PERCENTAGE' ? (o.value || 0) + '%' : '₹' + (o.value || 0)} OFF</span>
                   </div>
                   <p class="text-xs text-[#A8A8AD]">${o.description || 'Special client discount offer.'}</p>
                 </div>
                 <div class="flex justify-between items-center pt-3 border-t border-[rgba(255,255,255,0.06)] text-xs text-[#6B6B70]">
                   <span>Type: <b class="text-white">${o.discountType || 'FLAT'}</b></span>
-                  <span class="px-2 py-0.5 rounded-full ${o.isActive !== false ? 'bg-[#5B7553]/20 text-[#6B8560]' : 'bg-[#6B6B70]/20 text-[#6B6B70]'} font-semibold">
+                  <span class="px-2 py-0.5 rounded-full ${o.isActive !== false ? 'bg-[#10D97E]/20 text-[#34E8A0]' : 'bg-[#6B6B70]/20 text-[#6B6B70]'} font-semibold">
                     ${o.isActive !== false ? 'ACTIVE' : 'EXPIRED'}
                   </span>
                 </div>
@@ -3089,7 +3089,7 @@ const FinfitApp = {
       console.error("renderAdminOffers failed:", err);
       viewContainer.innerHTML = `
         <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
-          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#9C4A45] block"></i>
+          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#FF4D4D] block"></i>
           Could not load coupon offers.
         </div>
       `;
@@ -3204,7 +3204,7 @@ const FinfitApp = {
                   </div>
                   <div class="flex items-center gap-3">
                     <span class="text-sm font-bold text-white font-mono">₹${(c.amount || 0).toLocaleString()}</span>
-                    <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${c.status === 'APPROVED' ? 'bg-[#5B7553]/20 text-[#6B8560]' : 'bg-[#B8863B]/20 text-[#B8863B]'}">${c.status || 'PENDING'}</span>
+                    <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${c.status === 'APPROVED' ? 'bg-[#10D97E]/20 text-[#34E8A0]' : 'bg-[#FFB020]/20 text-[#FFB020]'}">${c.status || 'PENDING'}</span>
                   </div>
                 </div>
               `).join('')}
@@ -3216,7 +3216,7 @@ const FinfitApp = {
       console.error("renderAdminWallet failed:", err);
       viewContainer.innerHTML = `
         <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
-          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#9C4A45] block"></i>
+          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#FF4D4D] block"></i>
           Could not load commissions data.
         </div>
       `;
@@ -3369,15 +3369,15 @@ const FinfitApp = {
             </div>
             <div class="bg-[#171719] rounded-2xl p-4 border border-[rgba(255,255,255,0.06)]">
               <div class="text-[10px] text-[#6B6B70] uppercase tracking-wider mb-1">Approved</div>
-              <div class="text-2xl font-bold text-[#6B8560] tabular-nums">${approvedRequests}</div>
+              <div class="text-2xl font-bold text-[#34E8A0] tabular-nums">${approvedRequests}</div>
             </div>
             <div class="bg-[#171719] rounded-2xl p-4 border border-[rgba(255,255,255,0.06)]">
               <div class="text-[10px] text-[#6B6B70] uppercase tracking-wider mb-1">Pending</div>
-              <div class="text-2xl font-bold text-[#B8863B] tabular-nums">${pendingRequests}</div>
+              <div class="text-2xl font-bold text-[#FFB020] tabular-nums">${pendingRequests}</div>
             </div>
             <div class="bg-[#171719] rounded-2xl p-4 border border-[rgba(255,255,255,0.06)]">
               <div class="text-[10px] text-[#6B6B70] uppercase tracking-wider mb-1">Total Requests</div>
-              <div class="text-2xl font-bold text-[#5C7FA3] tabular-nums">${totalServiceRequests}</div>
+              <div class="text-2xl font-bold text-[#2F8CFF] tabular-nums">${totalServiceRequests}</div>
             </div>
           </div>
         </div>
@@ -3385,7 +3385,7 @@ const FinfitApp = {
         <div class="card-panel p-5">
           <div class="flex items-center justify-between mb-4">
             <h2 class="card-title">Recent Service Requests</h2>
-            <button onclick="FinfitApp.loadTab('agent-new-request')" class="px-4 py-2 bg-[#5C7FA3] text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-[#7398BE] transition">
+            <button onclick="FinfitApp.loadTab('agent-new-request')" class="px-4 py-2 bg-[#2F8CFF] text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-[#5BA3FF] transition">
               <i class="fa-solid fa-plus mr-1"></i> New Request
             </button>
           </div>
@@ -3399,13 +3399,13 @@ const FinfitApp = {
                 return `
                   <div class="flex items-center justify-between p-3 bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.06)] hover:bg-[#1E1E20] transition">
                     <div class="flex items-center gap-3">
-                      <div class="w-9 h-9 rounded-full bg-[#5C7FA3]/15 text-[#5C7FA3] flex items-center justify-center text-xs"><i class="fa-solid fa-file-invoice"></i></div>
+                      <div class="w-9 h-9 rounded-full bg-[#2F8CFF]/15 text-[#2F8CFF] flex items-center justify-center text-xs"><i class="fa-solid fa-file-invoice"></i></div>
                       <div>
                         <div class="text-xs font-bold text-white">${sName}</div>
                         <div class="text-[10px] text-[#6B6B70]">${cName} • ₹${amt.toLocaleString()}</div>
                       </div>
                     </div>
-                    <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${st === 'COMPLETED' || st === 'APPROVED' ? 'bg-[#5B7553]/20 text-[#6B8560]' : st === 'REJECTED' || st === 'CANCELLED' ? 'bg-[#9C4A45]/20 text-[#9C4A45]' : 'bg-[#B8863B]/20 text-[#B8863B]'}">${st}</span>
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${st === 'COMPLETED' || st === 'APPROVED' ? 'bg-[#10D97E]/20 text-[#34E8A0]' : st === 'REJECTED' || st === 'CANCELLED' ? 'bg-[#FF4D4D]/20 text-[#FF4D4D]' : 'bg-[#FFB020]/20 text-[#FFB020]'}">${st}</span>
                   </div>
                 `;
               }).join("")}
@@ -3427,7 +3427,7 @@ const FinfitApp = {
         <div class="card-panel p-5">
           <div class="flex items-center justify-between mb-4">
             <h2 class="card-title">Client Pre-Registration</h2>
-            <button onclick="FinfitApp.openAddLeadModal()" class="px-4 py-2 bg-[#6B8560] text-white font-bold text-xs rounded-full hover:bg-[#3DA068] transition">
+            <button onclick="FinfitApp.openAddLeadModal()" class="px-4 py-2 bg-[#34E8A0] text-white font-bold text-xs rounded-full hover:bg-[#3DA068] transition">
               <i class="fa-solid fa-user-plus mr-1"></i> Add New Lead
             </button>
           </div>
@@ -3437,13 +3437,13 @@ const FinfitApp = {
             ${leads.map(l => `
               <div class="flex items-center justify-between p-3 bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.06)]">
                 <div class="flex items-center gap-3">
-                  <div class="w-9 h-9 rounded-full bg-[#B8863B]/15 text-[#B8863B] flex items-center justify-center text-xs"><i class="fa-solid fa-user-clock"></i></div>
+                  <div class="w-9 h-9 rounded-full bg-[#FFB020]/15 text-[#FFB020] flex items-center justify-center text-xs"><i class="fa-solid fa-user-clock"></i></div>
                   <div>
                     <div class="text-xs font-bold text-white">${l.clientName}</div>
                     <div class="text-[10px] text-[#6B6B70]">${l.clientPhone} • ${l.serviceInterest}</div>
                   </div>
                 </div>
-                <span class="px-2 py-1 rounded-full text-[10px] font-bold bg-[#B8863B]/15 text-[#B8863B]">${l.status}</span>
+                <span class="px-2 py-1 rounded-full text-[10px] font-bold bg-[#FFB020]/15 text-[#FFB020]">${l.status}</span>
               </div>
             `).join("")}
           </div>
@@ -3453,13 +3453,13 @@ const FinfitApp = {
             ${customers.map(c => `
               <div class="flex items-center justify-between p-3 bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.06)]">
                 <div class="flex items-center gap-3">
-                  <div class="w-9 h-9 rounded-full bg-[#5C7FA3]/15 text-[#5C7FA3] flex items-center justify-center font-mono text-xs font-bold">${(c.name || "??").split(" ").map(n => n[0]).join("").toUpperCase()}</div>
+                  <div class="w-9 h-9 rounded-full bg-[#2F8CFF]/15 text-[#2F8CFF] flex items-center justify-center font-mono text-xs font-bold">${(c.name || "??").split(" ").map(n => n[0]).join("").toUpperCase()}</div>
                   <div>
                     <div class="text-xs font-bold text-white">${c.name}</div>
                     <div class="text-[10px] text-[#6B6B70]">${c.email} • ${c.phone}</div>
                   </div>
                 </div>
-                <span class="px-2 py-1 rounded-full text-[10px] font-bold bg-[#6B8560]/15 text-[#6B8560]">ACTIVE</span>
+                <span class="px-2 py-1 rounded-full text-[10px] font-bold bg-[#34E8A0]/15 text-[#34E8A0]">ACTIVE</span>
               </div>
             `).join("")}
           </div>
@@ -3474,23 +3474,23 @@ const FinfitApp = {
     modalContent.innerHTML = `
       <div class="space-y-4">
         <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
-          <h3 class="text-base font-bold text-white"><i class="fa-solid fa-user-plus text-[#6B8560] mr-2"></i>Register New Client</h3>
+          <h3 class="text-base font-bold text-white"><i class="fa-solid fa-user-plus text-[#34E8A0] mr-2"></i>Register New Client</h3>
           <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
         </div>
         <form onsubmit="FinfitApp.handleAddLead(event)" class="space-y-3">
           <div>
             <label class="text-xs text-[#A8A8AD]">Full Name *</label>
-            <input type="text" id="lead-name" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#5C7FA3]" required />
+            <input type="text" id="lead-name" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#2F8CFF]" required />
           </div>
           <div>
             <label class="text-xs text-[#A8A8AD]">Phone Number *</label>
-            <input type="tel" id="lead-phone" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#5C7FA3]" required />
+            <input type="tel" id="lead-phone" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#2F8CFF]" required />
           </div>
           <div>
             <label class="text-xs text-[#A8A8AD]">Email Address</label>
-            <input type="email" id="lead-email" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#5C7FA3]" />
+            <input type="email" id="lead-email" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#2F8CFF]" />
           </div>
-          <button type="submit" class="w-full py-3 bg-[#6B8560] text-white font-bold text-xs rounded-full hover:bg-[#3DA068] transition">Register Client</button>
+          <button type="submit" class="w-full py-3 bg-[#34E8A0] text-white font-bold text-xs rounded-full hover:bg-[#3DA068] transition">Register Client</button>
         </form>
       </div>
     `;
@@ -3547,11 +3547,11 @@ const FinfitApp = {
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label class="text-xs text-[#A8A8AD]">Client Name *</label>
-                <input type="text" id="req-customer-name" value="${defaultName}" placeholder="Enter full name of the client" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#5C7FA3]" required />
+                <input type="text" id="req-customer-name" value="${defaultName}" placeholder="Enter full name of the client" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#2F8CFF]" required />
               </div>
               <div>
                 <label class="text-xs text-[#A8A8AD]">Service *</label>
-                <select id="req-service" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#5C7FA3]" required>
+                <select id="req-service" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#2F8CFF]" required>
                   <option value="">— Select service —</option>
                   ${services.map(s => `<option value="${s.id}" ${s.id === preselectedServiceId ? 'selected' : ''} data-name="${(s.name || '').replace(/'/g, "\\'")}" data-price="${s.price != null ? s.price : ''}">${s.name} — ${s.price != null ? '₹' + Number(s.price).toLocaleString() : 'No price set'}</option>`).join("")}
                 </select>
@@ -3560,27 +3560,27 @@ const FinfitApp = {
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label class="text-xs text-[#A8A8AD]">Client Phone Number</label>
-                <input type="tel" id="req-customer-phone" value="${defaultPhone}" placeholder="e.g. +91 9876543210" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#5C7FA3]" />
+                <input type="tel" id="req-customer-phone" value="${defaultPhone}" placeholder="e.g. +91 9876543210" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#2F8CFF]" />
               </div>
               <div>
                 <label class="text-xs text-[#A8A8AD]">Client DOB</label>
-                <input type="date" id="req-dob" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#5C7FA3]" />
+                <input type="date" id="req-dob" class="w-full p-3 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none focus:border-[#2F8CFF]" />
               </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label class="text-xs text-[#A8A8AD]">Upload Aadhaar Document (JPG, PNG or PDF, max 300KB)</label>
-                <input type="file" id="req-aadhaar-file" accept=".pdf,.jpg,.jpeg,.png" onchange="FinfitApp.validateFileSize(this, 300)" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#5C7FA3]/20 file:text-[#5C7FA3] hover:file:bg-[#5C7FA3]/30" />
+                <input type="file" id="req-aadhaar-file" accept=".pdf,.jpg,.jpeg,.png" onchange="FinfitApp.validateFileSize(this, 300)" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#2F8CFF]/20 file:text-[#2F8CFF] hover:file:bg-[#2F8CFF]/30" />
                 <p class="text-[10px] text-[#6B6B70] mt-1">Maximum allowed file size: 300KB</p>
               </div>
               <div>
                 <label class="text-xs text-[#A8A8AD]">Upload PAN Card Document (JPG, PNG or PDF, max 300KB)</label>
-                <input type="file" id="req-pan-file" accept=".pdf,.jpg,.jpeg,.png" onchange="FinfitApp.validateFileSize(this, 300)" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#5C7FA3]/20 file:text-[#5C7FA3] hover:file:bg-[#5C7FA3]/30" />
+                <input type="file" id="req-pan-file" accept=".pdf,.jpg,.jpeg,.png" onchange="FinfitApp.validateFileSize(this, 300)" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#2F8CFF]/20 file:text-[#2F8CFF] hover:file:bg-[#2F8CFF]/30" />
                 <p class="text-[10px] text-[#6B6B70] mt-1">Maximum allowed file size: 300KB</p>
               </div>
             </div>
             <div class="pt-2">
-              <button type="submit" class="w-full py-3 bg-[#5C7FA3] text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-[#7398BE] transition">
+              <button type="submit" class="w-full py-3 bg-[#2F8CFF] text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-[#5BA3FF] transition">
                 <i class="fa-solid fa-paper-plane mr-1"></i> Submit Service Request
               </button>
             </div>
@@ -3660,7 +3660,7 @@ const FinfitApp = {
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
             <div class="bg-[#171719] rounded-2xl p-5 border border-[rgba(255,255,255,0.06)] text-center">
               <div class="text-[10px] text-[#6B6B70] uppercase tracking-wider mb-1">Available Balance</div>
-              <div class="text-2xl font-bold text-[#6B8560] tabular-nums">₹${w.availableBalance.toLocaleString()}</div>
+              <div class="text-2xl font-bold text-[#34E8A0] tabular-nums">₹${w.availableBalance.toLocaleString()}</div>
             </div>
             <div class="bg-[#171719] rounded-2xl p-5 border border-[rgba(255,255,255,0.06)] text-center">
               <div class="text-[10px] text-[#6B6B70] uppercase tracking-wider mb-1">Total Earned</div>
@@ -3668,7 +3668,7 @@ const FinfitApp = {
             </div>
             <div class="bg-[#171719] rounded-2xl p-5 border border-[rgba(255,255,255,0.06)] text-center">
               <div class="text-[10px] text-[#6B6B70] uppercase tracking-wider mb-1">Pending</div>
-              <div class="text-2xl font-bold text-[#B8863B] tabular-nums">₹${w.pendingEarnings.toLocaleString()}</div>
+              <div class="text-2xl font-bold text-[#FFB020] tabular-nums">₹${w.pendingEarnings.toLocaleString()}</div>
             </div>
           </div>
 
@@ -3705,18 +3705,18 @@ const FinfitApp = {
                   return `
                     <tr class="hover:bg-[#171719]/50 transition">
                       <td class="p-3.5 text-white font-semibold flex items-center gap-2">
-                        <div class="w-7 h-7 rounded-full bg-[#5C7FA3]/15 text-[#5C7FA3] flex items-center justify-center font-bold text-xs">${(clientName[0] || 'C').toUpperCase()}</div>
+                        <div class="w-7 h-7 rounded-full bg-[#2F8CFF]/15 text-[#2F8CFF] flex items-center justify-center font-bold text-xs">${(clientName[0] || 'C').toUpperCase()}</div>
                         <span>${clientName}</span>
                       </td>
-                      <td class="p-3.5 text-[#5C7FA3] font-medium">${serviceName}</td>
+                      <td class="p-3.5 text-[#2F8CFF] font-medium">${serviceName}</td>
                       <td class="p-3.5 font-mono text-white">₹${Number(totalAmount).toLocaleString()}</td>
                       <td class="p-3.5">
-                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${paymentStatus === 'COMPLETED' ? 'bg-[#5B7553]/20 text-[#6B8560]' : 'bg-[#B8863B]/20 text-[#B8863B]'}">
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${paymentStatus === 'COMPLETED' ? 'bg-[#10D97E]/20 text-[#34E8A0]' : 'bg-[#FFB020]/20 text-[#FFB020]'}">
                           ${paymentStatus}
                         </span>
                       </td>
                       <td class="p-3.5 text-[#6B6B70]">${c.role === 'SECONDARY' ? 'Secondary Referral (5%)' : 'Direct Kiosk (Primary)'}</td>
-                      <td class="p-3.5 text-right font-mono font-bold text-[#6B8560] text-sm">+₹${income.toLocaleString()}</td>
+                      <td class="p-3.5 text-right font-mono font-bold text-[#34E8A0] text-sm">+₹${income.toLocaleString()}</td>
                     </tr>
                   `;
                 }).join('')}
@@ -3745,19 +3745,19 @@ const FinfitApp = {
             if (inCat.length === 0) return '';
             return `
             <div class="mb-6">
-              <h3 class="text-xs font-bold text-[#5C7FA3] uppercase tracking-wider mb-3">${cat.label}</h3>
+              <h3 class="text-xs font-bold text-[#2F8CFF] uppercase tracking-wider mb-3">${cat.label}</h3>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 ${inCat.map(s => `
-                  <div class="bg-[#171719] rounded-2xl p-5 border border-[rgba(255,255,255,0.06)] hover:border-[#5C7FA3]/30 transition group">
+                  <div class="bg-[#171719] rounded-2xl p-5 border border-[rgba(255,255,255,0.06)] hover:border-[#2F8CFF]/30 transition group">
                     <div class="flex items-start justify-between mb-3 gap-3">
-                      <div class="w-10 h-10 rounded-xl bg-[#5C7FA3]/15 text-[#5C7FA3] flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-file-invoice-dollar"></i></div>
-                      <div class="${s.price == null ? 'text-[11px] text-[#6B6B70] text-right' : 'text-lg font-bold text-[#6B8560] tabular-nums'}">
+                      <div class="w-10 h-10 rounded-xl bg-[#2F8CFF]/15 text-[#2F8CFF] flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-file-invoice-dollar"></i></div>
+                      <div class="${s.price == null ? 'text-[11px] text-[#6B6B70] text-right' : 'text-lg font-bold text-[#34E8A0] tabular-nums'}">
                         ${s.price == null ? 'Price on request' : '₹' + Number(s.price).toLocaleString()}
                       </div>
                     </div>
-                    <h3 class="text-sm font-bold text-white mb-1 group-hover:text-[#5C7FA3] transition">${this.esc(s.name)}</h3>
+                    <h3 class="text-sm font-bold text-white mb-1 group-hover:text-[#2F8CFF] transition">${this.esc(s.name)}</h3>
                     <p class="text-[11px] text-[#6B6B70] leading-relaxed mb-4">${this.esc(s.description || '')}</p>
-                    <button onclick="FinfitApp.handleCustomerApply('${this.jsArg(s.id)}', '${this.jsArg(s.name)}', ${s.price == null ? 'null' : Number(s.price)})" class="w-full py-2.5 bg-white/5 border border-[rgba(255,255,255,0.1)] text-white text-xs font-bold rounded-full hover:bg-[#5C7FA3] hover:text-[#0A0A0A] hover:border-transparent transition">
+                    <button onclick="FinfitApp.handleCustomerApply('${this.jsArg(s.id)}', '${this.jsArg(s.name)}', ${s.price == null ? 'null' : Number(s.price)})" class="w-full py-2.5 bg-white/5 border border-[rgba(255,255,255,0.1)] text-white text-xs font-bold rounded-full hover:bg-[#2F8CFF] hover:text-[#0A0A0A] hover:border-transparent transition">
                       Apply Now <i class="fa-solid fa-arrow-right ml-1"></i>
                     </button>
                   </div>
@@ -3806,13 +3806,13 @@ const FinfitApp = {
                 <div class="bg-[#171719] rounded-2xl p-4 border border-[rgba(255,255,255,0.06)]">
                   <div class="flex items-center justify-between mb-2">
                     <div class="text-sm font-bold text-white">${this.esc(r.serviceName)}</div>
-                    <span class="px-2 py-1 rounded-full text-[10px] font-bold ${r.status === 'PROCESSING' ? 'bg-[#5C7FA3]/15 text-[#5C7FA3]' : r.status === 'COMPLETED' ? 'bg-[#5B7553]/15 text-[#6B8560]' : r.status === 'REJECTED' ? 'bg-[#9C4A45]/15 text-[#9C4A45]' : 'bg-[#B8863B]/15 text-[#B8863B]'}">${this.esc(r.status)}</span>
+                    <span class="px-2 py-1 rounded-full text-[10px] font-bold ${r.status === 'PROCESSING' ? 'bg-[#2F8CFF]/15 text-[#2F8CFF]' : r.status === 'COMPLETED' ? 'bg-[#10D97E]/15 text-[#34E8A0]' : r.status === 'REJECTED' ? 'bg-[#FF4D4D]/15 text-[#FF4D4D]' : 'bg-[#FFB020]/15 text-[#FFB020]'}">${this.esc(r.status)}</span>
                   </div>
                   <div class="text-[10px] text-[#6B6B70] space-y-1">
                     <div>Amount: <b class="text-white">₹${Number(r.totalAmount || r.amount || 0).toLocaleString()}</b></div>
                     <div>Submitted: ${r.createdAt ? new Date(r.createdAt).toLocaleDateString() : 'Just now'}</div>
                     ${r.documents && r.documents.length > 0 ? `<div>Documents: ${r.documents.map(d => `<span class="inline-block px-1.5 py-0.5 bg-[#1E1E20] rounded text-[9px] mr-1">${this.esc(d.displayName)}</span>`).join("")}</div>` : ""}
-                    ${r.deliverables && r.deliverables.length > 0 ? `<div class="mt-2 pt-2 border-t border-[rgba(255,255,255,0.06)]">Deliverables: ${r.deliverables.map(d => `<a href="${this.esc(d.fileUrl)}" target="_blank" class="text-[#5C7FA3] hover:underline text-[10px] mr-2">${this.esc(d.fileName)}</a>`).join("")}</div>` : ""}
+                    ${r.deliverables && r.deliverables.length > 0 ? `<div class="mt-2 pt-2 border-t border-[rgba(255,255,255,0.06)]">Deliverables: ${r.deliverables.map(d => `<a href="${this.esc(d.fileUrl)}" target="_blank" class="text-[#2F8CFF] hover:underline text-[10px] mr-2">${this.esc(d.fileName)}</a>`).join("")}</div>` : ""}
                   </div>
                 </div>
               `).join("")}
@@ -3848,7 +3848,7 @@ const FinfitApp = {
                       <div class="text-xs font-bold text-white">${inv.id}</div>
                       <div class="text-[10px] text-[#6B6B70]">${inv.serviceName}</div>
                     </div>
-                    <span class="px-2 py-1 rounded-full text-[10px] font-bold ${inv.status === 'PAID' ? 'bg-[#5B7553]/15 text-[#6B8560]' : inv.status === 'OVERDUE' ? 'bg-[#9C4A45]/15 text-[#9C4A45]' : 'bg-[#B8863B]/15 text-[#B8863B]'}">${inv.status}</span>
+                    <span class="px-2 py-1 rounded-full text-[10px] font-bold ${inv.status === 'PAID' ? 'bg-[#10D97E]/15 text-[#34E8A0]' : inv.status === 'OVERDUE' ? 'bg-[#FF4D4D]/15 text-[#FF4D4D]' : 'bg-[#FFB020]/15 text-[#FFB020]'}">${inv.status}</span>
                   </div>
                   <div class="grid grid-cols-3 gap-2 text-center">
                     <div>
@@ -3861,7 +3861,7 @@ const FinfitApp = {
                     </div>
                     <div>
                       <div class="text-[10px] text-[#6B6B70]">Total</div>
-                      <div class="text-xs font-bold text-[#6B8560] tabular-nums">₹${Number(inv.totalAmount || 0).toLocaleString()}</div>
+                      <div class="text-xs font-bold text-[#34E8A0] tabular-nums">₹${Number(inv.totalAmount || 0).toLocaleString()}</div>
                     </div>
                   </div>
                   <div class="flex justify-between items-center mt-3 pt-2 border-t border-[rgba(255,255,255,0.06)] text-[10px] text-[#6B6B70]">
@@ -3869,7 +3869,7 @@ const FinfitApp = {
                       <span>Issued: ${inv.issuedDate || 'N/A'}</span>
                       <span class="ml-3">Due: ${inv.dueDate || 'N/A'}</span>
                     </div>
-                    <button onclick="FinfitApp.downloadInvoicePDF('${inv.id}')" class="px-3 py-1 bg-[#5C7FA3]/15 hover:bg-[#5C7FA3]/30 text-[#5C7FA3] font-bold text-[10px] rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+                    <button onclick="FinfitApp.downloadInvoicePDF('${inv.id}')" class="px-3 py-1 bg-[#2F8CFF]/15 hover:bg-[#2F8CFF]/30 text-[#2F8CFF] font-bold text-[10px] rounded-lg transition flex items-center gap-1.5 cursor-pointer">
                       <i class="fa-solid fa-file-pdf"></i> Download PDF
                     </button>
                   </div>
@@ -4156,13 +4156,13 @@ const FinfitApp = {
               deliverables.map(d => `
                 <div class="flex items-center justify-between p-3 bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.06)]">
                   <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-full bg-[#5C7FA3]/15 text-[#5C7FA3] flex items-center justify-center text-xs"><i class="fa-solid fa-file-pdf"></i></div>
+                    <div class="w-9 h-9 rounded-full bg-[#2F8CFF]/15 text-[#2F8CFF] flex items-center justify-center text-xs"><i class="fa-solid fa-file-pdf"></i></div>
                     <div>
                       <div class="text-xs font-bold text-white">${d.fileName}</div>
                       <div class="text-[10px] text-[#6B6B70]">${d.serviceName} • ${d.fileSize || 'N/A'}</div>
                     </div>
                   </div>
-                  <a href="${d.fileUrl}" target="_blank" class="px-3 py-1.5 bg-[#5C7FA3]/15 text-[#5C7FA3] text-[10px] font-bold rounded-full hover:bg-[#5C7FA3] hover:text-[#0A0A0A] transition">
+                  <a href="${d.fileUrl}" target="_blank" class="px-3 py-1.5 bg-[#2F8CFF]/15 text-[#2F8CFF] text-[10px] font-bold rounded-full hover:bg-[#2F8CFF] hover:text-[#0A0A0A] transition">
                     <i class="fa-solid fa-download mr-1"></i> Download
                   </a>
                 </div>
@@ -4180,7 +4180,7 @@ const FinfitApp = {
     const toast = document.createElement("div");
     toast.className = "toast";
     toast.innerHTML = `
-      <i class="fa-solid ${type === 'success' ? 'fa-circle-check text-[#6B8560]' : 'fa-circle-info text-[#5C7FA3]'} text-sm"></i>
+      <i class="fa-solid ${type === 'success' ? 'fa-circle-check text-[#34E8A0]' : 'fa-circle-info text-[#2F8CFF]'} text-sm"></i>
       <span>${message}</span>
     `;
     container.appendChild(toast);
