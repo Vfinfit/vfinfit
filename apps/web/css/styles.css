@@ -53,40 +53,44 @@
   --ease: cubic-bezier(.4,0,.2,1);
   --dur-base: 160ms;
 
-  /* ── GLASS DESIGN SYSTEM TOKENS ──────────────────────────────────────
-     Two surfaces, by density:
-       "light"  — airy, low-opacity, higher blur. Chrome/nav only (sidebar,
-                  header, search pill, tooltips) — nothing the user reads
-                  numbers off of sits here.
-       "heavy"  — higher-opacity, lower blur. Card panels, tables, modals —
-                  anywhere financial figures or form data render, contrast
-                  must survive the blur. See "Legibility" rules below. */
+  /* ── LIQUID GLASS DESIGN SYSTEM TOKENS (DARK MODE) ────────────────────────── */
   --glass-bg-light: rgba(255, 255, 255, 0.04);
-  --glass-bg-medium: rgba(255, 255, 255, 0.06);
-  --glass-bg-heavy: rgba(23, 23, 25, 0.72);
-  --glass-bg-heavy-hover: rgba(28, 28, 31, 0.8);
+  --glass-bg-medium: rgba(255, 255, 255, 0.07);
+  --glass-bg-heavy: rgba(255, 255, 255, 0.10);
 
   --glass-border: rgba(255, 255, 255, 0.08);
-  --glass-border-bright: rgba(255, 255, 255, 0.22); /* specular edge */
-  --glass-border-hover: rgba(255, 255, 255, 0.16);
+  --glass-border-bright: rgba(255, 255, 255, 0.18);
+  --glass-border-hover: rgba(255, 255, 255, 0.24);
 
   --glass-blur-sm: 8px;
   --glass-blur-md: 16px;
-  --glass-blur-lg: 28px;
+  --glass-blur-lg: 24px;
   --glass-saturate: 160%;
   --glass-saturate-hover: 190%;
 
-  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
-  --glass-shadow-hover: 0 16px 48px rgba(0, 0, 0, 0.4);
+  --glass-glow: 0 0 24px rgba(109, 164, 248, 0.06), 0 8px 24px rgba(0, 0, 0, 0.4);
+  --glass-glow-hover: 0 0 32px rgba(109, 164, 248, 0.12), 0 12px 32px rgba(0, 0, 0, 0.5);
 
-  --glass-radius-sm: var(--r-tile);
-  --glass-radius-md: var(--r-card);
-  --glass-radius-lg: 28px;
+  --glass-radius-sm: 10px;
+  --glass-radius-md: 16px;
+  --glass-radius-lg: 22px;
 
-  /* Springy ease-out for the "liquid" wake-up interactions — nav pill morph,
-     card hover lift, button press. Opacity/color transitions elsewhere keep
-     --ease so state changes don't all feel bouncy. */
-  --glass-spring: 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  --glass-spring: 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  --glass-transition: 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Ambient Background Gradient Mesh */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: 
+    radial-gradient(circle at 15% 15%, rgba(109, 164, 248, 0.05), transparent 45%),
+    radial-gradient(circle at 85% 85%, rgba(167, 139, 250, 0.04), transparent 45%),
+    radial-gradient(circle at 50% 40%, rgba(109, 164, 248, 0.03), transparent 60%);
+  filter: blur(40px);
 }
 
 /* Scaffolded for a future light theme — the app is dark-only today, but the
@@ -601,33 +605,9 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
   transition: border-color var(--glass-spring), background-color var(--glass-spring), box-shadow var(--glass-spring), transform var(--glass-spring), backdrop-filter var(--glass-spring);
 }
 
-/* Top-edge specular arc — static "light hitting glass" cue, always present. */
-.card-panel::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(180deg, var(--glass-border-bright) 0%, transparent 35%);
-  opacity: 0.4;
-  z-index: 0;
-  transition: opacity var(--glass-spring);
-}
-
-/* Cursor-tracked specular highlight — glass.js sets --mx/--my (0-100%) on
-   mousemove within the card; this radial gradient follows the cursor like
-   light reflecting off a lens. Pointer-only: mobile/kiosk never sets
-   --mx/--my so this layer stays inert there (no mousemove = no cost). */
-.card-panel::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  z-index: 0;
-  opacity: 0;
-  background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), var(--glass-border-bright), transparent 45%);
-  transition: opacity var(--dur-base) var(--ease);
+/* Specular top-edge highlight — clean light reflection without floating overlay boxes */
+.card-panel {
+  border-top: 1px solid var(--glass-border-bright) !important;
 }
 
 .card-panel > * { position: relative; z-index: 1; }
@@ -635,14 +615,11 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
 @media (hover: hover) {
   .card-panel:hover {
     border-color: var(--glass-border-hover);
-    background-color: var(--glass-bg-heavy-hover);
+    background-color: var(--glass-bg-heavy);
     backdrop-filter: blur(var(--glass-blur-lg)) saturate(var(--glass-saturate-hover));
     -webkit-backdrop-filter: blur(var(--glass-blur-lg)) saturate(var(--glass-saturate-hover));
-    box-shadow: var(--glass-shadow-hover);
-    transform: translateY(-2px) scale(1.01);
-    will-change: transform;
+    box-shadow: var(--glass-glow-hover);
   }
-  .card-panel:hover::after { opacity: 0.6; }
 }
 
 /* Touch devices (kiosk/mobile client): no hover, so the wake-up state is
