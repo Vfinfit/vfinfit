@@ -474,9 +474,9 @@ function syncMockDBFromStorage() {
       if (parsed.offers && parsed.offers.length >= 10) mockDB.offers = parsed.offers;
       if (parsed.kiosks && parsed.kiosks.length >= 10) mockDB.kiosks = parsed.kiosks;
       if (parsed.leads && parsed.leads.length >= 10) mockDB.leads = parsed.leads;
+    } else {
+      localStorage.setItem("finfit_mockDB", JSON.stringify(mockDB));
     }
-    // Save updated full seed dataset
-    localStorage.setItem("finfit_mockDB", JSON.stringify(mockDB));
   } catch(e) {}
 }
 
@@ -489,7 +489,6 @@ function saveMockDB() {
 syncMockDBFromStorage();
 
 function resolveMock(endpoint, options) {
-  syncMockDBFromStorage();
   const method = (options.method || "GET").toUpperCase();
 
   if (endpoint === "/users/me") return { success: true, data: currentAuthUser };
