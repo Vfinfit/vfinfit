@@ -55,7 +55,7 @@
   --font-display: 'Sora', sans-serif;
   --font-sans: 'Inter', -apple-system, 'Segoe UI', sans-serif;
   --font-serif: 'Georgia', 'Garamond', 'Baskerville', 'Times New Roman', serif;
-  --font-mono: 'IBM Plex Mono', monospace;
+  --font-mono: 'Sora', 'Inter', sans-serif;
 
   --ease: cubic-bezier(.4,0,.2,1);
   --dur-fast: 140ms;
@@ -151,8 +151,9 @@ h1, h2, h3, h4, .header-title, .card-title, .hero-number, .nav-logo-title, .welc
 }
 
 .font-mono {
-  font-family: var(--font-mono) !important;
+  font-family: 'Sora', 'Inter', sans-serif !important;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }
 
 body {
@@ -638,17 +639,27 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
 }
 
 .header-title {
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 500;
   font-family: var(--font-display);
   letter-spacing: -0.02em;
   color: var(--text-primary);
+  /* Without these, a long title had nothing stopping it from wrapping to a
+     second line and blowing out .header-bar's fixed 76px height (the mobile
+     media query already had this safety net — desktop never did). Truncates
+     with an ellipsis instead. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex-shrink: 1;
 }
 
 .header-controls {
   display: flex;
   align-items: center;
   gap: 16px;
+  flex-shrink: 0;
 }
 
 .search-pill {

@@ -828,18 +828,18 @@ const FinfitApp = {
         'admin-overview': 'FINFIT Dashboard',
         'admin-requests': 'Service Requests',
         'admin-request-detail': 'Request Detail',
-        'admin-customers': 'Customer Directory & Invoices',
-        'admin-users': 'User & Role Management',
-        'admin-kiosks': 'Kiosks & Agent Network',
-        'admin-services': 'Service Catalogue',
+        'admin-customers': 'Customers & Invoices',
+        'admin-users': 'Users & Roles',
+        'admin-kiosks': 'Kiosks & Agents',
+        'admin-services': 'Services',
         'admin-documents': 'Document Schemas',
-        'admin-offers': 'Taxes & Coupon Rules',
-        'admin-wallet': 'Commissions & Payouts',
+        'admin-offers': 'Taxes & Offers',
+        'admin-wallet': 'Commissions',
         'agent-workstation': 'Kiosk Workstation',
-        'agent-leads': 'Client Pre-Registration',
-        'agent-new-request': 'Submit Client Application',
-        'agent-wallet': 'Earnings & Wallet',
-        'customer-portal': 'Service Marketplace',
+        'agent-leads': 'Clients & Leads',
+        'agent-new-request': 'Submit Request',
+        'agent-wallet': 'Commissions Wallet',
+        'customer-portal': 'Marketplace',
         'customer-requests': 'My Applications',
         'customer-invoices': 'Invoices & Receipts',
         'customer-vault': 'Deliverables Vault'
@@ -1228,7 +1228,7 @@ const FinfitApp = {
             const totalSpent = c.totalSpent || 0;
 
             return `
-            <div class="glass-card" style="gap:10px;cursor:pointer" onclick="FinfitApp.openCustomerFinanceInfo('${idArg}', '${nameArg}')">
+            <div class="glass-card" style="gap:10px;cursor:pointer" onclick="FinfitApp.openCustomerFinanceInfo('${idArg}', '${nameArg}', '${this.jsArg(c.email || '')}', '${this.jsArg(c.phone || '')}')">
               <div style="display:flex;align-items:center;gap:12px">
                 <div class="mini-avatar mini-avatar-lg">${this.esc(initials)}</div>
                 <div style="min-width:0">
@@ -1250,7 +1250,7 @@ const FinfitApp = {
     `;
   },
 
-  async openCustomerFinanceInfo(customerId, name) {
+  async openCustomerFinanceInfo(customerId, name, email, phone) {
     const modalContent = document.getElementById("modal-content");
     modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-xl overflow-hidden shadow-2xl p-6 transition-all duration-300";
     modalContent.innerHTML = `<div class="text-center text-xs text-[#6B6B70] py-8 flex flex-col items-center gap-2"><i class="fa-solid fa-spinner fa-spin text-lg"></i> Loading financial records...</div>`;
@@ -1288,7 +1288,7 @@ const FinfitApp = {
     }).reduce((s, p) => s + Number(p.totalAmount || p.subtotal || p.amount || 0), 0);
     const dues = totalBilled - totalPaid;
 
-    this._activeCustomerFinanceData = { customerId, name, paymentsList, totalBilled, totalPaid, dues };
+    this._activeCustomerFinanceData = { customerId, name, email, phone, paymentsList, totalBilled, totalPaid, dues };
 
     this.renderCustomerFinanceModal("summary");
   },
@@ -1296,7 +1296,7 @@ const FinfitApp = {
   renderCustomerFinanceModal(activeTab = "summary") {
     const data = this._activeCustomerFinanceData;
     if (!data) return;
-    const { name, paymentsList, totalBilled, totalPaid, dues } = data;
+    const { customerId, name, email, phone, paymentsList, totalBilled, totalPaid, dues } = data;
     const modalContent = document.getElementById("modal-content");
 
     if (activeTab === "history") {
@@ -1362,6 +1362,14 @@ const FinfitApp = {
                 <i class="fa-solid fa-receipt mr-1 text-[10px]"></i> More Info
               </button>
             </div>
+
+            <!-- Generate Invoice — opens the real invoice-generator.html iframe
+                 (QR code, real billed totals), with a "Send to Client Panel"
+                 action inside that emails the PDF (sendInvoiceToClient). Both
+                 existed already but had no button calling them anywhere. -->
+            <button onclick="FinfitApp.openFullInvoiceGeneratorModal('${this.jsArg(customerId)}', '${this.jsArg(name)}', '${this.jsArg(email || '')}', '${this.jsArg(phone || '')}')" class="glass-action-btn glass-action-primary px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+              <i class="fa-solid fa-file-invoice text-[11px]"></i> Generate Invoice
+            </button>
 
             <!-- Close Button -->
             <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white transition-colors p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
