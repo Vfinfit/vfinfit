@@ -36,10 +36,11 @@
   --font-sans: 'Helvetica', 'Arial', 'Calibri', -apple-system, sans-serif;
   --font-serif: 'Georgia', 'Garamond', 'Baskerville', 'Times New Roman', serif;
   --font-display: 'Georgia', 'Helvetica', 'Arial', 'Calibri', sans-serif;
-  --font-mono: 'Courier New', Courier, monospace;
+  --font-mono: 'Helvetica', 'Arial', 'Calibri', -apple-system, sans-serif;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
+.font-mono { font-family: var(--font-sans) !important; font-variant-numeric: tabular-nums; }
 html, body { height: 100%; }
 
 body {
