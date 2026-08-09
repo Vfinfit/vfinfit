@@ -504,9 +504,42 @@ const FinfitApp = {
             <button type="button" onclick="FinfitApp.handleLogout()" class="op-btn" style="background:var(--op-danger-bg);color:var(--op-danger)">Log Out</button>
           </div>
         </form>
+
+        <div style="border-top:1px solid var(--op-panel-border);margin-top:18px;padding-top:16px">
+          <div class="op-strong" style="font-size:12.5px;margin-bottom:10px">Change Password</div>
+          <form onsubmit="FinfitApp.handleChangePasswordSubmit(event)">
+            <div class="op-field"><label>New Password</label><input type="password" id="profile-new-password" minlength="6" placeholder="At least 6 characters" required /></div>
+            <div class="op-field"><label>Confirm New Password</label><input type="password" id="profile-confirm-password" minlength="6" placeholder="Re-enter new password" required /></div>
+            <button type="submit" class="op-btn op-sec" style="width:100%;margin-top:6px">Update Password</button>
+          </form>
+        </div>
       </div>
     `;
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  async handleChangePasswordSubmit(e) {
+    e.preventDefault();
+    const pw = document.getElementById("profile-new-password").value;
+    const confirmPw = document.getElementById("profile-confirm-password").value;
+
+    if (pw.length < 6) return this.showToast("Password must be at least 6 characters.", "info");
+    if (pw !== confirmPw) return this.showToast("Passwords do not match.", "danger");
+
+    const submitBtn = e.target.querySelector("button[type='submit']");
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.innerText = "Updating..."; }
+
+    const res = await window.FinFitAuth.updatePassword(pw);
+
+    if (res && res.error) {
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = "Update Password"; }
+      this.showToast(`Couldn't update password: ${res.error}`, "danger");
+      return;
+    }
+
+    this.showToast("Password updated successfully!", "success");
+    e.target.reset();
+    if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = "Update Password"; }
   },
 
   async handleUpdateProfileSubmit(e) {
@@ -3129,7 +3162,15 @@ const FinfitApp = {
     this._commandPaletteCommands = [
       { label: "Dashboard Overview", role: "ADMIN", tab: "admin-overview" },
       { label: "Service Requests Manager", role: "ADMIN", tab: "admin-requests" },
-      { label: "Customer Directory & Invoices", role: "ADMIN", tab: "admin-customers" }
+      { label: "Customer Directory & Invoices", role: "ADMIN", tab: "admin-customers" },
+      { label: "Kiosk Workstation", role: "AGENT", tab: "agent-workstation" },
+      { label: "Clients & Leads", role: "AGENT", tab: "agent-leads" },
+      { label: "Submit Request", role: "AGENT", tab: "agent-new-request" },
+      { label: "Commissions Wallet", role: "AGENT", tab: "agent-wallet" },
+      { label: "Marketplace", role: "CUSTOMER", tab: "customer-portal" },
+      { label: "My Applications", role: "CUSTOMER", tab: "customer-requests" },
+      { label: "Invoices & Receipts", role: "CUSTOMER", tab: "customer-invoices" },
+      { label: "Deliverables Vault", role: "CUSTOMER", tab: "customer-vault" }
     ];
 
     this.renderCommandPalette("");
@@ -3143,7 +3184,11 @@ const FinfitApp = {
   renderCommandPalette(query) {
     const list = document.getElementById("cmd-list");
     if (!list) return;
-    const commands = this._commandPaletteCommands || [];
+    const allCommands = this._commandPaletteCommands || [];
+    // Non-admins only ever see commands they can actually run — executeCommand
+    // denies switching to a foreign role, so an unfiltered list would show
+    // every non-admin a set of dead-end options that just deny on click.
+    const commands = this.authRole === "ADMIN" ? allCommands : allCommands.filter(c => c.role === this.authRole);
     const q = (query || "").trim().toLowerCase();
     const filtered = q ? commands.filter(c => c.label.toLowerCase().includes(q)) : commands;
 
@@ -3270,7 +3315,7 @@ const FinfitApp = {
 
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
-      ${this.renderKioskLeaderboard()}
+      ${this.renderKioskLeaderboard(approvedRequests, totalServiceRequests)}
       <div class="op-stat-row">
         <div class="op-stat-card"><div class="op-stat-lbl">Total Clients</div><div class="op-stat-val">${totalClients}</div><div class="op-stat-note">Registered at this kiosk</div></div>
         <div class="op-stat-card" style="border-left-color:var(--op-success)"><div class="op-stat-lbl">Approved</div><div class="op-stat-val" style="color:var(--op-success)">${approvedRequests}</div><div class="op-stat-note">Cleared filings</div></div>
@@ -3395,19 +3440,47 @@ const FinfitApp = {
     `;
   },
 
-  openAddLeadModal() {
+  async openAddLeadModal() {
+    let services = [];
+    try {
+      const srvRes = await FinfitAPI.fetchServices();
+      services = Array.isArray(srvRes.data) ? srvRes.data : (srvRes.data?.items || []);
+    } catch (e) {
+      services = [];
+    }
+
     const modalContent = document.getElementById("modal-content");
     modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden";
     modalContent.innerHTML = `
       <div class="op-modal-head">
-        <span class="op-modal-title">Register New Client</span>
+        <span class="op-modal-title"><i class="fa-solid fa-user-plus" style="margin-right:6px;color:var(--op-navy)"></i>Register New Client</span>
         <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <form onsubmit="FinfitApp.handleAddLead(event)" class="op-modal-body">
-        <div class="op-field"><label>Full Name *</label><input type="text" id="lead-name" required /></div>
-        <div class="op-field"><label>Phone Number *</label><input type="tel" id="lead-phone" required /></div>
-        <div class="op-field"><label>Email Address</label><input type="email" id="lead-email" /></div>
-        <button type="submit" class="op-btn" style="width:100%;padding:11px">Register Client</button>
+        <div class="op-field"><label>Full Name *</label><input type="text" id="lead-name" placeholder="Enter client's full legal name" required /></div>
+        <div class="op-field"><label>Phone Number *</label><input type="tel" id="lead-phone" placeholder="e.g. +91 9876543210" required /></div>
+        <div class="op-field"><label>Email Address</label><input type="email" id="lead-email" placeholder="client@example.com" /></div>
+        <div class="op-field">
+          <label>Select Financial / Tax Service *</label>
+          <select id="lead-service" required>
+            <option value="">— Select Service —</option>
+            ${services.length > 0 ? services.map(s => `
+              <option value="${s.id}" data-name="${this.esc(s.name)}" data-price="${s.price != null ? s.price : 1999}">
+                ${this.esc(s.name)} — ${s.price != null ? '₹' + Number(s.price).toLocaleString() : '₹1,999'}
+              </option>
+            `).join('') : `
+              <option value="itr" data-name="Income Tax Filing (ITR-1/4)" data-price="1768">Income Tax Filing (ITR-1/4) — ₹1,768</option>
+              <option value="gst" data-name="GST Registration & Filing" data-price="2499">GST Registration & Filing — ₹2,499</option>
+              <option value="audit" data-name="CA Audit & Certification" data-price="1500">CA Audit & Certification — ₹1,500</option>
+            `}
+          </select>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button type="submit" class="op-btn" style="flex:1;padding:11px">Register Client</button>
+          <button type="button" onclick="FinfitApp.handleAddLeadWithQr(event)" class="op-btn op-sec" style="flex:1.2;padding:11px;background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)">
+            <i class="fa-solid fa-qrcode" style="margin-right:4px"></i>Register &amp; QR Checkout
+          </button>
+        </div>
       </form>
     `;
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
@@ -3418,15 +3491,46 @@ const FinfitApp = {
     const name = document.getElementById("lead-name").value.trim();
     const phone = document.getElementById("lead-phone").value.trim();
     const email = document.getElementById("lead-email").value.trim();
+    const srvSel = document.getElementById("lead-service");
+    const selectedOption = srvSel ? srvSel.options[srvSel.selectedIndex] : null;
+    const serviceInterest = selectedOption?.dataset?.name || selectedOption?.text?.split("—")[0]?.trim() || "Consultation";
+
     if (!name || !phone) return this.showToast("Name and phone are required", "info");
-    const res = await FinfitAPI.createCustomer({ name, phone, email: email || `${name.toLowerCase().replace(/\s+/g, ".")}@finfit.io`, referralSource: "AGENT" });
+    const res = await FinfitAPI.createCustomer({ name, phone, email: email || `${name.toLowerCase().replace(/\s+/g, ".")}@finfit.io`, referralSource: "AGENT", serviceInterest });
     if (!res.success) {
       this.showToast(`Couldn't register client: ${res.error || "unknown error"}`, "danger");
       return;
     }
     this.closeModal();
-    this.showToast(`Client "${name}" registered successfully!`, "success");
+    this.showToast(`Client "${name}" registered for ${serviceInterest}!`, "success");
     this.loadTab("agent-leads");
+  },
+
+  async handleAddLeadWithQr(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const nameInput = document.getElementById("lead-name");
+    const phoneInput = document.getElementById("lead-phone");
+    const srvSel = document.getElementById("lead-service");
+
+    if (!nameInput || !nameInput.value.trim() || !phoneInput || !phoneInput.value.trim() || !srvSel || !srvSel.value) {
+      return this.showToast("Please enter Name, Phone, and select a Service.", "info");
+    }
+
+    const name = nameInput.value.trim();
+    const phone = phoneInput.value.trim();
+    const email = (document.getElementById("lead-email") || {}).value?.trim() || "";
+    const selectedOption = srvSel.options[srvSel.selectedIndex];
+    const serviceName = selectedOption?.dataset?.name || selectedOption?.text?.split("—")[0]?.trim() || "ITR Filing";
+    const amount = Number(selectedOption?.dataset?.price || 1999);
+
+    const res = await FinfitAPI.createCustomer({ name, phone, email: email || `${name.toLowerCase().replace(/\s+/g, ".")}@finfit.io`, referralSource: "AGENT", serviceInterest: serviceName });
+    if (!res.success) {
+      this.showToast(`Couldn't register client: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
+
+    this.showToast(`Client "${name}" registered! Launching QR Checkout for ${serviceName}...`, "success");
+    this.showQrPaymentModal(amount, name, serviceName);
   },
 
   validateFileSize(inputEl, maxKb = 300) {
@@ -4296,11 +4400,19 @@ const FinfitApp = {
   },
 
   /* ==================== NEW KIOSK ENHANCEMENT MODULES ==================== */
-  showQrPaymentModal(amount = 1999, clientName = "Walk-in Client", serviceName = "ITR Filing") {
+  async showQrPaymentModal(amount = 1999, clientName = "Walk-in Client", serviceName = "ITR Filing") {
+    let services = [];
+    try {
+      const srvRes = await FinfitAPI.fetchServices();
+      services = Array.isArray(srvRes.data) ? srvRes.data : (srvRes.data?.items || []);
+    } catch (e) {
+      services = [];
+    }
+
     const upiId = "mrfinfit@payu";
     const payeeName = "Mr Finfit Finance";
     const upiUrl = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(payeeName)}&am=${amount}&cu=INR&tn=${encodeURIComponent(serviceName + ' - ' + clientName)}`;
-    const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiUrl)}`;
+    const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiUrl)}`;
 
     const modalContent = document.getElementById("modal-content");
     if (!modalContent) return;
@@ -4310,19 +4422,34 @@ const FinfitApp = {
         <span class="op-modal-title"><i class="fa-solid fa-qrcode" style="margin-right:6px;color:var(--op-navy)"></i>Instant UPI QR Checkout</span>
         <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <div class="op-modal-body" style="text-align:center;padding:20px">
-        <div style="font-size:12px;color:var(--op-text-muted);margin-bottom:4px">${this.esc(serviceName)} for <b>${this.esc(clientName)}</b></div>
-        <div style="font-size:24px;font-weight:700;color:var(--op-success);margin-bottom:14px">₹${Number(amount).toLocaleString()}</div>
+      <div class="op-modal-body" style="text-align:center;padding:16px 20px">
+        <div style="margin-bottom:12px;text-align:left">
+          <label style="font-size:11px;font-weight:700;color:var(--op-text-muted);display:block;margin-bottom:4px">SELECT SERVICE FOR ${this.esc(clientName).toUpperCase()}</label>
+          <select id="qr-modal-service-select" onchange="FinfitApp.updateQrModalPrice('${this.jsArg(clientName)}', this)" style="width:100%;padding:8px 10px;border:1px solid var(--op-panel-border);border-radius:6px;font-size:12px;font-weight:600;color:var(--op-text);background:#fff">
+            ${services.length > 0 ? services.map(s => `
+              <option value="${s.price != null ? s.price : 1999}" data-name="${this.esc(s.name)}" ${s.name === serviceName || serviceName.includes(s.name) ? 'selected' : ''}>
+                ${this.esc(s.name)} — ${s.price != null ? '₹' + Number(s.price).toLocaleString() : '₹1,999'}
+              </option>
+            `).join('') : `
+              <option value="1768" data-name="Income Tax Filing (ITR-1/4)" ${serviceName.includes('ITR') || serviceName === 'ITR Filing' ? 'selected' : ''}>Income Tax Filing (ITR-1/4) — ₹1,768</option>
+              <option value="2499" data-name="GST Registration & Filing" ${serviceName.includes('GST') ? 'selected' : ''}>GST Registration & Filing — ₹2,499</option>
+              <option value="1500" data-name="CA Audit & Certification" ${serviceName.includes('Audit') ? 'selected' : ''}>CA Audit & Certification — ₹1,500</option>
+              <option value="4999" data-name="Corporate Business Registration" ${serviceName.includes('Corporate') ? 'selected' : ''}>Corporate Business Registration — ₹4,999</option>
+            `}
+          </select>
+        </div>
+
+        <div style="font-size:26px;font-weight:800;color:var(--op-success);margin-bottom:12px" id="qr-modal-price-display">₹${Number(amount).toLocaleString()}</div>
         
         <div style="background:#fff;padding:12px;display:inline-block;border:1px solid var(--op-panel-border);border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.06)">
-          <img src="${qrApiUrl}" alt="UPI Payment QR Code" style="width:180px;height:180px;margin:0 auto;display:block" />
+          <img id="qr-modal-img" src="${qrApiUrl}" alt="UPI Payment QR Code" style="width:180px;height:180px;margin:0 auto;display:block" />
         </div>
         
         <div style="font-size:11px;color:var(--op-text-faint);margin-top:10px">Scan with GPay, PhonePe, Paytm, or BHIM</div>
         <div style="font-family:var(--font-mono);font-size:11px;color:var(--op-navy);margin-top:4px">UPI ID: ${upiId}</div>
 
         <div style="display:flex;gap:10px;margin-top:18px">
-          <button onclick="FinfitApp.confirmQrPaymentSuccess('${this.jsArg(clientName)}', '${this.jsArg(serviceName)}', ${amount})" class="op-btn" style="flex:1;background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)">
+          <button id="qr-modal-confirm-btn" onclick="FinfitApp.confirmQrPaymentSuccess('${this.jsArg(clientName)}', '${this.jsArg(serviceName)}', ${amount})" class="op-btn" style="flex:1;background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)">
             <i class="fa-solid fa-circle-check" style="margin-right:6px"></i>Confirm Paid
           </button>
           <button onclick="FinfitApp.closeModal()" class="op-btn op-sec">Cancel</button>
@@ -4330,6 +4457,27 @@ const FinfitApp = {
       </div>
     `;
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  updateQrModalPrice(clientName, selectEl) {
+    const selectedOption = selectEl.options[selectEl.selectedIndex];
+    const amount = Number(selectedOption.value || 1999);
+    const serviceName = selectedOption.dataset.name || selectedOption.text.split("—")[0].trim();
+
+    const upiId = "mrfinfit@payu";
+    const payeeName = "Mr Finfit Finance";
+    const upiUrl = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(payeeName)}&am=${amount}&cu=INR&tn=${encodeURIComponent(serviceName + ' - ' + clientName)}`;
+    const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiUrl)}`;
+
+    const priceDisplay = document.getElementById("qr-modal-price-display");
+    const qrImg = document.getElementById("qr-modal-img");
+    const confirmBtn = document.getElementById("qr-modal-confirm-btn");
+
+    if (priceDisplay) priceDisplay.innerText = `₹${amount.toLocaleString()}`;
+    if (qrImg) qrImg.src = qrApiUrl;
+    if (confirmBtn) {
+      confirmBtn.setAttribute("onclick", `FinfitApp.confirmQrPaymentSuccess('${this.jsArg(clientName)}', '${this.jsArg(serviceName)}', ${amount})`);
+    }
   },
 
   confirmQrPaymentSuccess(clientName, serviceName, amount) {
@@ -4450,23 +4598,34 @@ const FinfitApp = {
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
   },
 
-  renderKioskLeaderboard() {
+  renderKioskLeaderboard(approvedRequests = 0, totalServiceRequests = 0) {
+    // Tier and stats are derived entirely from this kiosk's own real request
+    // counts — no fabricated regional rank or commission-bonus claim, since
+    // there's no ranking/commission-rate data source behind this render.
+    const tier = approvedRequests >= 15
+      ? { label: "GOLD TIER KIOSK OPERATOR", color: "#FFD700", icon: "fa-crown" }
+      : approvedRequests >= 8
+        ? { label: "SILVER TIER KIOSK OPERATOR", color: "#C0C0C0", icon: "fa-medal" }
+        : { label: "RISING KIOSK OPERATOR", color: "#CD7F32", icon: "fa-seedling" };
+
+    const rate = totalServiceRequests > 0 ? Math.round((approvedRequests / totalServiceRequests) * 100) : 0;
+
     return `
       <div class="op-panel" style="margin-bottom:16px;background:linear-gradient(90deg, #F0F4FA 0%, #FFFFFF 100%);border:1px solid #CFE3FB">
         <div style="padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
           <div style="display:flex;align-items:center;gap:12px">
-            <div style="width:40px;height:40px;border-radius:50%;background:#FFD700;color:#000;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 2px 6px rgba(0,0,0,0.12)">
-              <i class="fa-solid fa-crown"></i>
+            <div style="width:40px;height:40px;border-radius:50%;background:${tier.color};color:#000;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 2px 6px rgba(0,0,0,0.12)">
+              <i class="fa-solid ${tier.icon}"></i>
             </div>
             <div>
-              <div style="font-size:11px;font-weight:700;color:var(--op-navy);letter-spacing:0.04em;text-transform:uppercase">GOLD TIER KIOSK OPERATOR</div>
-              <div style="font-size:13px;font-weight:700;color:var(--op-text)">Rank #1 in Kharar Region · 12% Bonus Commission Active</div>
+              <div style="font-size:11px;font-weight:700;color:var(--op-navy);letter-spacing:0.04em;text-transform:uppercase">${tier.label}</div>
+              <div style="font-size:13px;font-weight:700;color:var(--op-text)">${approvedRequests} filing${approvedRequests === 1 ? '' : 's'} cleared at this kiosk</div>
             </div>
           </div>
           <div style="display:flex;gap:12px;align-items:center">
             <div style="text-align:right">
-              <div style="font-size:10px;color:var(--op-text-muted)">Monthly Filings Target</div>
-              <div style="font-size:14px;font-weight:700;color:var(--op-success)">18 / 20 (90%)</div>
+              <div style="font-size:10px;color:var(--op-text-muted)">Approval Rate</div>
+              <div style="font-size:14px;font-weight:700;color:var(--op-success)">${approvedRequests} / ${totalServiceRequests} (${rate}%)</div>
             </div>
             <button onclick="FinfitApp.showMarketingFlyerModal()" class="op-btn op-sec" style="font-size:11px;padding:6px 12px">
               <i class="fa-solid fa-bullhorn" style="margin-right:4px"></i>Get Marketing Flyer

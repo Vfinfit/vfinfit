@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../data/supabase_client.dart';
 import '../theme/theme_provider.dart';
 import 'pill_button.dart';
+import 'qr_payment_modal.dart';
 
 /// Ports components/AddCustomerModal.tsx — bypasses BackendAPI, inserts
 /// directly into Supabase (same as the original).
@@ -31,11 +32,21 @@ class _AddCustomerSheetState extends State<_AddCustomerSheet> {
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _phone = TextEditingController();
-  String _source = 'SELF';
+  String _source = 'AGENT';
+  String _selectedService = 'Income Tax Filing (ITR-1/4)';
+  double _selectedPrice = 1768.0;
   bool _busy = false;
   String? _error;
 
-  Future<void> _submit() async {
+  final List<Map<String, dynamic>> _services = [
+    {'name': 'Income Tax Filing (ITR-1/4)', 'price': 1768.0},
+    {'name': 'GST Registration & Returns', 'price': 2499.0},
+    {'name': 'CA Audit & Certification', 'price': 1500.0},
+    {'name': 'PAN & Aadhaar Corrections', 'price': 499.0},
+    {'name': 'Corporate Business Registration', 'price': 4999.0},
+  ];
+
+  Future<void> _submit({bool openQr = false}) async {
     if (_name.text.trim().isEmpty) {
       setState(() => _error = 'Name is required.');
       return;
@@ -47,12 +58,22 @@ class _AddCustomerSheetState extends State<_AddCustomerSheet> {
     try {
       await supabase.from('customer').insert({
         'name': _name.text.trim(),
-        'email': _email.text.trim(),
+        'email': _email.text.trim().isEmpty ? '${_name.text.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '.')}@finfit.io' : _email.text.trim(),
         'phone': _phone.text.trim(),
         'referralSource': _source,
       });
       widget.onCreated();
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) {
+        Navigator.of(context).pop();
+        if (openQr) {
+          showQrPaymentModal(
+            context,
+            clientName: _name.text.trim(),
+            serviceName: _selectedService,
+            amount: _selectedPrice,
+          );
+        }
+      }
     } catch (e) {
       setState(() => _error = e.toString());
     } finally {
@@ -69,50 +90,70 @@ class _AddCustomerSheetState extends State<_AddCustomerSheet> {
       child: Container(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
         decoration: BoxDecoration(color: colors.surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('New Customer', style: TextStyle(color: colors.text, fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 16),
-            if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(_error!, style: TextStyle(color: colors.danger, fontSize: 12))),
-            _field(colors, 'Name', _name),
-            const SizedBox(height: 10),
-            _field(colors, 'Email', _email, keyboardType: TextInputType.emailAddress),
-            const SizedBox(height: 10),
-            _field(colors, 'Phone', _phone, keyboardType: TextInputType.phone),
-            const SizedBox(height: 14),
-            Text('Source', style: TextStyle(color: colors.subtle, fontSize: 12)),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                _sourceChip(colors, accent, 'SELF', 'Direct / Self'),
-                const SizedBox(width: 8),
-                _sourceChip(colors, accent, 'AGENT', 'Agent Referral'),
-              ],
-            ),
-            const SizedBox(height: 20),
-            PillButton(label: 'Create Customer', onPressed: _submit, busy: _busy, accentColor: accent),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _sourceChip(AppColors colors, Color accent, String value, String label) {
-    final selected = _source == value;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _source = value),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: selected ? accent : colors.surface2,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: colors.border),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Register New Client', style: TextStyle(color: colors.text, fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 16),
+              if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(_error!, style: TextStyle(color: colors.danger, fontSize: 12))),
+              _field(colors, 'Full Name *', _name),
+              const SizedBox(height: 10),
+              _field(colors, 'Phone Number *', _phone, keyboardType: TextInputType.phone),
+              const SizedBox(height: 10),
+              _field(colors, 'Email Address', _email, keyboardType: TextInputType.emailAddress),
+              const SizedBox(height: 10),
+              Text('Select Financial / Tax Service *', style: TextStyle(color: colors.subtle, fontSize: 12)),
+              const SizedBox(height: 4),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(color: colors.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: colors.border)),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _selectedService,
+                    isExpanded: true,
+                    dropdownColor: colors.surface,
+                    style: TextStyle(color: colors.text, fontSize: 13, fontWeight: FontWeight.w600),
+                    items: _services.map((s) {
+                      final name = s['name'] as String;
+                      final price = s['price'] as double;
+                      return DropdownMenuItem<String>(
+                        value: name,
+                        child: Text('$name — ₹${price.toStringAsFixed(0)}'),
+                      );
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        final found = _services.firstWhere((element) => element['name'] == val);
+                        setState(() {
+                          _selectedService = val;
+                          _selectedPrice = found['price'] as double;
+                        });
+                      }
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: PillButton(label: 'Register Client', onPressed: () => _submit(openQr: false), busy: _busy, accentColor: accent),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: PillButton(
+                      label: 'Register & QR Checkout',
+                      onPressed: () => _submit(openQr: true),
+                      busy: _busy,
+                      accentColor: colors.success,
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-          alignment: Alignment.center,
-          child: Text(label, style: TextStyle(color: selected ? colors.onAccent : colors.subtle, fontSize: 12, fontWeight: FontWeight.bold)),
         ),
       ),
     );
