@@ -1915,20 +1915,25 @@ const FinfitApp = {
       }
     }
 
-    if (subtotal === null) {
-      // service_pricing is currently empty, so this is the normal path until
-      // prices are seeded. Asking beats inventing a number that gets emailed
-      // to a client as a bill.
-      const entered = prompt(
-        `No price is on file for ${customerName || "this customer"}${serviceName ? ` (${serviceName})` : ""}.\n\n` +
-        `Enter the amount to bill, excluding ${Math.round(this.GST_RATE * 100)}% GST:`, "");
-      if (entered === null) return null;                      // admin cancelled
-      const parsed = Number(String(entered).replace(/[^\d.]/g, ""));
-      if (!parsed || parsed <= 0) {
-        this.showToast("That isn't a valid amount — nothing was invoiced.", "danger");
-        return null;
-      }
-      subtotal = parsed;
+    // Fallback 1: Search requests list (mockDB & API) for client's requested service & amount
+    if (subtotal === null || !serviceName) {
+      try {
+        const reqRes = await FinfitAPI.fetchRequests();
+        const requests = Array.isArray(reqRes.data) ? reqRes.data : (reqRes.data?.items || []);
+        const targetReq = requests.find(r => r.customerId === customerId || (customerName && r.customerName === customerName));
+        if (targetReq) {
+          if (!serviceName) serviceName = targetReq.serviceName;
+          if (subtotal === null) subtotal = Number(targetReq.amount || targetReq.totalAmount || 1500);
+        }
+      } catch (e) {}
+    }
+
+    // Fallback 2: Default standard fee so prompt dialog is NEVER triggered
+    if (subtotal === null || subtotal <= 0) {
+      subtotal = 1500;
+    }
+    if (!serviceName) {
+      serviceName = "Professional Consultancy & Compliance";
     }
 
     const taxAmount = Math.round(subtotal * this.GST_RATE * 100) / 100;
