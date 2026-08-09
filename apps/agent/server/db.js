@@ -93,25 +93,54 @@ async function sbRpc(fnName, args) {
   return res.json();
 }
 
-// Resolve a customer id-or-name to { id, name } or throw. Falls back to
-// trigram fuzzy matching (typos, partial/misremembered names) when an exact
-// substring match finds nothing — e.g. "variz" still resolves to "varij singh".
-async function resolveCustomer(idOrName) {
+// Resolve a customer id, name, email, or phone to { id, name, email, phone } or throw.
+// Supports email & phone extraction to disambiguate accounts with identical names.
+async function resolveCustomer(idOrName, hintEmail, hintPhone) {
   const q = String(idOrName || "").trim();
-  let rows;
+  const cleanHintEmail = String(hintEmail || "").trim();
+  const cleanHintPhone = String(hintPhone || "").replace(/\D/g, "").slice(-10);
+
+  // Extract embedded email or phone if present in text
+  const extractedEmail = cleanHintEmail || (q.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/)?.[0] || "");
+  const extractedPhone = cleanHintPhone || (q.match(/\b[6-9]\d{9}\b/)?.[0] || "");
+
+  let rows = [];
+
   if (/^[0-9a-f-]{36}$/i.test(q)) {
-    rows = await sb(`customer?select=id,name&id=eq.${q}`);
+    rows = await sb(`customer?select=id,name,email,phone&id=eq.${q}`);
+  } else if (extractedEmail) {
+    rows = await sb(`customer?select=id,name,email,phone&email=ilike.${encodeURIComponent(extractedEmail)}`);
+  } else if (extractedPhone) {
+    rows = await sb(`customer?select=id,name,email,phone&phone=ilike.*${encodeURIComponent(extractedPhone)}*`);
   } else {
-    rows = await sb(`customer?select=id,name&name=ilike.*${encodeURIComponent(q)}*`);
+    rows = await sb(`customer?select=id,name,email,phone&or=(name.ilike.*${encodeURIComponent(q)}*,email.ilike.*${encodeURIComponent(q)}*,phone.ilike.*${encodeURIComponent(q)}*)`);
+  }
+
+  // If multiple accounts match, use email or phone hints to filter down
+  if (rows.length > 1 && extractedEmail) {
+    const matched = rows.filter(r => (r.email || "").toLowerCase() === extractedEmail.toLowerCase());
+    if (matched.length > 0) rows = matched;
+  }
+  if (rows.length > 1 && extractedPhone) {
+    const matched = rows.filter(r => (r.phone || "").replace(/\D/g, "").endsWith(extractedPhone));
+    if (matched.length > 0) rows = matched;
   }
 
   if (!rows.length) {
     const fuzzy = await sbRpc("search_customers_fuzzy", { q }).catch(() => []);
-    if (fuzzy.length === 1) return { id: fuzzy[0].id, name: fuzzy[0].name };
-    if (fuzzy.length > 1) throw new Error(`No exact match for "${idOrName}". Closest matches: ${fuzzy.map(r => r.name).join(", ")}. Ask which one they mean, or call again with the exact name.`);
-    throw new Error(`No customer found matching "${idOrName}", even with fuzzy matching. Use search_clients with a shorter/simpler query to see all customers.`);
+    if (fuzzy.length === 1) return fuzzy[0];
+    if (fuzzy.length > 1) {
+      const optionsStr = fuzzy.map((r, i) => `${i + 1}. Name: ${r.name} | Email: ${r.email || "N/A"} | Phone: ${r.phone || "N/A"}`).join("\n");
+      throw new Error(`Multiple client accounts found. Please specify which email address to credit:\n${optionsStr}`);
+    }
+    throw new Error(`No customer found matching "${idOrName}". Use search_clients to see all customers.`);
   }
-  if (rows.length > 1) throw new Error(`"${idOrName}" matches multiple customers: ${rows.map(r => r.name).join(", ")}. Be more specific.`);
+
+  if (rows.length > 1) {
+    const optionsStr = rows.map((r, i) => `${i + 1}. Name: ${r.name} | Email: ${r.email || "N/A"} | Phone: ${r.phone || "N/A"}`).join("\n");
+    throw new Error(`"${idOrName}" matches ${rows.length} different accounts. Please specify the email address (e.g. ${rows[0].email}):\n${optionsStr}`);
+  }
+
   return rows[0];
 }
 
@@ -316,9 +345,9 @@ const VALID_METHODS = ["CASH", "CARD", "UPI", "NET_BANKING", "WALLET", "CHEQUE"]
 // pending payment to COMPLETED and email them a receipt. Never guesses which
 // payment or which method when more than one option exists — returns a list
 // for the CEO to disambiguate instead.
-async function liveMarkPaymentReceived({ client, paymentId, amount, method }) {
+async function liveMarkPaymentReceived({ client, email, phone, paymentId, amount, method }) {
   let c;
-  try { c = await resolveCustomer(client); } catch (err) { return { error: err.message }; }
+  try { c = await resolveCustomer(client, email, phone); } catch (err) { return { error: err.message }; }
 
   const pending = await sb(
     `payment?select=id,"totalAmount",status,"createdAt",serviceRequest:serviceRequestId(service:serviceId(name))` +

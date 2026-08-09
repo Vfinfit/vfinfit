@@ -193,11 +193,13 @@ const TOOLS = [
     type: "function",
     function: {
       name: "mark_payment_received",
-      description: "Mark a customer's pending payment as paid and email them a receipt. If the customer has multiple pending payments, or there's nothing to disambiguate which one, this returns a list to choose from instead of guessing — call again with paymentId. If the payment method isn't known yet, this asks for it — call again with method.",
+      description: "Mark a customer's pending payment as paid and email them a receipt. Can match by client name, email address, phone number, or payment ID. Use email or phone to disambiguate accounts with identical names.",
       parameters: {
         type: "object",
         properties: {
-          client: { type: "string", description: "Client UUID or (part of) full name" },
+          client: { type: "string", description: "Client UUID, full name, email address, or phone number" },
+          email: { type: "string", description: "Client email address to specify or disambiguate exact client account" },
+          phone: { type: "string", description: "Client phone number to specify or disambiguate exact client account" },
           paymentId: { type: "string", description: "Exact payment id, once known from a prior disambiguation response" },
           amount: { type: "number", description: "Amount mentioned, if any — used to auto-match a single pending payment" },
           method: { type: "string", description: "How they paid: cash, card, UPI, net banking, wallet, or cheque" }
