@@ -403,8 +403,11 @@ document.getElementById('qrReset').onclick = ()=>{
   setVal('buyerCity', 'city');
   setVal('buyerPin', 'pincode');
   setVal('buyerState', 'state');
+  const desc = q.get('desc');
   const amount = parseFloat(q.get('amount'));
-  if (!isNaN(amount)) items[0] = { desc: q.get('desc') || 'Service Fee', qty: 1, unit: 'unit', rate: amount, disc: 0 };
+  if (desc || !isNaN(amount)) {
+    items[0] = { desc: desc || 'Professional Consultancy & Compliance', qty: 1, unit: 'unit', rate: !isNaN(amount) ? amount : 0, disc: 0 };
+  }
   const paid = parseFloat(q.get('paid'));
   if (!isNaN(paid)) document.getElementById('paid').value = paid;
 })();

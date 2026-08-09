@@ -1764,7 +1764,26 @@ const FinfitApp = {
   async buildInvoiceIframeUrl(customerId, name, email, phone, invNo, today) {
     let amountParams = "";
     let addressParams = "";
+    let serviceDescParam = "";
     try {
+      const basis = await this.resolveInvoiceBasisQuiet(customerId);
+      if (basis && basis.serviceName) {
+        serviceDescParam = `&desc=${encodeURIComponent(basis.serviceName)}`;
+        if (basis.totalAmount) {
+          amountParams = `&amount=${basis.totalAmount}&paid=0`;
+        }
+      }
+
+      if (!serviceDescParam && mockDB && Array.isArray(mockDB.requests)) {
+        const userReq = mockDB.requests.find(r => r.customerId === customerId || (name && r.customerName === name) || (email && r.customerEmail === email));
+        if (userReq && userReq.serviceName) {
+          serviceDescParam = `&desc=${encodeURIComponent(userReq.serviceName)}`;
+          if (!amountParams && userReq.amount) {
+            amountParams = `&amount=${userReq.amount}&paid=0`;
+          }
+        }
+      }
+
       const sb = window.FinFitAuth && window.FinFitAuth.getClient();
       if (sb) {
         const { data: payments } = await sb.from("payment").select("totalAmount,status").eq("customerId", customerId);
@@ -1784,7 +1803,7 @@ const FinfitApp = {
       console.warn("Could not load real payment totals / address for invoice prefill (non-fatal):", err);
     }
 
-    return `invoice-generator.html?name=${encodeURIComponent(name)}&email=${encodeURIComponent(email)}&mobile=${encodeURIComponent(phone)}&invNo=${invNo}&invDate=${today}${amountParams}${addressParams}`;
+    return `invoice-generator.html?name=${encodeURIComponent(name)}&email=${encodeURIComponent(email)}&mobile=${encodeURIComponent(phone)}&invNo=${invNo}&invDate=${today}${amountParams}${addressParams}${serviceDescParam}`;
   },
 
   // Renders the exact same invoice-generator.html page into a hidden offscreen iframe,
