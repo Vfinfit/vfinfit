@@ -145,7 +145,7 @@ class _AdminCommissionsScreenState extends State<AdminCommissionsScreen> {
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(r['serviceCategory']?.toString() ?? '', style: TextStyle(color: colors.text, fontSize: 13)),
-                                  Text('${r['commissionRate']}%', style: TextStyle(color: colors.purple, fontSize: 13, fontWeight: FontWeight.bold)),
+                                  Text('${r['commissionRate']}%', style: TextStyle(color: colors.info, fontSize: 13, fontWeight: FontWeight.bold)),
                                 ],
                               ),
                             ),

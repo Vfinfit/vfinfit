@@ -1,0 +1,7 @@
+- [x] Run `flutter pub get`
+- [x] Check connected devices
+- [x] Audit codebase for README compliance
+- [x] Accept Android SDK licenses
+- [x] Add INTERNET and Storage permissions to AndroidManifest
+- [x] Build final release APK
+- [ ] Launch emulator and run app

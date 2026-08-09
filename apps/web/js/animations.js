@@ -61,6 +61,9 @@ window.FinfitAnimations = {
 
     if (show) {
       backdrop.classList.add("active");
+      const input = document.getElementById("cmd-search-input");
+      if (input) input.value = "";
+      if (window.FinfitApp) window.FinfitApp.renderCommandPalette("");
       if (typeof gsap !== "undefined") {
         gsap.fromTo(
           ".cmd-dialog",

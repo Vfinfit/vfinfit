@@ -168,13 +168,18 @@
       --op-danger: #992B2B; --op-danger-bg: #FBEAEA; --op-danger-border: #E0A3A3;
       --op-info: #13294B; --op-info-bg: #EAF0FB; --op-info-border: #AFC4E6;
     }
-    .op-modal-dialog { background: #fff; border: 1px solid var(--op-panel-border); box-shadow: 0 20px 60px rgba(19,41,75,.28); color: var(--op-text); }
-    .op-modal-head { padding: 14px 20px; border-bottom: 1px solid #D7DCE3; background: var(--op-th-bg); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .op-modal-dialog { background: #fff; border: 1px solid var(--op-panel-border); box-shadow: 0 20px 60px rgba(19,41,75,.28); color: var(--op-text); display: flex; flex-direction: column; max-height: 90vh; overflow: hidden; }
+    .op-modal-dialog > #modal-content, #modal-content { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; max-height: 100%; overflow: hidden; }
+    .op-modal-head { padding: 14px 20px; border-bottom: 1px solid #D7DCE3; background: var(--op-th-bg); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0; }
     .op-modal-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--op-navy); flex: 1 1 auto; min-width: 0; }
     .op-modal-title .op-modal-sub { display: block; font-size: 11px; font-weight: 500; color: var(--op-text-muted); margin-top: 2px; }
     .op-modal-close { background: none; border: none; color: var(--op-text-muted); cursor: pointer; font-size: 16px; padding: 2px 4px; line-height: 1; flex-shrink: 0; }
     .op-modal-close:hover { color: var(--op-navy); }
-    .op-modal-body { padding: 18px 20px; }
+    .op-modal-body { padding: 18px 20px; overflow-y: auto; flex: 1 1 auto; min-height: 0; max-height: 100%; }
+    .op-modal-body::-webkit-scrollbar { width: 7px; }
+    .op-modal-body::-webkit-scrollbar-track { background: #F1F5F9; border-radius: 4px; }
+    .op-modal-body::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
+    .op-modal-body::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
     .op-field { margin-bottom: 12px; }
     .op-field label { display: block; font-size: 10.5px; font-weight: 700; color: var(--op-text-muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 5px; }
     .op-field input, .op-field select { width: 100%; border: 1px solid var(--op-panel-border); background: #fff; padding: 8px 10px; font-size: 12.5px; color: var(--op-text); font-family: var(--font-sans); outline: none; }

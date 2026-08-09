@@ -104,7 +104,7 @@ class _KioskOverviewScreenState extends State<KioskOverviewScreen> {
                             ),
                           ),
                           const SizedBox(height: 14),
-                          GradientHeroCard(label: 'Completed Tasks', value: '$_doneTasks', onPress: () => context.push('/kiosk/tasks')),
+                          GradientHeroCard(label: 'Completed Tasks', value: '$_doneTasks', onPress: () => context.push('/kiosk/tasks'), gradientColors: roleGradient(AppRole.kiosk, Theme.of(context).brightness)),
                           const SizedBox(height: 14),
                           StatTile(label: 'Open Tasks', value: '$_openTasks', icon: Icons.pending_actions_outlined, accentColor: colors.warning),
                           const SizedBox(height: 14),

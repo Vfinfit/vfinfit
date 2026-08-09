@@ -1726,14 +1726,19 @@ body.official-portal .glass-mesh-bg { display: none; }
 }
 
 /* Official Portal — modal & form chrome (dialogs, Add/Create forms) */
-.op-modal-dialog { background: #fff; border: 1px solid var(--op-panel-border); box-shadow: 0 20px 60px rgba(19,41,75,.28); }
+.op-modal-dialog { background: #fff; border: 1px solid var(--op-panel-border); box-shadow: 0 20px 60px rgba(19,41,75,.28); display: flex; flex-direction: column; max-height: 90vh; overflow: hidden; }
+.op-modal-dialog > #modal-content, #modal-content { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; max-height: 100%; overflow: hidden; }
 .op-modal-head { padding: 14px 20px; border-bottom: 1px solid #D7DCE3; background: var(--op-th-bg); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; flex-shrink: 0; }
 .op-modal-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--op-navy); flex: 1 1 auto; min-width: 0; }
 .op-modal-title .op-modal-sub { display: block; font-size: 11px; font-weight: 500; color: var(--op-text-muted); margin-left: 0; margin-top: 2px; }
 .op-modal-head > *:last-child { flex-shrink: 0; }
 .op-modal-close { background: none; border: none; color: var(--op-text-muted); cursor: pointer; font-size: 16px; padding: 2px 4px; line-height: 1; }
 .op-modal-close:hover { color: var(--op-navy); }
-.op-modal-body { padding: 18px 20px; overflow-y: auto; }
+.op-modal-body { padding: 18px 20px; overflow-y: auto; flex: 1 1 auto; min-height: 0; max-height: 100%; }
+.op-modal-body::-webkit-scrollbar { width: 7px; }
+.op-modal-body::-webkit-scrollbar-track { background: #F1F5F9; border-radius: 4px; }
+.op-modal-body::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
+.op-modal-body::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
 .op-modal-foot { padding: 12px 20px; border-top: 1px solid #D7DCE3; background: #F7F9FB; display: flex; justify-content: flex-end; gap: 10px; flex-shrink: 0; }
 
 .op-field { margin-bottom: 12px; }

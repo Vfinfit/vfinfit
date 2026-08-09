@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/api_client.dart';
 import '../../state/auth_provider.dart';
+import '../../state/requests_refresh.dart';
 import '../../theme/theme_provider.dart';
 import '../../widgets/pill_button.dart';
 import '../../widgets/screen_header.dart';
@@ -54,6 +55,7 @@ class _CustomerOverviewScreenState extends State<CustomerOverviewScreen> {
     });
 
     await BackendAPI.applyForService(customerId: customer['id'].toString(), serviceId: service['id'].toString());
+    requestsRefreshTick.value++;
 
     if (!mounted) return;
     setState(() => _applyingId = null);

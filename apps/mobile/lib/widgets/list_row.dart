@@ -113,18 +113,18 @@ Color statusColor(BuildContext context, String status) {
     case 'PROCESSING':
     case 'IN_REVIEW':
     case 'IN_PROGRESS':
-      return colors.accent;
+      return colors.info;
     case 'PENDING':
     case 'SUBMITTED':
     case 'TODO':
       return colors.warning;
     case 'DOCUMENTS_REQUIRED':
-      return colors.purple;
+      return colors.neutral;
     case 'REJECTED':
     case 'CANCELLED':
       return colors.danger;
     default:
-      return colors.muted;
+      return colors.neutral;
   }
 }
 

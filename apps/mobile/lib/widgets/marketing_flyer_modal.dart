@@ -29,7 +29,7 @@ void showMarketingFlyerModal(BuildContext context, {required String agentName, r
                 children: [
                   const Text('AUTHORIZED FINANCIAL CENTER', style: TextStyle(color: Color(0xFF85B6FF), fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
                   const SizedBox(height: 2),
-                  const Text('MR FINFIT KIOSK', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.extrabold)),
+                  const Text('MR FINFIT KIOSK', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
                   Text('$agentName · Patna, Bihar ($kioskId)', style: const TextStyle(color: Color(0xFFD3E3FD), fontSize: 11)),
                   const SizedBox(height: 12),
                   Container(

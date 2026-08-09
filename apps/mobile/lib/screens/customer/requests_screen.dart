@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/api_client.dart';
 import '../../state/auth_provider.dart';
+import '../../state/requests_refresh.dart';
 import '../../theme/theme_provider.dart';
 import '../../widgets/list_row.dart';
 import '../../widgets/screen_header.dart';
@@ -24,6 +25,13 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    requestsRefreshTick.addListener(_load);
+  }
+
+  @override
+  void dispose() {
+    requestsRefreshTick.removeListener(_load);
+    super.dispose();
   }
 
   Future<void> _load() async {

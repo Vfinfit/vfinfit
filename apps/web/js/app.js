@@ -634,13 +634,17 @@ const FinfitApp = {
         if (notifErr) console.error("Notification read failed:", notifErr);
 
         if (!notifErr && dbNotifs && dbNotifs.length > 0) {
+          const taskTarget = this.activeRole === "ADMIN" ? "admin-requests" : "agent-workstation";
           notifications = dbNotifs.map(n => ({
+            id: n.id,
+            unread: !n.is_read,
             title: n.title,
             desc: n.message,
             time: timeAgo(n.created_at),
             rawTime: new Date(n.created_at || Date.now()).getTime(),
             icon: n.type === "TASK_ASSIGNED" ? "fa-list-check" : "fa-bell",
-            color: n.type === "TASK_ASSIGNED" ? "var(--op-warning)" : "var(--op-navy)"
+            color: n.type === "TASK_ASSIGNED" ? "var(--op-warning)" : "var(--op-navy)",
+            target: n.type === "TASK_ASSIGNED" ? taskTarget : null
           }));
         }
       } catch (e) {
@@ -650,17 +654,22 @@ const FinfitApp = {
 
     if (this.activeRole === "ADMIN" && this.pendingNotifications.length > 0) {
       const appNotifs = this.pendingNotifications.map(n => ({
+        id: null,
+        unread: true,
         title: "New Service Application",
         desc: `${n.customer?.name || n.customer?.email || "Unknown"} applied for ${n.service?.name || "a service"}.`,
         time: timeAgo(n.createdAt),
         rawTime: new Date(n.createdAt || Date.now()).getTime(),
         icon: "fa-file-circle-plus",
         color: "var(--op-navy)",
+        target: "admin-requests"
       }));
       notifications = [...notifications, ...appNotifs];
     }
 
     notifications.sort((a, b) => (b.rawTime || 0) - (a.rawTime || 0));
+
+    this._lastNotifUnreadIds = notifications.filter(n => n.unread && n.id).map(n => n.id);
 
     if (notifications.length === 0) {
       notifications.push({ title: "No pending notifications", desc: "You have no new task assignments or notifications.", time: "", icon: "fa-inbox", color: "var(--op-text-faint)" });
@@ -676,7 +685,7 @@ const FinfitApp = {
       </div>
       <div class="op-modal-body" style="overflow-y:auto;padding:0">
         ${notifications.map(n => `
-          <div style="padding:12px 20px;display:flex;align-items:flex-start;gap:12px;border-bottom:1px solid var(--op-row-divider)">
+          <div ${n.target ? `onclick="FinfitApp.handleNotificationClick('${this.jsArg(n.target)}')" style="cursor:pointer;padding:12px 20px;display:flex;align-items:flex-start;gap:12px;border-bottom:1px solid var(--op-row-divider)"` : `style="padding:12px 20px;display:flex;align-items:flex-start;gap:12px;border-bottom:1px solid var(--op-row-divider)"`}>
             <div style="width:30px;height:30px;flex-shrink:0;background:var(--op-th-bg);border:1px solid var(--op-panel-border);display:flex;align-items:center;justify-content:center">
               <i class="fa-solid ${n.icon}" style="color:${n.color};font-size:12px"></i>
             </div>
@@ -694,9 +703,25 @@ const FinfitApp = {
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
   },
 
-  markNotificationsRead() {
+  handleNotificationClick(target) {
+    this.closeModal();
+    if (target) this.loadTab(target);
+  },
+
+  async markNotificationsRead() {
     const badge = document.getElementById("header-notif-badge");
     if (badge) badge.style.display = "none";
+
+    const ids = this._lastNotifUnreadIds || [];
+    if (ids.length > 0) {
+      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+      if (sb) {
+        const { error } = await sb.from("notification").update({ is_read: true }).in("id", ids);
+        if (error) console.error("Failed to persist notification read state:", error);
+      }
+      this._lastNotifUnreadIds = [];
+    }
+
     this.showToast("All notifications marked as read", "success");
     this.closeModal();
   },
@@ -779,7 +804,7 @@ const FinfitApp = {
       'admin-wallet': ['ADMIN'],
       'agent-workstation': ['AGENT', 'ADMIN'],
       'agent-leads': ['AGENT', 'ADMIN'],
-      'agent-new-request': ['AGENT', 'ADMIN'],
+      'agent-new-request': ['AGENT', 'ADMIN', 'CUSTOMER'],
       'agent-wallet': ['AGENT', 'ADMIN'],
       'customer-portal': ['CUSTOMER', 'AGENT', 'ADMIN'],
       'customer-requests': ['CUSTOMER', 'AGENT', 'ADMIN'],
@@ -1092,7 +1117,6 @@ const FinfitApp = {
   async switchTimeframe(period) {
     this.activeTimeframe = period;
     await this.renderAdminOverview();
-    FinfitAnimations.animateCountUp("hero-revenue-val");
     this.showToast(`Switched revenue chart view to ${period.toUpperCase()}`, "info");
   },
 
@@ -1425,6 +1449,7 @@ const FinfitApp = {
 
     const modalContent = document.getElementById("modal-content");
     modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden max-h-[90vh] flex flex-col";
+    modalContent.className = "flex flex-col flex-1 min-h-0 overflow-hidden";
 
     modalContent.innerHTML = `
       <div class="op-modal-head">
@@ -3098,19 +3123,35 @@ const FinfitApp = {
 
   setupCommandPalette() {
     const list = document.getElementById("cmd-list");
+    const input = document.getElementById("cmd-search-input");
     if (!list) return;
 
-    const commands = [
+    this._commandPaletteCommands = [
       { label: "Dashboard Overview", role: "ADMIN", tab: "admin-overview" },
       { label: "Service Requests Manager", role: "ADMIN", tab: "admin-requests" },
       { label: "Customer Directory & Invoices", role: "ADMIN", tab: "admin-customers" }
     ];
 
-    list.innerHTML = commands.map(c => `
+    this.renderCommandPalette("");
+
+    if (input && !input._filterWired) {
+      input.addEventListener("input", () => this.renderCommandPalette(input.value));
+      input._filterWired = true;
+    }
+  },
+
+  renderCommandPalette(query) {
+    const list = document.getElementById("cmd-list");
+    if (!list) return;
+    const commands = this._commandPaletteCommands || [];
+    const q = (query || "").trim().toLowerCase();
+    const filtered = q ? commands.filter(c => c.label.toLowerCase().includes(q)) : commands;
+
+    list.innerHTML = filtered.length ? filtered.map(c => `
       <div onclick="FinfitApp.executeCommand('${c.role}', '${c.tab}')" style="padding:10px 12px;cursor:pointer" class="cmd-item">
         <span class="op-strong" style="font-size:12.5px">${this.esc(c.label)}</span>
       </div>
-    `).join('');
+    `).join('') : `<div style="padding:10px 12px;font-size:12px;color:var(--op-text-faint)">No matching commands</div>`;
   },
 
   executeCommand(role, tab) {
@@ -3413,16 +3454,18 @@ const FinfitApp = {
     const defaultName = (cust && cust.name) || (user && user.name) || "";
     const defaultPhone = (cust && cust.phone) || (user && user.phone) || "";
 
+    const isSelfService = this.activeRole === "CUSTOMER";
+
     const subEl = document.getElementById("op-pagehead-sub");
-    if (subEl) subEl.innerText = "File a new service application on behalf of a client";
+    if (subEl) subEl.innerText = isSelfService ? "Submit a new service application" : "File a new service application on behalf of a client";
 
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
       <div class="op-panel" style="flex:1;min-height:340px">
-        <div class="op-panel-head"><span class="op-panel-title">Submit Client Application</span></div>
+        <div class="op-panel-head"><span class="op-panel-title">${isSelfService ? "Submit Application" : "Submit Client Application"}</span></div>
         <form onsubmit="FinfitApp.handleSubmitRequest(event)" class="op-modal-body" style="overflow-y:auto">
           <div class="op-field-row">
-            <div class="op-field"><label>Client Name *</label><input type="text" id="req-customer-name" value="${this.esc(defaultName)}" placeholder="Enter full name of the client" required /></div>
+            <div class="op-field"><label>${isSelfService ? "Your Name *" : "Client Name *"}</label><input type="text" id="req-customer-name" value="${this.esc(defaultName)}" placeholder="${isSelfService ? "Enter your full name" : "Enter full name of the client"}" required /></div>
             <div class="op-field">
               <label>Service *</label>
               <select id="req-service" required>
@@ -3432,8 +3475,8 @@ const FinfitApp = {
             </div>
           </div>
           <div class="op-field-row">
-            <div class="op-field"><label>Client Phone Number</label><input type="tel" id="req-customer-phone" value="${this.esc(defaultPhone)}" placeholder="e.g. +91 9876543210" /></div>
-            <div class="op-field"><label>Client DOB</label><input type="date" id="req-dob" /></div>
+            <div class="op-field"><label>${isSelfService ? "Your Phone Number" : "Client Phone Number"}</label><input type="tel" id="req-customer-phone" value="${this.esc(defaultPhone)}" placeholder="e.g. +91 9876543210" /></div>
+            <div class="op-field"><label>${isSelfService ? "Your DOB" : "Client DOB"}</label><input type="date" id="req-dob" /></div>
           </div>
           <div class="op-field-row">
             <div class="op-field">
@@ -3522,7 +3565,7 @@ const FinfitApp = {
 
     this.showToast(`Application for "${serviceName}" submitted! Status: PENDING awaiting Admin approval.`, "success");
 
-    const currentRole = this.getCurrentRole();
+    const currentRole = this.activeRole;
     if (currentRole === "CUSTOMER") {
       this.loadTab("customer-requests");
     } else if (currentRole === "AGENT") {
@@ -3691,9 +3734,15 @@ const FinfitApp = {
     let invoices = [];
     try {
       const cust = await this.resolveMyCustomer();
-      const invRes = await FinfitAPI.fetchInvoices(cust ? cust.id : null).catch(() => ({ data: [] }));
-      invoices = (invRes && (invRes.data?.items || invRes.data)) || [];
-      if (!Array.isArray(invoices)) invoices = [];
+      // A CUSTOMER with no resolvable customer record must never fall through
+      // to fetchInvoices(null) — that queries every payment row unfiltered.
+      // RLS is expected to still block it server-side, but this tab has no
+      // business asking for other people's invoices in the first place.
+      if (cust && cust.id) {
+        const invRes = await FinfitAPI.fetchInvoices(cust.id).catch(() => ({ data: [] }));
+        invoices = (invRes && (invRes.data?.items || invRes.data)) || [];
+        if (!Array.isArray(invoices)) invoices = [];
+      }
     } catch (err) {
       console.warn("renderCustomerInvoices error:", err);
       invoices = [];

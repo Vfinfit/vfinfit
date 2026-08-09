@@ -61,7 +61,7 @@ class _AdminOverviewScreenState extends State<AdminOverviewScreen> {
                       child: ListView(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                         children: [
-                          GradientHeroCard(label: 'Total Gross Revenue', value: '₹$totalRevenue'),
+                          GradientHeroCard(label: 'Total Gross Revenue', value: '₹$totalRevenue', gradientColors: roleGradient(AppRole.admin, Theme.of(context).brightness)),
                           const SizedBox(height: 14),
                           Row(
                             children: [
@@ -69,7 +69,7 @@ class _AdminOverviewScreenState extends State<AdminOverviewScreen> {
                               const SizedBox(width: 10),
                               Expanded(child: StatTile(label: 'Pending Work', value: '$pendingRequests', icon: Icons.description_outlined, accentColor: colors.warning)),
                               const SizedBox(width: 10),
-                              Expanded(child: StatTile(label: 'Kiosk Hubs', value: '$kiosksCount', icon: Icons.storefront_outlined, accentColor: colors.purple)),
+                              Expanded(child: StatTile(label: 'Kiosk Hubs', value: '$kiosksCount', icon: Icons.storefront_outlined, accentColor: colors.info)),
                             ],
                           ),
                           const SizedBox(height: 24),
@@ -81,7 +81,7 @@ class _AdminOverviewScreenState extends State<AdminOverviewScreen> {
                               centerCaption: 'Total Requests',
                               segments: [
                                 DonutSegment(label: 'Completed', value: (breakdown['completed'] as num).toDouble(), color: colors.success),
-                                DonutSegment(label: 'Processing', value: (breakdown['processing'] as num).toDouble(), color: colors.accent),
+                                DonutSegment(label: 'Processing', value: (breakdown['processing'] as num).toDouble(), color: colors.info),
                                 DonutSegment(label: 'Pending', value: (breakdown['pending'] as num).toDouble(), color: colors.warning),
                                 DonutSegment(label: 'Rejected', value: (breakdown['rejected'] as num).toDouble(), color: colors.danger),
                               ],
@@ -94,7 +94,7 @@ class _AdminOverviewScreenState extends State<AdminOverviewScreen> {
                             alignment: WrapAlignment.center,
                             children: [
                               _legend('Completed', colors.success),
-                              _legend('Processing', colors.accent),
+                              _legend('Processing', colors.info),
                               _legend('Pending', colors.warning),
                               _legend('Rejected', colors.danger),
                             ],

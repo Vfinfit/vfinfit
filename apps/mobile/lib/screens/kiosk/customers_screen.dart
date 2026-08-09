@@ -100,7 +100,7 @@ class _KioskCustomersScreenState extends State<KioskCustomersScreen> {
                           return Column(
                             children: [
                               ListRow(
-                                initials: name.substring(0, 1).toUpperCase(),
+                                initials: name.isNotEmpty ? name.substring(0, 1).toUpperCase() : '?',
                                 iconColor: accent,
                                 title: name,
                                 subtitle: '${c['email'] ?? ''} · $phone',

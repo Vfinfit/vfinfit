@@ -78,21 +78,10 @@ class _LoginScreenState extends State<LoginScreen> {
               constraints: const BoxConstraints(maxWidth: 420),
               child: Column(
                 children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color: colors.accentSoft,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: colors.accent.withValues(alpha: 0.2)),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text('🛡️', style: TextStyle(fontSize: 26, color: colors.accent)),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: Image.asset('assets/icon/icon.png', width: 96, height: 96, fit: BoxFit.cover),
                   ),
-                  const SizedBox(height: 12),
-                  Text('Mr Finfit', style: TextStyle(color: colors.text, fontSize: 20, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  Text('Finance Fit. Business Hit.', style: TextStyle(color: colors.muted, fontSize: 12)),
                   const SizedBox(height: 28),
                   Container(
                     padding: const EdgeInsets.all(4),

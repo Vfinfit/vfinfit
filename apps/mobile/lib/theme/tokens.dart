@@ -1,7 +1,8 @@
 import 'package:flutter/widgets.dart';
 
-/// Single source of truth for theme colors — ported 1:1 from the Expo app's
-/// theme/tokens.js (FinFit Business CRM palette).
+/// Single source of truth for theme colors — Official Portal palette
+/// (navy/white, portal status colours), matching apps/web/css/styles.css /
+/// the "FinFit Mobile" design canvas.
 class AppColors {
   final Color bg;
   final Color surface;
@@ -19,8 +20,9 @@ class AppColors {
   final Color successText;
   final Color danger;
   final Color warning;
-  final Color purple;
-  final Color purpleSoft;
+  final Color info;
+  final Color infoSoft;
+  final Color neutral;
   final Color gradientFrom;
   final Color gradientTo;
 
@@ -41,56 +43,59 @@ class AppColors {
     required this.successText,
     required this.danger,
     required this.warning,
-    required this.purple,
-    required this.purpleSoft,
+    required this.info,
+    required this.infoSoft,
+    required this.neutral,
     required this.gradientFrom,
     required this.gradientTo,
   });
 
   static const light = AppColors(
-    bg: Color(0xFFF4F7FD),
+    bg: Color(0xFFE9EDF2),
     surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFEDF2FB),
-    surface3: Color(0xFFDDE7F8),
-    border: Color(0x140F1729),
-    text: Color(0xFF0F1729),
-    subtle: Color(0xFF5A6478),
-    muted: Color(0xFF8B93A5),
-    accent: Color(0xFF3D7AEF),
-    accentStrong: Color(0xFF2258D6),
-    accentSoft: Color(0x1F3D7AEF),
+    surface2: Color(0xFFF4F6F9),
+    surface3: Color(0xFFEDF1F6),
+    border: Color(0xFFC9D0DA),
+    text: Color(0xFF13294B),
+    subtle: Color(0xFF3C4757),
+    muted: Color(0xFF8A94A3),
+    accent: Color(0xFF13294B),
+    accentStrong: Color(0xFF1E3F73),
+    accentSoft: Color(0xFFEAF0FB),
     onAccent: Color(0xFFFFFFFF),
-    success: Color(0xFF0E9E63),
-    successText: Color(0xFF0B7F50),
-    danger: Color(0xFFC93636),
-    warning: Color(0xFFDB6A12),
-    purple: Color(0xFF7C5CFC),
-    purpleSoft: Color(0x1F7C5CFC),
-    gradientFrom: Color(0xFF6DA4F8),
-    gradientTo: Color(0xFF2258D6),
+    success: Color(0xFF1A6B3D),
+    successText: Color(0xFF1A6B3D),
+    danger: Color(0xFF992B2B),
+    warning: Color(0xFF8A6A0A),
+    info: Color(0xFF13294B),
+    infoSoft: Color(0xFFEAF0FB),
+    neutral: Color(0xFF6B7686),
+    gradientFrom: Color(0xFF1E3F73),
+    gradientTo: Color(0xFF0B1A33),
   );
 
   static const dark = AppColors(
-    bg: Color(0xFF0A0A0A),
-    surface: Color(0xFF111113),
-    surface2: Color(0xFF171719),
-    surface3: Color(0xFF1E1E20),
-    border: Color(0x0FFFFFFF),
-    text: Color(0xFFFFFFFF),
-    subtle: Color(0xFFA8A8AD),
-    muted: Color(0xFF6B6B70),
-    accent: Color(0xFF6DA4F8),
-    accentStrong: Color(0xFF3D7AEF),
-    accentSoft: Color(0x296DA4F8),
-    onAccent: Color(0xFFFFFFFF),
-    success: Color(0xFF00B774),
-    successText: Color(0xFF4BB279),
-    danger: Color(0xFFDE4645),
-    warning: Color(0xFFFB8222),
-    purple: Color(0xFFA78BFA),
-    purpleSoft: Color(0x29A78BFA),
-    gradientFrom: Color(0xFF3D7AEF),
-    gradientTo: Color(0xFF132C63),
+    bg: Color(0xFF0B1A33),
+    surface: Color(0xFF12233F),
+    surface2: Color(0xFF182C4C),
+    surface3: Color(0xFF16294A),
+    border: Color(0x24FFFFFF),
+    text: Color(0xFFF4F6F9),
+    subtle: Color(0xFFC3CEDD),
+    muted: Color(0xFF8A99AF),
+    accent: Color(0xFFAFC4E6),
+    accentStrong: Color(0xFF1E3F73),
+    accentSoft: Color(0x29AFC4E6),
+    onAccent: Color(0xFF0B1A33),
+    success: Color(0xFF99CFB2),
+    successText: Color(0xFF99CFB2),
+    danger: Color(0xFFE0A3A3),
+    warning: Color(0xFFE0C77E),
+    info: Color(0xFFAFC4E6),
+    infoSoft: Color(0x29AFC4E6),
+    neutral: Color(0xFFA0AEC0),
+    gradientFrom: Color(0xFF1E3F73),
+    gradientTo: Color(0xFF0B1A33),
   );
 }
 
@@ -101,10 +106,24 @@ Color roleColor(AppRole role, Brightness brightness) {
   final isDark = brightness == Brightness.dark;
   switch (role) {
     case AppRole.admin:
-      return isDark ? const Color(0xFF6DA4F8) : const Color(0xFF3D7AEF);
+      return isDark ? const Color(0xFFAFC4E6) : const Color(0xFF13294B);
     case AppRole.kiosk:
-      return isDark ? const Color(0xFF00B774) : const Color(0xFF0E9E63);
+      return isDark ? const Color(0xFF99CFB2) : const Color(0xFF1A6B3D);
     case AppRole.customer:
-      return isDark ? const Color(0xFFFB8222) : const Color(0xFFDB6A12);
+      return isDark ? const Color(0xFFE0C77E) : const Color(0xFF8A6A0A);
+  }
+}
+
+/// Per-role hero-card gradient (top-left → bottom-right), matching the
+/// design canvas's `--grad-a`/`--grad-b` pair for each role/theme.
+List<Color> roleGradient(AppRole role, Brightness brightness) {
+  final isDark = brightness == Brightness.dark;
+  switch (role) {
+    case AppRole.admin:
+      return const [Color(0xFF1E3F73), Color(0xFF0B1A33)];
+    case AppRole.kiosk:
+      return isDark ? const [Color(0xFF1A6B3D), Color(0xFF0B2E1C)] : const [Color(0xFF248551), Color(0xFF0F4A29)];
+    case AppRole.customer:
+      return isDark ? const [Color(0xFF8A6A0A), Color(0xFF3A2C04)] : const [Color(0xFFA98418), Color(0xFF5E4706)];
   }
 }

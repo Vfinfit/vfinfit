@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../data/profile.dart';
@@ -5,6 +6,23 @@ import '../state/auth_provider.dart';
 import '../theme/theme_provider.dart';
 import 'notification_bell.dart';
 import 'theme_toggle.dart';
+
+/// Profile images may come back as either an http(s) URL or a base64 data
+/// URI (`data:image/...;base64,...`) — NetworkImage throws on the latter
+/// (no host in the URI), so route data URIs through MemoryImage instead.
+ImageProvider? _avatarImageProvider(String? source) {
+  if (source == null || source.isEmpty) return null;
+  if (source.startsWith('data:')) {
+    final comma = source.indexOf(',');
+    if (comma == -1) return null;
+    try {
+      return MemoryImage(base64Decode(source.substring(comma + 1)));
+    } catch (_) {
+      return null;
+    }
+  }
+  return NetworkImage(source);
+}
 
 /// Ports the StatTile export from components/ScreenHeader.tsx — simple
 /// label+value metric card.
@@ -91,13 +109,13 @@ class ScreenHeader extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(color: accent.withValues(alpha: 0.3), width: 1.5),
-                image: profile?.image != null
-                    ? DecorationImage(image: NetworkImage(profile!.image!), fit: BoxFit.cover)
+                image: _avatarImageProvider(profile?.image) != null
+                    ? DecorationImage(image: _avatarImageProvider(profile?.image)!, fit: BoxFit.cover)
                     : null,
                 color: colors.surface2,
               ),
               alignment: Alignment.center,
-              child: profile?.image == null
+              child: _avatarImageProvider(profile?.image) == null
                   ? Text(
                       (profile?.name.isNotEmpty ?? false) ? profile!.name.substring(0, 1).toUpperCase() : '?',
                       style: TextStyle(color: accent, fontWeight: FontWeight.bold, fontSize: 13),

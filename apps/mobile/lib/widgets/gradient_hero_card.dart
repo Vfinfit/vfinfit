@@ -7,6 +7,7 @@ class GradientHeroCard extends StatelessWidget {
   final String value;
   final VoidCallback? onPress;
   final IconData actionIcon;
+  final List<Color>? gradientColors;
 
   const GradientHeroCard({
     super.key,
@@ -14,6 +15,7 @@ class GradientHeroCard extends StatelessWidget {
     required this.value,
     this.onPress,
     this.actionIcon = Icons.add,
+    this.gradientColors,
   });
 
   @override
@@ -26,7 +28,7 @@ class GradientHeroCard extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [colors.gradientFrom, colors.gradientTo],
+          colors: gradientColors ?? [colors.gradientFrom, colors.gradientTo],
         ),
       ),
       child: Row(

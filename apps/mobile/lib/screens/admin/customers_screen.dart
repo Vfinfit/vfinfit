@@ -111,7 +111,7 @@ class _AdminCustomersScreenState extends State<AdminCustomersScreen> {
                                     children: [
                                       Expanded(
                                         child: ListRow(
-                                          initials: (c['name']?.toString() ?? '?').substring(0, 1).toUpperCase(),
+                                          initials: (c['name']?.toString().isNotEmpty ?? false) ? c['name'].toString().substring(0, 1).toUpperCase() : '?',
                                           iconColor: accent,
                                           title: c['name']?.toString() ?? '',
                                           subtitle: '${c['email'] ?? ''} · ${c['phone'] ?? ''}',

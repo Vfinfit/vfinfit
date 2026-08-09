@@ -121,7 +121,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                               children: [
                                 Expanded(
                                   child: ListRow(
-                                    initials: (u['name']?.toString() ?? '?').substring(0, 1).toUpperCase(),
+                                    initials: (u['name']?.toString().isNotEmpty ?? false) ? u['name'].toString().substring(0, 1).toUpperCase() : '?',
                                     iconColor: colors.accent,
                                     title: u['name']?.toString() ?? '',
                                     subtitle: '${u['email'] ?? ''} · ${u['phone'] ?? ''}',
