@@ -4,9 +4,16 @@ node_modules
 playwright-report
 test-results
 apps/mobile
+apps/mobile-old-expo-archive
 manual
 readme_bundle/assets
 apps/web/assets/media__*.png
 docs/*.png
 docs/*.mp4
+docs/*.pdf
+*.zip
+*.pdf
+design_system_extracted
+design_system_2_extracted
+temp_design
 *.log
