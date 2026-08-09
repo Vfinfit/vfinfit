@@ -3533,16 +3533,17 @@ const FinfitApp = {
     this.showQrPaymentModal(amount, name, serviceName);
   },
 
-  validateFileSize(inputEl, maxKb = 300) {
+  validateFileSize(inputEl, maxKb = 2048) {
     if (!inputEl.files || !inputEl.files[0]) return true;
     const file = inputEl.files[0];
     const sizeKb = file.size / 1024;
+    const limitLabel = maxKb >= 1024 ? `${(maxKb / 1024).toFixed(0)}MB` : `${maxKb}KB`;
     if (sizeKb > maxKb) {
-      this.showToast(`File "${file.name}" exceeds maximum allowed size of ${maxKb}KB (actual: ${Math.round(sizeKb)}KB). Please select a file under 300KB.`, "danger");
+      this.showToast(`File "${file.name}" exceeds maximum allowed size of ${limitLabel} (actual: ${(sizeKb / 1024).toFixed(2)}MB). Please select a file under ${limitLabel}.`, "danger");
       inputEl.value = "";
       return false;
     }
-    this.showToast(`File "${file.name}" (${Math.round(sizeKb)}KB) attached successfully.`, "success");
+    this.showToast(`File "${file.name}" (${(sizeKb / 1024).toFixed(2)}MB) attached successfully.`, "success");
     return true;
   },
 
@@ -3584,14 +3585,14 @@ const FinfitApp = {
           </div>
           <div class="op-field-row">
             <div class="op-field">
-              <label>Upload Aadhaar Document (JPG, PNG or PDF, max 300KB)</label>
-              <input type="file" id="req-aadhaar-file" accept=".pdf,.jpg,.jpeg,.png" onchange="FinfitApp.validateFileSize(this, 300)" />
-              <p style="font-size:10.5px;color:var(--op-text-muted);margin-top:5px">Maximum allowed file size: 300KB</p>
+              <label>Upload Aadhaar Document (JPG, PNG or PDF, max 2MB)</label>
+              <input type="file" id="req-aadhaar-file" accept=".pdf,.jpg,.jpeg,.png" onchange="FinfitApp.validateFileSize(this, 2048)" />
+              <p style="font-size:10.5px;color:var(--op-text-muted);margin-top:5px">Maximum allowed file size: 2MB</p>
             </div>
             <div class="op-field">
-              <label>Upload PAN Card Document (JPG, PNG or PDF, max 300KB)</label>
-              <input type="file" id="req-pan-file" accept=".pdf,.jpg,.jpeg,.png" onchange="FinfitApp.validateFileSize(this, 300)" />
-              <p style="font-size:10.5px;color:var(--op-text-muted);margin-top:5px">Maximum allowed file size: 300KB</p>
+              <label>Upload PAN Card Document (JPG, PNG or PDF, max 2MB)</label>
+              <input type="file" id="req-pan-file" accept=".pdf,.jpg,.jpeg,.png" onchange="FinfitApp.validateFileSize(this, 2048)" />
+              <p style="font-size:10.5px;color:var(--op-text-muted);margin-top:5px">Maximum allowed file size: 2MB</p>
             </div>
           </div>
           <div style="display:flex;gap:10px;margin-top:10px">
@@ -3618,8 +3619,8 @@ const FinfitApp = {
                     <td>${this.esc(d.phone || 'N/A')}</td>
                     <td>${new Date(d.savedAt).toLocaleDateString("en-IN")} ${new Date(d.savedAt).toLocaleTimeString("en-IN", { hour: '2-digit', minute: '2-digit' })}</td>
                     <td style="text-align:right">
-                      <button onclick="FinfitApp.restoreApplicationDraft('${d.id}')" class="op-btn" style="font-size:10.5px;padding:3px 8px;margin-right:4px">Resume</button>
-                      <button onclick="FinfitApp.deleteApplicationDraft('${d.id}')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px">Delete</button>
+                      <button onclick="FinfitApp.restoreApplicationDraft('${this.jsArg(d.id)}')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;margin-right:4px"><i class="fa-solid fa-folder-open" style="margin-right:4px"></i>Restore</button>
+                      <button onclick="FinfitApp.deleteApplicationDraft('${this.jsArg(d.id)}')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;color:var(--op-danger)"><i class="fa-solid fa-trash" style="margin-right:4px"></i>Delete</button>
                     </td>
                   </tr>
                 `).join('')}
@@ -3640,8 +3641,8 @@ const FinfitApp = {
     const aadhaarInput = document.getElementById("req-aadhaar-file");
     const panInput = document.getElementById("req-pan-file");
 
-    if (aadhaarInput && !this.validateFileSize(aadhaarInput, 300)) return;
-    if (panInput && !this.validateFileSize(panInput, 300)) return;
+    if (aadhaarInput && !this.validateFileSize(aadhaarInput, 2048)) return;
+    if (panInput && !this.validateFileSize(panInput, 2048)) return;
 
     const selectedOption = serviceSel.options[serviceSel.selectedIndex];
     const serviceName = selectedOption?.dataset?.name || (selectedOption?.text || '').split("—")[0]?.trim() || "Service Request";
