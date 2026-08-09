@@ -1791,9 +1791,27 @@ window.FinfitAPI = {
 
         if (!error && Array.isArray(data)) {
           list = data.map(r => {
-            const clientName = r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client";
-            const clientEmail = r.customerEmail || r.customer?.email || r.customer?.user?.email || "";
-            const clientPhone = r.customerPhone || r.customer?.phone || r.customer?.user?.phone || "N/A";
+            let clientName = r.customerName || r.customer?.name || r.customer?.user?.name;
+            let clientEmail = r.customerEmail || r.customer?.email || r.customer?.user?.email;
+            let clientPhone = r.customerPhone || r.customer?.phone || r.customer?.user?.phone;
+
+            if (!clientName && r.notes) {
+              const match = r.notes.match(/Submitted for ([^.]+)/);
+              if (match) clientName = match[1].trim();
+            }
+            if (!clientEmail && r.notes) {
+              const match = r.notes.match(/Email: ([^\s.]+)/);
+              if (match) clientEmail = match[1].trim();
+            }
+            if (!clientPhone && r.notes) {
+              const match = r.notes.match(/Phone: ([^\s.]+)/);
+              if (match) clientPhone = match[1].trim();
+            }
+
+            clientName = clientName || "Direct Client";
+            clientEmail = clientEmail || "";
+            clientPhone = clientPhone || "N/A";
+
             const serviceName = r.serviceName || r.service?.name || "Service Application";
             const amount = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 1500);
             const status = r.status || "PENDING";
@@ -1864,9 +1882,9 @@ window.FinfitAPI = {
   updateRequestNotes: (id, notes) => apiCall(`/service-requests/${id}/notes`, { method: "PUT", body: JSON.stringify({ notes }) }),
   createRequest: async (data) => {
     const user = FinfitAPI.getCurrentUser();
-    const reqId = "req_" + Math.random().toString(36).substr(2, 9);
+    const reqUuid = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : 'sr_' + Date.now();
     const newReq = {
-      id: reqId,
+      id: reqUuid,
       serviceId: data.serviceId || "srv_tax_01",
       serviceName: data.serviceName || "Income Tax Filing (ITR-1/4)",
       customerName: data.customerName || user?.name || "Client",
@@ -1883,7 +1901,7 @@ window.FinfitAPI = {
     // Store in local mockDB immediately so it is rendered on tab reload
     if (mockDB) {
       if (!mockDB.requests) mockDB.requests = [];
-      mockDB.requests = mockDB.requests.filter(r => r.id !== reqId);
+      mockDB.requests = mockDB.requests.filter(r => r.id !== reqUuid);
       mockDB.requests.unshift(newReq);
     }
 
@@ -1911,16 +1929,17 @@ window.FinfitAPI = {
           }
         }
         if (!customerId && newReq.customerName) {
-          const newCustId = "cust_" + Math.random().toString(36).substr(2, 9);
-          const { data: createdCust } = await sb.from("customer").insert({
-            id: newCustId,
+          const newCustUuid = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : 'cust_' + Date.now();
+          const { data: createdCust, error: custErr } = await sb.from("customer").insert({
+            id: newCustUuid,
             name: newReq.customerName,
             email: newReq.customerEmail,
             phone: newReq.customerPhone,
             referralSource: "AGENT"
           }).select("id").maybeSingle();
+
           if (createdCust) customerId = createdCust.id;
-          else customerId = newCustId;
+          else customerId = newCustUuid;
         }
         if (!customerId) {
           const { data: firstCust } = await sb.from("customer").select("id").limit(1).maybeSingle();
@@ -1929,14 +1948,15 @@ window.FinfitAPI = {
 
         if (customerId) {
           const dbPayload = {
-            id: reqId,
+            id: reqUuid,
             customerId,
             serviceId: newReq.serviceId,
             status: "PENDING",
             notes: `Submitted for ${newReq.customerName}. Email: ${newReq.customerEmail}. Phone: ${newReq.customerPhone}. DOB: ${newReq.dob}`,
             createdAt: newReq.createdAt
           };
-          await sb.from("service_request").insert(dbPayload);
+          const { error: srErr } = await sb.from("service_request").insert(dbPayload);
+          if (srErr) console.warn("Supabase service_request insert error:", srErr.message);
         }
       } catch (err) {
         console.warn("Supabase service_request insert warning:", err);

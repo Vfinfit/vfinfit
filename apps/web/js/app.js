@@ -3679,13 +3679,15 @@ const FinfitApp = {
 
     this.showToast(`Application for "${serviceName}" submitted! Status: PENDING awaiting Admin approval.`, "success");
 
+    this._allRequestsCache = null;
+
     const currentRole = this.activeRole;
     if (currentRole === "CUSTOMER") {
-      this.loadTab("customer-requests");
+      await this.loadTab("customer-requests");
     } else if (currentRole === "AGENT") {
-      this.loadTab("agent-workstation");
+      await this.loadTab("agent-workstation");
     } else {
-      this.loadTab("admin-requests");
+      await this.loadTab("admin-requests");
     }
   },
 
