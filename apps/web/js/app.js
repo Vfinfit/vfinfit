@@ -4331,31 +4331,42 @@ const FinfitApp = {
       <div class="op-modal-body">
         <div class="op-field-section-title" style="border:none;margin-top:0">1. Select Service</div>
         <div class="op-field-row" style="margin-bottom:14px">
-          <button onclick="FinfitApp.selectExpressService('MSME Udyam Registration', 1499)" style="padding:10px;background:#fff;border:1px solid var(--op-navy);text-align:left;cursor:pointer;font-family:var(--font-sans)">
+          <button type="button" onclick="FinfitApp.selectExpressService('MSME Udyam Registration', 1499)" style="padding:10px;background:#fff;border:1px solid var(--op-navy);text-align:left;cursor:pointer;font-family:var(--font-sans)">
             <div class="op-strong" style="font-size:12px">MSME / Udyam</div>
             <div style="font-size:10.5px;color:var(--op-text-muted);font-family:var(--font-mono)">₹1,499</div>
           </button>
-          <button onclick="FinfitApp.selectExpressService('Individual ITR Filing', 1999)" style="padding:10px;background:#fff;border:1px solid var(--op-panel-border);text-align:left;cursor:pointer;font-family:var(--font-sans)">
+          <button type="button" onclick="FinfitApp.selectExpressService('Individual ITR Filing', 1999)" style="padding:10px;background:#fff;border:1px solid var(--op-panel-border);text-align:left;cursor:pointer;font-family:var(--font-sans)">
             <div class="op-strong" style="font-size:12px">Individual ITR-1</div>
             <div style="font-size:10.5px;color:var(--op-text-muted);font-family:var(--font-mono)">₹1,999</div>
           </button>
-          <button onclick="FinfitApp.selectExpressService('GST Registration', 2999)" style="padding:10px;background:#fff;border:1px solid var(--op-panel-border);text-align:left;cursor:pointer;font-family:var(--font-sans)">
+          <button type="button" onclick="FinfitApp.selectExpressService('GST Registration', 2999)" style="padding:10px;background:#fff;border:1px solid var(--op-panel-border);text-align:left;cursor:pointer;font-family:var(--font-sans)">
             <div class="op-strong" style="font-size:12px">GST Registration</div>
             <div style="font-size:10.5px;color:var(--op-text-muted);font-family:var(--font-mono)">₹2,999</div>
           </button>
-          <button onclick="FinfitApp.selectExpressService('Digital Signature (DSC)', 1299)" style="padding:10px;background:#fff;border:1px solid var(--op-panel-border);text-align:left;cursor:pointer;font-family:var(--font-sans)">
+          <button type="button" onclick="FinfitApp.selectExpressService('Digital Signature (DSC)', 1299)" style="padding:10px;background:#fff;border:1px solid var(--op-panel-border);text-align:left;cursor:pointer;font-family:var(--font-sans)">
             <div class="op-strong" style="font-size:12px">Digital Signature</div>
             <div style="font-size:10.5px;color:var(--op-text-muted);font-family:var(--font-mono)">₹1,299</div>
           </button>
         </div>
+        <div class="op-field-section-title" style="border:none">2. Client Details</div>
+        <div class="op-field-row" style="margin-bottom:10px">
+          <div class="op-field">
+            <label>Client Full Name *</label>
+            <input type="text" id="express-client-name" value="Gurpreet Singh" placeholder="Walk-in Client Name" required />
+          </div>
+          <div class="op-field">
+            <label>Email Address</label>
+            <input type="email" id="express-client-email" placeholder="gurpreet@gmail.com" />
+          </div>
+        </div>
         <div class="op-field">
-          <label>2. Client Name &amp; Contact</label>
-          <input type="text" id="express-client-name" value="Gurpreet Singh" placeholder="Walk-in Client Name" />
+          <label>Mobile Number</label>
+          <input type="tel" id="express-client-phone" placeholder="+91 98765 43210" />
         </div>
       </div>
       <div class="op-modal-foot">
-        <button onclick="FinfitApp.toggleUniversalModal(false)" class="op-btn op-sec">Cancel</button>
-        <button onclick="FinfitApp.submitExpressIntake()" class="op-btn"><i class="fa-solid fa-paper-plane" style="margin-right:6px"></i>Submit 3-Click Application</button>
+        <button type="button" onclick="FinfitApp.toggleUniversalModal(false)" class="op-btn op-sec">Cancel</button>
+        <button type="button" onclick="FinfitApp.submitExpressIntake()" class="op-btn"><i class="fa-solid fa-paper-plane" style="margin-right:6px"></i>Submit 3-Click Application</button>
       </div>
     `;
     this.toggleUniversalModal(true);
@@ -4363,14 +4374,27 @@ const FinfitApp = {
 
   selectExpressService(name, price) {
     this.selectedExpressService = { name, price };
-    this.showToast(`Selected service: ${name} (₹${price})`, "info");
+    this.showToast(`Selected service: ${name} (₹${price.toLocaleString()})`, "info");
   },
 
   async submitExpressIntake() {
-    const name = document.getElementById("express-client-name")?.value || "Gurpreet Singh";
-    const sName = this.selectedExpressService?.name || "MSME / Udyam Registration";
+    const name = document.getElementById("express-client-name")?.value.trim() || "Gurpreet Singh";
+    const email = document.getElementById("express-client-email")?.value.trim() || "";
+    const phone = document.getElementById("express-client-phone")?.value.trim() || "+91 9876543210";
+    const sName = this.selectedExpressService?.name || "MSME Udyam Registration";
+    const price = Number(this.selectedExpressService?.price || 1499);
+
+    const res = await FinfitAPI.createRequest({
+      customerName: name,
+      customerEmail: email,
+      customerPhone: phone,
+      serviceName: sName,
+      amount: price,
+      dob: "1995-01-01"
+    });
+
     this.toggleUniversalModal(false);
-    this.showToast(`Express Application for ${name} (${sName}) submitted successfully!`, "success");
+    this.showToast(`Express Application for "${name}" (${sName}) submitted successfully!`, "success");
     if (this.activeTab === "agent-workstation") this.renderAgentWorkstation();
   },
 
