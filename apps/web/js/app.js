@@ -3563,6 +3563,7 @@ const FinfitApp = {
 
     const defaultName = (cust && cust.name) || (user && user.name) || "";
     const defaultPhone = (cust && cust.phone) || (user && user.phone) || "";
+    const defaultEmail = (cust && cust.email) || (user && user.email) || "";
 
     const isSelfService = this.activeRole === "CUSTOMER";
 
@@ -3585,6 +3586,7 @@ const FinfitApp = {
             </div>
           </div>
           <div class="op-field-row">
+            <div class="op-field"><label>${isSelfService ? "Your Email Address" : "Client Email Address"}</label><input type="email" id="req-customer-email" value="${this.esc(defaultEmail)}" placeholder="${isSelfService ? "your.email@example.com" : "client.email@example.com"}" /></div>
             <div class="op-field"><label>${isSelfService ? "Your Phone Number" : "Client Phone Number"}</label><input type="tel" id="req-customer-phone" value="${this.esc(defaultPhone)}" placeholder="e.g. +91 9876543210" /></div>
             <div class="op-field"><label>${isSelfService ? "Your DOB" : "Client DOB"}</label><input type="date" id="req-dob" /></div>
           </div>
@@ -3654,6 +3656,7 @@ const FinfitApp = {
     const amount = Number(selectedOption?.dataset?.price || 1999);
 
     const customerPhone = document.getElementById("req-customer-phone") ? document.getElementById("req-customer-phone").value.trim() : null;
+    const customerEmail = document.getElementById("req-customer-email") ? document.getElementById("req-customer-email").value.trim() : null;
     const aadhaarFileName = aadhaarInput?.files?.[0] ? aadhaarInput.files[0].name : null;
     const panFileName = panInput?.files?.[0] ? panInput.files[0].name : null;
 
@@ -3661,6 +3664,7 @@ const FinfitApp = {
       serviceId: serviceSel.value,
       serviceName,
       customerName,
+      customerEmail,
       customerPhone,
       amount,
       dob: document.getElementById("req-dob")?.value || "1995-01-01",
