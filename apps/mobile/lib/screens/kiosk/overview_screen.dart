@@ -8,6 +8,8 @@ import '../../widgets/gradient_hero_card.dart';
 import '../../widgets/quick_menu_grid.dart';
 import '../../widgets/screen_header.dart';
 
+import '../../widgets/marketing_flyer_modal.dart';
+
 /// Ports app/(kiosk)/overview.tsx. `reportedToday` is hardcoded false in the
 /// original (no endpoint wired up for it) — preserved as-is here.
 class KioskOverviewScreen extends StatefulWidget {
@@ -63,6 +65,45 @@ class _KioskOverviewScreenState extends State<KioskOverviewScreen> {
                       child: ListView(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                         children: [
+                          // Gold Tier Leaderboard Card
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [colors.surface2, colors.surface],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: accent.withValues(alpha: 0.3)),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: const BoxDecoration(color: Color(0xFFFFD700), shape: BoxShape.circle),
+                                  child: const Icon(Icons.emoji_events, color: Colors.black87, size: 22),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('GOLD TIER OPERATOR', style: TextStyle(color: accent, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.8)),
+                                      Text('Rank #1 in Kharar · 12% Bonus', style: TextStyle(color: colors.text, fontSize: 12, fontWeight: FontWeight.bold)),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: Icon(Icons.campaign, color: accent),
+                                  tooltip: 'Marketing Flyer',
+                                  onPressed: () => showMarketingFlyerModal(context, agentName: profile?.name ?? 'Kiosk Operator', kioskId: 'KSK-IN-PB-CHD-04'),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 14),
                           GradientHeroCard(label: 'Completed Tasks', value: '$_doneTasks', onPress: () => context.push('/kiosk/tasks')),
                           const SizedBox(height: 14),
                           StatTile(label: 'Open Tasks', value: '$_openTasks', icon: Icons.pending_actions_outlined, accentColor: colors.warning),
