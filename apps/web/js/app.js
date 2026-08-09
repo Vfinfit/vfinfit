@@ -1209,7 +1209,7 @@ const FinfitApp = {
           </div>
         </div>
         <div class="op-panel-body op-table-wrap"><table>
-          <thead><tr><th>Client</th><th>Email</th><th>Mobile</th><th style="text-align:right">Requests</th><th style="text-align:right">Total Billed</th><th></th></tr></thead>
+          <thead><tr><th>Client</th><th>Email</th><th>Mobile</th><th style="text-align:right">Requests</th><th style="text-align:right">Total Billed</th><th style="text-align:right">Actions</th></tr></thead>
           <tbody>
             ${customers.length === 0 ? `<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--op-text-faint)">No customers found.</td></tr>` : customers.map(c => {
               const name = c.name || "Unnamed customer";
@@ -1224,7 +1224,10 @@ const FinfitApp = {
                 <td>${this.esc(c.phone || '—')}</td>
                 <td style="text-align:right">${requestCount}</td>
                 <td class="op-amt">₹${Number(totalSpent).toLocaleString('en-IN')}</td>
-                <td><a class="op-act-link">View</a></td>
+                <td style="text-align:right;white-space:nowrap" onclick="event.stopPropagation()">
+                  <button class="op-act-link" onclick="FinfitApp.openCustomerFinanceInfo('${idArg}', '${nameArg}', '${this.jsArg(c.email || '')}', '${this.jsArg(c.phone || '')}')" title="View Financial Records">View</button>
+                  <button class="op-act-link" style="color:var(--op-danger);margin-left:12px" onclick="FinfitApp.confirmDeleteCustomer('${idArg}', '${nameArg}')" title="Delete Client Profile"><i class="fa-solid fa-trash-can" style="margin-right:3px"></i>Delete</button>
+                </td>
               </tr>
               `;
             }).join('')}
@@ -1335,6 +1338,7 @@ const FinfitApp = {
             <button onclick="FinfitApp.renderCustomerFinanceModal('history')" class="op-tabbtn ${activeTab === 'history' ? 'active' : ''}">More Info</button>
           </div>
           <button onclick="FinfitApp.openFullInvoiceGeneratorModal('${this.jsArg(customerId)}', '${this.jsArg(name)}', '${this.jsArg(email || '')}', '${this.jsArg(phone || '')}')" class="op-btn"><i class="fa-solid fa-file-invoice" style="margin-right:6px"></i>Generate Invoice</button>
+          <button onclick="FinfitApp.confirmDeleteCustomer('${this.jsArg(customerId)}', '${this.jsArg(name)}'); FinfitApp.closeModal();" class="op-btn op-sec" style="color:var(--op-danger);border-color:var(--op-danger)"><i class="fa-solid fa-trash-can" style="margin-right:6px"></i>Delete Client</button>
           <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
         </div>
       </div>
