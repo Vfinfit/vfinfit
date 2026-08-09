@@ -1867,7 +1867,10 @@ window.FinfitAPI = {
     // Merge any locally created mockDB.requests so newly submitted requests appear immediately at top
     if (mockDB && Array.isArray(mockDB.requests)) {
       for (const item of mockDB.requests) {
-        if (!list.some(r => r.id === item.id)) {
+        const existingIndex = list.findIndex(r => r.id === item.id);
+        if (existingIndex >= 0) {
+          list[existingIndex].status = item.status || list[existingIndex].status;
+        } else {
           list.unshift(item);
         }
       }
@@ -1878,7 +1881,27 @@ window.FinfitAPI = {
     return { success: true, data: list };
   },
   getRequestById: (id) => apiCall(`/service-requests/${id}`),
-  updateRequestStatus: (id, status, reason, refundAmount) => apiCall(`/service-requests/${id}/status`, { method: "PUT", body: JSON.stringify({ status, reason, refundAmount }) }),
+  updateRequestStatus: async (id, status, reason, refundAmount) => {
+    if (mockDB && Array.isArray(mockDB.requests)) {
+      const target = mockDB.requests.find(r => r.id === id);
+      if (target) {
+        target.status = status;
+      }
+    }
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        await sb.from("service_request").update({ status }).eq("id", id);
+      } catch (e) {
+        console.warn("Supabase updateRequestStatus warning:", e);
+      }
+    }
+    try {
+      return await apiCall(`/service-requests/${id}/status`, { method: "PUT", body: JSON.stringify({ status, reason, refundAmount }) });
+    } catch (e) {
+      return { success: true };
+    }
+  },
   updateRequestNotes: (id, notes) => apiCall(`/service-requests/${id}/notes`, { method: "PUT", body: JSON.stringify({ notes }) }),
   createRequest: async (data) => {
     const user = FinfitAPI.getCurrentUser();

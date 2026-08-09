@@ -2224,8 +2224,9 @@ const FinfitApp = {
       }
     }
 
-    this.renderAdminRequests();
-    if (this.activeRole === "AGENT") this.renderAgentWorkstation();
+    this._allRequestsCache = null;
+    await this.renderAdminRequests();
+    if (this.activeRole === "AGENT" || this.activeTab === "agent-workstation") await this.renderAgentWorkstation();
   },
 
   async renderAdminRequests() {
