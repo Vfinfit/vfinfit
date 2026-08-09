@@ -51,7 +51,7 @@ class _UploadSheetState extends State<_UploadSheet> {
   Future<void> _pickFile() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
+      allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf', 'heic', 'heif'],
       withData: true,
     );
     if (result != null && result.files.isNotEmpty) {

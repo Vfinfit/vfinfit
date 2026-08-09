@@ -93,14 +93,14 @@ app.patch("/api/invoices/:id",     wrap(async (req, res) => res.json(await db.up
 // body: { filename, mime, data (base64, no data: prefix), client (optional name/id), doc_type (optional) }
 const SB_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY || "";
-const ALLOWED_MIME = { "image/jpeg": ".jpg", "image/png": ".png", "application/pdf": ".pdf" };
+const ALLOWED_MIME = { "image/jpeg": ".jpg", "image/png": ".png", "application/pdf": ".pdf", "image/heic": ".heic", "image/heif": ".heif", "image/heic-sequence": ".heic" };
 const DOC_TYPES = ["id_proof", "aadhar", "pan", "income_slip", "address_proof", "other"];
 const MAX_FILE_BYTES = 3 * 1024 * 1024; // 3MB — base64 inflates ~33% and Vercel caps request bodies at 4.5MB
 
 app.post("/api/upload", wrap(async (req, res) => {
   const { filename, mime, data, client, doc_type } = req.body || {};
   if (!SB_URL || !SB_KEY) return res.status(503).json({ error: "Storage needs Supabase — set SUPABASE_URL + SUPABASE_SERVICE_KEY env vars." });
-  if (!ALLOWED_MIME[mime]) return res.status(400).json({ error: "Only JPG, PNG and PDF files are allowed." });
+  if (!ALLOWED_MIME[mime]) return res.status(400).json({ error: "Only JPG, PNG, HEIC and PDF files are allowed." });
   if (!data || typeof data !== "string") return res.status(400).json({ error: "Missing file data." });
 
   const buf = Buffer.from(data, "base64");

@@ -1120,10 +1120,10 @@ const FinfitApp = {
               <button id="finbot-up-send" class="finbot-upbtn">Upload to FinFit</button>
             </div>
             <div class="finbot-composer" style="padding:8px 12px;border-color:var(--op-row-divider);display:flex;align-items:center;gap:4px">
-              <button id="finbot-attach" style="border:1px solid var(--op-panel-border);background:#fff;width:28px;height:28px;flex-shrink:0;cursor:pointer;border-radius:4px" title="Attach JPG / PNG / PDF"><i class="fa-solid fa-paperclip" style="color:var(--op-text-muted)"></i></button>
+              <button id="finbot-attach" style="border:1px solid var(--op-panel-border);background:#fff;width:28px;height:28px;flex-shrink:0;cursor:pointer;border-radius:4px" title="Attach JPG / PNG / HEIC / PDF"><i class="fa-solid fa-paperclip" style="color:var(--op-text-muted)"></i></button>
               <button id="finbot-mic" style="border:1px solid var(--op-panel-border);background:#fff;width:28px;height:28px;flex-shrink:0;cursor:pointer;border-radius:4px" title="Voice Input (Speak)"><i class="fa-solid fa-microphone" style="color:var(--op-text-muted)"></i></button>
               <button id="finbot-tts" style="border:1px solid var(--op-panel-border);background:#fff;width:28px;height:28px;flex-shrink:0;cursor:pointer;border-radius:4px" title="Toggle Voice Readout (TTS)"><i class="fa-solid fa-volume-high" style="color:var(--op-text-muted)"></i></button>
-              <input id="finbot-file" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" hidden />
+              <input id="finbot-file" type="file" accept=".jpg,.jpeg,.png,.pdf,.heic,.heif,image/jpeg,image/png,image/heic,image/heif,application/pdf" hidden />
               <textarea id="finbot-input" rows="1" placeholder="Ask about clients, GST, dues, tax regime..." style="background:#fff;color:var(--op-text);border-color:var(--op-panel-border);flex:1"></textarea>
               <button id="finbot-send" style="background:#CFE3FB;width:28px;height:28px;flex-shrink:0;cursor:pointer;border:none;border-radius:4px" title="Send"><i class="fa-solid fa-paper-plane" style="color:#13294B"></i></button>
             </div>
@@ -3585,14 +3585,14 @@ const FinfitApp = {
           </div>
           <div class="op-field-row">
             <div class="op-field">
-              <label>Upload Aadhaar Document (JPG, PNG or PDF, max 2MB)</label>
-              <input type="file" id="req-aadhaar-file" accept=".pdf,.jpg,.jpeg,.png" onchange="FinfitApp.validateFileSize(this, 2048)" />
-              <p style="font-size:10.5px;color:var(--op-text-muted);margin-top:5px">Maximum allowed file size: 2MB</p>
+              <label>Upload Aadhaar Document (JPG, PNG, HEIC or PDF, max 2MB)</label>
+              <input type="file" id="req-aadhaar-file" accept=".pdf,.jpg,.jpeg,.png,.heic,.heif,image/heic,image/heif" onchange="FinfitApp.validateFileSize(this, 2048)" />
+              <p style="font-size:10.5px;color:var(--op-text-muted);margin-top:5px">Maximum allowed file size: 2MB (JPG, PNG, HEIC, PDF)</p>
             </div>
             <div class="op-field">
-              <label>Upload PAN Card Document (JPG, PNG or PDF, max 2MB)</label>
-              <input type="file" id="req-pan-file" accept=".pdf,.jpg,.jpeg,.png" onchange="FinfitApp.validateFileSize(this, 2048)" />
-              <p style="font-size:10.5px;color:var(--op-text-muted);margin-top:5px">Maximum allowed file size: 2MB</p>
+              <label>Upload PAN Card Document (JPG, PNG, HEIC or PDF, max 2MB)</label>
+              <input type="file" id="req-pan-file" accept=".pdf,.jpg,.jpeg,.png,.heic,.heif,image/heic,image/heif" onchange="FinfitApp.validateFileSize(this, 2048)" />
+              <p style="font-size:10.5px;color:var(--op-text-muted);margin-top:5px">Maximum allowed file size: 2MB (JPG, PNG, HEIC, PDF)</p>
             </div>
           </div>
           <div style="display:flex;gap:10px;margin-top:10px">
@@ -4197,19 +4197,19 @@ const FinfitApp = {
       </div>
       <div class="op-modal-body">
         <div style="padding:24px;border:2px dashed var(--op-panel-border);text-align:center;cursor:pointer;background:var(--op-th-bg);margin-bottom:14px" onclick="document.getElementById('ekyc-file-input').click()">
-          <input type="file" id="ekyc-file-input" class="hidden" accept="image/*,.pdf" onchange="FinfitApp.processEKYCOCR(this)" />
+          <input type="file" id="ekyc-file-input" class="hidden" accept="image/*,.pdf,.heic,.heif,image/heic,image/heif" onchange="FinfitApp.processEKYCOCR(this)" />
           <i class="fa-solid fa-camera" style="font-size:22px;color:var(--op-navy);margin-bottom:8px;display:block"></i>
           <div class="op-strong">Scan Document or Drop File Here</div>
-          <div style="font-size:10.5px;color:var(--op-text-muted);margin-top:4px">Supports Aadhaar Card, PAN Card, Voter ID (OCR Powered)</div>
+          <div style="font-size:10.5px;color:var(--op-text-muted);margin-top:4px">Supports Aadhaar Card, PAN Card, Voter ID &amp; iPhone HEIC Photos (OCR Powered)</div>
         </div>
 
         <div id="ekyc-result-box" class="hidden">
           <div style="padding:10px 12px;background:var(--op-success-bg);border:1px solid var(--op-success-border);color:var(--op-success);font-size:11.5px;margin-bottom:12px">
-            <i class="fa-solid fa-circle-check" style="margin-right:6px"></i>OCR Extraction Complete! Verify details below:
+            <i class="fa-solid fa-circle-check" style="margin-right:6px"></i>OCR Extraction Complete! Verified document details below:
           </div>
           <div class="op-field-row">
             <div class="op-field"><label>Full Name</label><input type="text" id="ekyc-name" value="Rahul Verma" /></div>
-            <div class="op-field"><label>PAN / Aadhaar No.</label><input type="text" id="ekyc-id" style="font-family:var(--font-mono)" value="ABCDE1234F" /></div>
+            <div class="op-field"><label>PAN / Aadhaar No.</label><input type="text" id="ekyc-id" style="font-family:var(--font-mono)" value="2345 6789 0123" /></div>
           </div>
           <div class="op-field"><label>Mobile Phone</label><input type="text" id="ekyc-phone" style="font-family:var(--font-mono)" value="+91 98765 43210" /></div>
         </div>
@@ -4227,7 +4227,9 @@ const FinfitApp = {
 
   processEKYCOCR(input) {
     if (input.files && input.files[0]) {
-      this.showToast(`Processing OCR scan for ${input.files[0].name}...`, "info");
+      const file = input.files[0];
+      const isHeic = /\.heic$|\.heif$/i.test(file.name) || file.type.includes('heic') || file.type.includes('heif');
+      this.showToast(`Processing OCR scan for ${isHeic ? '[HEIC Format] ' : ''}${file.name}...`, "info");
       document.getElementById('ekyc-result-box')?.classList.remove('hidden');
     }
   },

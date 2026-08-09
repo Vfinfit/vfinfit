@@ -14,7 +14,7 @@ window.FinBotWidget = (() => {
   const HISTORY_OWNER_KEY = "finbot_history_owner";
   const API_KEY = "finbot_api_url";
   const MAX_FILE = 3 * 1024 * 1024;
-  const OK_MIME = { "image/jpeg": true, "image/png": true, "application/pdf": true };
+  const OK_MIME = { "image/jpeg": true, "image/png": true, "application/pdf": true, "image/heic": true, "image/heif": true, "image/heic-sequence": true };
 
   const isLocalHost = location.protocol === "file:" || /^(localhost|127\.|0\.0\.0\.0)/i.test(location.hostname);
   const DEFAULT_API = isLocalHost ? "http://localhost:3000" : "https://finfit-agent.vercel.app";
