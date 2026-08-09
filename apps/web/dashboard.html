@@ -28,7 +28,9 @@
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- GSAP Animation Library & Chart.js -->
+  <!-- GSAP Animation Library. Revenue chart is a hand-rolled CSS bar chart
+       (.op-barchart in app.js renderAdminOverview), not Chart.js — no
+       charting library is loaded or needed. -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -60,7 +62,7 @@
   <div class="op-frame">
 
     <div class="op-utility">
-      <div class="op-u-left"><span>Helpline: 1800-266-3456 (Mon–Sat, 9 AM – 6 PM)</span><span>|</span><span>help@finfit.in</span></div>
+      <div class="op-u-left"><span>Helpline: 1800-266-3456 (Mon–Sat, 9 AM – 6 PM)</span><span>|</span><span><a href="https://mail.google.com/mail/?view=cm&fs=1&to=support@finfit.in" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;cursor:pointer" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'" title="Compose email to support@finfit.in in Gmail"><i class="fa-solid fa-envelope" style="margin-right:4px;font-size:11px"></i>support@finfit.in</a></span></div>
       <div class="op-u-right"><span class="op-sz">Text size: <span>A-</span><span>A</span><span>A+</span></span><span>|</span><span>English / हिन्दी</span></div>
     </div>
 
