@@ -1065,7 +1065,7 @@ const FinfitApp = {
               <button id="finbot-attach" style="border:1px solid var(--op-panel-border);background:#fff;width:28px;height:28px;flex-shrink:0;cursor:pointer" title="Attach JPG / PNG / PDF"><i class="fa-solid fa-paperclip" style="color:var(--op-text-muted)"></i></button>
               <input id="finbot-file" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" hidden />
               <textarea id="finbot-input" rows="1" placeholder="Ask about clients, GST, dues…" style="background:#fff;color:var(--op-text);border-color:var(--op-panel-border)"></textarea>
-              <button id="finbot-send" style="background:var(--op-navy);width:28px;height:28px;flex-shrink:0;cursor:pointer;border:none" title="Send"><i class="fa-solid fa-paper-plane" style="color:#fff"></i></button>
+              <button id="finbot-send" style="background:#CFE3FB;width:28px;height:28px;flex-shrink:0;cursor:pointer;border:none" title="Send"><i class="fa-solid fa-paper-plane" style="color:#13294B"></i></button>
             </div>
           </div>
           <div class="op-panel" style="flex:1;min-height:150px">
@@ -1248,6 +1248,8 @@ const FinfitApp = {
         ? `<span class="op-status-pill" style="background:var(--op-danger-bg);color:var(--op-danger);border-color:var(--op-danger-border)">${st}</span>`
         : `<span class="op-status-pill" style="background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)">UNPAID</span>`;
 
+      const canMarkPaid = !isPaid && p.id;
+
       return `
         <tr>
           <td class="op-ref" title="${this.esc(invId)}">${this.esc(shortId)}</td>
@@ -1256,11 +1258,12 @@ const FinfitApp = {
           <td class="op-amt">₹${total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
           <td>${statusBadge}</td>
           <td class="op-amt" style="color:${dueAmt > 0 ? 'var(--op-danger)' : 'var(--op-success)'}">₹${dueAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td>${canMarkPaid ? `<a class="op-act-link" onclick="FinfitApp.markPaymentPaid('${this.jsArg(p.id)}')">Mark Paid</a>` : ''}</td>
         </tr>
       `;
     }).join('') : `
       <tr>
-        <td colspan="6" style="text-align:center;padding:32px;color:var(--op-text-faint)">No detailed payment or invoice records found for this customer.</td>
+        <td colspan="7" style="text-align:center;padding:32px;color:var(--op-text-faint)">No detailed payment or invoice records found for this customer.</td>
       </tr>
     `;
 
@@ -1300,12 +1303,88 @@ const FinfitApp = {
             <span class="op-amt" style="color:${dues > 0 ? 'var(--op-danger)' : 'var(--op-success)'}">Total Due: ₹${dues.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
           </div>
           <div class="op-table-wrap" style="border:1px solid var(--op-panel-border);max-height:360px;overflow-y:auto"><table>
-            <thead><tr><th>Invoice / ID</th><th>Issue Date</th><th>Service</th><th>Amount</th><th>Status</th><th>Dues</th></tr></thead>
+            <thead><tr><th>Invoice / ID</th><th>Issue Date</th><th>Service</th><th>Amount</th><th>Status</th><th>Dues</th><th></th></tr></thead>
             <tbody>${historyRowsHtml}</tbody>
           </table></div>
         `}
       </div>
     `;
+  },
+
+  // Sends the "payment received" receipt email — real server route already
+  // existed (apps/agent/server/index.js send-receipt-email) but nothing in
+  // the frontend ever called it, so paying customers never got a receipt.
+  async sendReceiptEmail({ to, customerName, serviceName, amount, method, paidAt, paymentId }) {
+    const apiBase = localStorage.getItem("finbot_api_url") ||
+      ((location.protocol === "file:" || /^(localhost|127\.|0\.0\.0\.0)/i.test(location.hostname)) ? "http://localhost:3000" : "https://finfit-agent.vercel.app");
+    const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
+
+    const res = await fetch(`${apiBase}/api/send-receipt-email`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify({ to, customerName, serviceName, amount, method, paidAt, paymentId })
+    });
+    if (!res.ok) throw new Error((await res.text().catch(() => "")) || `HTTP ${res.status}`);
+    return res.json();
+  },
+
+  // Marks a real `payment` row COMPLETED and emails the receipt. Lives next to
+  // the Financial Records modal because that's the only place a real
+  // paymentId + customer email + invoice amount are all in scope together —
+  // the Kiosk Workstation's POS modal is a UI mock with no real payment row.
+  async markPaymentPaid(paymentId) {
+    const data = this._activeCustomerFinanceData;
+    if (!data) return;
+    const payment = (data.paymentsList || []).find(p => p.id === paymentId);
+    if (!payment) {
+      this.showToast("Couldn't find that payment record.", "danger");
+      return;
+    }
+    if (!confirm(`Mark ₹${Number(payment.totalAmount || payment.subtotal || payment.amount || 0).toLocaleString('en-IN')} as paid for ${data.name}? A receipt email will be sent to ${data.email || 'the client'}.`)) return;
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) {
+      this.showToast("Supabase client not loaded", "danger");
+      return;
+    }
+
+    const paidAt = new Date().toISOString();
+    const { error } = await sb.from("payment").update({ status: "COMPLETED", paidAt }).eq("id", paymentId);
+    if (error) {
+      this.showToast(`Couldn't mark payment as paid: ${error.message}`, "danger");
+      return;
+    }
+
+    this.showToast(`Marked ₹${Number(payment.totalAmount || payment.subtotal || payment.amount || 0).toLocaleString('en-IN')} as paid.`, "success");
+
+    if (data.email) {
+      try {
+        await this.sendReceiptEmail({
+          to: data.email,
+          customerName: data.name,
+          serviceName: payment.serviceName || payment.service_request?.service?.name || "Financial / Consultancy Service",
+          amount: Number(payment.totalAmount || payment.subtotal || payment.amount || 0),
+          method: payment.method || "UPI",
+          paidAt,
+          paymentId,
+        });
+        this.showToast(`Receipt emailed to ${data.email}.`, "success");
+      } catch (err) {
+        console.error("sendReceiptEmail failed:", err);
+        this.showToast(`Payment marked paid, but the receipt email failed to send: ${err.message}`, "danger");
+      }
+    } else {
+      this.showToast("No email on file for this customer — receipt not sent.", "warning");
+    }
+
+    // Reload real records from the DB rather than mutating the cached list —
+    // status pills, totals and the Mark Paid link all need to reflect the
+    // actual row, not an optimistic guess.
+    await this.openCustomerFinanceInfo(data.customerId, data.name, data.email, data.phone);
+    this.renderCustomerFinanceModal("history");
   },
 
   _deleteInFlight: new Set(),
