@@ -1870,7 +1870,7 @@ window.FinfitAPI = {
       serviceId: data.serviceId || "srv_tax_01",
       serviceName: data.serviceName || "Income Tax Filing (ITR-1/4)",
       customerName: data.customerName || user?.name || "Client",
-      customerEmail: user?.email || "client@example.com",
+      customerEmail: data.customerEmail || user?.email || "client@example.com",
       customerPhone: data.customerPhone || user?.phone || "+91 9876543210",
       status: "PENDING",
       dob: data.dob || "1995-01-01",
@@ -1898,9 +1898,29 @@ window.FinfitAPI = {
     if (sb) {
       try {
         let customerId = data.customerId;
-        if (!customerId && newReq.customerPhone) {
-          const { data: custRow } = await sb.from("customer").select("id").eq("phone", newReq.customerPhone).maybeSingle();
-          if (custRow) customerId = custRow.id;
+        if (!customerId && (newReq.customerPhone || newReq.customerEmail)) {
+          if (newReq.customerPhone && newReq.customerEmail) {
+            const { data: custRow } = await sb.from("customer").select("id").or(`phone.eq.${newReq.customerPhone},email.eq.${newReq.customerEmail}`).maybeSingle();
+            if (custRow) customerId = custRow.id;
+          } else if (newReq.customerPhone) {
+            const { data: custRow } = await sb.from("customer").select("id").eq("phone", newReq.customerPhone).maybeSingle();
+            if (custRow) customerId = custRow.id;
+          } else if (newReq.customerEmail) {
+            const { data: custRow } = await sb.from("customer").select("id").eq("email", newReq.customerEmail).maybeSingle();
+            if (custRow) customerId = custRow.id;
+          }
+        }
+        if (!customerId && newReq.customerName) {
+          const newCustId = "cust_" + Math.random().toString(36).substr(2, 9);
+          const { data: createdCust } = await sb.from("customer").insert({
+            id: newCustId,
+            name: newReq.customerName,
+            email: newReq.customerEmail,
+            phone: newReq.customerPhone,
+            referralSource: "AGENT"
+          }).select("id").maybeSingle();
+          if (createdCust) customerId = createdCust.id;
+          else customerId = newCustId;
         }
         if (!customerId) {
           const { data: firstCust } = await sb.from("customer").select("id").limit(1).maybeSingle();
@@ -1913,7 +1933,7 @@ window.FinfitAPI = {
             customerId,
             serviceId: newReq.serviceId,
             status: "PENDING",
-            notes: `Submitted for ${newReq.customerName}. DOB: ${newReq.dob}`,
+            notes: `Submitted for ${newReq.customerName}. Email: ${newReq.customerEmail}. Phone: ${newReq.customerPhone}. DOB: ${newReq.dob}`,
             createdAt: newReq.createdAt
           };
           await sb.from("service_request").insert(dbPayload);
