@@ -1945,9 +1945,6 @@ const FinfitApp = {
     };
   },
 
-  /* resolveInvoiceBasis without the prompt — for callers that must not block on
-     a dialog. Returns null when no real amount is on record, and the caller
-     leaves the figures unset rather than substituting a placeholder. */
   async resolveInvoiceBasisQuiet(customerId) {
     const original = window.prompt;
     window.prompt = () => null;
@@ -2050,13 +2047,11 @@ const FinfitApp = {
     this._allCustomersCache = null;
     this._allRequestsCache = null;
     this._allInvoicesCache = null;
+    this.closeModal();
     if (this.activeTab === "admin-customers") await this.renderAdminCustomers();
     if (this.activeTab === "agent-workstation") await this.renderAgentWorkstation();
   },
 
-  /* Launches static invoice-generator.html directly in an iframe pre-filled with customer props
-     and, where available, the customer's real billed/paid totals from the `payment` table — so
-     the invoice (and its payment QR) reflects what's actually owed instead of a placeholder. */
   async openFullInvoiceGeneratorModal(customerId, name, email, phone) {
     const today = new Date().toISOString().split("T")[0];
     const invNo = `INV-2026-${Math.floor(100 + Math.random() * 900)}`;
@@ -2068,17 +2063,7 @@ const FinfitApp = {
 
     const iframeUrl = await this.buildInvoiceIframeUrl(customerId, name, email, phone, invNo, today);
 
-    // Auto-save the invoice record for the customer portal. This writes the same
-    // real `payment` row FinBot's "mark payment received" later looks for, so the
-    // separate createRealPaymentForInvoice() call that used to follow is gone —
-    // running both un-awaited raced each other into duplicate payment rows.
-    // Best-effort: must never block the invoice iframe from opening.
     try {
-      // Same rule as sendInvoiceToClient: bill what the customer actually owes,
-      // never the pasted 1499 / 269.82 / 1768.82. Opening the generator must
-      // still work if no amount can be resolved, so a null basis just skips the
-      // pre-saved record rather than blocking the modal — the admin can fill the
-      // figures in on the invoice sheet itself.
       const basis = await this.resolveInvoiceBasisQuiet(customerId);
       if (basis) {
         const saved = await FinfitAPI.createInvoice({
@@ -2103,7 +2088,7 @@ const FinfitApp = {
     modalContent.innerHTML = `
       <div class="relative w-full h-[90vh]" style="background:var(--op-page-bg)">
         <div class="absolute top-2 right-4 z-50 flex items-center gap-2">
-          <button onclick="FinfitApp.sendInvoiceToClient('${this.jsArg(customerId)}', '${this.jsArg(name)}', '${this.jsArg(email)}', '${this.jsArg(phone)}'); FinfitApp.closeModal();" class="op-btn" style="background:var(--op-success)"><i class="fa-solid fa-paper-plane" style="margin-right:6px"></i>Send to Client Panel</button>
+          <button onclick="FinfitApp.sendInvoiceToClient('${this.jsArg(customerId)}', '${this.jsArg(name)}', '${this.jsArg(email)}', '${this.jsArg(phone)}')" class="op-btn" style="background:var(--op-success)"><i class="fa-solid fa-paper-plane" style="margin-right:6px"></i>Send to Client Panel</button>
           <button onclick="FinfitApp.closeModal()" class="op-modal-close" style="background:#fff;border:1px solid var(--op-panel-border);width:32px;height:32px">×</button>
         </div>
         <iframe
