@@ -1118,6 +1118,15 @@ window.FinfitAPI = {
     try {
       const reqRes = await FinfitAPI.fetchRequests();
       const requests = Array.isArray(reqRes.data) ? reqRes.data : (reqRes.data?.items || []);
+
+      let paymentsList = [];
+      if (sb) {
+        const { data: payData } = await sb.from("payment").select("customerId, totalAmount, baseAmount, status");
+        if (payData) paymentsList = payData;
+      }
+      if (typeof mockDB !== "undefined" && Array.isArray(mockDB.invoices)) {
+        paymentsList = [...paymentsList, ...mockDB.invoices];
+      }
       
       const existingNames = new Set(customersList.map(c => (c.name || '').toLowerCase().trim()));
       const existingPhones = new Set(customersList.map(c => (c.phone || '').trim()).filter(Boolean));
@@ -1142,17 +1151,35 @@ window.FinfitAPI = {
               referralSource: 'AGENT_KIOSK',
               createdAt: r.createdAt || new Date().toISOString()
             });
-
-            // Display-only merge. This used to INSERT a real `customer` row here
-            // as a side effect of a read, which had two consequences: the table
-            // accumulated duplicates (two "variz", "viraj singh"/"variz singh"
-            // on the same email+phone), and deleting a customer appeared not to
-            // work — renderAdminCustomers() re-runs fetchCustomers() right after
-            // the delete, and the row came straight back under a brand-new id
-            // that the just-deleted id could never match. A list read must not
-            // write to the database.
           }
         }
+      }
+
+      // Compute requestCount and totalBilled / totalSpent for every customer
+      for (const c of customersList) {
+        const cName = (c.name || '').toLowerCase().trim();
+        const cEmail = (c.email || '').toLowerCase().trim();
+
+        const custReqs = requests.filter(r => 
+          r.customerId === c.id ||
+          (cName && (r.customerName || '').toLowerCase().trim() === cName) ||
+          (cEmail && (r.customerEmail || '').toLowerCase().trim() === cEmail)
+        );
+        c.requestCount = custReqs.length;
+
+        let totalBilled = 0;
+        for (const p of paymentsList) {
+          if (p.customerId === c.id || (p.customerEmail && (p.customerEmail || '').toLowerCase().trim() === cEmail)) {
+            totalBilled += Number(p.totalAmount || p.baseAmount || p.subtotal || p.amount || 0);
+          }
+        }
+        if (totalBilled === 0 && custReqs.length > 0) {
+          for (const r of custReqs) {
+            totalBilled += Number(r.totalAmount || r.amount || 0);
+          }
+        }
+        c.totalSpent = totalBilled;
+        c.totalBilled = totalBilled;
       }
     } catch (err) {
       console.warn("Customer directory merge error:", err);
