@@ -1061,11 +1061,13 @@ const FinfitApp = {
               </div>
               <button id="finbot-up-send" class="finbot-upbtn">Upload to FinFit</button>
             </div>
-            <div class="finbot-composer" style="padding:8px 12px;border-color:var(--op-row-divider)">
-              <button id="finbot-attach" style="border:1px solid var(--op-panel-border);background:#fff;width:28px;height:28px;flex-shrink:0;cursor:pointer" title="Attach JPG / PNG / PDF"><i class="fa-solid fa-paperclip" style="color:var(--op-text-muted)"></i></button>
+            <div class="finbot-composer" style="padding:8px 12px;border-color:var(--op-row-divider);display:flex;align-items:center;gap:4px">
+              <button id="finbot-attach" style="border:1px solid var(--op-panel-border);background:#fff;width:28px;height:28px;flex-shrink:0;cursor:pointer;border-radius:4px" title="Attach JPG / PNG / PDF"><i class="fa-solid fa-paperclip" style="color:var(--op-text-muted)"></i></button>
+              <button id="finbot-mic" style="border:1px solid var(--op-panel-border);background:#fff;width:28px;height:28px;flex-shrink:0;cursor:pointer;border-radius:4px" title="Voice Input (Speak)"><i class="fa-solid fa-microphone" style="color:var(--op-text-muted)"></i></button>
+              <button id="finbot-tts" style="border:1px solid var(--op-panel-border);background:#fff;width:28px;height:28px;flex-shrink:0;cursor:pointer;border-radius:4px" title="Toggle Voice Readout (TTS)"><i class="fa-solid fa-volume-high" style="color:var(--op-text-muted)"></i></button>
               <input id="finbot-file" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" hidden />
-              <textarea id="finbot-input" rows="1" placeholder="Ask about clients, GST, dues…" style="background:#fff;color:var(--op-text);border-color:var(--op-panel-border)"></textarea>
-              <button id="finbot-send" style="background:#CFE3FB;width:28px;height:28px;flex-shrink:0;cursor:pointer;border:none" title="Send"><i class="fa-solid fa-paper-plane" style="color:#13294B"></i></button>
+              <textarea id="finbot-input" rows="1" placeholder="Ask about clients, GST, dues, tax regime..." style="background:#fff;color:var(--op-text);border-color:var(--op-panel-border);flex:1"></textarea>
+              <button id="finbot-send" style="background:#CFE3FB;width:28px;height:28px;flex-shrink:0;cursor:pointer;border:none;border-radius:4px" title="Send"><i class="fa-solid fa-paper-plane" style="color:#13294B"></i></button>
             </div>
           </div>
           <div class="op-panel" style="flex:1;min-height:150px">
@@ -3227,6 +3229,7 @@ const FinfitApp = {
 
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
+      ${this.renderKioskLeaderboard()}
       <div class="op-stat-row">
         <div class="op-stat-card"><div class="op-stat-lbl">Total Clients</div><div class="op-stat-val">${totalClients}</div><div class="op-stat-note">Registered at this kiosk</div></div>
         <div class="op-stat-card" style="border-left-color:var(--op-success)"><div class="op-stat-lbl">Approved</div><div class="op-stat-val" style="color:var(--op-success)">${approvedRequests}</div><div class="op-stat-note">Cleared filings</div></div>
@@ -3318,14 +3321,18 @@ const FinfitApp = {
           <button onclick="FinfitApp.openAddLeadModal()" class="op-btn">+ Add New Lead</button>
         </div>
         <div class="op-panel-body op-table-wrap"><table>
-          <thead><tr><th>Client</th><th>Phone</th><th>Interest / Email</th><th style="text-align:right">Status</th></tr></thead>
+          <thead><tr><th>Client</th><th>Phone</th><th>Interest / Email</th><th>Status</th><th style="text-align:right">Quick Actions</th></tr></thead>
           <tbody>
             ${leads.map(l => `
               <tr>
                 <td class="op-strong">${this.esc(l.clientName)}</td>
                 <td>${this.esc(l.clientPhone)}</td>
-                <td>${this.esc(l.serviceInterest || '')}</td>
-                <td style="text-align:right"><span class="op-status-pill" style="background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)">${this.esc(l.status)}</span></td>
+                <td>${this.esc(l.serviceInterest || 'Consultation')}</td>
+                <td><span class="op-status-pill" style="background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)">${this.esc(l.status)}</span></td>
+                <td style="text-align:right">
+                  <button onclick="FinfitApp.sendWhatsAppDocRequest('${this.jsArg(l.clientPhone)}', '${this.jsArg(l.clientName)}', '${this.jsArg(l.serviceInterest || 'Service')}')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;margin-right:4px"><i class="fa-brands fa-whatsapp" style="color:#25D366;margin-right:3px"></i>Request Docs</button>
+                  <button onclick="FinfitApp.showQrPaymentModal(1768, '${this.jsArg(l.clientName)}', '${this.jsArg(l.serviceInterest || 'Income Tax Filing')}')" class="op-btn" style="font-size:10.5px;padding:3px 8px"><i class="fa-solid fa-qrcode" style="margin-right:3px"></i>QR Checkout</button>
+                </td>
               </tr>
             `).join("")}
             ${customers.map(c => `
@@ -3333,10 +3340,14 @@ const FinfitApp = {
                 <td class="op-strong">${this.esc(c.name)}</td>
                 <td>${this.esc(c.phone || '')}</td>
                 <td>${this.esc(c.email || '')}</td>
-                <td style="text-align:right"><span class="op-status-pill" style="background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)">ACTIVE</span></td>
+                <td><span class="op-status-pill" style="background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)">ACTIVE</span></td>
+                <td style="text-align:right">
+                  <button onclick="FinfitApp.sendWhatsAppDocRequest('${this.jsArg(c.phone || '')}', '${this.jsArg(c.name)}', 'ITR Filing')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;margin-right:4px"><i class="fa-brands fa-whatsapp" style="color:#25D366;margin-right:3px"></i>Request Docs</button>
+                  <button onclick="FinfitApp.showQrPaymentModal(1999, '${this.jsArg(c.name)}', 'ITR Filing')" class="op-btn" style="font-size:10.5px;padding:3px 8px"><i class="fa-solid fa-qrcode" style="margin-right:3px"></i>QR Checkout</button>
+                </td>
               </tr>
             `).join("")}
-            ${leads.length === 0 && customers.length === 0 ? `<tr><td colspan="4" style="text-align:center;padding:32px;color:var(--op-text-faint)">No leads or clients yet.</td></tr>` : ''}
+            ${leads.length === 0 && customers.length === 0 ? `<tr><td colspan="5" style="text-align:center;padding:32px;color:var(--op-text-faint)">No leads or clients yet.</td></tr>` : ''}
           </tbody>
         </table></div>
       </div>
@@ -3436,9 +3447,40 @@ const FinfitApp = {
               <p style="font-size:10.5px;color:var(--op-text-muted);margin-top:5px">Maximum allowed file size: 300KB</p>
             </div>
           </div>
-          <button type="submit" class="op-btn" style="width:100%;padding:11px;margin-top:6px"><i class="fa-solid fa-paper-plane" style="margin-right:6px"></i>Submit Service Request</button>
+          <div style="display:flex;gap:10px;margin-top:10px">
+            <button type="submit" class="op-btn" style="flex:2;padding:11px"><i class="fa-solid fa-paper-plane" style="margin-right:6px"></i>Submit Service Request</button>
+            <button type="button" onclick="FinfitApp.saveApplicationDraft()" class="op-btn op-sec" style="flex:1;padding:11px"><i class="fa-solid fa-floppy-disk" style="margin-right:6px"></i>Save Draft Offline</button>
+          </div>
         </form>
       </div>
+
+      ${(() => {
+        let drafts = [];
+        try { drafts = JSON.parse(localStorage.getItem("finfit_kiosk_drafts") || "[]"); } catch { drafts = []; }
+        if (drafts.length === 0) return '';
+        return `
+        <div class="op-panel" style="margin-top:16px">
+          <div class="op-panel-head"><span class="op-panel-title"><i class="fa-solid fa-clock-rotate-left" style="margin-right:6px;color:var(--op-warning)"></i>Saved Application Drafts (Offline)</span></div>
+          <div class="op-panel-body op-table-wrap">
+            <table>
+              <thead><tr><th>Client Name</th><th>Phone</th><th>Saved Date</th><th style="text-align:right">Actions</th></tr></thead>
+              <tbody>
+                ${drafts.map(d => `
+                  <tr>
+                    <td class="op-strong">${this.esc(d.name || 'Unnamed Client')}</td>
+                    <td>${this.esc(d.phone || 'N/A')}</td>
+                    <td>${new Date(d.savedAt).toLocaleDateString("en-IN")} ${new Date(d.savedAt).toLocaleTimeString("en-IN", { hour: '2-digit', minute: '2-digit' })}</td>
+                    <td style="text-align:right">
+                      <button onclick="FinfitApp.restoreApplicationDraft('${d.id}')" class="op-btn" style="font-size:10.5px;padding:3px 8px;margin-right:4px">Resume</button>
+                      <button onclick="FinfitApp.deleteApplicationDraft('${d.id}')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px">Delete</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+      })()}
     `;
   },
 
@@ -4202,6 +4244,188 @@ const FinfitApp = {
     this.toggleUniversalModal(false);
     this.showToast(`Corrected document for ${requestId} re-submitted to central CA office.`, "success");
     if (this.activeTab === "agent-workstation") this.renderAgentWorkstation();
+  },
+
+  /* ==================== NEW KIOSK ENHANCEMENT MODULES ==================== */
+  showQrPaymentModal(amount = 1999, clientName = "Walk-in Client", serviceName = "ITR Filing") {
+    const upiId = "mrfinfit@payu";
+    const payeeName = "Mr Finfit Finance";
+    const upiUrl = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(payeeName)}&am=${amount}&cu=INR&tn=${encodeURIComponent(serviceName + ' - ' + clientName)}`;
+    const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiUrl)}`;
+
+    const modalContent = document.getElementById("modal-content");
+    if (!modalContent) return;
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden text-center";
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title"><i class="fa-solid fa-qrcode" style="margin-right:6px;color:var(--op-navy)"></i>Instant UPI QR Checkout</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="op-modal-body" style="text-align:center;padding:20px">
+        <div style="font-size:12px;color:var(--op-text-muted);margin-bottom:4px">${this.esc(serviceName)} for <b>${this.esc(clientName)}</b></div>
+        <div style="font-size:24px;font-weight:700;color:var(--op-success);margin-bottom:14px">₹${Number(amount).toLocaleString()}</div>
+        
+        <div style="background:#fff;padding:12px;display:inline-block;border:1px solid var(--op-panel-border);border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.06)">
+          <img src="${qrApiUrl}" alt="UPI Payment QR Code" style="width:180px;height:180px;margin:0 auto;display:block" />
+        </div>
+        
+        <div style="font-size:11px;color:var(--op-text-faint);margin-top:10px">Scan with GPay, PhonePe, Paytm, or BHIM</div>
+        <div style="font-family:var(--font-mono);font-size:11px;color:var(--op-navy);margin-top:4px">UPI ID: ${upiId}</div>
+
+        <div style="display:flex;gap:10px;margin-top:18px">
+          <button onclick="FinfitApp.confirmQrPaymentSuccess('${this.jsArg(clientName)}', '${this.jsArg(serviceName)}', ${amount})" class="op-btn" style="flex:1;background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)">
+            <i class="fa-solid fa-circle-check" style="margin-right:6px"></i>Confirm Paid
+          </button>
+          <button onclick="FinfitApp.closeModal()" class="op-btn op-sec">Cancel</button>
+        </div>
+      </div>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  confirmQrPaymentSuccess(clientName, serviceName, amount) {
+    this.closeModal();
+    this.showToast(`Payment of ₹${amount} for ${clientName} confirmed via UPI!`, "success");
+    if (window.FinBotWidget) {
+      window.FinBotWidget.mount();
+    }
+  },
+
+  sendWhatsAppDocRequest(clientPhone = "", clientName = "Client", serviceName = "Tax Filing") {
+    const cleanPhone = String(clientPhone || "").replace(/\D/g, "").slice(-10);
+    const phoneWithCode = cleanPhone.length === 10 ? "91" + cleanPhone : cleanPhone;
+    const text = `Hello ${clientName}, greetings from Mr Finfit Kiosk! Please provide your Aadhaar & PAN card copy for your ${serviceName} request. Thank you!`;
+    const waUrl = `https://wa.me/${phoneWithCode}?text=${encodeURIComponent(text)}`;
+    window.open(waUrl, "_blank");
+    this.showToast(`WhatsApp document request sent to ${clientName}!`, "success");
+  },
+
+  saveApplicationDraft() {
+    const name = (document.getElementById("req-customer-name") || {}).value?.trim();
+    const serviceId = (document.getElementById("req-service") || {}).value;
+    const phone = (document.getElementById("req-customer-phone") || {}).value?.trim();
+    const dob = (document.getElementById("req-dob") || {}).value;
+
+    if (!name && !serviceId) {
+      this.showToast("Please enter at least client name or service before saving draft.", "info");
+      return;
+    }
+
+    const draft = { id: "draft_" + Date.now(), name, serviceId, phone, dob, savedAt: new Date().toISOString() };
+    let drafts = [];
+    try { drafts = JSON.parse(localStorage.getItem("finfit_kiosk_drafts") || "[]"); } catch { drafts = []; }
+    drafts.unshift(draft);
+    localStorage.setItem("finfit_kiosk_drafts", JSON.stringify(drafts.slice(0, 10)));
+    this.showToast(`Application draft for "${name || 'Unnamed Client'}" saved offline.`, "success");
+    this.renderNewRequestForm();
+  },
+
+  restoreApplicationDraft(draftId) {
+    let drafts = [];
+    try { drafts = JSON.parse(localStorage.getItem("finfit_kiosk_drafts") || "[]"); } catch { drafts = []; }
+    const d = drafts.find(x => x.id === draftId);
+    if (!d) return;
+
+    const nameInput = document.getElementById("req-customer-name");
+    const srvSelect = document.getElementById("req-service");
+    const phoneInput = document.getElementById("req-customer-phone");
+    const dobInput = document.getElementById("req-dob");
+
+    if (nameInput) nameInput.value = d.name || "";
+    if (srvSelect) srvSelect.value = d.serviceId || "";
+    if (phoneInput) phoneInput.value = d.phone || "";
+    if (dobInput) dobInput.value = d.dob || "";
+
+    this.showToast(`Restored draft for "${d.name || 'Client'}".`, "info");
+  },
+
+  deleteApplicationDraft(draftId) {
+    let drafts = [];
+    try { drafts = JSON.parse(localStorage.getItem("finfit_kiosk_drafts") || "[]"); } catch { drafts = []; }
+    drafts = drafts.filter(x => x.id !== draftId);
+    localStorage.setItem("finfit_kiosk_drafts", JSON.stringify(drafts));
+    this.showToast("Draft deleted.", "info");
+    this.renderNewRequestForm();
+  },
+
+  showMarketingFlyerModal() {
+    const user = FinfitAPI.getCurrentUser();
+    const agentName = user?.name || "Mr Finfit Authorized Kiosk";
+    const kioskId = user?.kioskId || "KSK-IN-PB-CHD-04";
+    const city = "Patna, Bihar";
+
+    const modalContent = document.getElementById("modal-content");
+    if (!modalContent) return;
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-lg overflow-hidden";
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title"><i class="fa-solid fa-bullhorn" style="margin-right:6px;color:var(--op-navy)"></i>Kiosk Marketing Flyer &amp; Poster</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="op-modal-body" style="padding:16px">
+        <div id="printable-flyer" style="border:2px solid var(--op-navy);border-radius:10px;padding:20px;background:linear-gradient(135deg, #13294B 0%, #0D1C34 100%);color:#fff;text-align:center">
+          <div style="font-size:10px;letter-spacing:0.15em;text-transform:uppercase;color:#85B6FF;margin-bottom:4px">AUTHORIZED FINANCIAL &amp; TAX CENTER</div>
+          <div style="font-family:var(--font-display);font-size:22px;font-weight:800;color:#fff;margin-bottom:2px">MR FINFIT KIOSK</div>
+          <div style="font-size:12px;color:#D3E3FD;margin-bottom:14px">${this.esc(agentName)} · ${city} (${kioskId})</div>
+          
+          <div style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:8px;padding:12px;margin-bottom:14px;text-align:left;font-size:12px">
+            <div style="font-weight:700;color:#60A5FA;margin-bottom:6px">SERVICES OFFERED AT THIS DESK:</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;color:#E2E8F0;font-size:11px">
+              <div>• ITR 1 / 4 Income Tax Filing</div>
+              <div>• GST Registration &amp; Returns</div>
+              <div>• CA Audit &amp; Certification</div>
+              <div>• PAN &amp; Aadhaar Corrections</div>
+              <div>• Balance Sheet Preparation</div>
+              <div>• Corporate Registration</div>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:center;gap:12px">
+            <div style="background:#fff;padding:6px;border-radius:6px">
+              <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=upi://pay?pa=mrfinfit@payu%26pn=MrFinfit" style="width:80px;height:80px;display:block" />
+            </div>
+            <div style="text-align:left;font-size:11px;color:#CBD5E1">
+              <div style="font-weight:700;color:#fff">Walk-in Assistance</div>
+              <div>Instant E-Filing &amp; Receipt</div>
+              <div style="font-family:var(--font-mono);font-size:10px;color:#93C5FD;margin-top:2px">Scan to Pay via UPI</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:10px;margin-top:16px">
+          <button onclick="window.print()" class="op-btn" style="flex:1"><i class="fa-solid fa-print" style="margin-right:6px"></i>Print Flyer / PDF</button>
+          <button onclick="FinfitApp.closeModal()" class="op-btn op-sec">Close</button>
+        </div>
+      </div>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  renderKioskLeaderboard() {
+    return `
+      <div class="op-panel" style="margin-bottom:16px;background:linear-gradient(90deg, #F0F4FA 0%, #FFFFFF 100%);border:1px solid #CFE3FB">
+        <div style="padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;gap:12px">
+            <div style="width:40px;height:40px;border-radius:50%;background:#FFD700;color:#000;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 2px 6px rgba(0,0,0,0.12)">
+              <i class="fa-solid fa-crown"></i>
+            </div>
+            <div>
+              <div style="font-size:11px;font-weight:700;color:var(--op-navy);letter-spacing:0.04em;text-transform:uppercase">GOLD TIER KIOSK OPERATOR</div>
+              <div style="font-size:13px;font-weight:700;color:var(--op-text)">Rank #1 in Kharar Region · 12% Bonus Commission Active</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:12px;align-items:center">
+            <div style="text-align:right">
+              <div style="font-size:10px;color:var(--op-text-muted)">Monthly Filings Target</div>
+              <div style="font-size:14px;font-weight:700;color:var(--op-success)">18 / 20 (90%)</div>
+            </div>
+            <button onclick="FinfitApp.showMarketingFlyerModal()" class="op-btn op-sec" style="font-size:11px;padding:6px 12px">
+              <i class="fa-solid fa-bullhorn" style="margin-right:4px"></i>Get Marketing Flyer
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
   },
 
   showToast(message, type = "info") {

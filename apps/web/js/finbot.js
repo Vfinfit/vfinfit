@@ -116,6 +116,84 @@ window.FinBotWidget = (() => {
     return out || "<p>…</p>";
   }
 
+  let ttsEnabled = false;
+  let isListening = false;
+  let speechRec = null;
+
+  function speakText(text) {
+    if (!ttsEnabled || !("speechSynthesis" in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const cleanText = String(text || "")
+        .replace(/<[^>]*>/g, "")
+        .replace(/\*+/g, "")
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+        .slice(0, 300);
+      if (!cleanText) return;
+      const u = new SpeechSynthesisUtterance(cleanText);
+      u.rate = 1.0;
+      window.speechSynthesis.speak(u);
+    } catch (e) {
+      console.warn("TTS Speech error:", e);
+    }
+  }
+
+  function toggleVoiceInput() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const micBtn = $("finbot-mic");
+    if (!SpeechRecognition) {
+      const msg = "Voice recognition is not supported in this browser.";
+      if (window.FinfitApp && window.FinfitApp.showToast) window.FinfitApp.showToast(msg, "danger");
+      else alert(msg);
+      return;
+    }
+
+    if (isListening && speechRec) {
+      speechRec.stop();
+      isListening = false;
+      if (micBtn) { micBtn.style.background = "#fff"; micBtn.style.color = "inherit"; }
+      return;
+    }
+
+    try {
+      speechRec = new SpeechRecognition();
+      speechRec.continuous = false;
+      speechRec.interimResults = false;
+      speechRec.lang = "en-IN";
+
+      speechRec.onstart = () => {
+        isListening = true;
+        if (micBtn) { micBtn.style.background = "#ff4d4f"; micBtn.style.color = "#fff"; }
+        if (window.FinfitApp && window.FinfitApp.showToast) window.FinfitApp.showToast("Listening... Speak now.", "info");
+      };
+
+      speechRec.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        const inputEl = $("finbot-input");
+        if (inputEl && transcript) {
+          inputEl.value = (inputEl.value ? inputEl.value + " " : "") + transcript;
+        }
+      };
+
+      speechRec.onerror = (event) => {
+        console.warn("STT Error:", event.error);
+        isListening = false;
+        if (micBtn) { micBtn.style.background = "#fff"; micBtn.style.color = "inherit"; }
+      };
+
+      speechRec.onend = () => {
+        isListening = false;
+        if (micBtn) { micBtn.style.background = "#fff"; micBtn.style.color = "inherit"; }
+      };
+
+      speechRec.start();
+    } catch (err) {
+      console.error("SpeechRec start error:", err);
+      isListening = false;
+      if (micBtn) { micBtn.style.background = "#fff"; micBtn.style.color = "inherit"; }
+    }
+  }
+
   function addMsg(cls, text) {
     const box = $("finbot-messages");
     if (!box) return null;
@@ -124,6 +202,7 @@ window.FinBotWidget = (() => {
     div.innerHTML = md(text);
     box.appendChild(div);
     box.scrollTop = box.scrollHeight;
+    if (cls === "bot") speakText(text);
     return div;
   }
 
@@ -732,6 +811,33 @@ window.FinBotWidget = (() => {
         e.preventDefault();
         const fileInput = $("finbot-file");
         if (fileInput) fileInput.click();
+        return;
+      }
+
+      // 6b. Mic Voice Input Button
+      const micBtn = e.target.closest("#finbot-mic, .fa-microphone");
+      if (micBtn) {
+        e.preventDefault();
+        toggleVoiceInput();
+        return;
+      }
+
+      // 6c. TTS Speaker Readout Toggle
+      const ttsBtn = e.target.closest("#finbot-tts, .fa-volume-high");
+      if (ttsBtn) {
+        e.preventDefault();
+        ttsEnabled = !ttsEnabled;
+        const icon = ttsBtn.querySelector("i");
+        if (ttsEnabled) {
+          ttsBtn.style.background = "#13294B";
+          if (icon) icon.style.color = "#fff";
+          if (window.FinfitApp && window.FinfitApp.showToast) window.FinfitApp.showToast("Voice readout (TTS) enabled.", "info");
+        } else {
+          ttsBtn.style.background = "#fff";
+          if (icon) icon.style.color = "var(--op-text-muted)";
+          if (window.speechSynthesis) window.speechSynthesis.cancel();
+          if (window.FinfitApp && window.FinfitApp.showToast) window.FinfitApp.showToast("Voice readout (TTS) disabled.", "info");
+        }
         return;
       }
 

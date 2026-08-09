@@ -144,6 +144,54 @@ const TOOLS = [
   {
     type: "function",
     function: {
+      name: "calculate_tax_regime",
+      description: "Compare tax liability under Old vs New Regime for a given annual income, optional deductions (80C, 80D, etc.), and TDS paid. Recommends the optimal regime.",
+      parameters: {
+        type: "object",
+        properties: {
+          annualIncome: { type: "number", description: "Gross annual income in INR (₹)" },
+          deductions: { type: "number", description: "Total deductions under Old Regime (80C, 80D, HRA, etc.)" },
+          tdsPaid: { type: "number", description: "TDS already paid/deducted" }
+        },
+        required: ["annualIncome"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "send_client_message",
+      description: "Send an automated status update or message payload to a client via email or SMS notification channel.",
+      parameters: {
+        type: "object",
+        properties: {
+          client: { type: "string", description: "Client UUID or full/partial name" },
+          channel: { type: "string", enum: ["email", "sms", "whatsapp"], description: "Notification channel" },
+          messageText: { type: "string", description: "Message content or status summary to send" }
+        },
+        required: ["client", "messageText"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "extract_doc_info",
+      description: "Extract identity document numbers (Aadhaar, PAN, GSTIN) and key fields from unparsed document text or string payloads.",
+      parameters: {
+        type: "object",
+        properties: {
+          text: { type: "string", description: "Raw text or document string content to analyze" },
+          docType: { type: "string", description: "Expected document type (aadhaar, pan, gstin, general)" }
+        },
+        required: ["text"]
+      }
+    }
+  },
+  // ── WRITE TOOLS ──────────────────────────────────────────────────
+  {
+    type: "function",
+    function: {
       name: "mark_payment_received",
       description: "Mark a customer's pending payment as paid and email them a receipt. If the customer has multiple pending payments, or there's nothing to disambiguate which one, this returns a list to choose from instead of guessing — call again with paymentId. If the payment method isn't known yet, this asks for it — call again with method.",
       parameters: {
@@ -191,6 +239,9 @@ async function runTool(name, args = {}) {
       case "get_revenue_for_period": return await db.getRevenueForPeriod(args.month);
       case "get_missing_documents":  return await db.getMissingDocuments(args.document_type);
       case "get_employee_report":    return await db.getEmployeeReport();
+      case "calculate_tax_regime":   return await db.calculateTaxRegime(args);
+      case "send_client_message":    return await db.sendClientMessage(args);
+      case "extract_doc_info":       return await db.extractDocInfo(args);
       case "mark_payment_received":  return await db.markPaymentReceived(args);
       case "create_client":          return await db.createClient(args);
       default: return { error: `Unknown tool: ${name}` };
