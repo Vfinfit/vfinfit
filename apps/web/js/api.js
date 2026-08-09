@@ -1776,78 +1776,93 @@ window.FinfitAPI = {
   },
 
   fetchRequests: async () => {
+    let list = [];
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
-      const { data, error } = await sb.from("service_request")
-        .select(`
-          id, status, createdAt, notes, customerId,
-          customer:customerId(id, name, email, phone, user:userId(name, email, phone)),
-          service:serviceId(id, name, description),
-          payments:payment(id, totalAmount, status)
-        `)
-        .order("createdAt", { ascending: false });
+      try {
+        const { data, error } = await sb.from("service_request")
+          .select(`
+            id, status, createdAt, notes, customerId,
+            customer:customerId(id, name, email, phone, user:userId(name, email, phone)),
+            service:serviceId(id, name, description),
+            payments:payment(id, totalAmount, status)
+          `)
+          .order("createdAt", { ascending: false });
 
-      if (!error && Array.isArray(data)) {
-        const mapped = data.map(r => {
-          const clientName = r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client";
-          const clientEmail = r.customerEmail || r.customer?.email || r.customer?.user?.email || "";
-          const clientPhone = r.customerPhone || r.customer?.phone || r.customer?.user?.phone || "N/A";
-          const serviceName = r.serviceName || r.service?.name || "Service Application";
-          const amount = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 1500);
-          const status = r.status || "PENDING";
-          return {
-            id: r.id,
-            status,
-            createdAt: r.createdAt,
-            customerId: r.customerId,
-            customerName: clientName,
-            customerEmail: clientEmail,
-            customerPhone: clientPhone,
-            serviceName,
-            totalAmount: amount,
-            amount,
-          };
-        });
-        return { success: true, data: mapped };
+        if (!error && Array.isArray(data)) {
+          list = data.map(r => {
+            const clientName = r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client";
+            const clientEmail = r.customerEmail || r.customer?.email || r.customer?.user?.email || "";
+            const clientPhone = r.customerPhone || r.customer?.phone || r.customer?.user?.phone || "N/A";
+            const serviceName = r.serviceName || r.service?.name || "Service Application";
+            const amount = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 1500);
+            const status = r.status || "PENDING";
+            return {
+              id: r.id,
+              status,
+              createdAt: r.createdAt,
+              customerId: r.customerId,
+              customerName: clientName,
+              customerEmail: clientEmail,
+              customerPhone: clientPhone,
+              serviceName,
+              totalAmount: amount,
+              amount,
+            };
+          });
+        }
+      } catch (e) {
+        console.warn("fetchRequests Supabase query error:", e);
       }
     }
-    const backendRes = await apiCall("/service-requests");
-    if (backendRes?.success && Array.isArray(backendRes.data)) {
-      const mapped = backendRes.data.map(r => {
-        const clientName = r.customerName || r.customer?.user?.name || r.customer?.name || "Direct Client";
-        const clientEmail = r.customerEmail || r.customer?.user?.email || r.customer?.email || "";
-        const clientPhone = r.customerPhone || r.customer?.user?.phone || r.customer?.phone || "N/A";
-        const serviceName = r.serviceName || r.service?.name || "Service Application";
-        const amount = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 1500);
-        const status = r.status || "PENDING";
-        return {
-          id: r.id,
-          status,
-          createdAt: r.createdAt,
-          customerId: r.customerId,
-          customerName: clientName,
-          customerEmail: clientEmail,
-          customerPhone: clientPhone,
-          serviceName,
-          totalAmount: amount,
-          amount,
-        };
-      });
-      return { success: true, data: mapped };
+
+    if (list.length === 0) {
+      try {
+        const backendRes = await apiCall("/service-requests");
+        if (backendRes?.success && Array.isArray(backendRes.data)) {
+          list = backendRes.data.map(r => {
+            const clientName = r.customerName || r.customer?.user?.name || r.customer?.name || "Direct Client";
+            const clientEmail = r.customerEmail || r.customer?.user?.email || r.customer?.email || "";
+            const clientPhone = r.customerPhone || r.customer?.user?.phone || r.customer?.phone || "N/A";
+            const serviceName = r.serviceName || r.service?.name || "Service Application";
+            const amount = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 1500);
+            const status = r.status || "PENDING";
+            return {
+              id: r.id,
+              status,
+              createdAt: r.createdAt,
+              customerId: r.customerId,
+              customerName: clientName,
+              customerEmail: clientEmail,
+              customerPhone: clientPhone,
+              serviceName,
+              totalAmount: amount,
+              amount,
+            };
+          });
+        }
+      } catch (e) {
+        console.warn("fetchRequests REST API error:", e);
+      }
     }
-    return backendRes;
+
+    // Merge any locally created mockDB.requests so newly submitted requests appear immediately at top
+    if (mockDB && Array.isArray(mockDB.requests)) {
+      for (const item of mockDB.requests) {
+        if (!list.some(r => r.id === item.id)) {
+          list.unshift(item);
+        }
+      }
+    }
+
+    // Sort newest first
+    list.sort((a, b) => new Date(b.createdAt || Date.now()).getTime() - new Date(a.createdAt || Date.now()).getTime());
+    return { success: true, data: list };
   },
   getRequestById: (id) => apiCall(`/service-requests/${id}`),
   updateRequestStatus: (id, status, reason, refundAmount) => apiCall(`/service-requests/${id}/status`, { method: "PUT", body: JSON.stringify({ status, reason, refundAmount }) }),
   updateRequestNotes: (id, notes) => apiCall(`/service-requests/${id}/notes`, { method: "PUT", body: JSON.stringify({ notes }) }),
   createRequest: async (data) => {
-    try {
-      const res = await mutateCall("/service-requests", { method: "POST", body: JSON.stringify(data) });
-      if (res && res.success) return res;
-    } catch (e) {
-      console.warn("createRequest REST API failed, trying Supabase fallback:", e);
-    }
-    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     const user = FinfitAPI.getCurrentUser();
     const reqId = "req_" + Math.random().toString(36).substr(2, 9);
     const newReq = {
@@ -1864,19 +1879,50 @@ window.FinfitAPI = {
       totalAmount: Math.round((data.amount || 1999) * 1.18),
       createdAt: new Date().toISOString()
     };
-    if (sb) {
-      try {
-        const { data: inserted, error: sbErr } = await sb.from("service_request").insert(newReq).select().maybeSingle();
-        if (!sbErr) return { success: true, data: inserted || newReq };
-        console.warn("Supabase service_request insert warning:", sbErr);
-      } catch (err) {
-        console.warn("Supabase createRequest fallback failed:", err);
-      }
-    }
+
+    // Store in local mockDB immediately so it is rendered on tab reload
     if (mockDB) {
       if (!mockDB.requests) mockDB.requests = [];
+      mockDB.requests = mockDB.requests.filter(r => r.id !== reqId);
       mockDB.requests.unshift(newReq);
     }
+
+    try {
+      const res = await mutateCall("/service-requests", { method: "POST", body: JSON.stringify(data) });
+      if (res && res.success) return res;
+    } catch (e) {
+      console.warn("createRequest REST API fallback:", e);
+    }
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        let customerId = data.customerId;
+        if (!customerId && newReq.customerPhone) {
+          const { data: custRow } = await sb.from("customer").select("id").eq("phone", newReq.customerPhone).maybeSingle();
+          if (custRow) customerId = custRow.id;
+        }
+        if (!customerId) {
+          const { data: firstCust } = await sb.from("customer").select("id").limit(1).maybeSingle();
+          if (firstCust) customerId = firstCust.id;
+        }
+
+        if (customerId) {
+          const dbPayload = {
+            id: reqId,
+            customerId,
+            serviceId: newReq.serviceId,
+            status: "PENDING",
+            notes: `Submitted for ${newReq.customerName}. DOB: ${newReq.dob}`,
+            createdAt: newReq.createdAt
+          };
+          await sb.from("service_request").insert(dbPayload);
+        }
+      } catch (err) {
+        console.warn("Supabase service_request insert warning:", err);
+      }
+    }
+
     return { success: true, data: newReq };
   },
   reviewDocument: (docId, status, reviewNote) => apiCall(`/service-request-documents/${docId}/review`, { method: "PUT", body: JSON.stringify({ status, reviewNote }) }),

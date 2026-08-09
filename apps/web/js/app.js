@@ -3301,6 +3301,7 @@ const FinfitApp = {
     } catch (e) {
       console.warn("fetchRequests fallback used:", e);
     }
+    requests.sort((a, b) => new Date(b.createdAt || Date.now()).getTime() - new Date(a.createdAt || Date.now()).getTime());
 
     const totalServiceRequests = requests.length || d.totalServiceRequests || 11;
     const pendingRequests = requests.filter(r => (r.status || "PENDING") === "PENDING").length;
