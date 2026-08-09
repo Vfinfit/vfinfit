@@ -41,110 +41,87 @@
   </script>
   <script src="js/supabase-auth.js"></script>
 
-  <!-- Neo-Dark Design System CSS -->
+  <!-- Official Portal Design System CSS -->
   <link rel="stylesheet" href="css/styles.css">
   <style>
     /* Hide the shell until checkAuthGuard() confirms a real Supabase session,
        so an unauthenticated visitor never sees the dashboard chassis flash
        before the redirect to index.html fires. */
-    body.auth-pending .app-frame { visibility: hidden; }
+    body.auth-pending .op-frame { visibility: hidden; }
   </style>
 </head>
-<body class="m-0 p-0 overflow-hidden bg-black auth-pending">
+<body class="m-0 p-0 official-portal auth-pending">
 
-  <!-- Glass mesh background — three blurred brand-color blobs behind the
-       whole app, fixed, so every glass surface (sidebar, header, cards,
-       modals) always has something to blur. Without this the glass reads
-       as a flat grey smudge — see css/styles.css .glass-mesh-bg. -->
-  <div class="glass-mesh-bg" aria-hidden="true">
-    <div class="bg-layer bg-layer-a"></div>
-    <div class="bg-layer bg-layer-b"></div>
-    <div class="bg-layer bg-layer-c"></div>
-    <div class="bg-layer bg-layer-d"></div>
-  </div>
+  <!-- Official Portal shell — government-portal treatment (Design System (4)
+       "finfit_portal_handoff"): flat white/navy, square corners, no glass or
+       blur. Replaces the former liquid-glass app-frame/sidebar-rail shell
+       entirely; masthead/utility-strip/navbar/breadcrumb/footer are shared
+       chrome for every route, only .op-content's contents change per tab. -->
+  <div class="op-frame">
 
-  <!-- Full Viewport App Chassis Frame -->
-  <div class="app-frame">
+    <div class="op-utility">
+      <div class="op-u-left"><span>Helpline: 1800-266-3456 (Mon–Sat, 9 AM – 6 PM)</span><span>|</span><span>help@finfit.in</span></div>
+      <div class="op-u-right"><span class="op-sz">Text size: <span>A-</span><span>A</span><span>A+</span></span><span>|</span><span>English / हिन्दी</span></div>
+    </div>
 
-    <!-- Labeled Sidebar Rail -->
-    <aside class="sidebar-rail">
-      <!-- Logo Mark -->
-      <a href="/" class="nav-logo" title="Back to FinFit Main Website">
-        <img src="logo (2).png" alt="FinFit Logo" class="rounded-lg" />
-        <span class="nav-logo-text">
-          <span class="nav-logo-title">FinFit</span>
-          <span class="nav-logo-sub">Business CRM</span>
-        </span>
-      </a>
-
-      <!-- Navigation Stack -->
-      <div id="sidebar-nav" class="nav-stack">
-        <!-- Injected dynamically per persona mode, grouped into .nav-section -->
-      </div>
-
-      <!-- Bottom Settings / Logout -->
-      <div class="nav-bottom">
-        <button onclick="FinfitApp.openUserProfileModal()" class="nav-item" title="Settings">
-          <i class="fa-solid fa-gear"></i>
-          <span class="nav-label">Settings</span>
-        </button>
-        <button onclick="FinfitApp.handleLogout()" class="nav-item" title="Logout">
-          <i class="fa-solid fa-arrow-right-from-bracket"></i>
-          <span class="nav-label">Logout</span>
-        </button>
-      </div>
-    </aside>
-
-    <!-- Main Stage Workspace -->
-    <div class="main-stage">
-
-      <!-- 76px Header Bar -->
-      <header class="header-bar">
-        <h1 id="header-page-title" class="header-title">FINFIT Dashboard</h1>
-
-        <div class="header-controls">
-          <!-- Search Pill -->
-          <div onclick="FinfitAnimations.toggleCommandMenu(true)" class="search-pill">
-            <i class="fa-solid fa-magnifying-glass text-[#6B6B70] text-sm"></i>
-            <input type="text" placeholder="Search invoices or ask..." readonly />
-          </div>
-
-          <select id="role-selector" class="h-[44px] bg-[#171719] text-white text-xs font-semibold rounded-full px-4 border border-[rgba(255,255,255,0.06)] outline-none cursor-pointer">
-            <option value="ADMIN">Admin Overview</option>
-            <option value="AGENT">Kiosk Workstation</option>
-            <option value="CUSTOMER">Customer Portal</option>
-          </select>
-
-          <!-- User Chip -->
-          <div onclick="FinfitApp.openUserProfileModal()" class="user-chip cursor-pointer hover:bg-[#1E1E20] transition" title="User Profile & Settings">
-            <div id="user-avatar-el" class="user-avatar font-mono">--</div>
-            <div>
-              <div id="user-name-el" class="text-[12.5px] font-medium text-white leading-tight">Loading...</div>
-              <div id="user-role-badge" class="text-[11px] text-[#6B6B70]">User</div>
-            </div>
-            <i class="fa-solid fa-chevron-down text-xs text-[#6B6B70] ml-1"></i>
-          </div>
-
-          <!-- Notification Button -->
-          <button onclick="FinfitApp.openNotificationsModal()" class="notification-btn cursor-pointer" title="Notifications">
-            <i class="fa-solid fa-bell text-sm"></i>
-            <span id="header-notif-badge" class="notification-badge"></span>
-          </button>
+    <div class="op-masthead">
+      <div class="op-mh-left">
+        <a href="/" class="op-mh-mark" title="Back to FinFit Main Website"><img src="logo (2).png" alt="FinFit Logo" /></a>
+        <div>
+          <div class="op-mh-title">FinFit — Business Compliance Portal</div>
+          <div id="op-mh-sub" class="op-mh-sub">Authorised Tax &amp; GST Facilitation Services</div>
         </div>
-      </header>
-
-      <!-- Content Grid Workspace -->
-      <main id="view-container" class="content-grid">
-        <!-- Injected via app.js -->
-      </main>
-
-      <!-- Custom scroll slider for #view-container — see initContentScrollbar()
-           in js/app.js. Native scrollbars don't reliably render here (overlay
-           mode, 0 layout width, ignores ::-webkit-scrollbar), so this is a
-           real synced widget instead of CSS-only styling. -->
-      <div id="content-scrollbar-track" class="content-scrollbar-track" aria-hidden="true">
-        <div id="content-scrollbar-thumb" class="content-scrollbar-thumb"></div>
       </div>
+      <div class="op-mh-right">
+        <div class="op-secure"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="11" width="16" height="10" rx="1"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>Secure session</div>
+        <div onclick="FinfitApp.openUserProfileModal()" class="op-mh-user" style="cursor:pointer" title="User Profile &amp; Settings">
+          <div id="user-name-el" class="op-nm">Loading...</div>
+          <div id="user-role-badge" class="op-rl">User</div>
+        </div>
+        <select id="role-selector" class="op-mh-role-select" title="Switch role (internal QA only)">
+          <option value="ADMIN">Admin Overview</option>
+          <option value="AGENT">Kiosk Workstation</option>
+          <option value="CUSTOMER">Customer Portal</option>
+        </select>
+        <button onclick="FinfitApp.openNotificationsModal()" class="op-nl" style="padding:0 4px;position:relative" title="Notifications">
+          <i class="fa-solid fa-bell"></i>
+          <span id="header-notif-badge" class="notification-badge" style="top:-2px;right:-4px"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Horizontal nav bar — injected per role by renderTopNav() in app.js -->
+    <nav id="top-nav" class="op-navbar"></nav>
+
+    <div class="op-crumb">Home &nbsp;&rsaquo;&nbsp; <b id="op-crumb-current">Dashboard</b></div>
+
+    <div class="op-body">
+      <div class="op-main">
+        <div class="op-pagehead">
+          <div>
+            <h1 id="header-page-title">FinFit Dashboard</h1>
+            <p id="op-pagehead-sub">&nbsp;</p>
+          </div>
+          <div onclick="FinfitAnimations.toggleCommandMenu(true)" class="op-searchbar">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" placeholder="Search by reference no. or client" readonly style="background:transparent;border:none;outline:none;font-size:12px;color:inherit;width:100%;cursor:pointer" />
+          </div>
+        </div>
+
+        <!-- Content Workspace -->
+        <main id="view-container" class="op-content">
+          <!-- Injected via app.js -->
+        </main>
+      </div>
+    </div>
+
+    <div class="op-footer">
+      <span>&copy; 2026 FinFit Financial Services Pvt. Ltd. &middot; All rights reserved</span>
+      <span>
+        <a href="#" onclick="FinfitApp.openUserProfileModal(); return false;" style="margin-right:4px"><i class="fa-solid fa-gear"></i> Settings</a> &middot;
+        <a href="#" onclick="FinfitApp.handleLogout(); return false;" style="margin:0 4px"><i class="fa-solid fa-arrow-right-from-bracket"></i> Logout</a> &middot;
+        Terms of Use &middot; Privacy Policy &middot; Grievance Redressal &middot; v2.4.1
+      </span>
     </div>
   </div>
 
@@ -163,8 +140,8 @@
   </div>
 
   <!-- Universal Modal Dialog -->
-  <div id="modal-backdrop" class="fixed inset-0 bg-black/50 backdrop-blur-md z-[900] flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-200">
-    <div class="glass-universal-dialog w-full max-w-lg overflow-hidden">
+  <div id="modal-backdrop" class="fixed inset-0 bg-black/55 z-[900] flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-200">
+    <div class="op-modal-dialog w-full max-w-lg overflow-hidden">
       <div id="modal-content"></div>
     </div>
   </div>
@@ -181,7 +158,7 @@
   <script src="js/api.js"></script>
   <script src="js/animations.js"></script>
   <script src="js/finbot.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/app.js?v=2"></script>
   <!-- glass.js temporarily disabled — its MutationObserver-driven nav-pill
        animation is the prime suspect for a "Page Unresponsive" main-thread
        hang reported in production. CSS-only fallback below still applies

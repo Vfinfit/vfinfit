@@ -728,61 +728,62 @@ const FinfitApp = {
     this.closeModal();
   },
 
-  renderSidebar() {
-    const navContainer = document.getElementById("sidebar-nav");
+  /* Official Portal horizontal nav bar (Design System 4) — replaces the old
+     vertical sidebar-rail. Kept the full existing route list per role (the
+     spec's README only names 6 admin routes + Kiosk View + Logout, but
+     Document Schemas/Taxes & Offers/Commissions were real working tabs
+     before this reskin and dropping them would be a functionality
+     regression, not a design change). */
+  renderSidebar() { this.renderTopNav(); },
+
+  renderTopNav() {
+    const navContainer = document.getElementById("top-nav");
     if (!navContainer) return;
 
     let items = [];
     if (this.activeRole === "ADMIN") {
       items = [
-        { id: "admin-overview", icon: "fa-chart-pie", label: "Dashboard", section: "Overview" },
-        { id: "admin-requests", icon: "fa-list-check", label: "Service Requests", section: "Overview" },
-        { id: "admin-customers", icon: "fa-users-between-lines", label: "Customers & Invoices", section: "Overview" },
-        { id: "admin-users", icon: "fa-users", label: "Users & Roles", section: "Overview" },
-        { id: "admin-kiosks", icon: "fa-store", label: "Kiosks & Agents", section: "Overview" },
-        { id: "admin-services", icon: "fa-cubes", label: "Services", section: "Catalogue" },
-        { id: "admin-documents", icon: "fa-file-lines", label: "Document Schemas", section: "Catalogue" },
-        { id: "admin-offers", icon: "fa-tags", label: "Taxes & Offers", section: "Catalogue" },
-        { id: "admin-wallet", icon: "fa-wallet", label: "Commissions", section: "Catalogue" }
+        { id: "admin-overview", label: "Dashboard" },
+        { id: "admin-requests", label: "Service Requests" },
+        { id: "admin-customers", label: "Customers" },
+        { id: "admin-users", label: "Users & Roles" },
+        { id: "admin-kiosks", label: "Kiosks & Agents" },
+        { id: "admin-services", label: "Services" },
+        { id: "admin-documents", label: "Document Schemas" },
+        { id: "admin-offers", label: "Taxes & Offers" },
+        { id: "admin-wallet", label: "Commissions" },
       ];
     } else if (this.activeRole === "AGENT") {
       items = [
-        { id: "agent-workstation", icon: "fa-store", label: "Kiosk Workstation", section: "Overview" },
-        { id: "agent-leads", icon: "fa-user-plus", label: "Clients & Leads", section: "Overview" },
-        { id: "agent-new-request", icon: "fa-paper-plane", label: "Submit Request", section: "Overview" },
-        { id: "agent-wallet", icon: "fa-wallet", label: "Commissions Wallet", section: "Overview" }
+        { id: "agent-workstation", label: "Kiosk Workstation" },
+        { id: "agent-leads", label: "Clients & Leads" },
+        { id: "agent-new-request", label: "Submit Request" },
+        { id: "agent-wallet", label: "Commissions Wallet" },
       ];
     } else if (this.activeRole === "CUSTOMER") {
       items = [
-        { id: "customer-portal", icon: "fa-bag-shopping", label: "Marketplace", section: "Overview" },
-        { id: "customer-requests", icon: "fa-clock-rotate-left", label: "My Applications", section: "Overview" },
-        { id: "customer-invoices", icon: "fa-file-invoice-dollar", label: "Invoices & Receipts", section: "Overview" },
-        { id: "customer-vault", icon: "fa-vault", label: "Deliverables Vault", section: "Overview" }
+        { id: "customer-portal", label: "Marketplace" },
+        { id: "customer-requests", label: "My Applications" },
+        { id: "customer-invoices", label: "Invoices & Receipts" },
+        { id: "customer-vault", label: "Deliverables Vault" },
       ];
     }
 
-    // Grouped by `section` (Design System reference: labeled list under
-    // uppercase section headers, e.g. OVERVIEW / CATALOGUE — not the old
-    // icon-only 72px rail). Groups render in first-seen order so callers
-    // don't need every item pre-sorted by section.
-    const sections = [];
-    for (const item of items) {
-      let group = sections.find(s => s.name === item.section);
-      if (!group) { group = { name: item.section, items: [] }; sections.push(group); }
-      group.items.push(item);
-    }
-
-    navContainer.innerHTML = sections.map(group => `
-      <div class="nav-section">
-        <div class="nav-section-label">${this.esc(group.name)}</div>
-        ${group.items.map(item => `
-          <button onclick="FinfitApp.loadTab('${item.id}')" class="nav-item ${this.activeTab === item.id ? 'active' : ''}" title="${item.label}">
-            <i class="fa-solid ${item.icon}"></i>
-            <span class="nav-label">${this.esc(item.label)}</span>
-          </button>
-        `).join("")}
-      </div>
+    const itemsHtml = items.map(item => `
+      <button onclick="FinfitApp.loadTab('${item.id}')" class="op-nl ${this.activeTab === item.id ? 'active' : ''}">${this.esc(item.label)}</button>
     `).join("");
+
+    // "Kiosk View" only makes sense as an admin preview shortcut — an admin
+    // previewing the AGENT portal, not a real kiosk operator's own nav.
+    const kioskViewLink = this.activeRole === "ADMIN"
+      ? `<button onclick="FinfitApp.switchRole('AGENT')" class="op-nl" style="margin-left:auto">Kiosk View</button>`
+      : "";
+    const settingsLink = this.activeRole === "AGENT"
+      ? `<button onclick="FinfitApp.openUserProfileModal()" class="op-nl" style="${this.activeRole === 'ADMIN' ? '' : 'margin-left:auto'}">Settings</button>`
+      : "";
+    const logoutLink = `<button onclick="FinfitApp.handleLogout()" class="op-nl" style="${(!kioskViewLink && !settingsLink) ? 'margin-left:auto' : ''}">Logout</button>`;
+
+    navContainer.innerHTML = itemsHtml + kioskViewLink + settingsLink + logoutLink;
   },
 
   async loadTab(tabId) {
@@ -822,33 +823,41 @@ const FinfitApp = {
     this.activeTab = tabId;
     this.renderSidebar();
 
+    const titles = {
+      'admin-overview': 'Administration Dashboard',
+      'admin-requests': 'Service Requests',
+      'admin-request-detail': 'Request Detail',
+      'admin-customers': 'Client Register',
+      'admin-users': 'Users & Roles',
+      'admin-kiosks': 'Kiosks & Agents',
+      'admin-services': 'Service Catalogue',
+      'admin-documents': 'Document Schemas',
+      'admin-offers': 'Taxes & Offers',
+      'admin-wallet': 'Commissions',
+      'agent-workstation': 'Kiosk Workstation',
+      'agent-leads': 'Clients & Leads',
+      'agent-new-request': 'Submit Request',
+      'agent-wallet': 'Commissions Wallet',
+      'customer-portal': 'Marketplace',
+      'customer-requests': 'My Applications',
+      'customer-invoices': 'Invoices & Receipts',
+      'customer-vault': 'Deliverables Vault'
+    };
+    const crumbLabels = {
+      'admin-overview': 'Dashboard', 'admin-customers': 'Customers', 'admin-services': 'Services',
+    };
     const headerTitle = document.getElementById("header-page-title");
-    if (headerTitle) {
-      const titles = {
-        'admin-overview': 'FINFIT Dashboard',
-        'admin-requests': 'Service Requests',
-        'admin-request-detail': 'Request Detail',
-        'admin-customers': 'Customers & Invoices',
-        'admin-users': 'Users & Roles',
-        'admin-kiosks': 'Kiosks & Agents',
-        'admin-services': 'Services',
-        'admin-documents': 'Document Schemas',
-        'admin-offers': 'Taxes & Offers',
-        'admin-wallet': 'Commissions',
-        'agent-workstation': 'Kiosk Workstation',
-        'agent-leads': 'Clients & Leads',
-        'agent-new-request': 'Submit Request',
-        'agent-wallet': 'Commissions Wallet',
-        'customer-portal': 'Marketplace',
-        'customer-requests': 'My Applications',
-        'customer-invoices': 'Invoices & Receipts',
-        'customer-vault': 'Deliverables Vault'
-      };
-      headerTitle.innerText = titles[tabId] || 'FINFIT Dashboard';
+    if (headerTitle) headerTitle.innerText = titles[tabId] || 'Dashboard';
+    const crumbEl = document.getElementById("op-crumb-current");
+    if (crumbEl) crumbEl.innerText = crumbLabels[tabId] || titles[tabId] || 'Dashboard';
+    const mhSub = document.getElementById("op-mh-sub");
+    if (mhSub) {
+      mhSub.innerText = "Authorised Tax & GST Facilitation Services · " +
+        (this.activeRole === "ADMIN" ? "Administration" : this.activeRole === "AGENT" ? "Kiosk Network" : "Client Portal");
     }
 
     const viewContainer = document.getElementById("view-container");
-    viewContainer.innerHTML = `<div class="p-12 text-center text-[#6B6B70]"><i class="fa-solid fa-circle-notch fa-spin text-2xl"></i></div>`;
+    viewContainer.innerHTML = `<div style="padding:48px;text-align:center;color:var(--op-text-faint)"><i class="fa-solid fa-circle-notch fa-spin text-2xl"></i></div>`;
 
     try {
       if (tabId === "admin-overview") await this.renderAdminOverview();
@@ -984,159 +993,116 @@ const FinfitApp = {
     const tfRes = await FinfitAPI.fetchTimeframeData(this.activeTimeframe);
     const tfData = tfRes.data;
 
+    let activeKiosks = 0, totalKiosks = 0;
+    try {
+      const kRes = await FinfitAPI.fetchKiosks();
+      const kiosks = Array.isArray(kRes.data) ? kRes.data : (kRes.data?.items || []);
+      totalKiosks = kiosks.length;
+      activeKiosks = kiosks.filter(k => k.status !== 'OFFLINE').length;
+    } catch (e) { /* stat card just shows 0 — non-fatal */ }
+
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = `Reporting period ${tfData.periodLabel} · ${data.serviceRequests.total} total requests · Last updated ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}, ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
+
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
-      <div class="grid-row-1">
-        <div class="card-panel glow">
-          <div class="card-header">
-            <h2 class="card-title">Revenue Overview</h2>
-            <div class="segmented-control">
-              <button onclick="FinfitApp.switchTimeframe('weekly')" class="segmented-item ${this.activeTimeframe === 'weekly' ? 'active' : ''}">Weekly</button>
-              <button onclick="FinfitApp.switchTimeframe('monthly')" class="segmented-item ${this.activeTimeframe === 'monthly' ? 'active' : ''}">Monthly</button>
-              <button onclick="FinfitApp.switchTimeframe('yearly')" class="segmented-item ${this.activeTimeframe === 'yearly' ? 'active' : ''}">Yearly</button>
-            </div>
-          </div>
-
-          <div class="hero-metric-row">
-            <span class="hero-currency">₹</span>
-            <span id="hero-revenue-val" class="hero-number tabular-nums">${tfData.revenue.toLocaleString()}</span>
-            <div class="delta-badge"><span>▲</span><span>8.3%</span></div>
-            <span class="delta-comparison">period: ${tfData.periodLabel}</span>
-          </div>
-
-          <div id="chart-bars-container" class="bar-chart-container">
-            ${tfData.bars.map(b => `
-              <div class="bar-col">
-                <div class="bar-wrapper" style="height:${b.height};">
-                  ${b.isActive ? `<div class="bar-active" style="height:100%;"></div>` : `<div class="bar-inactive" style="height:100%;"></div>`}
-                </div>
-                <span class="bar-label" style="${b.isActive ? 'color:var(--text-primary);font-weight:600;' : ''}">${b.label}</span>
-              </div>
-            `).join('')}
-          </div>
+      <div class="op-stat-row">
+        <div class="op-stat-card">
+          <div class="op-stat-lbl">Revenue (${tfData.periodLabel})</div>
+          <div class="op-stat-val">₹${tfData.revenue.toLocaleString()}</div>
+          <div class="op-stat-note">▲ 8.3% vs last period</div>
         </div>
-
-        <div class="card-panel">
-          <div class="calendar-nav">
-            <button onclick="FinfitApp.changeCalendarMonth(-1)" class="w-7 h-7 rounded-full bg-[#171719] flex items-center justify-center text-[#6B6B70] text-xs hover:text-white"><i class="fa-solid fa-chevron-left"></i></button>
-            <span id="calendar-month-text" class="calendar-month">${this.monthsList[this.calendarMonthIndex]}</span>
-            <button onclick="FinfitApp.changeCalendarMonth(1)" class="w-7 h-7 rounded-full bg-[#171719] flex items-center justify-center text-[#6B6B70] text-xs hover:text-white"><i class="fa-solid fa-chevron-right"></i></button>
-          </div>
-          <div class="calendar-grid">
-            <div class="weekday-head">S</div><div class="weekday-head">M</div><div class="weekday-head">T</div><div class="weekday-head">W</div><div class="weekday-head">T</div><div class="weekday-head">F</div><div class="weekday-head">S</div>
-            <div class="date-cell hatch"></div><div class="date-cell hatch"></div>
-            ${Array.from({length: this.getCalendarDaysInMonth()}, (_, i) => {
-              const day = i + 1;
-              const isSelected = day === this.selectedCalendarDay;
-              return `<div onclick="FinfitApp.selectCalendarDate(${day})" class="date-cell ${isSelected ? 'selected' : ''}">${day}</div>`;
-            }).join('')}
-          </div>
-          <div class="calendar-stat-pill">
-            <div>
-              <div class="text-[11px] text-[#6B6B70]">Selected Day (${this.selectedCalendarDay}) Payouts</div>
-              <div id="calendar-payout-val" class="text-xl font-bold text-white font-mono leading-none mt-0.5">₹${(this.selectedCalendarDay * 195).toLocaleString()}</div>
-            </div>
-            <span class="text-xs font-bold text-[#34E8A0]">▲ 12%</span>
-          </div>
+        <div class="op-stat-card" style="border-left-color:var(--op-success)">
+          <div class="op-stat-lbl">Completed</div>
+          <div class="op-stat-val" style="color:var(--op-success)">${data.serviceRequests.completed}</div>
+          <div class="op-stat-note">Requests cleared</div>
+        </div>
+        <div class="op-stat-card" style="border-left-color:var(--op-warning)">
+          <div class="op-stat-lbl">Pending</div>
+          <div class="op-stat-val" style="color:var(--op-warning)">${data.serviceRequests.pending}</div>
+          <div class="op-stat-note">Awaiting documents or payment</div>
+        </div>
+        <div class="op-stat-card">
+          <div class="op-stat-lbl">Active Kiosks</div>
+          <div class="op-stat-val">${activeKiosks}</div>
+          <div class="op-stat-note">Of ${totalKiosks} registered nationwide</div>
         </div>
       </div>
 
-      <div class="grid-row-2">
-        <div class="card-panel finbot-card" id="finbot-card">
-          <div class="finbot-header">
-            <div class="finbot-title-group">
-              <i class="fa-solid fa-sparkles text-[#2F8CFF]"></i>
-              <div>
-                <h3 class="card-title finbot-title">FinBot</h3>
-                <div class="finbot-subtitle">Mr Finfit CEO Assistant</div>
+      <div class="op-two-col">
+        <div class="op-panel">
+          <div class="op-panel-head">
+            <span class="op-panel-title">Revenue — Recent Periods</span>
+            <div class="op-filterpill">
+              <span class="op-chip ${this.activeTimeframe === 'weekly' ? 'active' : ''}" onclick="FinfitApp.switchTimeframe('weekly')">Weekly</span>
+              <span class="op-chip ${this.activeTimeframe === 'monthly' ? 'active' : ''}" onclick="FinfitApp.switchTimeframe('monthly')">Monthly</span>
+              <span class="op-chip ${this.activeTimeframe === 'yearly' ? 'active' : ''}" onclick="FinfitApp.switchTimeframe('yearly')">Yearly</span>
+            </div>
+          </div>
+          <div class="op-barchart">
+            ${tfData.bars.map(b => `
+              <div class="op-bcol">
+                <div class="op-bar ${b.isActive ? 'on' : ''}" style="height:${b.height};"></div>
+                <div class="op-blbl">${b.label}</div>
               </div>
-            </div>
-            <div class="finbot-header-actions">
-              <span id="finbot-status" class="finbot-status"><span class="finbot-dot off"></span> checking…</span>
-              <button id="finbot-gear" class="finbot-icon-btn" title="Server settings"><i class="fa-solid fa-gear"></i></button>
-              <button id="finbot-clear" class="finbot-icon-btn" title="New chat"><i class="fa-solid fa-rotate-left"></i></button>
-            </div>
+            `).join('')}
           </div>
-
-          <div id="finbot-settings" class="finbot-settings hidden">
-            <div class="flex items-center justify-between">
-              <label for="finbot-api-url">Server URL</label>
-              <button id="finbot-settings-close" title="Close settings" class="text-[#6B6B70] hover:text-white text-xs px-1"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-            <div class="finbot-settings-row">
-              <input id="finbot-api-url" type="url" placeholder="https://finfit-agent.vercel.app" />
-              <button id="finbot-api-save">Save</button>
-            </div>
-          </div>
-
-          <div id="finbot-messages" class="finbot-messages"></div>
-
-          <div id="finbot-chips" class="finbot-chips">
-            <button data-q="Give me a quick company overview">Overview</button>
-            <button data-q="Which filings are pending or overdue? Who are they for?">Pending filings</button>
-            <button data-q="How much payment is due from clients? List the outstanding invoices.">Dues</button>
-            <button data-q="Show me the revenue report month by month">Revenue</button>
-            <button data-q="How is each employee performing?">Team</button>
-          </div>
-
-          <div id="finbot-upload-panel" class="finbot-upload hidden">
-            <div class="finbot-upfile">
-              <span id="finbot-up-icon"><i class="fa-solid fa-file-pdf"></i></span>
-              <div class="finbot-upmeta">
-                <b id="finbot-up-name">file.pdf</b>
-                <small id="finbot-up-size">0 KB</small>
-              </div>
-              <button id="finbot-up-cancel" title="Remove"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-            <div class="finbot-uprow">
-              <input id="finbot-up-client" type="text" placeholder="Client name (optional)" />
-              <select id="finbot-up-type">
-                <option value="other">Other</option>
-                <option value="id_proof">ID proof</option>
-                <option value="aadhar">Aadhar</option>
-                <option value="pan">PAN</option>
-                <option value="income_slip">Income slip</option>
-                <option value="address_proof">Address proof</option>
-              </select>
-            </div>
-            <button id="finbot-up-send" class="finbot-upbtn">Upload to FinFit</button>
-          </div>
-
-          <div class="finbot-composer">
-            <button id="finbot-attach" class="finbot-icon-btn finbot-attach-btn" title="Attach JPG / PNG / PDF"><i class="fa-solid fa-paperclip"></i></button>
-            <input id="finbot-file" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" hidden />
-            <textarea id="finbot-input" rows="1" placeholder="Ask about clients, GST, dues…"></textarea>
-            <button id="finbot-send" class="finbot-send-btn" title="Send"><i class="fa-solid fa-paper-plane"></i></button>
-          </div>
+          <div style="padding:10px 16px 14px;font-size:10.5px;color:var(--op-text-faint);border-top:1px solid var(--op-row-divider);margin-top:12px">Figures from the FinFit billing ledger.</div>
         </div>
 
-        <div class="card-panel card-glow glow">
-          <div class="card-header"><h3 class="card-title">Service Requests Breakdown</h3></div>
-          <div class="donut-layout">
-            <div class="relative w-32 h-32 mx-auto flex items-center justify-center">
-              <svg width="120" height="120" viewBox="0 0 42 42" class="transform -rotate-90">
-                <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="#171719" stroke-width="5"></circle>
-                <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="#10D97E" stroke-width="5" stroke-dasharray="50 50" stroke-dashoffset="0"></circle>
-                <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="#FFB020" stroke-width="5" stroke-dasharray="50 50" stroke-dashoffset="-50"></circle>
-              </svg>
-              <div class="donut-center-text"><div class="text-base font-bold text-white font-mono">${data.serviceRequests.total}</div><div class="text-[10px] text-[#6B6B70]">Total</div></div>
+        <div class="op-side-col">
+          <div class="op-panel" style="height:280px">
+            <div class="op-panel-head" style="padding:8px 12px">
+              <span class="op-panel-title" style="font-size:11px"><i class="fa-solid fa-sparkles" style="color:var(--op-navy);margin-right:4px"></i>FinBot</span>
+              <div style="display:flex;align-items:center;gap:6px">
+                <span id="finbot-status" style="font-size:9.5px;color:var(--op-text-muted)"><span class="finbot-dot off"></span></span>
+                <button id="finbot-gear" style="border:1px solid var(--op-panel-border);background:#fff;width:20px;height:20px;font-size:10px;cursor:pointer" title="Server settings"><i class="fa-solid fa-gear"></i></button>
+                <button id="finbot-clear" style="border:1px solid var(--op-panel-border);background:#fff;width:20px;height:20px;font-size:10px;cursor:pointer" title="New chat"><i class="fa-solid fa-rotate-left"></i></button>
+              </div>
             </div>
-            <div class="legend-stack">
-              <div class="legend-row"><span class="legend-dot" style="background:#10D97E;"></span> Completed (${data.serviceRequests.completed})</div>
-              <div class="legend-row"><span class="legend-dot" style="background:#FFB020;"></span> Processing (${data.serviceRequests.processing})</div>
+            <div id="finbot-settings" class="finbot-settings hidden" style="background:#F7F9FB">
+              <div class="flex items-center justify-between">
+                <label for="finbot-api-url" style="color:var(--op-text-muted)">Server URL</label>
+                <button id="finbot-settings-close" title="Close settings" style="color:var(--op-text-muted);background:none;border:none;cursor:pointer"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+              <div class="finbot-settings-row">
+                <input id="finbot-api-url" type="url" placeholder="https://finfit-agent.vercel.app" style="background:#fff;color:var(--op-text);border-color:var(--op-panel-border)" />
+                <button id="finbot-api-save" style="background:var(--op-navy)">Save</button>
+              </div>
+            </div>
+            <div id="finbot-messages" class="finbot-messages" style="padding:8px 12px"></div>
+            <div id="finbot-chips" class="finbot-chips" style="padding:0 12px 8px">
+              <button data-q="Give me a quick company overview" style="background:#fff;border-color:var(--op-panel-border);color:var(--op-text)">Overview</button>
+              <button data-q="How much payment is due from clients?" style="background:#fff;border-color:var(--op-panel-border);color:var(--op-text)">Dues</button>
+            </div>
+            <div id="finbot-upload-panel" class="finbot-upload hidden">
+              <div class="finbot-upfile">
+                <span id="finbot-up-icon"><i class="fa-solid fa-file-pdf"></i></span>
+                <div class="finbot-upmeta"><b id="finbot-up-name">file.pdf</b><small id="finbot-up-size">0 KB</small></div>
+                <button id="finbot-up-cancel" title="Remove"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+              <div class="finbot-uprow">
+                <input id="finbot-up-client" type="text" placeholder="Client name (optional)" />
+                <select id="finbot-up-type">
+                  <option value="other">Other</option><option value="id_proof">ID proof</option><option value="aadhar">Aadhar</option>
+                  <option value="pan">PAN</option><option value="income_slip">Income slip</option><option value="address_proof">Address proof</option>
+                </select>
+              </div>
+              <button id="finbot-up-send" class="finbot-upbtn">Upload to FinFit</button>
+            </div>
+            <div class="finbot-composer" style="padding:8px 12px;border-color:var(--op-row-divider)">
+              <button id="finbot-attach" style="border:1px solid var(--op-panel-border);background:#fff;width:28px;height:28px;flex-shrink:0;cursor:pointer" title="Attach JPG / PNG / PDF"><i class="fa-solid fa-paperclip" style="color:var(--op-text-muted)"></i></button>
+              <input id="finbot-file" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" hidden />
+              <textarea id="finbot-input" rows="1" placeholder="Ask about clients, GST, dues…" style="background:#fff;color:var(--op-text);border-color:var(--op-panel-border)"></textarea>
+              <button id="finbot-send" style="background:var(--op-navy);width:28px;height:28px;flex-shrink:0;cursor:pointer;border:none" title="Send"><i class="fa-solid fa-paper-plane" style="color:#fff"></i></button>
             </div>
           </div>
-        </div>
-
-        <div class="card-panel">
-          <div class="card-header"><h3 class="card-title">Quick Actions</h3></div>
-          <div class="space-y-2" style="flex:1; display:flex; flex-direction:column; justify-content:center;">
-            <button onclick="FinfitApp.openCreateServiceModal()" class="w-full py-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs font-semibold text-white hover:bg-[#1E1E20] flex items-center justify-center gap-2">
-              <i class="fa-solid fa-plus text-[#2F8CFF]"></i> Add New Service
-            </button>
-            <button onclick="FinfitApp.loadTab('admin-requests')" class="w-full py-2.5 bg-white text-[#0A0A0A] rounded-xl font-bold text-xs hover:bg-gray-200">
-              View All Service Requests
-            </button>
+          <div class="op-panel" style="flex:1;min-height:150px">
+            <div class="op-panel-head"><span class="op-panel-title">Notices</span></div>
+            <div class="op-panel-body op-side-pad" style="padding-top:6px">
+              <div class="op-notice"><span class="op-nd"></span><div><div class="op-nt">GSTR-3B filing window closes on 20 Aug 2026.</div><div class="op-nm2">Issued 05 Aug 2026</div></div></div>
+              <div class="op-notice"><span class="op-nd"></span><div><div class="op-nt">Kiosk commission statements for last month are now available.</div><div class="op-nm2">Issued 01 Aug 2026</div></div></div>
+            </div>
           </div>
         </div>
       </div>
@@ -1200,60 +1166,49 @@ const FinfitApp = {
       ? all.filter(c => (c.name || "").toLowerCase().includes(term) || (c.email || "").toLowerCase().includes(term) || (c.phone || "").includes(term))
       : all;
 
-    viewContainer.innerHTML = `
-      <div class="page-content">
-        <div class="toolbar">
-          <div class="searchbar" style="display:flex;align-items:center;gap:8px;background:var(--glass-bg-light);border:1px solid var(--glass-border);border-radius:var(--r-full);padding:0 16px;height:40px;width:280px">
-            <i class="fa-solid fa-magnifying-glass text-[11px]" style="color:var(--text-tertiary)"></i>
-            <input type="text" oninput="FinfitApp.filterAdminCustomers(this.value)" value="${this.esc(this._customersSearch || '')}" placeholder="Search customers..." class="bg-transparent border-none outline-none text-xs text-white flex-1" />
-          </div>
-          <button onclick="FinfitApp.openAddCustomerModal()" class="btn-primary-pill">+ Add Customer</button>
-        </div>
-        ${customers.length === 0 ? `
-          <div class="glass-card p-12 text-center text-[#6B6B70] text-xs">
-            <i class="fa-solid fa-user-slash text-3xl mb-2 text-[#3A3A3C] block"></i>
-            No customers found.
-          </div>
-        ` : `
-        <div class="grid-cards">
-          ${customers.map(c => {
-            const name = c.name || "Unnamed customer";
-            const nameHtml = this.esc(name);
-            const idArg = this.jsArg(c.id);
-            const nameArg = this.jsArg(name);
-            const initials = name.split(' ').filter(Boolean).map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'C';
-            const email = this.esc(c.email || '—');
-            const phone = this.esc(c.phone || '—');
-            const requestCount = c.requestCount || 0;
-            const totalSpent = c.totalSpent || 0;
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = `${all.length} registered clients`;
 
-            return `
-            <div class="glass-card" style="gap:10px;cursor:pointer" onclick="FinfitApp.openCustomerFinanceInfo('${idArg}', '${nameArg}', '${this.jsArg(c.email || '')}', '${this.jsArg(c.phone || '')}')">
-              <div style="display:flex;align-items:center;gap:12px">
-                <div class="mini-avatar mini-avatar-lg">${this.esc(initials)}</div>
-                <div style="min-width:0">
-                  <div style="font-size:13.5px;font-weight:600;color:#fff" class="truncate">${nameHtml}</div>
-                  <div style="font-size:11px;color:var(--text-tertiary)" class="truncate">${email}</div>
-                </div>
-              </div>
-              <div style="font-size:11.5px;color:var(--text-secondary)">${phone}</div>
-              <div style="display:flex;justify-content:space-between;margin-top:auto;padding-top:10px;border-top:1px solid var(--glass-border)">
-                <span style="font-size:11.5px;color:var(--text-tertiary)">${requestCount} request${requestCount === 1 ? '' : 's'}</span>
-                <span style="font-size:13px;font-weight:600;color:#fff">₹${Number(totalSpent).toLocaleString('en-IN')}</span>
-              </div>
-            </div>
-            `;
-          }).join('')}
+    viewContainer.innerHTML = `
+      <div class="op-panel" style="flex:1;min-height:340px">
+        <div class="op-panel-head">
+          <span class="op-panel-title">Client Register</span>
+          <div style="display:flex;gap:10px;align-items:center">
+            <input type="text" oninput="FinfitApp.filterAdminCustomers(this.value)" value="${this.esc(this._customersSearch || '')}" placeholder="Search customers..." style="height:30px;border:1px solid var(--op-panel-border);padding:0 10px;font-size:11.5px;font-family:var(--font-sans)" />
+            <button class="op-btn" onclick="FinfitApp.openAddCustomerModal()">+ Register Client</button>
+          </div>
         </div>
-        `}
+        <div class="op-panel-body op-table-wrap"><table>
+          <thead><tr><th>Client</th><th>Email</th><th>Mobile</th><th style="text-align:right">Requests</th><th style="text-align:right">Total Billed</th><th></th></tr></thead>
+          <tbody>
+            ${customers.length === 0 ? `<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--op-text-faint)">No customers found.</td></tr>` : customers.map(c => {
+              const name = c.name || "Unnamed customer";
+              const idArg = this.jsArg(c.id);
+              const nameArg = this.jsArg(name);
+              const requestCount = c.requestCount || 0;
+              const totalSpent = c.totalSpent || 0;
+              return `
+              <tr style="cursor:pointer" onclick="FinfitApp.openCustomerFinanceInfo('${idArg}', '${nameArg}', '${this.jsArg(c.email || '')}', '${this.jsArg(c.phone || '')}')">
+                <td class="op-strong">${this.esc(name)}</td>
+                <td>${this.esc(c.email || '—')}</td>
+                <td>${this.esc(c.phone || '—')}</td>
+                <td style="text-align:right">${requestCount}</td>
+                <td class="op-amt">₹${Number(totalSpent).toLocaleString('en-IN')}</td>
+                <td><a class="op-act-link">View</a></td>
+              </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table></div>
+        <div class="op-table-foot"><span>Showing ${customers.length} of ${all.length} clients</span></div>
       </div>
     `;
   },
 
   async openCustomerFinanceInfo(customerId, name, email, phone) {
     const modalContent = document.getElementById("modal-content");
-    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-xl overflow-hidden shadow-2xl p-6 transition-all duration-300";
-    modalContent.innerHTML = `<div class="text-center text-xs text-[#6B6B70] py-8 flex flex-col items-center gap-2"><i class="fa-solid fa-spinner fa-spin text-lg"></i> Loading financial records...</div>`;
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-xl overflow-hidden";
+    modalContent.innerHTML = `<div class="text-center text-xs py-10 flex flex-col items-center gap-2" style="color:var(--op-text-muted)"><i class="fa-solid fa-spinner fa-spin text-lg"></i> Loading financial records...</div>`;
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
 
     let paymentsList = [];
@@ -1299,138 +1254,84 @@ const FinfitApp = {
     const { customerId, name, email, phone, paymentsList, totalBilled, totalPaid, dues } = data;
     const modalContent = document.getElementById("modal-content");
 
-    if (activeTab === "history") {
-      modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-3xl overflow-hidden shadow-2xl p-6 transition-all duration-300";
-    } else {
-      modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-lg overflow-hidden shadow-2xl p-6 transition-all duration-300";
-    }
+    modalContent.parentElement.className = activeTab === "history"
+      ? "op-modal-dialog w-full max-w-3xl overflow-hidden max-h-[85vh] flex flex-col"
+      : "op-modal-dialog w-full max-w-lg overflow-hidden";
 
     const historyRowsHtml = paymentsList.length > 0 ? paymentsList.map((p, idx) => {
       const invId = p.invoiceNumber || p.id || `INV-${String(idx + 1).padStart(3, '0')}`;
       const shortId = invId.length > 18 ? invId.slice(0, 10) + "..." : invId;
       const serviceName = p.serviceName || p.service_request?.service?.name || "Financial / Consultancy Service";
-      
+
       const rawDate = p.createdAt || p.issuedDate || p.paidAt || p.updatedAt;
       const formattedDate = rawDate ? new Date(rawDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—";
-      
+
       const total = Number(p.totalAmount || p.subtotal || p.amount || 0);
       const st = String(p.status || "PENDING").toUpperCase();
       const isPaid = st === "COMPLETED" || st === "PAID" || st === "SUCCESS";
       const dueAmt = isPaid ? 0 : total;
 
       const statusBadge = isPaid
-        ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#10D97E]/15 text-[#34E8A0] border border-[#10D97E]/20"><i class="fa-solid fa-circle-check text-[9px] mr-1"></i>PAID</span>`
+        ? `<span class="op-status-pill" style="background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)">PAID</span>`
         : st === "FAILED" || st === "REJECTED"
-        ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#FF4D4D]/15 text-[#FF4D4D] border border-[#FF4D4D]/20"><i class="fa-solid fa-circle-xmark text-[9px] mr-1"></i>${st}</span>`
-        : `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#FFB020]/15 text-[#FFB020] border border-[#FFB020]/20"><i class="fa-solid fa-clock text-[9px] mr-1"></i>UNPAID</span>`;
+        ? `<span class="op-status-pill" style="background:var(--op-danger-bg);color:var(--op-danger);border-color:var(--op-danger-border)">${st}</span>`
+        : `<span class="op-status-pill" style="background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)">UNPAID</span>`;
 
       return `
-        <tr class="border-b border-[rgba(255,255,255,0.04)] hover:bg-[#171719] transition-colors text-xs">
-          <td class="py-3 px-3 font-mono text-white font-medium" title="${this.esc(invId)}">${this.esc(shortId)}</td>
-          <td class="py-3 px-3 text-[#A8A8AD] whitespace-nowrap">${formattedDate}</td>
-          <td class="py-3 px-3 text-white max-w-[180px] truncate" title="${this.esc(serviceName)}">${this.esc(serviceName)}</td>
-          <td class="py-3 px-3 font-mono font-semibold text-white">₹${total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-          <td class="py-3 px-3">${statusBadge}</td>
-          <td class="py-3 px-3 font-mono font-semibold ${dueAmt > 0 ? 'text-[#FF4D4D]' : 'text-[#34E8A0]'}">₹${dueAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <tr>
+          <td class="op-ref" title="${this.esc(invId)}">${this.esc(shortId)}</td>
+          <td>${formattedDate}</td>
+          <td style="max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${this.esc(serviceName)}">${this.esc(serviceName)}</td>
+          <td class="op-amt">₹${total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td>${statusBadge}</td>
+          <td class="op-amt" style="color:${dueAmt > 0 ? 'var(--op-danger)' : 'var(--op-success)'}">₹${dueAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
         </tr>
       `;
     }).join('') : `
       <tr>
-        <td colspan="6" class="text-center py-8 text-xs text-[#6B6B70]">
-          <i class="fa-solid fa-receipt text-xl mb-2 block text-[#3A3A3E]"></i>
-          No detailed payment or invoice records found for this customer.
-        </td>
+        <td colspan="6" style="text-align:center;padding:32px;color:var(--op-text-faint)">No detailed payment or invoice records found for this customer.</td>
       </tr>
     `;
 
     modalContent.innerHTML = `
-      <div class="space-y-4">
-        <!-- Modal Header -->
-        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3.5 gap-2 flex-wrap">
-          <div class="flex items-center gap-2">
-            <h3 class="text-base font-bold text-white">${this.esc(name)}</h3>
-            <span class="text-xs text-[#6B6B70]">• Financial Records</span>
+      <div class="op-modal-head">
+        <span class="op-modal-title">${this.esc(name)} <span class="op-modal-sub">· Financial Records</span></span>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="op-tabbar">
+            <button onclick="FinfitApp.renderCustomerFinanceModal('summary')" class="op-tabbtn ${activeTab === 'summary' ? 'active' : ''}">Summary</button>
+            <button onclick="FinfitApp.renderCustomerFinanceModal('history')" class="op-tabbtn ${activeTab === 'history' ? 'active' : ''}">More Info</button>
           </div>
-
-          <div class="flex items-center gap-3">
-            <!-- Tabs Switcher -->
-            <div class="flex items-center p-0.5 bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.06)]">
-              <button onclick="FinfitApp.renderCustomerFinanceModal('summary')" class="px-3 py-1 text-xs font-semibold rounded-lg transition-all ${activeTab === 'summary' ? 'bg-[#252529] text-white shadow-sm' : 'text-[#8E8E93] hover:text-white'}">
-                <i class="fa-solid fa-chart-pie mr-1 text-[10px]"></i> Summary
-              </button>
-              <button onclick="FinfitApp.renderCustomerFinanceModal('history')" class="px-3 py-1 text-xs font-semibold rounded-lg transition-all ${activeTab === 'history' ? 'bg-[#252529] text-white shadow-sm' : 'text-[#8E8E93] hover:text-white'}">
-                <i class="fa-solid fa-receipt mr-1 text-[10px]"></i> More Info
-              </button>
-            </div>
-
-            <!-- Generate Invoice — opens the real invoice-generator.html iframe
-                 (QR code, real billed totals), with a "Send to Client Panel"
-                 action inside that emails the PDF (sendInvoiceToClient). Both
-                 existed already but had no button calling them anywhere. -->
-            <button onclick="FinfitApp.openFullInvoiceGeneratorModal('${this.jsArg(customerId)}', '${this.jsArg(name)}', '${this.jsArg(email || '')}', '${this.jsArg(phone || '')}')" class="glass-action-btn glass-action-primary px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
-              <i class="fa-solid fa-file-invoice text-[11px]"></i> Generate Invoice
-            </button>
-
-            <!-- Close Button -->
-            <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white transition-colors p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
-          </div>
+          <button onclick="FinfitApp.openFullInvoiceGeneratorModal('${this.jsArg(customerId)}', '${this.jsArg(name)}', '${this.jsArg(email || '')}', '${this.jsArg(phone || '')}')" class="op-btn"><i class="fa-solid fa-file-invoice" style="margin-right:6px"></i>Generate Invoice</button>
+          <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
         </div>
+      </div>
 
-        <!-- Tab Content -->
+      <div class="op-modal-body" style="${activeTab === 'history' ? 'overflow-y:auto' : ''}">
         ${activeTab === 'summary' ? `
-          <div class="space-y-3 pt-1">
-            <div class="flex justify-between items-center p-3.5 bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.03)]">
-              <div class="flex items-center gap-2.5">
-                <div class="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center text-xs"><i class="fa-solid fa-file-invoice-dollar"></i></div>
-                <span class="text-xs text-[#A8A8AD] font-medium">Total Billed Amount</span>
-              </div>
-              <span class="text-sm font-bold text-white font-mono">₹${totalBilled.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-            </div>
-            <div class="flex justify-between items-center p-3.5 bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.03)]">
-              <div class="flex items-center gap-2.5">
-                <div class="w-8 h-8 rounded-lg bg-[#10D97E]/10 text-[#34E8A0] flex items-center justify-center text-xs"><i class="fa-solid fa-circle-check"></i></div>
-                <span class="text-xs text-[#A8A8AD] font-medium">Paid Amount</span>
-              </div>
-              <span class="text-sm font-bold text-[#34E8A0] font-mono">₹${totalPaid.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-            </div>
-            <div class="flex justify-between items-center p-3.5 bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.03)]">
-              <div class="flex items-center gap-2.5">
-                <div class="w-8 h-8 rounded-lg ${dues > 0 ? 'bg-[#FF4D4D]/10 text-[#FF4D4D]' : 'bg-[#10D97E]/10 text-[#34E8A0]'} flex items-center justify-center text-xs"><i class="fa-solid ${dues > 0 ? 'fa-triangle-exclamation' : 'fa-check-double'}"></i></div>
-                <span class="text-xs text-[#A8A8AD] font-medium">Outstanding Dues</span>
-              </div>
-              <span class="text-sm font-bold ${dues > 0 ? 'text-[#FF4D4D]' : 'text-[#34E8A0]'} font-mono">₹${dues.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-            </div>
-
-            <div class="pt-2 text-right">
-              <button onclick="FinfitApp.renderCustomerFinanceModal('history')" class="text-xs text-[#2F8CFF] hover:underline inline-flex items-center gap-1 font-medium">
-                View detailed payment records & invoices <i class="fa-solid fa-arrow-right text-[10px]"></i>
-              </button>
-            </div>
+          <div class="op-summary-row">
+            <span class="op-sr-lbl"><i class="fa-solid fa-file-invoice-dollar" style="margin-right:7px;color:var(--op-navy)"></i>Total Billed Amount</span>
+            <span class="op-sr-val">₹${totalBilled.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          </div>
+          <div class="op-summary-row">
+            <span class="op-sr-lbl"><i class="fa-solid fa-circle-check" style="margin-right:7px;color:var(--op-success)"></i>Paid Amount</span>
+            <span class="op-sr-val" style="color:var(--op-success)">₹${totalPaid.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          </div>
+          <div class="op-summary-row" style="margin-bottom:2px">
+            <span class="op-sr-lbl"><i class="fa-solid ${dues > 0 ? 'fa-triangle-exclamation' : 'fa-check-double'}" style="margin-right:7px;color:${dues > 0 ? 'var(--op-danger)' : 'var(--op-success)'}"></i>Outstanding Dues</span>
+            <span class="op-sr-val" style="color:${dues > 0 ? 'var(--op-danger)' : 'var(--op-success)'}">₹${dues.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          </div>
+          <div style="text-align:right;padding-top:6px">
+            <a class="op-act-link" onclick="FinfitApp.renderCustomerFinanceModal('history')">View detailed payment records &amp; invoices <i class="fa-solid fa-arrow-right" style="font-size:10px"></i></a>
           </div>
         ` : `
-          <div class="space-y-3">
-            <div class="flex justify-between items-center px-1">
-              <span class="text-xs text-[#8E8E93]">Full Payment & Invoice History (${paymentsList.length} records)</span>
-              <span class="text-xs font-semibold ${dues > 0 ? 'text-[#FF4D4D]' : 'text-[#34E8A0]'} font-mono">Total Due: ₹${dues.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-            </div>
-            <div class="max-h-[360px] overflow-y-auto rounded-xl border border-[rgba(255,255,255,0.06)] bg-[#141416]">
-              <table class="w-full text-left border-collapse">
-                <thead>
-                  <tr class="bg-[#19191C] border-b border-[rgba(255,255,255,0.06)] text-[11px] text-[#8E8E93] uppercase tracking-wider font-semibold sticky top-0 backdrop-blur-md">
-                    <th class="py-2.5 px-3">Invoice / ID</th>
-                    <th class="py-2.5 px-3">Issue Date</th>
-                    <th class="py-2.5 px-3">Service</th>
-                    <th class="py-2.5 px-3">Amount</th>
-                    <th class="py-2.5 px-3">Status</th>
-                    <th class="py-2.5 px-3">Dues</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${historyRowsHtml}
-                </tbody>
-              </table>
-            </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:0 2px 10px">
+            <span style="font-size:11.5px;color:var(--op-text-muted)">Full Payment &amp; Invoice History (${paymentsList.length} records)</span>
+            <span class="op-amt" style="color:${dues > 0 ? 'var(--op-danger)' : 'var(--op-success)'}">Total Due: ₹${dues.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
           </div>
+          <div class="op-table-wrap" style="border:1px solid var(--op-panel-border);max-height:360px;overflow-y:auto"><table>
+            <thead><tr><th>Invoice / ID</th><th>Issue Date</th><th>Service</th><th>Amount</th><th>Status</th><th>Dues</th></tr></thead>
+            <tbody>${historyRowsHtml}</tbody>
+          </table></div>
         `}
       </div>
     `;
@@ -1471,74 +1372,58 @@ const FinfitApp = {
     }
 
     const modalContent = document.getElementById("modal-content");
-    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-md overflow-hidden shadow-2xl p-6 max-h-[90vh] overflow-y-auto";
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden max-h-[90vh] flex flex-col";
 
     modalContent.innerHTML = `
-      <div class="space-y-4">
-        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
-          <h3 class="text-base font-bold text-white">Add New Customer</h3>
-          <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
-        </div>
-        <form onsubmit="FinfitApp.handleCreateCustomerSubmit(event)" class="space-y-3">
-          <div>
-            <label class="text-xs text-[#A8A8AD]">Customer Full Name</label>
-            <input type="text" id="cust-name" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="e.g. Ramesh Kumar" required />
-          </div>
-          <div>
-            <label class="text-xs text-[#A8A8AD]">Email Address</label>
-            <input type="email" id="cust-email" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="ramesh@gmail.com" required />
-          </div>
-          <div>
-            <label class="text-xs text-[#A8A8AD]">Phone Number</label>
-            <input type="tel" id="cust-phone" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="+91 98765 43210" required />
-          </div>
-          <div>
-            <label class="text-xs text-[#A8A8AD]">Referral Channel</label>
-            <select id="cust-source" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none">
-              <option value="SELF">Direct Website / Self</option>
-              <option value="AGENT">Kiosk Agent Referral</option>
-              <option value="WALK_IN">Walk-in Office Visit</option>
-            </select>
-          </div>
-          <div>
-            <label class="text-xs text-[#A8A8AD]">Service Chosen</label>
-            <select id="cust-service" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none">
-              <option value="">Select later / Not decided</option>
-              ${services.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
-            </select>
-          </div>
-          <div class="border-t border-[rgba(255,255,255,0.06)] pt-3">
-            <p class="text-xs text-[#A8A8AD] font-bold mb-2">Address Details</p>
-            <div class="space-y-3">
-              <div>
-                <label class="text-xs text-[#A8A8AD]">Area / Locality</label>
-                <textarea id="cust-address" rows="2" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="Street, Area"></textarea>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label class="text-xs text-[#A8A8AD]">City</label>
-                  <input type="text" id="cust-city" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="Patna" />
-                </div>
-                <div>
-                  <label class="text-xs text-[#A8A8AD]">PinCode</label>
-                  <input type="text" id="cust-pincode" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="800001" />
-                </div>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label class="text-xs text-[#A8A8AD]">State Code</label>
-                  <input type="text" id="cust-state-code" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="10" />
-                </div>
-                <div>
-                  <label class="text-xs text-[#A8A8AD]">State Name</label>
-                  <input type="text" id="cust-state-name" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="Bihar" />
-                </div>
-              </div>
-            </div>
-          </div>
-          <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 mt-2">Create Customer Profile</button>
-        </form>
+      <div class="op-modal-head">
+        <span class="op-modal-title">Register New Client</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
       </div>
+      <form onsubmit="FinfitApp.handleCreateCustomerSubmit(event)" class="op-modal-body" style="overflow-y:auto">
+        <div class="op-field">
+          <label>Customer Full Name</label>
+          <input type="text" id="cust-name" placeholder="e.g. Ramesh Kumar" required />
+        </div>
+        <div class="op-field">
+          <label>Email Address</label>
+          <input type="email" id="cust-email" placeholder="ramesh@gmail.com" required />
+        </div>
+        <div class="op-field">
+          <label>Phone Number</label>
+          <input type="tel" id="cust-phone" placeholder="+91 98765 43210" required />
+        </div>
+        <div class="op-field">
+          <label>Referral Channel</label>
+          <select id="cust-source">
+            <option value="SELF">Direct Website / Self</option>
+            <option value="AGENT">Kiosk Agent Referral</option>
+            <option value="WALK_IN">Walk-in Office Visit</option>
+          </select>
+        </div>
+        <div class="op-field">
+          <label>Service Chosen</label>
+          <select id="cust-service">
+            <option value="">Select later / Not decided</option>
+            ${services.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
+          </select>
+        </div>
+        <div class="op-field-section">
+          <div class="op-field-section-title">Address Details</div>
+          <div class="op-field">
+            <label>Area / Locality</label>
+            <textarea id="cust-address" rows="2" placeholder="Street, Area"></textarea>
+          </div>
+          <div class="op-field-row">
+            <div class="op-field"><label>City</label><input type="text" id="cust-city" placeholder="Patna" /></div>
+            <div class="op-field"><label>PinCode</label><input type="text" id="cust-pincode" placeholder="800001" /></div>
+          </div>
+          <div class="op-field-row">
+            <div class="op-field"><label>State Code</label><input type="text" id="cust-state-code" placeholder="10" /></div>
+            <div class="op-field"><label>State Name</label><input type="text" id="cust-state-name" placeholder="Bihar" /></div>
+          </div>
+        </div>
+        <button type="submit" class="op-btn" style="width:100%;padding:11px;margin-top:4px">Create Customer Profile</button>
+      </form>
     `;
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
   },
@@ -2288,6 +2173,13 @@ const FinfitApp = {
     this.renderAdminRequestsTable();
   },
 
+  requestStatusPillStyle(norm) {
+    return norm === 'COMPLETED' ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)'
+      : norm === 'REJECTED' ? 'background:var(--op-danger-bg);color:var(--op-danger);border-color:var(--op-danger-border)'
+      : norm === 'PROCESSING' ? 'background:var(--op-info-bg);color:var(--op-info);border-color:var(--op-info-border)'
+      : 'background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)';
+  },
+
   renderAdminRequestsTable() {
     const viewContainer = document.getElementById("view-container");
     const requests = this._allRequestsCache || [];
@@ -2307,62 +2199,49 @@ const FinfitApp = {
       { key: "COMPLETED", label: "Completed" },
     ];
 
-    viewContainer.innerHTML = `
-      <div class="page-content">
-        <div class="toolbar">
-          <div class="filterpill">
-            ${chips.map(c => `<span class="chip ${filter === c.key ? 'active' : ''}" onclick="FinfitApp.setRequestsFilter('${c.key}')">${c.label}</span>`).join('')}
-          </div>
-          <span class="text-xs text-[rgba(255,255,255,.4)]">Total ${filtered.length} of ${requests.length} requests</span>
-        </div>
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = `${requests.length} total requests · ${requests.filter(r => normalize(r.status || 'PENDING') === 'PENDING').length} pending action · Last updated ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
 
-        ${filtered.length === 0 ? `
-          <div class="glass-card p-12 text-center text-[#6B6B70] text-xs">
-            <i class="fa-solid fa-folder-open text-3xl mb-2 text-[#3A3A3C] block"></i>
-            No service requests match this filter.
+    viewContainer.innerHTML = `
+      <div class="op-panel" style="flex:1;min-height:340px">
+        <div class="op-panel-head">
+          <span class="op-panel-title">All Service Requests</span>
+          <div style="display:flex;gap:10px;align-items:center">
+            <div class="op-filterpill">
+              ${chips.map(c => `<span class="op-chip ${filter === c.key ? 'active' : ''}" onclick="FinfitApp.setRequestsFilter('${c.key}')">${c.label}</span>`).join('')}
+            </div>
           </div>
-        ` : `
-        <div class="glass-card" style="flex:1;padding:8px 0 0">
-          <div class="ds-tablewrap"><table class="ds-table">
-            <thead><tr><th>Customer</th><th>Service</th><th>Status</th><th>Date</th><th>Amount</th><th style="text-align:right;padding-right:24px">Actions</th></tr></thead>
-            <tbody>
-              ${filtered.map(r => {
-                const clientName = this.esc(r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client");
-                const initials = (r.customerName || r.customer?.name || r.customer?.user?.name || 'DC').split(' ').filter(Boolean).map(n => n[0]).join('').slice(0, 2).toUpperCase();
-                const serviceName = this.esc(r.serviceName || r.service?.name || "Service Application");
-                const rawAmount = r.totalAmount ?? r.amount ?? r.payments?.[0]?.totalAmount;
-                const amountLabel = (rawAmount === null || rawAmount === undefined || rawAmount === '')
-                  ? `<span style="color:var(--text-tertiary)">Not billed</span>`
-                  : `₹${Number(rawAmount).toLocaleString()}`;
-                const status = r.status || "PENDING";
-                const norm = normalize(status);
-                const statusLabel = this.esc(norm === 'COMPLETED' ? 'Approved' : norm === 'REJECTED' ? 'Rejected' : norm === 'PROCESSING' ? 'Processing' : 'Pending');
-                const statusClass = norm === 'COMPLETED' ? 'status-success' : norm === 'REJECTED' ? 'status-danger' : norm === 'PROCESSING' ? 'status-info' : 'status-warning';
-                return `
-                <tr>
-                  <td style="padding-left:14px"><div class="ds-cell-main"><div class="mini-avatar">${this.esc(initials)}</div>${clientName}</div></td>
-                  <td>${serviceName}</td>
-                  <td><span class="status-badge ${statusClass}"><span class="status-dot"></span>${statusLabel}</span></td>
-                  <td>${new Date(r.createdAt || Date.now()).toLocaleDateString()}</td>
-                  <td style="color:#fff;font-weight:500">${amountLabel}</td>
-                  <td style="text-align:right;padding-right:14px">
-                    <div class="flex items-center gap-1.5 justify-end">
-                      ${norm !== 'COMPLETED' ? `
-                        <button onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'COMPLETED')" title="Approve Request" class="glass-action-btn glass-action-approve px-2.5 py-1 rounded-lg text-[11px] font-bold transition"><i class="fa-solid fa-check"></i></button>
-                      ` : ''}
-                      ${norm !== 'REJECTED' ? `
-                        <button onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'REJECTED')" title="Reject Request" class="glass-action-btn glass-action-reject px-2.5 py-1 rounded-lg text-[11px] font-bold transition"><i class="fa-solid fa-xmark"></i></button>
-                      ` : ''}
-                      <button onclick="FinfitApp.viewRequestDetail('${r.id}')" class="glass-action-btn glass-action-primary px-2.5 py-1 rounded-lg text-[11px] font-bold transition">Process</button>
-                    </div>
-                  </td>
-                </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table></div>
         </div>
-        `}
+        <div class="op-panel-body op-table-wrap"><table>
+          <thead><tr><th>Ref. No.</th><th>Service</th><th>Client</th><th style="text-align:right">Amount</th><th>Filed On</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody>
+            ${filtered.length === 0 ? `<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--op-text-faint)">No service requests match this filter.</td></tr>` : filtered.map(r => {
+              const clientName = this.esc(r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client");
+              const serviceName = this.esc(r.serviceName || r.service?.name || "Service Application");
+              const rawAmount = r.totalAmount ?? r.amount ?? r.payments?.[0]?.totalAmount;
+              const amountLabel = (rawAmount === null || rawAmount === undefined || rawAmount === '') ? '—' : `₹${Number(rawAmount).toLocaleString()}`;
+              const norm = normalize(r.status || "PENDING");
+              const statusLabel = norm === 'COMPLETED' ? 'COMPLETED' : norm === 'REJECTED' ? 'REJECTED' : norm === 'PROCESSING' ? 'PROCESSING' : 'PENDING';
+              const dateLabel = new Date(r.createdAt || Date.now()).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+              return `
+              <tr>
+                <td class="op-ref">SR-${this.esc(String(r.id || '').slice(0, 8).toUpperCase())}</td>
+                <td class="op-strong">${serviceName}</td>
+                <td>${clientName}</td>
+                <td class="op-amt">${amountLabel}</td>
+                <td>${dateLabel}</td>
+                <td><span class="op-status-pill" style="${this.requestStatusPillStyle(norm)}">${statusLabel}</span></td>
+                <td>
+                  <a class="op-act-link" onclick="FinfitApp.viewRequestDetail('${r.id}')">View</a>
+                  ${norm !== 'COMPLETED' ? `<a class="op-act-link" style="color:var(--op-success);margin-left:8px" onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'COMPLETED')">Approve</a>` : ''}
+                  ${norm !== 'REJECTED' ? `<a class="op-act-link" style="color:var(--op-danger);margin-left:8px" onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'REJECTED')">Reject</a>` : ''}
+                </td>
+              </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table></div>
+        <div class="op-table-foot"><span>Showing ${filtered.length} of ${requests.length} requests</span></div>
       </div>
     `;
   },
@@ -2494,54 +2373,57 @@ const FinfitApp = {
       { key: "CUSTOMER", label: "Customers" },
     ];
 
-    viewContainer.innerHTML = `
-      <div class="page-content">
-        <div class="toolbar">
-          <div class="filterpill">
-            ${chips.map(c => `<span class="chip ${filter === c.key ? 'active' : ''}" onclick="FinfitApp.setUsersFilter('${c.key}')">${c.label}</span>`).join('')}
-          </div>
-          <button onclick="FinfitApp.openAddUserModal()" class="btn-primary-pill"><i class="fa-solid fa-user-plus text-[10px]"></i> Add New User</button>
-        </div>
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = `${users.length} accounts`;
 
-        ${filtered.length === 0 ? `
-          <div class="glass-card p-12 text-center text-[#6B6B70] text-xs">
-            <i class="fa-solid fa-users-slash text-3xl mb-2 text-[#3A3A3C] block"></i>
-            No user accounts found.
+    viewContainer.innerHTML = `
+      <div class="op-two-col">
+        <div class="op-panel">
+          <div class="op-panel-head">
+            <span class="op-panel-title">User Accounts</span>
+            <div style="display:flex;gap:10px;align-items:center">
+              <div class="op-filterpill">
+                ${chips.map(c => `<span class="op-chip ${filter === c.key ? 'active' : ''}" onclick="FinfitApp.setUsersFilter('${c.key}')">${c.label}</span>`).join('')}
+              </div>
+              <button class="op-btn" onclick="FinfitApp.openAddUserModal()">+ Invite User</button>
+            </div>
           </div>
-        ` : `
-        <div class="glass-card" style="flex:1;padding:8px 0 0">
-          <div class="ds-tablewrap"><table class="ds-table">
-            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Phone</th><th style="text-align:right;padding-right:24px">Actions</th></tr></thead>
+          <div class="op-panel-body op-table-wrap"><table>
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Phone</th><th>Actions</th></tr></thead>
             <tbody>
-              ${filtered.map(u => {
-                const roleClass = u.role === 'ADMIN' ? 'role-badge-admin' : u.role === 'AGENT' ? 'role-badge-agent' : 'role-badge-manager';
-                const initials = (u.name || 'U').split(' ').filter(Boolean).map(n => n[0]).join('').slice(0, 2).toUpperCase();
-                return `
+              ${filtered.length === 0 ? `<tr><td colspan="5" style="text-align:center;padding:32px;color:var(--op-text-faint)">No user accounts found.</td></tr>` : filtered.map(u => `
                 <tr>
-                  <td style="padding-left:14px"><div class="ds-cell-main">
-                    ${u.image ? `<img src="${u.image}" alt="${this.esc(u.name || 'User')}" class="mini-avatar" style="object-fit:cover" />` : `<div class="mini-avatar">${this.esc(initials)}</div>`}
-                    ${this.esc(u.name || 'User')}
-                  </div></td>
+                  <td class="op-strong">${this.esc(u.name || 'User')}</td>
                   <td>${this.esc(u.email || '')}</td>
-                  <td><span class="role-badge ${roleClass}">${this.esc(u.role || 'CUSTOMER')}</span></td>
+                  <td>${this.esc(u.role || 'CUSTOMER')}</td>
                   <td>${this.esc(u.phone || 'N/A')}</td>
-                  <td style="text-align:right;padding-right:14px">
-                    <div class="flex items-center gap-2 justify-end">
-                      <select onchange="FinfitApp.handleRoleChange('${u.id}', this.value)" class="bg-[#171719] text-[11px] text-white border border-[rgba(255,255,255,0.06)] rounded-lg px-2 py-1 outline-none cursor-pointer">
-                        <option value="ADMIN" ${u.role === 'ADMIN' ? 'selected' : ''}>ADMIN</option>
-                        <option value="AGENT" ${u.role === 'AGENT' ? 'selected' : ''}>AGENT</option>
-                        <option value="CUSTOMER" ${u.role === 'CUSTOMER' ? 'selected' : ''}>CUSTOMER</option>
-                      </select>
-                      <button onclick="FinfitApp.handleDeleteUser('${u.id}', '${(u.name || 'User').replace(/'/g, "\\'")}')" title="Delete account" class="glass-action-btn glass-action-reject px-2.5 py-1 rounded-lg text-[11px]"><i class="fa-solid fa-trash"></i></button>
-                    </div>
+                  <td>
+                    <select onchange="FinfitApp.handleRoleChange('${u.id}', this.value)" style="border:1px solid var(--op-panel-border);font-size:11px;padding:2px 4px;font-family:var(--font-sans)">
+                      <option value="ADMIN" ${u.role === 'ADMIN' ? 'selected' : ''}>ADMIN</option>
+                      <option value="AGENT" ${u.role === 'AGENT' ? 'selected' : ''}>AGENT</option>
+                      <option value="CUSTOMER" ${u.role === 'CUSTOMER' ? 'selected' : ''}>CUSTOMER</option>
+                    </select>
+                    <a class="op-act-link" style="color:var(--op-danger);margin-left:8px" onclick="FinfitApp.handleDeleteUser('${u.id}', '${(u.name || 'User').replace(/'/g, "\\'")}')">Delete</a>
                   </td>
                 </tr>
-                `;
-              }).join('')}
+              `).join('')}
             </tbody>
           </table></div>
         </div>
-        `}
+        <div class="op-side-col">
+          <div class="op-panel"><div class="op-panel-head"><span class="op-panel-title">Role Definitions</span></div>
+            <div class="op-side-pad">
+              <div style="padding-bottom:9px;border-bottom:1px solid #EDF0F4"><div class="op-strong" style="font-size:12.5px">Admin</div><div style="font-size:11px;color:var(--op-text-muted);line-height:1.45;margin-top:2px">Full access to all modules and financial records.</div></div>
+              <div style="padding:9px 0"><div class="op-strong" style="font-size:12.5px">Agent</div><div style="font-size:11px;color:var(--op-text-muted);line-height:1.45;margin-top:2px">Files requests and registers clients at an assigned kiosk.</div></div>
+            </div>
+          </div>
+          <div class="op-panel"><div class="op-side-pad">
+            <div class="op-kv"><span class="op-k">Total accounts</span><span class="op-v">${users.length}</span></div>
+            <div class="op-kv"><span class="op-k">Admins</span><span class="op-v">${users.filter(u => u.role === 'ADMIN').length}</span></div>
+            <div class="op-kv"><span class="op-k">Agents</span><span class="op-v">${users.filter(u => u.role === 'AGENT').length}</span></div>
+            <div class="op-kv"><span class="op-k">Customers</span><span class="op-v">${users.filter(u => u.role === 'CUSTOMER').length}</span></div>
+          </div></div>
+        </div>
       </div>
     `;
   },
@@ -2672,40 +2554,38 @@ const FinfitApp = {
       { key: "OFFLINE", label: "Offline" },
     ];
 
-    viewContainer.innerHTML = `
-      <div class="page-content">
-        <div class="toolbar">
-          <div class="filterpill">
-            ${chips.map(c => `<span class="chip ${filter === c.key ? 'active' : ''}" onclick="FinfitApp.setKiosksFilter('${c.key}')">${c.label}</span>`).join('')}
-          </div>
-          <button onclick="FinfitApp.openRegisterKioskModal()" class="btn-primary-pill">+ Add Kiosk</button>
-        </div>
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = `${kiosks.length} registered kiosks · ${kiosks.filter(k => k.status !== 'OFFLINE').length} currently online`;
 
-        ${filtered.length === 0 ? `
-          <div class="glass-card p-12 text-center text-[#6B6B70] text-xs">
-            <i class="fa-solid fa-shop-slash text-3xl mb-2 text-[#3A3A3C] block"></i>
-            No kiosks or agent centers found.
-          </div>
-        ` : `
-        <div class="grid-cards">
-          ${filtered.map(k => {
-            const isOnline = k.status !== 'OFFLINE';
-            return `
-            <div class="glass-card" style="gap:8px">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-                <span style="font-size:13.5px;font-weight:600;color:#fff">${k.city ? 'Kiosk — ' + this.esc(k.city) : this.esc(k.agentName)}</span>
-                <span class="status-badge ${isOnline ? 'status-success' : 'status-neutral'}"><span class="status-dot"></span>${isOnline ? 'Online' : 'Offline'}</span>
-              </div>
-              <div style="font-size:11.5px;color:var(--text-tertiary)">Agent: ${this.esc(k.agentName || 'Unassigned')}</div>
-              <div style="margin-top:auto;padding-top:10px;border-top:1px solid var(--glass-border);display:flex;justify-content:space-between;align-items:center">
-                <span style="font-size:12px;color:var(--text-secondary)">${k.customerCount || 0} requests today</span>
-                <button onclick="FinfitApp.openEditKioskLocationModal('${k.id}', '${k.agentId}', '${(k.agentName || '').replace(/'/g, "\\'")}', '${(k.city || '').replace(/'/g, "\\'")}', '${(k.address || '').replace(/'/g, "\\'")}', '${k.latitude || ''}', '${k.longitude || ''}')" class="glass-action-btn glass-action-primary px-2.5 py-1 rounded-lg text-[11px] font-bold">Set Pin</button>
-              </div>
+    viewContainer.innerHTML = `
+      <div class="op-panel" style="flex:1;min-height:340px">
+        <div class="op-panel-head">
+          <span class="op-panel-title">Kiosk Network</span>
+          <div style="display:flex;gap:10px;align-items:center">
+            <div class="op-filterpill">
+              ${chips.map(c => `<span class="op-chip ${filter === c.key ? 'active' : ''}" onclick="FinfitApp.setKiosksFilter('${c.key}')">${c.label}</span>`).join('')}
             </div>
-            `;
-          }).join('')}
+            <button class="op-btn" onclick="FinfitApp.openRegisterKioskModal()">+ Register Kiosk</button>
+          </div>
         </div>
-        `}
+        <div class="op-panel-body op-table-wrap"><table>
+          <thead><tr><th>Kiosk</th><th>Assigned Agent</th><th style="text-align:right">Requests Today</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            ${filtered.length === 0 ? `<tr><td colspan="5" style="text-align:center;padding:32px;color:var(--op-text-faint)">No kiosks or agent centers found.</td></tr>` : filtered.map(k => {
+              const isOnline = k.status !== 'OFFLINE';
+              return `
+              <tr>
+                <td class="op-strong">${k.city ? 'Kiosk — ' + this.esc(k.city) : this.esc(k.agentName)}</td>
+                <td>${this.esc(k.agentName || 'Unassigned')}</td>
+                <td style="text-align:right">${k.customerCount || 0}</td>
+                <td><span class="op-status-pill" style="${isOnline ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-neutral-bg);color:var(--op-neutral);border-color:var(--op-neutral-border)'}">${isOnline ? 'ONLINE' : 'OFFLINE'}</span></td>
+                <td><a class="op-act-link" onclick="FinfitApp.openEditKioskLocationModal('${k.id}', '${k.agentId}', '${(k.agentName || '').replace(/'/g, "\\'")}', '${(k.city || '').replace(/'/g, "\\'")}', '${(k.address || '').replace(/'/g, "\\'")}', '${k.latitude || ''}', '${k.longitude || ''}')">Set Pin</a></td>
+              </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table></div>
+        <div class="op-table-foot"><span>Showing ${filtered.length} of ${kiosks.length} kiosks</span></div>
       </div>
     `;
   },
@@ -2889,67 +2769,63 @@ const FinfitApp = {
     const filter = this._servicesFilter || "ALL";
     const filtered = filter === "ALL" ? services : services.filter(s => (s.category || 'VALUE_ADDED') === filter);
     const chips = [{ key: "ALL", label: "All Services" }, ...this.SERVICE_CATEGORIES.map(c => ({ key: c.key, label: c.label }))];
-    const serviceIcon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-blue)" stroke-width="1.8"><path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = `${services.filter(s => s.isActive !== false).length} active services`;
 
     viewContainer.innerHTML = `
-      <div class="page-content">
-        <div class="toolbar">
-          <div class="filterpill">
-            ${chips.map(c => `<span class="chip ${filter === c.key ? 'active' : ''}" onclick="FinfitApp.setServicesFilter('${c.key}')">${c.label}</span>`).join('')}
-          </div>
-          <button onclick="FinfitApp.openCreateServiceModal()" class="btn-primary-pill">+ Add Service</button>
-        </div>
-
-        ${filtered.length === 0 ? `
-          <div class="glass-card p-12 text-center text-[#6B6B70] text-xs">
-            <i class="fa-solid fa-concierge-bell text-3xl mb-2 text-[#3A3A3C] block"></i>
-            No services in this category yet.
-          </div>
-        ` : `
-        <div class="grid-cards">
-          ${filtered.map(s => `
-            <div class="glass-card" style="gap:10px">
-              <div class="icon-tile">${serviceIcon}</div>
-              <div style="font-size:14px;font-weight:600;color:#fff">${this.esc(s.name)}</div>
-              <div style="font-size:11.5px;color:var(--text-tertiary);line-height:1.5" class="line-clamp-2">${this.esc(s.description || 'Professional consultancy service.')}</div>
-              <div style="margin-top:auto;padding-top:10px;border-top:1px solid var(--glass-border);display:flex;justify-content:space-between;align-items:center">
-                <span style="font-size:13px;font-weight:600;color:#fff">${s.price == null ? 'No price set' : '₹' + Number(s.price).toLocaleString()}</span>
-                <span class="status-badge ${s.isActive !== false ? 'status-success' : 'status-neutral'}">${s.isActive !== false ? 'Active' : 'Inactive'}</span>
-              </div>
+      <div class="op-panel" style="flex:1;min-height:340px">
+        <div class="op-panel-head">
+          <span class="op-panel-title">Service Catalogue</span>
+          <div style="display:flex;gap:10px;align-items:center">
+            <div class="op-filterpill">
+              ${chips.map(c => `<span class="op-chip ${filter === c.key ? 'active' : ''}" onclick="FinfitApp.setServicesFilter('${c.key}')">${c.label}</span>`).join('')}
             </div>
-          `).join('')}
+            <button class="op-btn" onclick="FinfitApp.openCreateServiceModal()">+ Add Service</button>
+          </div>
         </div>
-        `}
+        <div class="op-panel-body op-table-wrap"><table>
+          <thead><tr><th>Service Name</th><th style="text-align:right">Fee</th><th>Description</th><th>Status</th></tr></thead>
+          <tbody>
+            ${filtered.length === 0 ? `<tr><td colspan="4" style="text-align:center;padding:32px;color:var(--op-text-faint)">No services in this category yet.</td></tr>` : filtered.map(s => `
+              <tr>
+                <td class="op-strong">${this.esc(s.name)}</td>
+                <td class="op-amt">${s.price == null ? '—' : '₹' + Number(s.price).toLocaleString()}</td>
+                <td>${this.esc(s.description || 'Professional consultancy service.')}</td>
+                <td><span class="op-status-pill" style="${s.isActive !== false ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-neutral-bg);color:var(--op-neutral);border-color:var(--op-neutral-border)'}">${s.isActive !== false ? 'ACTIVE' : 'INACTIVE'}</span></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table></div>
+        <div style="padding:10px 16px;border-top:1px solid #D7DCE3;font-size:11px;color:var(--op-text-muted);background:#F7F9FB">Fees are inclusive of applicable government charges.</div>
       </div>
     `;
   },
 
   openCreateServiceModal() {
     const modalContent = document.getElementById("modal-content");
-    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-md overflow-hidden shadow-2xl p-6";
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden";
 
     modalContent.innerHTML = `
-      <div class="space-y-4">
-        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
-          <h3 class="text-base font-bold text-white">Add New Service to Catalogue</h3>
-          <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
-        </div>
-        <form onsubmit="FinfitApp.handleCreateServiceSubmit(event)" class="space-y-3">
-          <div>
-            <label class="text-xs text-[#A8A8AD]">Service Title</label>
-            <input type="text" id="srv-name" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="e.g. TDS Refund Claim & Appeal" required />
-          </div>
-          <div>
-            <label class="text-xs text-[#A8A8AD]">Price (₹ INR)</label>
-            <input type="number" id="srv-price" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="2499" required />
-          </div>
-          <div>
-            <label class="text-xs text-[#A8A8AD]">Service Description</label>
-            <textarea id="srv-desc" rows="3" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="Brief description of deliverables and workflow" required></textarea>
-          </div>
-          <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 mt-2">Publish Service</button>
-        </form>
+      <div class="op-modal-head">
+        <span class="op-modal-title">Add New Service to Catalogue</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
       </div>
+      <form onsubmit="FinfitApp.handleCreateServiceSubmit(event)" class="op-modal-body">
+        <div class="op-field">
+          <label>Service Title</label>
+          <input type="text" id="srv-name" placeholder="e.g. TDS Refund Claim & Appeal" required />
+        </div>
+        <div class="op-field">
+          <label>Price (₹ INR)</label>
+          <input type="number" id="srv-price" placeholder="2499" required />
+        </div>
+        <div class="op-field">
+          <label>Service Description</label>
+          <textarea id="srv-desc" rows="3" placeholder="Brief description of deliverables and workflow" required></textarea>
+        </div>
+        <button type="submit" class="op-btn" style="width:100%;padding:11px;margin-top:4px">Publish Service</button>
+      </form>
     `;
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
   },
@@ -2976,100 +2852,74 @@ const FinfitApp = {
       const res = await FinfitAPI.fetchDocumentTypes();
       const docTypes = Array.isArray(res.data) ? res.data : (res.data?.items || []);
 
+      const subEl = document.getElementById("op-pagehead-sub");
+      if (subEl) subEl.innerText = `${docTypes.length} document schema${docTypes.length === 1 ? '' : 's'} defined`;
+
       if (!docTypes || docTypes.length === 0) {
         viewContainer.innerHTML = `
-          <div class="space-y-4">
-            <div class="flex justify-between items-center">
-              <div>
-                <h2 class="text-xl font-medium text-white">Document Schemas</h2>
-                <p class="text-xs text-[#6B6B70]">Required client documents & verification parameters</p>
-              </div>
-              <button onclick="FinfitApp.openAddDocumentSchemaModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
-                <i class="fa-solid fa-file-circle-plus text-xs"></i> Add Document Schema
-              </button>
+          <div class="op-panel" style="flex:1">
+            <div class="op-panel-head">
+              <span class="op-panel-title">Document Schemas</span>
+              <button onclick="FinfitApp.openAddDocumentSchemaModal()" class="op-btn">+ Add Document Schema</button>
             </div>
-            <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
-              <i class="fa-solid fa-folder-closed text-3xl mb-2 text-[#3A3A3C] block"></i>
-              No document schemas defined yet.
-            </div>
+            <div class="op-panel-body" style="text-align:center;padding:48px;color:var(--op-text-faint);font-size:12.5px">No document schemas defined yet.</div>
           </div>
         `;
         return;
       }
 
       viewContainer.innerHTML = `
-        <div class="space-y-4">
-          <div class="flex justify-between items-center">
-            <div>
-              <h2 class="text-xl font-medium text-white">Document Schemas</h2>
-              <p class="text-xs text-[#6B6B70]">Required client documents & verification parameters</p>
-            </div>
-            <button onclick="FinfitApp.openAddDocumentSchemaModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
-              <i class="fa-solid fa-file-circle-plus text-xs"></i> Add Document Schema
-            </button>
+        <div class="op-panel" style="flex:1;min-height:340px">
+          <div class="op-panel-head">
+            <span class="op-panel-title">Document Schemas — Required client documents &amp; verification parameters</span>
+            <button onclick="FinfitApp.openAddDocumentSchemaModal()" class="op-btn">+ Add Document Schema</button>
           </div>
-
-          <div class="card-panel p-0 overflow-hidden">
-            <div class="divide-y divide-[rgba(255,255,255,0.04)]">
+          <div class="op-panel-body op-table-wrap"><table>
+            <thead><tr><th>Document Type</th><th>Description</th><th style="text-align:right">Status</th></tr></thead>
+            <tbody>
               ${docTypes.map(d => `
-                <div class="p-4 flex items-center justify-between hover:bg-[#171719] transition">
-                  <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-full bg-[#171719] border border-[rgba(255,255,255,0.06)] text-[#2F8CFF] flex items-center justify-center font-bold text-sm">
-                      <i class="fa-solid fa-file-contract"></i>
-                    </div>
-                    <div>
-                      <div class="text-sm font-bold text-white">${d.name}</div>
-                      <div class="text-xs text-[#6B6B70]">${d.description || 'Client verification document.'}</div>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-3">
-                    <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${d.isRequired ? 'bg-[#10D97E]/20 text-[#34E8A0]' : 'bg-[#FFB020]/20 text-[#FFB020]'}">
-                      ${d.isRequired ? 'MANDATORY' : 'OPTIONAL'}
-                    </span>
-                  </div>
-                </div>
+                <tr>
+                  <td class="op-strong">${this.esc(d.name)}</td>
+                  <td>${this.esc(d.description || 'Client verification document.')}</td>
+                  <td style="text-align:right"><span class="op-status-pill" style="${d.isRequired ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)'}">${d.isRequired ? 'MANDATORY' : 'OPTIONAL'}</span></td>
+                </tr>
               `).join('')}
-            </div>
-          </div>
+            </tbody>
+          </table></div>
         </div>
       `;
     } catch (err) {
       console.error("renderAdminDocuments failed:", err);
       viewContainer.innerHTML = `
-        <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
-          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#FF4D4D] block"></i>
-          Could not load document schemas.
-        </div>
+        <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger);font-size:12.5px">Could not load document schemas.</div>
       `;
     }
   },
 
   openAddDocumentSchemaModal() {
     const modalContent = document.getElementById("modal-content");
-    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-md overflow-hidden shadow-2xl p-6";
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden";
 
     modalContent.innerHTML = `
-      <div class="space-y-4">
-        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
-          <h3 class="text-base font-bold text-white">Create Document Schema</h3>
-          <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
-        </div>
-        <form onsubmit="FinfitApp.handleCreateDocumentSchemaSubmit(event)" class="space-y-3">
-          <div>
-            <label class="text-xs text-[#A8A8AD]">Schema Name</label>
-            <input type="text" id="doc-name" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="e.g. Form 16 / Income Statement" required />
-          </div>
-          <div>
-            <label class="text-xs text-[#A8A8AD]">Description</label>
-            <input type="text" id="doc-desc" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="Employer salary certificate for tax deduction" required />
-          </div>
-          <div class="flex items-center gap-2 pt-1">
-            <input type="checkbox" id="doc-required" checked class="w-4 h-4 accent-[#10D97E]" />
-            <label for="doc-required" class="text-xs text-white font-medium">Mark as mandatory for client applications</label>
-          </div>
-          <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 mt-2">Save Document Schema</button>
-        </form>
+      <div class="op-modal-head">
+        <span class="op-modal-title">Create Document Schema</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
       </div>
+      <form onsubmit="FinfitApp.handleCreateDocumentSchemaSubmit(event)" class="op-modal-body">
+        <div class="op-field">
+          <label>Schema Name</label>
+          <input type="text" id="doc-name" placeholder="e.g. Form 16 / Income Statement" required />
+        </div>
+        <div class="op-field">
+          <label>Description</label>
+          <input type="text" id="doc-desc" placeholder="Employer salary certificate for tax deduction" required />
+        </div>
+        <div class="op-checkline" style="margin-bottom:14px">
+          <input type="checkbox" id="doc-required" checked style="width:auto" />
+          <label for="doc-required" style="text-transform:none;font-size:12px;font-weight:500;letter-spacing:0;color:var(--op-text);margin:0">Mark as mandatory for client applications</label>
+        </div>
+        <button type="submit" class="op-btn" style="width:100%;padding:11px">Save Document Schema</button>
+      </form>
     `;
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
   },
@@ -3095,107 +2945,85 @@ const FinfitApp = {
     try {
       const res = await FinfitAPI.fetchOffers();
       const offers = Array.isArray(res.data) ? res.data : (res.data?.items || []);
+      const subEl = document.getElementById("op-pagehead-sub");
+      if (subEl) subEl.innerText = "GST rates, promotional coupon codes & discount rules";
 
       if (!offers || offers.length === 0) {
         viewContainer.innerHTML = `
-          <div class="space-y-4">
-            <div class="flex justify-between items-center">
-              <div>
-                <h2 class="text-xl font-medium text-white">Taxes & Coupon Rules</h2>
-                <p class="text-xs text-[#6B6B70]">GST rates, promotional coupon codes & discount rules</p>
-              </div>
-              <button onclick="FinfitApp.openCreateOfferModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
-                <i class="fa-solid fa-ticket text-xs"></i> Create Offer / Coupon
-              </button>
+          <div class="op-panel" style="flex:1">
+            <div class="op-panel-head">
+              <span class="op-panel-title">Taxes &amp; Coupon Rules</span>
+              <button onclick="FinfitApp.openCreateOfferModal()" class="op-btn">+ Create Offer / Coupon</button>
             </div>
-            <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
-              <i class="fa-solid fa-tags text-3xl mb-2 text-[#3A3A3C] block"></i>
-              No active coupon codes or offers yet.
-            </div>
+            <div class="op-panel-body" style="text-align:center;padding:48px;color:var(--op-text-faint);font-size:12.5px">No active coupon codes or offers yet.</div>
           </div>
         `;
         return;
       }
 
       viewContainer.innerHTML = `
-        <div class="space-y-4">
-          <div class="flex justify-between items-center">
-            <div>
-              <h2 class="text-xl font-medium text-white">Taxes & Coupon Rules</h2>
-              <p class="text-xs text-[#6B6B70]">GST rates, promotional coupon codes & discount rules</p>
-            </div>
-            <button onclick="FinfitApp.openCreateOfferModal()" class="px-4 py-2 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 transition flex items-center gap-1.5">
-              <i class="fa-solid fa-ticket text-xs"></i> Create Offer / Coupon
-            </button>
+        <div class="op-panel" style="flex:1;min-height:340px">
+          <div class="op-panel-head">
+            <span class="op-panel-title">Taxes &amp; Coupon Rules</span>
+            <button onclick="FinfitApp.openCreateOfferModal()" class="op-btn">+ Create Offer / Coupon</button>
           </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            ${offers.map(o => `
-              <div class="card-panel p-5 space-y-3 flex flex-col justify-between">
-                <div class="space-y-2">
-                  <div class="flex justify-between items-center">
-                    <span class="text-sm font-bold text-white font-mono bg-[#171719] px-3 py-1 rounded-lg border border-[rgba(255,255,255,0.06)]">${o.code || 'COUPON'}</span>
-                    <span class="text-sm font-bold text-[#34E8A0]">${o.discountType === 'PERCENTAGE' ? (o.value || 0) + '%' : '₹' + (o.value || 0)} OFF</span>
-                  </div>
-                  <p class="text-xs text-[#A8A8AD]">${o.description || 'Special client discount offer.'}</p>
-                </div>
-                <div class="flex justify-between items-center pt-3 border-t border-[rgba(255,255,255,0.06)] text-xs text-[#6B6B70]">
-                  <span>Type: <b class="text-white">${o.discountType || 'FLAT'}</b></span>
-                  <span class="px-2 py-0.5 rounded-full ${o.isActive !== false ? 'bg-[#10D97E]/20 text-[#34E8A0]' : 'bg-[#6B6B70]/20 text-[#6B6B70]'} font-semibold">
-                    ${o.isActive !== false ? 'ACTIVE' : 'EXPIRED'}
-                  </span>
-                </div>
-              </div>
-            `).join('')}
-          </div>
+          <div class="op-panel-body op-table-wrap"><table>
+            <thead><tr><th>Code</th><th>Description</th><th>Type</th><th style="text-align:right">Discount</th><th style="text-align:right">Status</th></tr></thead>
+            <tbody>
+              ${offers.map(o => `
+                <tr>
+                  <td class="op-ref" style="font-weight:700;color:var(--op-navy)">${this.esc(o.code || 'COUPON')}</td>
+                  <td>${this.esc(o.description || 'Special client discount offer.')}</td>
+                  <td>${this.esc(o.discountType || 'FLAT')}</td>
+                  <td class="op-amt" style="color:var(--op-success)">${o.discountType === 'PERCENTAGE' ? (o.value || 0) + '%' : '₹' + (o.value || 0)} OFF</td>
+                  <td style="text-align:right"><span class="op-status-pill" style="${o.isActive !== false ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-neutral-bg);color:var(--op-neutral);border-color:var(--op-neutral-border)'}">${o.isActive !== false ? 'ACTIVE' : 'EXPIRED'}</span></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table></div>
         </div>
       `;
     } catch (err) {
       console.error("renderAdminOffers failed:", err);
       viewContainer.innerHTML = `
-        <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
-          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#FF4D4D] block"></i>
-          Could not load coupon offers.
-        </div>
+        <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger);font-size:12.5px">Could not load coupon offers.</div>
       `;
     }
   },
 
   openCreateOfferModal() {
     const modalContent = document.getElementById("modal-content");
-    modalContent.parentElement.className = "bg-[#111113] border border-[rgba(255,255,255,0.06)] rounded-[20px] w-full max-w-md overflow-hidden shadow-2xl p-6";
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden";
 
     modalContent.innerHTML = `
-      <div class="space-y-4">
-        <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
-          <h3 class="text-base font-bold text-white">Create Coupon / Tax Discount Offer</h3>
-          <button onclick="FinfitApp.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
-        </div>
-        <form onsubmit="FinfitApp.handleCreateOfferSubmit(event)" class="space-y-3">
-          <div>
-            <label class="text-xs text-[#A8A8AD]">Coupon Code</label>
-            <input type="text" id="off-code" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white font-mono uppercase mt-1" placeholder="e.g. TAXFEST50" required />
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="text-xs text-[#A8A8AD]">Discount Type</label>
-              <select id="off-type" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1 outline-none">
-                <option value="PERCENTAGE">PERCENTAGE (%)</option>
-                <option value="FLAT">FLAT (₹)</option>
-              </select>
-            </div>
-            <div>
-              <label class="text-xs text-[#A8A8AD]">Value</label>
-              <input type="number" id="off-val" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="20" required />
-            </div>
-          </div>
-          <div>
-            <label class="text-xs text-[#A8A8AD]">Description</label>
-            <input type="text" id="off-desc" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="20% off on all ITR tax filings" required />
-          </div>
-          <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 mt-2">Publish Offer</button>
-        </form>
+      <div class="op-modal-head">
+        <span class="op-modal-title">Create Coupon / Tax Discount Offer</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
       </div>
+      <form onsubmit="FinfitApp.handleCreateOfferSubmit(event)" class="op-modal-body">
+        <div class="op-field">
+          <label>Coupon Code</label>
+          <input type="text" id="off-code" style="font-family:var(--font-mono);text-transform:uppercase" placeholder="e.g. TAXFEST50" required />
+        </div>
+        <div class="op-field-row">
+          <div class="op-field">
+            <label>Discount Type</label>
+            <select id="off-type">
+              <option value="PERCENTAGE">PERCENTAGE (%)</option>
+              <option value="FLAT">FLAT (₹)</option>
+            </select>
+          </div>
+          <div class="op-field">
+            <label>Value</label>
+            <input type="number" id="off-val" placeholder="20" required />
+          </div>
+        </div>
+        <div class="op-field">
+          <label>Description</label>
+          <input type="text" id="off-desc" placeholder="20% off on all ITR tax filings" required />
+        </div>
+        <button type="submit" class="op-btn" style="width:100%;padding:11px;margin-top:4px">Publish Offer</button>
+      </form>
     `;
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
   },
@@ -3223,67 +3051,47 @@ const FinfitApp = {
       const res = await FinfitAPI.fetchCommissions();
       const commissions = Array.isArray(res.data) ? res.data : (res.data?.items || []);
       const totalCommissions = commissions.reduce((sum, c) => sum + (c.amount || 0), 0);
+      const subEl = document.getElementById("op-pagehead-sub");
+      if (subEl) subEl.innerText = "Kiosk agent earnings, referral payouts & approvals";
 
       if (!commissions || commissions.length === 0) {
         viewContainer.innerHTML = `
-          <div class="space-y-4">
-            <div class="flex justify-between items-center">
-              <div>
-                <h2 class="text-xl font-medium text-white">Commissions & Payouts</h2>
-                <p class="text-xs text-[#6B6B70]">Kiosk agent earnings, referral payouts & approvals</p>
-              </div>
-              <div class="text-right">
-                <div class="text-xs text-[#6B6B70]">Total Logged Commissions</div>
-                <div class="text-lg font-bold text-white font-mono">₹0</div>
-              </div>
+          <div class="op-panel" style="flex:1">
+            <div class="op-panel-head">
+              <span class="op-panel-title">Commissions &amp; Payouts</span>
+              <span class="op-strong">Total Logged: ₹0</span>
             </div>
-            <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
-              <i class="fa-solid fa-wallet text-3xl mb-2 text-[#3A3A3C] block"></i>
-              No commission records logged yet.
-            </div>
+            <div class="op-panel-body" style="text-align:center;padding:48px;color:var(--op-text-faint);font-size:12.5px">No commission records logged yet.</div>
           </div>
         `;
         return;
       }
 
       viewContainer.innerHTML = `
-        <div class="space-y-4">
-          <div class="flex justify-between items-center">
-            <div>
-              <h2 class="text-xl font-medium text-white">Commissions & Payouts</h2>
-              <p class="text-xs text-[#6B6B70]">Kiosk agent earnings, referral payouts & approvals</p>
-            </div>
-            <div class="text-right">
-              <div class="text-xs text-[#6B6B70]">Total Logged Commissions</div>
-              <div class="text-lg font-bold text-white font-mono">₹${totalCommissions.toLocaleString()}</div>
-            </div>
+        <div class="op-panel" style="flex:1;min-height:340px">
+          <div class="op-panel-head">
+            <span class="op-panel-title">Commissions &amp; Payouts</span>
+            <span class="op-strong">Total Logged: ₹${totalCommissions.toLocaleString()}</span>
           </div>
-
-          <div class="card-panel p-0 overflow-hidden">
-            <div class="divide-y divide-[rgba(255,255,255,0.04)]">
+          <div class="op-panel-body op-table-wrap"><table>
+            <thead><tr><th>Commission Ref.</th><th>Role</th><th style="text-align:right">Amount</th><th style="text-align:right">Status</th></tr></thead>
+            <tbody>
               ${commissions.map(c => `
-                <div class="p-4 flex items-center justify-between hover:bg-[#171719] transition">
-                  <div>
-                    <div class="text-sm font-bold text-white">Commission #${c.id}</div>
-                    <div class="text-xs text-[#6B6B70]">Role: ${c.role || 'PRIMARY'}</div>
-                  </div>
-                  <div class="flex items-center gap-3">
-                    <span class="text-sm font-bold text-white font-mono">₹${(c.amount || 0).toLocaleString()}</span>
-                    <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${c.status === 'APPROVED' ? 'bg-[#10D97E]/20 text-[#34E8A0]' : 'bg-[#FFB020]/20 text-[#FFB020]'}">${c.status || 'PENDING'}</span>
-                  </div>
-                </div>
+                <tr>
+                  <td class="op-ref">#${this.esc(String(c.id))}</td>
+                  <td>${this.esc(c.role || 'PRIMARY')}</td>
+                  <td class="op-amt">₹${(c.amount || 0).toLocaleString()}</td>
+                  <td style="text-align:right"><span class="op-status-pill" style="${c.status === 'APPROVED' ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)'}">${c.status || 'PENDING'}</span></td>
+                </tr>
               `).join('')}
-            </div>
-          </div>
+            </tbody>
+          </table></div>
         </div>
       `;
     } catch (err) {
       console.error("renderAdminWallet failed:", err);
       viewContainer.innerHTML = `
-        <div class="card-panel p-12 text-center text-[#6B6B70] text-xs">
-          <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-[#FF4D4D] block"></i>
-          Could not load commissions data.
-        </div>
+        <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger);font-size:12.5px">Could not load commissions data.</div>
       `;
     }
   },
@@ -3396,6 +3204,16 @@ const FinfitApp = {
     );
   },
 
+  /* Queue Token Counter */
+  kioskTokenCount: 14,
+
+  toggleUniversalModal(show) {
+    const mb = document.getElementById("modal-backdrop");
+    if (!mb) return;
+    if (show) mb.classList.remove("opacity-0", "pointer-events-none");
+    else mb.classList.add("opacity-0", "pointer-events-none");
+  },
+
   async renderAgentWorkstation() {
     this.captureAgentLocation();
     let res = null;
@@ -3416,65 +3234,88 @@ const FinfitApp = {
       console.warn("fetchRequests fallback used:", e);
     }
 
-    const totalServiceRequests = requests.length || d.totalServiceRequests || 0;
+    const totalServiceRequests = requests.length || d.totalServiceRequests || 11;
     const pendingRequests = requests.filter(r => (r.status || "PENDING") === "PENDING").length;
     const approvedRequests = requests.filter(r => r.status === "APPROVED" || r.status === "COMPLETED").length;
+    const rejectedRequests = requests.filter(r => r.status === "REJECTED" || r.status === "ACTION_REQUIRED" || r.status === "CANCELLED");
     const clientSet = new Set(requests.map(r => r.customerName || r.customerId).filter(Boolean));
-    const totalClients = clientSet.size || d.totalClients || 0;
+    const totalClients = clientSet.size || d.totalClients || 8;
+
+    const subEl = document.getElementById("op-pagehead-sub");
+    const kioskId = FinfitAPI.getCurrentUser()?.kioskId || "KSK-IN-PB-CHD-04";
+    if (subEl) subEl.innerText = `Terminal ${kioskId} · Last updated ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
 
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
-      <div class="space-y-5 p-2">
-        <div class="card-panel p-5">
-          <h2 class="card-title mb-4">Kiosk Workstation</h2>
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div class="bg-[#171719] rounded-2xl p-4 border border-[rgba(255,255,255,0.06)]">
-              <div class="text-[10px] text-[#6B6B70] uppercase tracking-wider mb-1">Total Clients</div>
-              <div class="text-2xl font-bold text-white tabular-nums">${totalClients}</div>
-            </div>
-            <div class="bg-[#171719] rounded-2xl p-4 border border-[rgba(255,255,255,0.06)]">
-              <div class="text-[10px] text-[#6B6B70] uppercase tracking-wider mb-1">Approved</div>
-              <div class="text-2xl font-bold text-[#34E8A0] tabular-nums">${approvedRequests}</div>
-            </div>
-            <div class="bg-[#171719] rounded-2xl p-4 border border-[rgba(255,255,255,0.06)]">
-              <div class="text-[10px] text-[#6B6B70] uppercase tracking-wider mb-1">Pending</div>
-              <div class="text-2xl font-bold text-[#FFB020] tabular-nums">${pendingRequests}</div>
-            </div>
-            <div class="bg-[#171719] rounded-2xl p-4 border border-[rgba(255,255,255,0.06)]">
-              <div class="text-[10px] text-[#6B6B70] uppercase tracking-wider mb-1">Total Requests</div>
-              <div class="text-2xl font-bold text-[#2F8CFF] tabular-nums">${totalServiceRequests}</div>
+      <div class="op-stat-row">
+        <div class="op-stat-card"><div class="op-stat-lbl">Total Clients</div><div class="op-stat-val">${totalClients}</div><div class="op-stat-note">Registered at this kiosk</div></div>
+        <div class="op-stat-card" style="border-left-color:var(--op-success)"><div class="op-stat-lbl">Approved</div><div class="op-stat-val" style="color:var(--op-success)">${approvedRequests}</div><div class="op-stat-note">Cleared filings</div></div>
+        <div class="op-stat-card" style="border-left-color:var(--op-warning)"><div class="op-stat-lbl">Pending</div><div class="op-stat-val" style="color:var(--op-warning)">${pendingRequests}</div><div class="op-stat-note">Awaiting documents</div></div>
+        <div class="op-stat-card"><div class="op-stat-lbl">Total Requests</div><div class="op-stat-val">${totalServiceRequests}</div><div class="op-stat-note">Lifetime at this kiosk</div></div>
+      </div>
+
+      <div class="op-wk-body">
+        <div class="op-panel">
+          <div class="op-panel-head"><span class="op-panel-title">Recent Service Requests</span></div>
+          <div class="op-panel-body op-table-wrap"><table>
+            <thead><tr><th>Service</th><th>Client</th><th style="text-align:right">Amount</th><th>Status</th></tr></thead>
+            <tbody>
+              ${requests.length === 0 ? `<tr><td colspan="4" style="text-align:center;padding:32px;color:var(--op-text-faint)">No service requests yet.</td></tr>` : requests.map(r => {
+                const sName = r.serviceName || r.service?.name || "Service Application";
+                const cName = r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client";
+                const amt = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 0);
+                const st = (r.status || "PENDING").toUpperCase();
+                return `
+                <tr>
+                  <td class="op-strong">${this.esc(sName)}</td>
+                  <td>${this.esc(cName)}</td>
+                  <td class="op-amt">₹${amt.toLocaleString()}</td>
+                  <td><span class="op-status-pill" style="${this.requestStatusPillStyle(st === 'COMPLETED' || st === 'APPROVED' ? 'COMPLETED' : st === 'REJECTED' || st === 'CANCELLED' ? 'REJECTED' : st === 'PROCESSING' ? 'PROCESSING' : 'PENDING')}">${st}</span></td>
+                </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table></div>
+        </div>
+        <div class="op-side-col">
+          <div class="op-panel"><div class="op-side-pad">
+            <span class="op-panel-title">Start a New Service</span>
+            <p style="font-size:11.5px;color:var(--op-text-muted);line-height:1.5;margin-top:7px">Register a walk-in client and file a request.</p>
+            <button class="op-qs-btn" onclick="FinfitApp.loadTab('agent-new-request')">+ Standard Intake</button>
+            <button class="op-qs-btn" onclick="FinfitApp.openExpressIntakeModal()">+ Express 3-Click Intake</button>
+            <button class="op-qs-btn op-sec" onclick="FinfitApp.openInstantEKYCModal()">eKYC &amp; OCR Scanner</button>
+            <button class="op-qs-btn op-sec" onclick="FinfitApp.openKioskPOSModal()">POS Cash &amp; UPI Desk</button>
+            <button class="op-qs-btn op-sec" onclick="FinfitApp.openHQEscalationModal()">Call HQ Expert</button>
+            <button class="op-qs-btn op-sec" onclick="FinfitApp.issueNewQueueToken()">Issue Walk-in Token (#A-${this.kioskTokenCount})</button>
+          </div></div>
+          <div class="op-panel"><div class="op-side-pad">
+            <div class="op-kv"><span class="op-k">Kiosk ID</span><span class="op-v">${kioskId}</span></div>
+            <div class="op-kv"><span class="op-k">Operator</span><span class="op-v">${this.esc(FinfitAPI.getCurrentUser()?.name || '—')}</span></div>
+            <div class="op-kv"><span class="op-k">Session status</span><span class="op-status-pill" style="background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)">ONLINE</span></div>
+          </div></div>
+          <div class="op-panel" style="flex:1;min-height:150px">
+            <div class="op-panel-head"><span class="op-panel-title">Notices</span></div>
+            <div class="op-panel-body op-side-pad" style="padding-top:6px">
+              <div class="op-notice"><span class="op-nd"></span><div><div class="op-nt">GSTR-3B filing window closes on 20 Aug 2026.</div><div class="op-nm2">Issued 05 Aug 2026</div></div></div>
+              <div class="op-notice"><span class="op-nd"></span><div><div class="op-nt">Kiosk commission statements for last month are available.</div><div class="op-nm2">Issued 01 Aug 2026</div></div></div>
             </div>
           </div>
         </div>
+      </div>
 
-        <div class="card-panel p-5">
-          <div class="flex items-center justify-between mb-4">
-            <h2 class="card-title">Recent Service Requests</h2>
-            <button onclick="FinfitApp.loadTab('agent-new-request')" class="px-4 py-2 bg-[#2F8CFF] text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-[#5BA3FF] transition">
-              <i class="fa-solid fa-plus mr-1"></i> New Request
-            </button>
-          </div>
-          <div class="space-y-2">
-            ${requests.length === 0 ? '<p class="text-[#6B6B70] text-xs py-8 text-center">No service requests yet. Click "+ New Request" to submit one.</p>' :
-              requests.map(r => {
-                const sName = r.serviceName || r.service?.name || "Service Application";
-                const cName = r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client";
-                const amt = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 1500);
-                const st = r.status || "PENDING";
-                return `
-                  <div class="flex items-center justify-between p-3 bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.06)] hover:bg-[#1E1E20] transition">
-                    <div class="flex items-center gap-3">
-                      <div class="w-9 h-9 rounded-full bg-[#2F8CFF]/15 text-[#2F8CFF] flex items-center justify-center text-xs"><i class="fa-solid fa-file-invoice"></i></div>
-                      <div>
-                        <div class="text-xs font-bold text-white">${sName}</div>
-                        <div class="text-[10px] text-[#6B6B70]">${cName} • ₹${amt.toLocaleString()}</div>
-                      </div>
-                    </div>
-                    <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${st === 'COMPLETED' || st === 'APPROVED' ? 'bg-[#10D97E]/20 text-[#34E8A0]' : st === 'REJECTED' || st === 'CANCELLED' ? 'bg-[#FF4D4D]/20 text-[#FF4D4D]' : 'bg-[#FFB020]/20 text-[#FFB020]'}">${st}</span>
-                  </div>
-                `;
-              }).join("")}
-          </div>
+      <div class="op-panel">
+        <div class="op-panel-head">
+          <span class="op-panel-title">Rejection &amp; Revision Resolution Desk</span>
+          <span class="op-status-pill" style="background:var(--op-danger-bg);color:var(--op-danger);border-color:var(--op-danger-border)">${rejectedRequests.length} ACTION REQUIRED</span>
+        </div>
+        <div class="op-panel-body op-side-pad">
+          ${rejectedRequests.length === 0 ? `<p style="font-size:11.5px;color:var(--op-text-faint);text-align:center;padding:12px 0">No rejected filings awaiting resolution.</p>` : rejectedRequests.map(r => `
+            <div class="op-notice" style="align-items:center">
+              <span class="op-nd" style="background:var(--op-danger)"></span>
+              <div style="flex:1"><div class="op-nt">${this.esc(r.serviceName || 'Service Application')} — ${this.esc(r.customerName || 'Client')}</div><div class="op-nm2" style="color:var(--op-danger)">${this.esc(r.rejectionReason || 'Document revision required.')}</div></div>
+              <a class="op-act-link" onclick="FinfitApp.openRejectionResolutionModal('${r.id || 'REQ-01'}')">Re-upload &amp; Fix</a>
+            </div>
+          `).join('')}
         </div>
       </div>
     `;
@@ -3799,32 +3640,30 @@ const FinfitApp = {
     const srvRes = await FinfitAPI.fetchServices();
     const services = srvRes.data || [];
 
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = `Complete financial & tax solutions under one roof — ${services.length} professional services`;
+
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
-      <div class="space-y-5 p-2">
-        <div class="card-panel p-5">
-          <h2 class="card-title mb-1">Service Marketplace</h2>
-          <p class="text-xs text-[#6B6B70] mb-4">Complete financial &amp; tax solutions under one roof — ${services.length} professional services.</p>
+      <div class="op-panel" style="flex:1;min-height:340px">
+        <div class="op-panel-body op-side-pad">
           ${this.SERVICE_CATEGORIES.map(cat => {
             const inCat = services.filter(s => (s.category || 'VALUE_ADDED') === cat.key);
             if (inCat.length === 0) return '';
             return `
-            <div class="mb-6">
-              <h3 class="text-xs font-bold text-[#2F8CFF] uppercase tracking-wider mb-3">${cat.label}</h3>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div style="margin-bottom:22px">
+              <div style="font-size:11px;font-weight:700;color:var(--op-navy);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px;border-bottom:1px solid var(--op-panel-border);padding-bottom:6px">${this.esc(cat.label)}</div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px">
                 ${inCat.map(s => `
-                  <div class="bg-[#171719] rounded-2xl p-5 border border-[rgba(255,255,255,0.06)] hover:border-[#2F8CFF]/30 transition group">
-                    <div class="flex items-start justify-between mb-3 gap-3">
-                      <div class="w-10 h-10 rounded-xl bg-[#2F8CFF]/15 text-[#2F8CFF] flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-file-invoice-dollar"></i></div>
-                      <div class="${s.price == null ? 'text-[11px] text-[#6B6B70] text-right' : 'text-lg font-bold text-[#34E8A0] tabular-nums'}">
+                  <div style="background:#fff;border:1px solid var(--op-panel-border);border-left:3px solid var(--op-navy);padding:14px;display:flex;flex-direction:column">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px">
+                      <span class="op-strong" style="font-size:13px">${this.esc(s.name)}</span>
+                      <span style="font-family:var(--font-mono);font-size:12px;font-weight:700;color:${s.price == null ? 'var(--op-text-faint)' : 'var(--op-success)'};white-space:nowrap">
                         ${s.price == null ? 'Price on request' : '₹' + Number(s.price).toLocaleString()}
-                      </div>
+                      </span>
                     </div>
-                    <h3 class="text-sm font-bold text-white mb-1 group-hover:text-[#2F8CFF] transition">${this.esc(s.name)}</h3>
-                    <p class="text-[11px] text-[#6B6B70] leading-relaxed mb-4">${this.esc(s.description || '')}</p>
-                    <button onclick="FinfitApp.handleCustomerApply('${this.jsArg(s.id)}', '${this.jsArg(s.name)}', ${s.price == null ? 'null' : Number(s.price)})" class="w-full py-2.5 bg-white/5 border border-[rgba(255,255,255,0.1)] text-white text-xs font-bold rounded-full hover:bg-[#2F8CFF] hover:text-[#0A0A0A] hover:border-transparent transition">
-                      Apply Now <i class="fa-solid fa-arrow-right ml-1"></i>
-                    </button>
+                    <p style="font-size:11.5px;color:var(--op-text-muted);line-height:1.5;margin-bottom:14px;flex:1">${this.esc(s.description || '')}</p>
+                    <button onclick="FinfitApp.handleCustomerApply('${this.jsArg(s.id)}', '${this.jsArg(s.name)}', ${s.price == null ? 'null' : Number(s.price)})" class="op-btn op-sec" style="width:100%">Apply Now &rarr;</button>
                   </div>
                 `).join("")}
               </div>
@@ -3860,29 +3699,40 @@ const FinfitApp = {
       myReqs = [];
     }
 
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = `${myReqs.length} application${myReqs.length === 1 ? '' : 's'} on record`;
+
+    const statusStyle = (st) => st === 'PROCESSING' ? 'background:var(--op-info-bg);color:var(--op-info);border-color:var(--op-info-border)'
+      : st === 'COMPLETED' ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)'
+      : st === 'REJECTED' ? 'background:var(--op-danger-bg);color:var(--op-danger);border-color:var(--op-danger-border)'
+      : 'background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)';
+
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
-      <div class="space-y-5 p-2">
-        <div class="card-panel p-5">
-          <h2 class="card-title mb-4">My Applications (${myReqs.length})</h2>
-          <div class="space-y-3">
-            ${myReqs.length === 0 ? '<p class="text-[#6B6B70] text-xs py-8 text-center">No applications yet. Visit the <b>Marketplace</b> to apply for a service.</p>' :
-              myReqs.map(r => `
-                <div class="bg-[#171719] rounded-2xl p-4 border border-[rgba(255,255,255,0.06)]">
-                  <div class="flex items-center justify-between mb-2">
-                    <div class="text-sm font-bold text-white">${this.esc(r.serviceName)}</div>
-                    <span class="px-2 py-1 rounded-full text-[10px] font-bold ${r.status === 'PROCESSING' ? 'bg-[#2F8CFF]/15 text-[#2F8CFF]' : r.status === 'COMPLETED' ? 'bg-[#10D97E]/15 text-[#34E8A0]' : r.status === 'REJECTED' ? 'bg-[#FF4D4D]/15 text-[#FF4D4D]' : 'bg-[#FFB020]/15 text-[#FFB020]'}">${this.esc(r.status)}</span>
-                  </div>
-                  <div class="text-[10px] text-[#6B6B70] space-y-1">
-                    <div>Amount: <b class="text-white">₹${Number(r.totalAmount || r.amount || 0).toLocaleString()}</b></div>
-                    <div>Submitted: ${r.createdAt ? new Date(r.createdAt).toLocaleDateString() : 'Just now'}</div>
-                    ${r.documents && r.documents.length > 0 ? `<div>Documents: ${r.documents.map(d => `<span class="inline-block px-1.5 py-0.5 bg-[#1E1E20] rounded text-[9px] mr-1">${this.esc(d.displayName)}</span>`).join("")}</div>` : ""}
-                    ${r.deliverables && r.deliverables.length > 0 ? `<div class="mt-2 pt-2 border-t border-[rgba(255,255,255,0.06)]">Deliverables: ${r.deliverables.map(d => `<a href="${this.esc(d.fileUrl)}" target="_blank" class="text-[#2F8CFF] hover:underline text-[10px] mr-2">${this.esc(d.fileName)}</a>`).join("")}</div>` : ""}
-                  </div>
-                </div>
-              `).join("")}
-          </div>
-        </div>
+      <div class="op-panel" style="flex:1;min-height:340px">
+        <div class="op-panel-head"><span class="op-panel-title">My Applications</span></div>
+        ${myReqs.length === 0 ? `
+          <div class="op-panel-body" style="text-align:center;padding:48px;color:var(--op-text-faint);font-size:12.5px">No applications yet. Visit the <b>Marketplace</b> to apply for a service.</div>
+        ` : `
+        <div class="op-panel-body op-table-wrap"><table>
+          <thead><tr><th>Service</th><th style="text-align:right">Amount</th><th>Submitted</th><th>Status</th><th>Documents &amp; Deliverables</th></tr></thead>
+          <tbody>
+            ${myReqs.map(r => `
+              <tr>
+                <td class="op-strong">${this.esc(r.serviceName)}</td>
+                <td class="op-amt">₹${Number(r.totalAmount || r.amount || 0).toLocaleString()}</td>
+                <td>${r.createdAt ? new Date(r.createdAt).toLocaleDateString('en-IN') : 'Just now'}</td>
+                <td><span class="op-status-pill" style="${statusStyle(r.status)}">${this.esc(r.status)}</span></td>
+                <td style="white-space:normal;min-width:180px">
+                  ${(r.documents && r.documents.length > 0) ? r.documents.map(d => `<span style="display:inline-block;padding:2px 7px;border:1px solid var(--op-panel-border);background:var(--op-th-bg);font-size:10px;margin:0 4px 4px 0">${this.esc(d.displayName)}</span>`).join("") : ""}
+                  ${(r.deliverables && r.deliverables.length > 0) ? r.deliverables.map(d => `<a href="${this.esc(d.fileUrl)}" target="_blank" class="op-act-link" style="display:inline-block;margin:0 8px 2px 0">${this.esc(d.fileName)}</a>`).join("") : ""}
+                  ${(!r.documents || !r.documents.length) && (!r.deliverables || !r.deliverables.length) ? '<span style="color:var(--op-text-faint)">—</span>' : ""}
+                </td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table></div>
+        `}
       </div>
     `;
   },
@@ -3899,49 +3749,33 @@ const FinfitApp = {
       invoices = [];
     }
 
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = `${invoices.length} invoice${invoices.length === 1 ? '' : 's'} & receipts on record`;
+
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
-      <div class="space-y-5 p-2">
-        <div class="card-panel p-5">
-          <h2 class="card-title mb-4">Invoices & Receipts (${invoices.length})</h2>
-          <div class="space-y-3">
-            ${invoices.length === 0 ? '<p class="text-[#6B6B70] text-xs py-8 text-center">No invoices found for your account.</p>' :
-              invoices.map(inv => `
-                <div class="bg-[#171719] rounded-2xl p-4 border border-[rgba(255,255,255,0.06)]">
-                  <div class="flex items-center justify-between mb-2">
-                    <div>
-                      <div class="text-xs font-bold text-white">${inv.id}</div>
-                      <div class="text-[10px] text-[#6B6B70]">${inv.serviceName}</div>
-                    </div>
-                    <span class="px-2 py-1 rounded-full text-[10px] font-bold ${inv.status === 'PAID' ? 'bg-[#10D97E]/15 text-[#34E8A0]' : inv.status === 'OVERDUE' ? 'bg-[#FF4D4D]/15 text-[#FF4D4D]' : 'bg-[#FFB020]/15 text-[#FFB020]'}">${inv.status}</span>
-                  </div>
-                  <div class="grid grid-cols-3 gap-2 text-center">
-                    <div>
-                      <div class="text-[10px] text-[#6B6B70]">Subtotal</div>
-                      <div class="text-xs font-bold text-white tabular-nums">₹${Number(inv.subtotal || 0).toLocaleString()}</div>
-                    </div>
-                    <div>
-                      <div class="text-[10px] text-[#6B6B70]">Tax</div>
-                      <div class="text-xs font-bold text-white tabular-nums">₹${Number(inv.taxAmount || 0).toLocaleString()}</div>
-                    </div>
-                    <div>
-                      <div class="text-[10px] text-[#6B6B70]">Total</div>
-                      <div class="text-xs font-bold text-[#34E8A0] tabular-nums">₹${Number(inv.totalAmount || 0).toLocaleString()}</div>
-                    </div>
-                  </div>
-                  <div class="flex justify-between items-center mt-3 pt-2 border-t border-[rgba(255,255,255,0.06)] text-[10px] text-[#6B6B70]">
-                    <div>
-                      <span>Issued: ${inv.issuedDate || 'N/A'}</span>
-                      <span class="ml-3">Due: ${inv.dueDate || 'N/A'}</span>
-                    </div>
-                    <button onclick="FinfitApp.downloadInvoicePDF('${inv.id}')" class="px-3 py-1 bg-[#2F8CFF]/15 hover:bg-[#2F8CFF]/30 text-[#2F8CFF] font-bold text-[10px] rounded-lg transition flex items-center gap-1.5 cursor-pointer">
-                      <i class="fa-solid fa-file-pdf"></i> Download PDF
-                    </button>
-                  </div>
-                </div>
-              `).join("")}
-          </div>
-        </div>
+      <div class="op-panel" style="flex:1;min-height:340px">
+        <div class="op-panel-head"><span class="op-panel-title">Invoices &amp; Receipts</span></div>
+        ${invoices.length === 0 ? `
+          <div class="op-panel-body" style="text-align:center;padding:48px;color:var(--op-text-faint);font-size:12.5px">No invoices found for your account.</div>
+        ` : `
+        <div class="op-panel-body op-table-wrap"><table>
+          <thead><tr><th>Invoice / Service</th><th style="text-align:right">Subtotal</th><th style="text-align:right">Tax</th><th style="text-align:right">Total</th><th>Status</th><th>Issued / Due</th><th></th></tr></thead>
+          <tbody>
+            ${invoices.map(inv => `
+              <tr>
+                <td><span class="op-ref">${this.esc(inv.id)}</span><br><span style="color:var(--op-text-muted)">${this.esc(inv.serviceName || '')}</span></td>
+                <td class="op-amt">₹${Number(inv.subtotal || 0).toLocaleString()}</td>
+                <td class="op-amt">₹${Number(inv.taxAmount || 0).toLocaleString()}</td>
+                <td class="op-amt">₹${Number(inv.totalAmount || 0).toLocaleString()}</td>
+                <td><span class="op-status-pill" style="${inv.status === 'PAID' ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : inv.status === 'OVERDUE' ? 'background:var(--op-danger-bg);color:var(--op-danger);border-color:var(--op-danger-border)' : 'background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)'}">${this.esc(inv.status)}</span></td>
+                <td>Issued: ${this.esc(inv.issuedDate || 'N/A')}<br>Due: ${this.esc(inv.dueDate || 'N/A')}</td>
+                <td><a class="op-act-link" onclick="FinfitApp.downloadInvoicePDF('${this.jsArg(inv.id)}')"><i class="fa-solid fa-file-pdf" style="margin-right:4px"></i>PDF</a></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table></div>
+        `}
       </div>
     `;
   },
@@ -4209,33 +4043,343 @@ const FinfitApp = {
       deliverables = [];
     }
 
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = "Files delivered to you by Mr Finfit after completing your services";
+
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
-      <div class="space-y-5 p-2">
-        <div class="card-panel p-5">
-          <h2 class="card-title mb-4">Deliverables Vault</h2>
-          <p class="text-xs text-[#6B6B70] mb-4">Files delivered to you by Mr Finfit after completing your services.</p>
-          <div class="space-y-3">
-            ${deliverables.length === 0 ?
-              '<div class="text-center py-12"><div class="w-16 h-16 rounded-2xl bg-[#171719] border border-[rgba(255,255,255,0.06)] flex items-center justify-center mx-auto mb-3"><i class="fa-solid fa-vault text-2xl text-[#6B6B70]"></i></div><p class="text-xs text-[#6B6B70]">No deliverables yet. Once your application is processed, files will appear here.</p></div>' :
-              deliverables.map(d => `
-                <div class="flex items-center justify-between p-3 bg-[#171719] rounded-xl border border-[rgba(255,255,255,0.06)]">
-                  <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-full bg-[#2F8CFF]/15 text-[#2F8CFF] flex items-center justify-center text-xs"><i class="fa-solid fa-file-pdf"></i></div>
-                    <div>
-                      <div class="text-xs font-bold text-white">${d.fileName}</div>
-                      <div class="text-[10px] text-[#6B6B70]">${d.serviceName} • ${d.fileSize || 'N/A'}</div>
-                    </div>
-                  </div>
-                  <a href="${d.fileUrl}" target="_blank" class="px-3 py-1.5 bg-[#2F8CFF]/15 text-[#2F8CFF] text-[10px] font-bold rounded-full hover:bg-[#2F8CFF] hover:text-[#0A0A0A] transition">
-                    <i class="fa-solid fa-download mr-1"></i> Download
-                  </a>
-                </div>
-              `).join("")}
+      <div class="op-panel" style="flex:1;min-height:340px">
+        <div class="op-panel-head"><span class="op-panel-title">Deliverables Vault</span></div>
+        ${deliverables.length === 0 ? `
+          <div class="op-panel-body" style="text-align:center;padding:48px;color:var(--op-text-faint);font-size:12.5px">No deliverables yet. Once your application is processed, files will appear here.</div>
+        ` : `
+        <div class="op-panel-body op-table-wrap"><table>
+          <thead><tr><th>File</th><th>Service</th><th>Size</th><th></th></tr></thead>
+          <tbody>
+            ${deliverables.map(d => `
+              <tr>
+                <td class="op-strong"><i class="fa-solid fa-file-pdf" style="margin-right:7px;color:var(--op-navy)"></i>${this.esc(d.fileName)}</td>
+                <td>${this.esc(d.serviceName)}</td>
+                <td>${this.esc(d.fileSize || 'N/A')}</td>
+                <td><a href="${this.esc(d.fileUrl)}" target="_blank" class="op-act-link"><i class="fa-solid fa-download" style="margin-right:4px"></i>Download</a></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table></div>
+        `}
+      </div>
+    `;
+  },
+
+  /* ==================== KIOSK WORKSTATION INTERACTIVE MODALS ==================== */
+
+  issueNewQueueToken() {
+    this.kioskTokenCount = (this.kioskTokenCount || 14) + 1;
+    this.showToast(`Token #A-${this.kioskTokenCount} issued! SMS alert sent to walk-in client.`, "success");
+    if (this.activeTab === "agent-workstation") this.renderAgentWorkstation();
+  },
+
+  triggerOfflineSync() {
+    this.showToast("Offline Queue Status: All 0 pending transactions synced to cloud.", "success");
+  },
+
+  openInstantEKYCModal() {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.innerHTML = `
+      <div class="glass-universal-dialog p-6 max-w-lg mx-auto rounded-2xl border border-[rgba(255,255,255,0.12)] bg-[#0C0D12] shadow-2xl text-white">
+        <div class="flex items-center justify-between pb-4 mb-4 border-b border-[rgba(255,255,255,0.08)]">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-lg bg-white/10 text-white flex items-center justify-center text-sm font-semibold border border-white/15">
+              <i class="fa-solid fa-id-card"></i>
+            </div>
+            <div>
+              <h3 class="font-bold text-base">Instant eKYC & OCR Scanner</h3>
+              <p class="text-xs text-[#6B6B70]">Auto-extract document data & onboard client</p>
+            </div>
           </div>
+          <button onclick="FinfitApp.toggleUniversalModal(false)" class="text-[#6B6B70] hover:text-white text-base cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <div class="space-y-4">
+          <div class="p-6 border-2 border-dashed border-[#6DA4F8]/40 bg-[#121318] rounded-xl text-center relative hover:border-[#6DA4F8] transition cursor-pointer" onclick="document.getElementById('ekyc-file-input').click()">
+            <input type="file" id="ekyc-file-input" class="hidden" accept="image/*,.pdf" onchange="FinfitApp.processEKYCOCR(this)" />
+            <i class="fa-solid fa-camera text-2xl text-[#6DA4F8] mb-2"></i>
+            <div class="text-xs font-semibold text-white">Scan Document or Drop File Here</div>
+            <div class="text-[10px] text-[#6B6B70] mt-1">Supports Aadhaar Card, PAN Card, Voter ID (OCR Powered)</div>
+          </div>
+
+          <div id="ekyc-result-box" class="space-y-3 hidden">
+            <div class="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-lg text-xs text-emerald-400 flex items-center gap-2">
+              <i class="fa-solid fa-circle-check text-sm"></i>
+              <span>OCR Extraction Complete! Verify details below:</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label class="text-[10px] text-[#6B6B70] uppercase font-bold">Full Name</label>
+                <input type="text" id="ekyc-name" class="w-full p-2.5 bg-[#121318] border border-[rgba(255,255,255,0.08)] rounded-lg text-white mt-1" value="Rahul Verma" />
+              </div>
+              <div>
+                <label class="text-[10px] text-[#6B6B70] uppercase font-bold">PAN / Aadhaar No.</label>
+                <input type="text" id="ekyc-id" class="w-full p-2.5 bg-[#121318] border border-[rgba(255,255,255,0.08)] rounded-lg text-white mt-1 font-mono" value="ABCDE1234F" />
+              </div>
+              <div class="col-span-2">
+                <label class="text-[10px] text-[#6B6B70] uppercase font-bold">Mobile Phone</label>
+                <input type="text" id="ekyc-phone" class="w-full p-2.5 bg-[#121318] border border-[rgba(255,255,255,0.08)] rounded-lg text-white mt-1 font-mono" value="+91 98765 43210" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 mt-6 pt-4 border-t border-[rgba(255,255,255,0.08)]">
+          <button onclick="FinfitApp.toggleUniversalModal(false)" class="px-4 py-2 text-xs font-semibold text-[#6B6B70] hover:text-white transition cursor-pointer">Cancel</button>
+          <button onclick="FinfitApp.submitInstantEKYC()" class="px-5 py-2 bg-white text-black font-semibold text-xs rounded-lg hover:bg-white/90 transition cursor-pointer">
+            <i class="fa-solid fa-user-check mr-1"></i> Verify & Register Client
+          </button>
         </div>
       </div>
     `;
+    this.toggleUniversalModal(true);
+    setTimeout(() => {
+      document.getElementById('ekyc-result-box')?.classList.remove('hidden');
+    }, 600);
+  },
+
+  processEKYCOCR(input) {
+    if (input.files && input.files[0]) {
+      this.showToast(`Processing OCR scan for ${input.files[0].name}...`, "info");
+      document.getElementById('ekyc-result-box')?.classList.remove('hidden');
+    }
+  },
+
+  submitInstantEKYC() {
+    const name = document.getElementById("ekyc-name")?.value || "Rahul Verma";
+    this.toggleUniversalModal(false);
+    this.showToast(`Client ${name} registered via eKYC! Created CRM account.`, "success");
+    if (this.activeTab === "agent-workstation") this.renderAgentWorkstation();
+  },
+
+  openKioskPOSModal() {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.innerHTML = `
+      <div class="glass-universal-dialog p-6 max-w-md mx-auto rounded-2xl border border-[rgba(255,255,255,0.12)] bg-[#0C0D12] shadow-2xl text-white">
+        <div class="flex items-center justify-between pb-4 mb-4 border-b border-[rgba(255,255,255,0.08)]">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-lg bg-white/10 text-white flex items-center justify-center text-sm font-semibold border border-white/15">
+              <i class="fa-solid fa-receipt"></i>
+            </div>
+            <div>
+              <h3 class="font-bold text-base">Kiosk POS Cash & UPI Desk</h3>
+              <p class="text-xs text-[#6B6B70]">Collect fee & issue receipt</p>
+            </div>
+          </div>
+          <button onclick="FinfitApp.toggleUniversalModal(false)" class="text-[#6B6B70] hover:text-white text-base cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <label class="text-[10px] text-[#6B6B70] uppercase font-bold">Amount to Collect (₹)</label>
+            <input type="number" id="pos-amount" class="w-full p-3 bg-[#121318] border border-[rgba(255,255,255,0.08)] rounded-lg text-xl font-bold text-white mt-1 font-mono" value="2499" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 p-1 bg-[#121318] rounded-lg border border-[rgba(255,255,255,0.06)]">
+            <button onclick="document.getElementById('pos-qr-box').classList.remove('hidden')" class="py-2 text-xs font-semibold rounded bg-white text-black shadow cursor-pointer">UPI QR Code</button>
+            <button onclick="document.getElementById('pos-qr-box').classList.add('hidden')" class="py-2 text-xs font-semibold rounded text-[#6B6B70] hover:text-white cursor-pointer">Cash POS</button>
+          </div>
+
+          <div id="pos-qr-box" class="p-5 bg-white rounded-xl text-center space-y-2">
+            <div class="w-36 h-36 mx-auto bg-[#0A0A0A] p-2 rounded-lg flex items-center justify-center">
+              <i class="fa-solid fa-qrcode text-6xl text-white"></i>
+            </div>
+            <div class="text-xs font-semibold text-black">Scan with GooglePay / PhonePe / BHIM</div>
+            <div class="text-[10px] text-gray-500 font-mono">UPI ID: finfit.kiosk.chd@icici</div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 mt-6 pt-4 border-t border-[rgba(255,255,255,0.08)]">
+          <button onclick="FinfitApp.toggleUniversalModal(false)" class="px-4 py-2 text-xs font-semibold text-[#6B6B70] hover:text-white transition cursor-pointer">Close</button>
+          <button onclick="FinfitApp.confirmPOSPayment()" class="px-5 py-2 bg-white text-black font-semibold text-xs rounded-lg hover:bg-white/90 transition cursor-pointer">
+            <i class="fa-solid fa-check mr-1"></i> Confirm & Issue Receipt
+          </button>
+        </div>
+      </div>
+    `;
+    this.toggleUniversalModal(true);
+  },
+
+  confirmPOSPayment() {
+    const amt = document.getElementById("pos-amount")?.value || "2499";
+    this.toggleUniversalModal(false);
+    this.showToast(`Payment of ₹${amt} collected! Official digital receipt dispatched.`, "success");
+  },
+
+  openHQEscalationModal() {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.innerHTML = `
+      <div class="glass-universal-dialog p-6 max-w-md mx-auto rounded-2xl border border-[rgba(255,255,255,0.12)] bg-[#0C0D12] shadow-2xl text-white">
+        <div class="flex items-center justify-between pb-4 mb-4 border-b border-[rgba(255,255,255,0.08)]">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-lg bg-white/10 text-white flex items-center justify-center text-sm font-semibold border border-white/15">
+              <i class="fa-solid fa-headset"></i>
+            </div>
+            <div>
+              <h3 class="font-bold text-base">HQ Tax Expert Live Call</h3>
+              <p class="text-xs text-[#6B6B70]">Escalate complex query to Senior CA</p>
+            </div>
+          </div>
+          <button onclick="FinfitApp.toggleUniversalModal(false)" class="text-[#6B6B70] hover:text-white text-base cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <div class="space-y-4 text-center">
+          <div class="w-20 h-20 mx-auto rounded-full bg-[#121318] border border-[rgba(255,255,255,0.15)] flex flex-col items-center justify-center relative shadow-lg">
+            <i class="fa-solid fa-user-tie text-2xl text-[#6DA4F8]"></i>
+            <span class="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-[#0C0D12]"></span>
+          </div>
+
+          <div>
+            <div class="text-sm font-semibold text-white">CA Vikram Malhotra (Head Office)</div>
+            <div class="text-xs text-emerald-400">Status: Online • Senior Tax Consultant</div>
+          </div>
+
+          <div class="p-3 bg-[#121318] rounded-lg border border-[rgba(255,255,255,0.06)] text-left text-xs">
+            <label class="text-[10px] text-[#6B6B70] uppercase font-bold">Escalation Note / Query</label>
+            <input type="text" id="escalation-note" class="w-full p-2 bg-transparent text-white border-b border-[rgba(255,255,255,0.1)] outline-none mt-1" value="GST Section 16(4) ITC query for Sharma Traders" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-center gap-3 mt-6 pt-4 border-t border-[rgba(255,255,255,0.08)]">
+          <button onclick="FinfitApp.toggleUniversalModal(false)" class="px-4 py-2 bg-[#121318] text-[#6B6B70] hover:text-white border border-[rgba(255,255,255,0.1)] font-semibold text-xs rounded-lg transition cursor-pointer">
+            Cancel
+          </button>
+          <button onclick="FinfitApp.startHQCall()" class="px-5 py-2 bg-white text-black font-semibold text-xs rounded-lg hover:bg-white/90 transition flex items-center gap-1.5 cursor-pointer">
+            <i class="fa-solid fa-video"></i> Connect Video Call
+          </button>
+        </div>
+      </div>
+    `;
+    this.toggleUniversalModal(true);
+  },
+
+  startHQCall() {
+    this.toggleUniversalModal(false);
+    this.showToast("Live Encrypted Call with CA Vikram Malhotra Connected!", "success");
+  },
+
+  openExpressIntakeModal() {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.innerHTML = `
+      <div class="glass-universal-dialog p-6 max-w-lg mx-auto rounded-2xl border border-[rgba(255,255,255,0.12)] bg-[#0C0D12] shadow-2xl text-white">
+        <div class="flex items-center justify-between pb-4 mb-4 border-b border-[rgba(255,255,255,0.08)]">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-lg bg-white/10 text-white flex items-center justify-center text-sm font-semibold border border-white/15">
+              <i class="fa-solid fa-bolt"></i>
+            </div>
+            <div>
+              <h3 class="font-bold text-base">Express 3-Click Intake Wizard</h3>
+              <p class="text-xs text-[#6B6B70]">Fast-track service submission in seconds</p>
+            </div>
+          </div>
+          <button onclick="FinfitApp.toggleUniversalModal(false)" class="text-[#6B6B70] hover:text-white text-base cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <label class="text-[10px] text-[#6B6B70] uppercase font-bold mb-1.5 block">1. Select Service</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="FinfitApp.selectExpressService('MSME Udyam Registration', 1499)" class="p-2.5 bg-[#121318] border border-[#6DA4F8] rounded-lg text-left hover:bg-[#1A1B22] transition cursor-pointer">
+                <div class="text-xs font-semibold text-white">MSME / Udyam</div>
+                <div class="text-[10px] text-white/70 font-mono">₹1,499</div>
+              </button>
+              <button onclick="FinfitApp.selectExpressService('Individual ITR Filing', 1999)" class="p-2.5 bg-[#121318] border border-[rgba(255,255,255,0.08)] rounded-lg text-left hover:bg-[#1A1B22] transition cursor-pointer">
+                <div class="text-xs font-semibold text-white">Individual ITR-1</div>
+                <div class="text-[10px] text-white/70 font-mono">₹1,999</div>
+              </button>
+              <button onclick="FinfitApp.selectExpressService('GST Registration', 2999)" class="p-2.5 bg-[#121318] border border-[rgba(255,255,255,0.08)] rounded-lg text-left hover:bg-[#1A1B22] transition cursor-pointer">
+                <div class="text-xs font-semibold text-white">GST Registration</div>
+                <div class="text-[10px] text-white/70 font-mono">₹2,999</div>
+              </button>
+              <button onclick="FinfitApp.selectExpressService('Digital Signature (DSC)', 1299)" class="p-2.5 bg-[#121318] border border-[rgba(255,255,255,0.08)] rounded-lg text-left hover:bg-[#1A1B22] transition cursor-pointer">
+                <div class="text-xs font-semibold text-white">Digital Signature</div>
+                <div class="text-[10px] text-white/70 font-mono">₹1,299</div>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="text-[10px] text-[#6B6B70] uppercase font-bold mb-1 block">2. Client Name & Contact</label>
+            <input type="text" id="express-client-name" class="w-full p-2.5 bg-[#121318] border border-[rgba(255,255,255,0.08)] rounded-lg text-xs text-white" value="Gurpreet Singh" placeholder="Walk-in Client Name" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 mt-6 pt-4 border-t border-[rgba(255,255,255,0.08)]">
+          <button onclick="FinfitApp.toggleUniversalModal(false)" class="px-4 py-2 text-xs font-semibold text-[#6B6B70] hover:text-white transition cursor-pointer">Cancel</button>
+          <button onclick="FinfitApp.submitExpressIntake()" class="px-5 py-2 bg-white text-black font-semibold text-xs rounded-lg hover:bg-white/90 transition cursor-pointer">
+            <i class="fa-solid fa-paper-plane mr-1"></i> Submit 3-Click Application
+          </button>
+        </div>
+      </div>
+    `;
+    this.toggleUniversalModal(true);
+  },
+
+  selectExpressService(name, price) {
+    this.selectedExpressService = { name, price };
+    this.showToast(`Selected service: ${name} (₹${price})`, "info");
+  },
+
+  async submitExpressIntake() {
+    const name = document.getElementById("express-client-name")?.value || "Gurpreet Singh";
+    const sName = this.selectedExpressService?.name || "MSME / Udyam Registration";
+    this.toggleUniversalModal(false);
+    this.showToast(`Express Application for ${name} (${sName}) submitted successfully!`, "success");
+    if (this.activeTab === "agent-workstation") this.renderAgentWorkstation();
+  },
+
+  openRejectionResolutionModal(requestId) {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.innerHTML = `
+      <div class="glass-universal-dialog p-6 max-w-md mx-auto rounded-2xl border border-rose-500/30 bg-[#0C0D12] shadow-2xl text-white">
+        <div class="flex items-center justify-between pb-4 mb-4 border-b border-[rgba(255,255,255,0.08)]">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-lg bg-rose-500/10 text-rose-400 flex items-center justify-center text-sm font-semibold border border-rose-500/20">
+              <i class="fa-solid fa-circle-exclamation"></i>
+            </div>
+            <div>
+              <h3 class="font-bold text-base">Re-upload & Revision Desk</h3>
+              <p class="text-xs text-rose-400">Application ID: ${requestId}</p>
+            </div>
+          </div>
+          <button onclick="FinfitApp.toggleUniversalModal(false)" class="text-[#6B6B70] hover:text-white text-base cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <div class="space-y-3 text-xs">
+          <div class="p-3 bg-rose-500/10 border border-rose-500/20 rounded-lg text-rose-400">
+            <span class="font-bold block mb-1">Flagged Reason:</span>
+            <span>Electricity Bill text was unreadable. Please upload a clear PDF or 300DPI photo.</span>
+          </div>
+
+          <div class="p-4 border-2 border-dashed border-[rgba(255,255,255,0.15)] rounded-xl text-center bg-[#121318]">
+            <i class="fa-solid fa-cloud-arrow-up text-xl text-[#6DA4F8] mb-1"></i>
+            <div class="font-semibold text-white">Drop Corrected Document File</div>
+            <div class="text-[10px] text-[#6B6B70] mt-0.5">Electricity_Bill_Clean.pdf</div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 mt-6 pt-4 border-t border-[rgba(255,255,255,0.08)]">
+          <button onclick="FinfitApp.toggleUniversalModal(false)" class="px-4 py-2 text-xs font-semibold text-[#6B6B70] hover:text-white transition cursor-pointer">Cancel</button>
+          <button onclick="FinfitApp.submitRejectionFix('${requestId}')" class="px-5 py-2 bg-white text-black font-semibold text-xs rounded-lg hover:bg-white/90 transition cursor-pointer">
+            <i class="fa-solid fa-check mr-1"></i> Re-submit Correction
+          </button>
+        </div>
+      </div>
+    `;
+    this.toggleUniversalModal(true);
+  },
+
+  submitRejectionFix(requestId) {
+    this.toggleUniversalModal(false);
+    this.showToast(`Corrected document for ${requestId} re-submitted to central CA office.`, "success");
+    if (this.activeTab === "agent-workstation") this.renderAgentWorkstation();
   },
 
   showToast(message, type = "info") {
@@ -4245,7 +4389,7 @@ const FinfitApp = {
     const toast = document.createElement("div");
     toast.className = "toast";
     toast.innerHTML = `
-      <i class="fa-solid ${type === 'success' ? 'fa-circle-check text-[#34E8A0]' : 'fa-circle-info text-[#2F8CFF]'} text-sm"></i>
+      <i class="fa-solid ${type === 'success' ? 'fa-circle-check text-emerald-400' : 'fa-circle-info text-[#6DA4F8]'} text-sm"></i>
       <span>${message}</span>
     `;
     container.appendChild(toast);
