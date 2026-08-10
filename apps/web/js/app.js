@@ -4730,18 +4730,25 @@ const FinfitApp = {
     const container = document.getElementById("toast-container");
     if (!container) return;
 
+    const normType = type === "success" ? "success" : type === "danger" ? "danger" : type === "warning" ? "warning" : "info";
     const toast = document.createElement("div");
-    toast.className = "toast";
+    toast.className = `toast toast-${normType}`;
+
+    const iconClass = normType === 'success' ? 'fa-circle-check'
+      : normType === 'danger' ? 'fa-circle-xmark'
+      : normType === 'warning' ? 'fa-triangle-exclamation'
+      : 'fa-circle-info';
+
     toast.innerHTML = `
-      <i class="fa-solid ${type === 'success' ? 'fa-circle-check text-emerald-400' : 'fa-circle-info text-[#6DA4F8]'} text-sm"></i>
-      <span>${message}</span>
+      <i class="fa-solid ${iconClass}"></i>
+      <span>${this.esc(message)}</span>
     `;
     container.appendChild(toast);
 
     setTimeout(() => {
-      toast.style.opacity = "0";
-      setTimeout(() => toast.remove(), 200);
-    }, 2800);
+      toast.classList.add("toast-out");
+      setTimeout(() => toast.remove(), 250);
+    }, 3200);
   }
 };
 

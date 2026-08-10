@@ -1213,28 +1213,81 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
   position: fixed;
   bottom: 28px;
   right: 28px;
-  z-index: 1000;
+  z-index: 99999;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+  pointer-events: none;
 }
 
-/* GlassTooltip-tier surface — toasts are short-lived, low-density, chrome
-   rather than data, so the lighter/medium glass reads fine here. */
 .toast {
-  background-color: var(--glass-bg-medium);
-  backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
-  border: 1px solid var(--glass-border);
-  border-radius: var(--r-tile);
-  padding: 14px 20px;
-  color: var(--text-primary);
-  font-size: 13.5px;
+  pointer-events: auto;
+  background-color: #0F172A;
+  color: #FFFFFF !important;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 12px 18px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
   display: flex;
   align-items: center;
-  gap: 12px;
-  box-shadow: var(--glass-shadow);
-  animation: toast-in var(--glass-spring);
+  gap: 10px;
+  box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.5), 0 4px 6px -2px rgba(0, 0, 0, 0.2);
+  animation: toast-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  max-width: 420px;
+}
+
+.toast i {
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.toast span {
+  color: #FFFFFF !important;
+  font-weight: 500;
+}
+
+.toast.toast-success {
+  background-color: #064E3B !important;
+  color: #FFFFFF !important;
+  border-color: #059669 !important;
+}
+.toast.toast-success i {
+  color: #34D399 !important;
+}
+
+.toast.toast-danger {
+  background-color: #7F1D1D !important;
+  color: #FFFFFF !important;
+  border-color: #DC2626 !important;
+}
+.toast.toast-danger i {
+  color: #FCA5A5 !important;
+}
+
+.toast.toast-warning {
+  background-color: #78350F !important;
+  color: #FFFFFF !important;
+  border-color: #D97706 !important;
+}
+.toast.toast-warning i {
+  color: #FDE047 !important;
+}
+
+.toast.toast-info {
+  background-color: #0F172A !important;
+  color: #FFFFFF !important;
+  border-color: #3B82F6 !important;
+}
+.toast.toast-info i {
+  color: #60A5FA !important;
+}
+
+.toast.toast-out {
+  opacity: 0 !important;
+  transform: translateY(8px) scale(0.96) !important;
 }
 
 @keyframes toast-in {
