@@ -1627,29 +1627,39 @@ const FinfitApp = {
     this.currentDocModalCustomerName = customerName;
 
     const modalContent = document.getElementById("modal-content");
-    modalContent.parentElement.className = "op-modal-dialog w-full max-w-2xl overflow-hidden max-h-[88vh] flex flex-col";
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-3xl overflow-hidden max-h-[88vh] flex flex-col";
 
     modalContent.innerHTML = `
       <div class="op-modal-head">
         <span class="op-modal-title">${this.esc(customerName)} — Uploaded Documents <span class="op-modal-sub">${docs.length} document(s)</span></span>
         <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <div class="op-modal-body" style="overflow-y:auto">
-        <form onsubmit="FinfitApp.handleAdminUploadDocument(event, '${this.jsArg(customerId)}')" style="padding:12px;background:var(--op-th-bg);border:1px solid var(--op-panel-border);margin-bottom:14px">
-          <div class="op-field-section-title" style="margin-bottom:8px"><i class="fa-solid fa-upload" style="margin-right:6px"></i>Upload Document on Customer's Behalf</div>
-          <div class="op-field-row">
-            <div class="op-field"><label>Document Name</label><input type="text" id="admin-doc-name" placeholder="e.g. Signed Agreement" required /></div>
-            <div class="op-field">
-              <label>For Service Request</label>
-              <select id="admin-doc-request">
+      <div class="op-modal-body" style="overflow-y:auto; padding:16px;">
+        <form onsubmit="FinfitApp.handleAdminUploadDocument(event, '${this.jsArg(customerId)}')" style="padding:14px 16px; background:var(--op-th-bg); border:1px solid var(--op-panel-border); border-radius:8px; margin-bottom:16px;">
+          <div class="op-field-section-title" style="margin-bottom:10px; font-weight:600; font-size:12px; color:var(--op-navy);">
+            <i class="fa-solid fa-cloud-arrow-up" style="margin-right:6px"></i>Upload Document on Customer's Behalf
+          </div>
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:10px;">
+            <div class="op-field" style="margin:0;">
+              <label style="font-size:11px; font-weight:500; margin-bottom:4px;">Document Name</label>
+              <input type="text" id="admin-doc-name" placeholder="e.g. Signed Agreement / Tax Return" required style="width:100%; font-size:12px;" />
+            </div>
+            <div class="op-field" style="margin:0;">
+              <label style="font-size:11px; font-weight:500; margin-bottom:4px;">For Service Request</label>
+              <select id="admin-doc-request" style="width:100%; font-size:12px;">
                 ${requests.length === 0
                   ? `<option value="__general__">General (no specific service yet)</option>`
                   : requests.map(r => `<option value="${r.id}">${r.service?.name || 'Service'} — ${new Date(r.createdAt).toLocaleDateString()}</option>`).join('')}
               </select>
             </div>
           </div>
-          <div class="op-field"><label>File</label><input type="file" id="admin-doc-file" required /></div>
-          <button type="submit" id="admin-doc-submit-btn" class="op-btn" style="width:100%">Upload Document</button>
+          <div class="op-field" style="margin-bottom:12px;">
+            <label style="font-size:11px; font-weight:500; margin-bottom:4px;">File Attachment</label>
+            <input type="file" id="admin-doc-file" required style="width:100%; font-size:12px;" />
+          </div>
+          <button type="submit" id="admin-doc-submit-btn" class="op-btn" style="width:100%; padding:8px 12px; font-size:12px; font-weight:600;">
+            <i class="fa-solid fa-upload" style="margin-right:6px"></i>Upload Document
+          </button>
         </form>
 
         ${docsRes.error ? `
@@ -1663,32 +1673,48 @@ const FinfitApp = {
         ${docs.length === 0 ? `
           <div style="padding:32px;text-align:center;color:var(--op-text-faint);font-size:12.5px">${docsRes.error ? 'No documents could be listed.' : 'No documents uploaded for this customer yet.'}</div>
         ` : `
-          <div class="op-table-wrap" style="border:1px solid var(--op-panel-border)"><table>
-            <thead><tr><th>Document</th><th>Context</th><th style="text-align:right">Status</th><th></th></tr></thead>
-            <tbody>
-              ${docs.map(d => {
-                const name = d.displayName || d.documentTypeName || 'Client_Document.pdf';
-                const nameArg = this.jsArg(name);
-                const fileUrlArg = this.jsArg(d.fileUrl || '');
-                const docId = d.id || ('doc_' + Date.now());
-                const docIdArg = this.jsArg(docId);
-                return `
-                  <tr>
-                    <td>
-                      <i class="fa-solid ${name.match(/\.(png|jpg|jpeg|gif|webp|svg)/i) || (d.fileUrl || '').includes('image') ? 'fa-file-image' : 'fa-file-pdf'}" style="margin-right:8px;color:var(--op-navy)"></i>
-                      <span id="doc-name-text-${this.esc(docId)}" class="op-strong">${this.esc(name)}</span>
-                    </td>
-                    <td>${this.esc(d.serviceName || 'Uploaded File')} ${d.requestId ? '· #' + this.esc(d.requestId) : ''}</td>
-                    <td style="text-align:right"><span class="op-status-pill" style="${d.status === 'APPROVED' ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)'}">${this.esc(d.status || 'SUBMITTED')}</span></td>
-                    <td style="white-space:nowrap">
-                      <a class="op-act-link" onclick="FinfitApp.promptRenameDocument('${docIdArg}', '${nameArg}')" style="margin-right:12px">Rename</a>
-                      <a class="op-act-link" onclick="FinfitApp.previewDocumentFile('${nameArg}', '${fileUrlArg}', '${docIdArg}')">View</a>
-                    </td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table></div>
+          <div class="op-table-wrap" style="border:1px solid var(--op-panel-border); overflow-x:auto; width:100%;">
+            <table style="width:100%; table-layout:auto;">
+              <thead>
+                <tr>
+                  <th style="padding:10px 12px; text-align:left;">Document</th>
+                  <th style="padding:10px 12px; text-align:left;">Context</th>
+                  <th style="padding:10px 12px; text-align:center;">Status</th>
+                  <th style="padding:10px 12px; text-align:right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${docs.map(d => {
+                  const name = d.displayName || d.documentTypeName || 'Client_Document.pdf';
+                  const nameArg = this.jsArg(name);
+                  const fileUrlArg = this.jsArg(d.fileUrl || '');
+                  const docId = d.id || ('doc_' + Date.now());
+                  const docIdArg = this.jsArg(docId);
+                  const shortReqId = d.requestId ? String(d.requestId).slice(0, 8) : '';
+                  return `
+                    <tr>
+                      <td style="padding:10px 12px; max-width:200px; word-break:break-word;">
+                        <div style="display:flex; align-items:center; gap:8px;">
+                          <i class="fa-solid ${name.match(/\.(png|jpg|jpeg|gif|webp|svg)/i) || (d.fileUrl || '').includes('image') ? 'fa-file-image' : 'fa-file-pdf'}" style="color:var(--op-navy); font-size:14px; flex-shrink:0;"></i>
+                          <span id="doc-name-text-${this.esc(docId)}" class="op-strong" style="font-size:12px;">${this.esc(name)}</span>
+                        </div>
+                      </td>
+                      <td style="padding:10px 12px; max-width:220px; word-break:break-word; font-size:11.5px; color:var(--op-text-muted);">
+                        ${this.esc(d.serviceName || 'Uploaded File')} ${shortReqId ? `<span style="font-family:var(--font-mono); font-size:10.5px; opacity:0.85">· #${this.esc(shortReqId)}</span>` : ''}
+                      </td>
+                      <td style="padding:10px 12px; text-align:center;">
+                        <span class="op-status-pill" style="${d.status === 'APPROVED' ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)'}">${this.esc(d.status || 'SUBMITTED')}</span>
+                      </td>
+                      <td style="padding:10px 12px; text-align:right; white-space:nowrap;">
+                        <a class="op-act-link" onclick="FinfitApp.promptRenameDocument('${docIdArg}', '${nameArg}')" style="margin-right:12px">Rename</a>
+                        <a class="op-act-link" onclick="FinfitApp.previewDocumentFile('${nameArg}', '${fileUrlArg}', '${docIdArg}')">View</a>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
         `}
       </div>
     `;
