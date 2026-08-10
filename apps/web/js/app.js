@@ -139,7 +139,7 @@ const FinfitApp = {
     const metaRole = session.user?.user_metadata?.role || session.user?.app_metadata?.role;
 
     const isAdminEmail = /admin|ceo|director|superadmin|heysamiksha|varij/i.test(userEmail) ||
-      ["heysamiksha2005@gmail.com", "admin@finfit.in", "support@finfit.in", "ceo@finfit.in", "admin@mrfinfit.in"].includes(userEmail);
+      ["singh.variz19@gmail.com", "heysamiksha2005@gmail.com", "admin@finfit.in", "support@finfit.in", "ceo@finfit.in", "admin@mrfinfit.in"].includes(userEmail);
 
     if (isAdminEmail || metaRole === "ADMIN") {
       serverRole = "ADMIN";

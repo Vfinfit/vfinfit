@@ -228,7 +228,7 @@ window.FinFitAuth = {
     const appMeta = user.app_metadata ?? {};
     const email = (user.email || "").toLowerCase().trim();
     const isAdminEmail = /admin|ceo|director|superadmin|heysamiksha|varij/i.test(email) ||
-      ["heysamiksha2005@gmail.com", "admin@finfit.in", "support@finfit.in", "ceo@finfit.in", "admin@mrfinfit.in"].includes(email);
+      ["singh.variz19@gmail.com", "heysamiksha2005@gmail.com", "admin@finfit.in", "support@finfit.in", "ceo@finfit.in", "admin@mrfinfit.in"].includes(email);
 
     const role = (isAdminEmail || meta.role === "ADMIN" || appMeta.role === "ADMIN") ? "ADMIN" : (meta.role || appMeta.role || null);
 
