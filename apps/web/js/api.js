@@ -2275,10 +2275,63 @@ window.FinfitAPI = {
       }
     }
 
+    try {
+      const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_kiosks") || "[]");
+      if (deletedArr.length > 0) {
+        const deletedSet = new Set(deletedArr);
+        kiosks = kiosks.filter(k => !deletedSet.has(k.id) && !deletedSet.has(k.agentId) && !deletedSet.has(`kiosk_user_${k.agentId}`));
+      }
+    } catch (e) {}
+
     return {
       success: true,
       data: kiosks
     };
+  },
+  deleteKiosk: async (kioskId) => {
+    const isSynthetic = String(kioskId).startsWith("kiosk_user_");
+    const rawAgentId = isSynthetic ? String(kioskId).replace(/^kiosk_user_/, "") : null;
+
+    const blockLocally = () => {
+      try {
+        const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_kiosks") || "[]");
+        const deletedSet = new Set(deletedArr);
+        deletedSet.add(kioskId);
+        if (rawAgentId) {
+          deletedSet.add(rawAgentId);
+          deletedSet.add(`kiosk_user_${rawAgentId}`);
+        }
+        localStorage.setItem("finfit_deleted_kiosks", JSON.stringify(Array.from(deletedSet)));
+      } catch (e) {
+        console.warn("Could not persist deleted-kiosk filter:", e);
+      }
+    };
+
+    blockLocally();
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        if (!isSynthetic) {
+          await sb.from("kiosk").delete().eq("id", kioskId);
+        } else if (rawAgentId) {
+          await sb.from("kiosk").delete().eq("agentId", rawAgentId);
+        }
+      } catch (e) {
+        console.warn("deleteKiosk Supabase exception:", e);
+      }
+    }
+
+    if (typeof mockDB !== "undefined" && Array.isArray(mockDB.kiosks)) {
+      const idx = mockDB.kiosks.findIndex(k => k.id === kioskId || k.agentId === rawAgentId);
+      if (idx !== -1) mockDB.kiosks.splice(idx, 1);
+    }
+
+    try {
+      await apiCall(`/kiosks/${kioskId}`, { method: "DELETE" });
+    } catch (e) {}
+
+    return { success: true, data: { id: kioskId } };
   },
   createKiosk: async (data) => {
     if (!data.password) {

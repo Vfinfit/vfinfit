@@ -2754,7 +2754,10 @@ const FinfitApp = {
                 <td>${this.esc(k.agentName || 'Unassigned')}</td>
                 <td style="text-align:right">${k.customerCount || 0}</td>
                 <td><span class="op-status-pill" style="${isOnline ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-neutral-bg);color:var(--op-neutral);border-color:var(--op-neutral-border)'}">${isOnline ? 'ONLINE' : 'OFFLINE'}</span></td>
-                <td><a class="op-act-link" onclick="FinfitApp.openEditKioskLocationModal('${k.id}', '${k.agentId}', '${(k.agentName || '').replace(/'/g, "\\'")}', '${(k.city || '').replace(/'/g, "\\'")}', '${(k.address || '').replace(/'/g, "\\'")}', '${k.latitude || ''}', '${k.longitude || ''}')">Set Pin</a></td>
+                <td style="white-space:nowrap">
+                  <a class="op-act-link" onclick="FinfitApp.openEditKioskLocationModal('${k.id}', '${k.agentId}', '${(k.agentName || '').replace(/'/g, "\\'")}', '${(k.city || '').replace(/'/g, "\\'")}', '${(k.address || '').replace(/'/g, "\\'")}', '${k.latitude || ''}', '${k.longitude || ''}')">Set Pin</a>
+                  <a class="op-act-link" style="color:var(--op-danger);margin-left:10px" onclick="FinfitApp.handleDeleteKiosk('${k.id}', '${(k.agentName || k.city || 'Kiosk Workstation').replace(/'/g, "\\'")}')" title="Delete Kiosk Workstation"><i class="fa-solid fa-trash-can" style="margin-right:3px"></i>Delete</a>
+                </td>
               </tr>
               `;
             }).join('')}
@@ -2763,6 +2766,21 @@ const FinfitApp = {
         <div class="op-table-foot"><span>Showing ${filtered.length} of ${kiosks.length} kiosks</span></div>
       </div>
     `;
+  },
+
+  async handleDeleteKiosk(kioskId, kioskName = "Kiosk Workstation") {
+    if (!confirm(`Are you sure you want to delete kiosk workstation "${kioskName}"?\n\nThis will permanently remove the kiosk location assignment. This action cannot be undone.`)) {
+      return;
+    }
+
+    const res = await FinfitAPI.deleteKiosk(kioskId);
+    if (res.success) {
+      this.showToast(`Kiosk "${kioskName}" deleted successfully.`, "success");
+      this._allKiosksCache = null;
+      await this.renderAdminKiosks();
+    } else {
+      this.showToast(`Failed to delete kiosk "${kioskName}": ${res.error || "unknown error"}`, "danger");
+    }
   },
 
   openRegisterKioskModal() {
