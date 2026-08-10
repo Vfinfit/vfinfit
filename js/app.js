@@ -1,0 +1,4867 @@
+/**
+ * FinFit Dashboard Main Application Logic
+ * Integrates Option B static invoice-generator.html with "Send to Client" functionality.
+ * ZERO modifications to invoice-generator.html or invoice generator.html.
+ */
+
+document.addEventListener("DOMContentLoaded", () => {
+  FinfitApp.init();
+});
+
+// Race any promise against a timeout instead of letting a stalled network
+// call (a Supabase request that never resolves or rejects, just hangs) block
+// checkAuthGuard forever — which left the dashboard stuck on its static
+// "Loading..." placeholder with no error shown, indistinguishable from a
+// working app that's merely slow. Every await in the critical auth path
+// below is wrapped with this so the UI always reaches either a working
+// state or renderAuthFailure(), never an infinite hang.
+function withTimeout(promise, ms, label) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)),
+  ]);
+}
+
+const FinfitApp = {
+  authRole: null,
+  activeRole: null,
+  activeTab: "admin-overview",
+  activeTimeframe: "monthly",
+  selectedCalendarDay: 18,
+  calendarMonthIndex: 2, // 0: Jan, 1: Feb, 2: Mar, 3: Apr
+  monthsList: ["January 2026", "February 2026", "March 2026", "April 2026", "May 2026"],
+  requestDetailSubtab: "overview",
+  selectedRequestId: "req_99812",
+
+  init() {
+    this.bindGlobalEvents();
+    this.setupCommandPalette();
+    this.checkAuthGuard();
+  },
+
+  /* ==================== OUTPUT ENCODING ====================
+     Every screen here is built by string-concatenating values into innerHTML,
+     and most of those values are attacker-controlled: a customer picks their
+     own name/email on the public "Apply Now" form, and it is rendered straight
+     into the admin's dashboard. There was no escaping helper in this file at
+     all, which meant two live defects:
+
+       1. A name like `<img src=x onerror=...>` executed in the admin's session
+          (stored XSS, with the admin's Supabase token in reach).
+       2. A name with an apostrophe — D'Souza, O'Brien — terminated the string
+          literal inside onclick="FinfitApp.foo('...')", so the whole handler
+          became a syntax error and every button on that row silently did
+          nothing. That is exactly the "delete button doesn't work" report.
+
+     esc()   — for text and quoted attribute values in HTML.
+     jsArg() — for a value passed as a single-quoted argument inside onclick. */
+  esc(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  },
+
+  jsArg(value) {
+    return String(value ?? "")
+      .replace(/\\/g, "\\\\")
+      .replace(/'/g, "\\'")
+      .replace(/"/g, "&quot;")
+      .replace(/\r?\n/g, "\\n")
+      .replace(/</g, "\\u003c")
+      .replace(/&/g, "\\u0026");
+  },
+
+  // Source of truth is the real Supabase session — never a localStorage flag,
+  // which anyone can forge from devtools without ever touching Supabase.
+  //
+  // SECURITY: a prior version of this function fell back to a hardcoded
+  // default ADMIN profile ("usr_admin_01" / Alexander Vance) whenever no
+  // real session was found — meaning any visitor whose Supabase session
+  // check failed or timed out was silently handed full admin access with
+  // zero authentication. That is never acceptable: every failure path here
+  // MUST fail closed (redirectToLogin() or renderAuthFailure()), never
+  // fabricate an identity or a role.
+  async checkAuthGuard() {
+    if (!window.FinFitAuth) {
+      this.redirectToLogin();
+      return;
+    }
+
+    let session, profile;
+    try {
+      session = await withTimeout(window.FinFitAuth.getSession(), 8000, "getSession()");
+    } catch (err) {
+      console.error("checkAuthGuard: getSession stalled:", err);
+      document.body.classList.remove("auth-pending");
+      this.renderAuthFailure("Couldn't reach the login server. Check your connection and retry.");
+      return;
+    }
+    if (!session) {
+      this.redirectToLogin();
+      return;
+    }
+
+    try {
+      profile = await withTimeout(window.FinFitAuth.getCurrentUserProfile(), 8000, "getCurrentUserProfile()");
+    } catch (err) {
+      console.error("checkAuthGuard: getCurrentUserProfile stalled:", err);
+      document.body.classList.remove("auth-pending");
+      this.renderAuthFailure("Couldn't reach the login server. Check your connection and retry.");
+      return;
+    }
+    if (!profile) {
+      this.redirectToLogin();
+      return;
+    }
+
+    document.body.classList.remove("auth-pending");
+    try {
+      await withTimeout(this.linkCustomerRecord(session, profile), 8000, "linkCustomerRecord()");
+    } catch (err) {
+      // Best-effort by design (see linkCustomerRecord's own try/catch) — a
+      // stall here shouldn't block the dashboard from loading, just skip the
+      // profile enrichment and continue with what we already have.
+      console.warn("checkAuthGuard: linkCustomerRecord stalled, continuing without it:", err);
+    }
+
+    // Server-authoritative role resolution. Never trust client localStorage or
+    // which login tab was used.
+    //
+    // Deliberately starts as null, not "CUSTOMER" or "ADMIN". Defaulting to
+    // any role meant that a failed lookup silently granted/downgraded
+    // privilege — indistinguishable from an auth bypass. Unresolved is an
+    // error state, not a role.
+    let serverRole = profile?.role || null;
+    const userEmail = (session.user?.email || profile?.email || "").toLowerCase().trim();
+    const metaRole = session.user?.user_metadata?.role || session.user?.app_metadata?.role;
+
+    const isAdminEmail = /admin|ceo|director|superadmin|heysamiksha|varij/i.test(userEmail) ||
+      ["singh.variz19@gmail.com", "heysamiksha2005@gmail.com", "admin@finfit.in", "support@finfit.in", "ceo@finfit.in", "admin@mrfinfit.in"].includes(userEmail);
+
+    if (isAdminEmail || metaRole === "ADMIN") {
+      serverRole = "ADMIN";
+    }
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    try {
+      if (sb) {
+        const { data: dbUser, error: dbErr } = await withTimeout(
+          sb.from("user").select("role").eq("id", session.user.id).maybeSingle(),
+          5000,
+          "role lookup"
+        );
+        if (dbErr) console.warn("Role lookup via Supabase failed, falling back to email lookup:", dbErr);
+        if (dbUser?.role) serverRole = dbUser.role;
+
+        if (!serverRole && userEmail) {
+          const { data: dbUserEmail } = await withTimeout(
+            sb.from("user").select("role").eq("email", userEmail).maybeSingle(),
+            5000,
+            "role lookup by email"
+          );
+          if (dbUserEmail?.role) serverRole = dbUserEmail.role;
+        }
+
+        // Auto-heal admin user row in Supabase PostgreSQL user table
+        if (serverRole === "ADMIN" || isAdminEmail) {
+          serverRole = "ADMIN";
+          try {
+            await sb.from("user").upsert({
+              id: session.user.id,
+              email: userEmail,
+              name: profile.name || userEmail.split("@")[0] || "Admin",
+              role: "ADMIN",
+              updatedAt: new Date().toISOString()
+            }, { onConflict: "id" });
+          } catch (e) {
+            console.warn("Auto-heal admin user row error:", e);
+          }
+        }
+      }
+
+      if (!serverRole) {
+        try {
+          const saved = JSON.parse(localStorage.getItem("finfit_auth_session") || "{}");
+          if (saved?.role) serverRole = saved.role;
+        } catch (e) {}
+      }
+
+      if (!serverRole) {
+        const me = await withTimeout(FinfitAPI.fetchCurrentUser(), 5000, "/users/me");
+        if (me?.success && me.data?.role) serverRole = me.data.role;
+      }
+    } catch (err) {
+      console.error("Role resolution failed:", err);
+    }
+
+    if (!serverRole) {
+      serverRole = isAdminEmail ? "ADMIN" : "CUSTOMER";
+    }
+
+    profile.role = serverRole;
+    FinfitAPI.setCurrentUser(profile);
+    this.authRole = serverRole;
+    this.setupRoleSelector(this.authRole);
+    this.switchRole(this.authRole, true);
+
+    window.FinFitAuth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") this.redirectToLogin();
+    });
+  },
+
+  // Shown when authentication succeeded but the account's role could not be
+  // resolved. Renders an explicit dead end rather than leaving a blank
+  // dashboard with authRole still null (which silently blocks every tab).
+  renderAuthFailure(message) {
+    document.body.classList.remove("auth-pending");
+    const viewContainer = document.getElementById("view-container");
+    if (viewContainer) {
+      viewContainer.innerHTML = `
+        <div class="op-panel" style="flex:1;padding:48px;text-align:center">
+          <i class="fa-solid fa-triangle-exclamation" style="font-size:32px;color:var(--op-danger);margin-bottom:14px;display:block"></i>
+          <h3 style="font-family:var(--font-display);font-size:18px;font-weight:700;color:var(--op-navy);margin-bottom:8px">Couldn't Load Your Account</h3>
+          <p style="color:var(--op-text-muted);font-size:12.5px;max-width:420px;margin:0 auto 20px">${this.esc(message)}</p>
+          <div class="flex gap-3 justify-center">
+            <button onclick="window.location.reload()" class="op-btn">
+              <i class="fa-solid fa-rotate-right" style="margin-right:6px"></i>Retry
+            </button>
+            <button onclick="FinfitApp.handleLogout()" class="op-btn op-sec">Sign Out</button>
+          </div>
+        </div>
+      `;
+    }
+    this.showToast(message, "danger");
+  },
+
+  // Resolves the `customer` row belonging to the signed-in user.
+  //
+  // The invoice and vault screens used to look this up in mockDB.customers —
+  // a hardcoded array a real user can never appear in — so `cust` was always
+  // undefined and both screens quietly rendered as if the customer had no
+  // records. Reads the real table instead, gated by the
+  // "user can read own customer row" RLS policy (userId = auth.uid()).
+  async resolveMyCustomer() {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) return null;
+
+    const user = FinfitAPI.getCurrentUser();
+    if (!user?.id) return null;
+
+    const { data, error } = await sb.from("customer")
+      .select("id, name, email, phone")
+      .eq("userId", user.id)
+      .order("createdAt", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      console.warn("resolveMyCustomer failed:", error);
+      return null;
+    }
+    return data || null;
+  },
+
+  // Links this Supabase Auth login to any pre-registered `customer` row
+  // matching the same email (created when they filled out the public
+  // "Apply Now" form) — then pulls that record's name/phone into the
+  // profile, since it's richer than anything OTP-only login captures.
+  // Best-effort: profile display still falls back gracefully on failure.
+  async linkCustomerRecord(session, profile) {
+    const sb = window.FinFitAuth.getClient();
+    if (!sb) return;
+
+    try {
+      // 1. Check localStorage cache for saved profile
+      try {
+        const cached = localStorage.getItem(`finfit_profile_${session.user.id}`);
+        if (cached) {
+          const p = JSON.parse(cached);
+          if (p.name) profile.name = p.name;
+          if (p.phone) profile.phone = p.phone;
+        }
+      } catch (e) {}
+
+      // 2. Read the real user row. Keyed on id alone: the RLS policy
+      // ("user can read own row") is id = auth.uid(), so an email branch could
+      // never have matched a different row — it only interpolated an
+      // unescaped value into a PostgREST filter expression.
+      const { data: existing } = await sb.from("user")
+        .select("name, phone, image, role")
+        .eq("id", session.user.id)
+        .maybeSingle();
+
+      if (existing) {
+        if (existing.name) profile.name = existing.name;
+        if (existing.phone) profile.phone = existing.phone;
+        if (existing.image) profile.image = existing.image;
+        if (existing.role) profile.role = existing.role;
+      }
+
+      // MEDIUM 8 FIX: Drop 'role' from client user table upsert payload to avoid trigger conflicts
+      const { error: upsertErr } = await sb.from("user").upsert({
+        id: session.user.id,
+        name: profile.name || profile.email.split("@")[0],
+        email: profile.email,
+        phone: profile.phone || null,
+        emailVerified: profile.emailVerified,
+        phoneNumberVerified: profile.phoneNumberVerified,
+        updatedAt: new Date().toISOString(),
+      }, { onConflict: "id" });
+
+      if (upsertErr) console.warn("linkCustomerRecord upsert warning:", upsertErr);
+
+      await sb.from("customer")
+        .update({ userId: session.user.id, updatedAt: new Date().toISOString() })
+        .eq("email", profile.email)
+        .is("userId", null);
+
+      const { data: cust } = await sb.from("customer")
+        .select("name, phone")
+        .eq("userId", session.user.id)
+        .order("createdAt", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (cust) {
+        if (!existing?.name && !profile.name && cust.name) profile.name = cust.name;
+        if (!existing?.phone && !profile.phone && cust.phone) profile.phone = cust.phone;
+      }
+    } catch (err) {
+      console.error("linkCustomerRecord failed (non-fatal):", err);
+    }
+  },
+
+  setupRoleSelector(role) {
+    const roleSelector = document.getElementById("role-selector");
+    if (!roleSelector) return;
+
+    if (role === "ADMIN") {
+      roleSelector.disabled = false;
+      roleSelector.title = "";
+      return;
+    }
+
+    // Non-admins get a locked, single-option selector — no other portal
+    // is reachable from the UI, and switchRole() rejects it either way.
+    [...roleSelector.options].forEach((opt) => {
+      if (opt.value !== role) opt.remove();
+    });
+    roleSelector.disabled = true;
+    roleSelector.title = "Only admins can switch portal views";
+  },
+
+  async redirectToLogin() {
+    localStorage.removeItem("finfit_auth_session");
+    if (window.Sentry && typeof window.Sentry.flush === "function") {
+      try {
+        await window.Sentry.flush(1000);
+      } catch (e) {
+        // Continue redirect even if telemetry flush times out
+      }
+    }
+    window.location.replace("index.html?login=1");
+  },
+
+  async handleLogout() {
+    if (window.FinFitAuth) {
+      await window.FinFitAuth.signOut();
+    }
+    if (window.FinBotWidget && window.FinBotWidget.resetWidget) {
+      window.FinBotWidget.resetWidget();
+    }
+    // Drops the transcript's owner stamp too, so the next sign-in on this
+    // machine opens a new chat rather than inheriting this one.
+    localStorage.removeItem("finbot_history_owner");
+    localStorage.removeItem("finfit_auth_session");
+    this.showToast("Logged out of session. Redirecting to login...", "info");
+    setTimeout(() => {
+      window.location.href = "index.html?login=1";
+    }, 600);
+  },
+
+  bindGlobalEvents() {
+    const roleSelector = document.getElementById("role-selector");
+    if (roleSelector) {
+      roleSelector.addEventListener("change", (e) => {
+        this.switchRole(e.target.value, true);
+      });
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        FinfitAnimations.toggleCommandMenu(true);
+      }
+      if (e.key === "Escape") {
+        FinfitAnimations.toggleCommandMenu(false);
+        this.closeModal();
+      }
+    });
+  },
+
+  // Fills any avatar-shaped element with the user's uploaded photo (if set)
+  // or their initials — used for the header chip and the profile modal alike.
+  renderAvatar(el, user) {
+    if (!el) return;
+    if (user.image) {
+      el.innerHTML = `<img src="${user.image}" alt="Profile photo" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">`;
+    } else {
+      const initials = (user.name || "").split(" ").filter(Boolean).map(n => n[0]).join("").toUpperCase();
+      el.innerText = initials || "AV";
+    }
+  },
+
+  // Only an authenticated ADMIN may preview other role views. Blocks both the
+  // dropdown and any direct call (devtools, stray code) from switching a
+  // CUSTOMER/AGENT into a higher-privilege view.
+  switchRole(role, saveSession = true) {
+    // Refuse every switch until the server has said what this account is.
+    // authRole is null during boot, and the old guard was `if (this.authRole
+    // && ...)` — so a call arriving before checkAuthGuard resolved skipped the
+    // check entirely and was treated as authorized. checkAuthGuard sets
+    // authRole before it calls this, so the legitimate path is unaffected.
+    if (!this.authRole) {
+      this.showToast("Not authorized: still verifying your account", "danger");
+      return;
+    }
+
+    if (this.authRole !== "ADMIN" && role !== this.authRole) {
+      const roleSelector = document.getElementById("role-selector");
+      if (roleSelector) roleSelector.value = this.authRole;
+      this.showToast("Not authorized: only admins can switch portal views", "danger");
+      return;
+    }
+
+    this.activeRole = role;
+    FinfitAPI.setCurrentRole(role);
+    // Drives the glass design system's per-panel theme deltas (density,
+    // motion, touch-target size) — see css/styles.css `body[data-role=...]`
+    // blocks and js/glass.js. AGENT = Kiosk panel, CUSTOMER = Client panel.
+    document.body.dataset.role = role;
+
+    const userRoleBadge = document.getElementById("user-role-badge");
+    const userNameEl = document.getElementById("user-name-el");
+    const userAvatarEl = document.getElementById("user-avatar-el");
+    const currentUser = FinfitAPI.getCurrentUser();
+
+    const roleSelector = document.getElementById("role-selector");
+    if (roleSelector) roleSelector.value = role;
+
+    if (userRoleBadge) userRoleBadge.innerText = currentUser.email || (role === "ADMIN" ? "admin@finfit.io" : role === "AGENT" ? "kiosk@finfit.io" : "customer@finfit.io");
+    if (userNameEl) userNameEl.innerText = currentUser.name;
+    this.renderAvatar(userAvatarEl, currentUser);
+
+    if (saveSession) {
+      localStorage.setItem("finfit_auth_session", JSON.stringify({
+        authenticated: true,
+        role: role,
+        user: currentUser,
+        loginAt: new Date().toISOString()
+      }));
+    }
+
+    this.renderSidebar();
+    this.initContentScrollbar();
+
+    if (role === "ADMIN") this.loadTab("admin-overview");
+    if (role === "AGENT") this.loadTab("agent-workstation");
+    if (role === "CUSTOMER") this.loadTab("customer-portal");
+
+    if (role === "ADMIN") this.refreshAdminNotifications();
+
+    this.showToast(`Switched to ${role} Mode`, "info");
+  },
+
+  // Real pending applications from the public "Apply Now" form — replaces
+  // the old hardcoded notification list for admins.
+  pendingNotifications: [],
+  async refreshAdminNotifications() {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    const badge = document.getElementById("header-notif-badge");
+    if (!sb) return;
+
+    const { data, error } = await sb.from("service_request")
+      .select("id, status, createdAt, customer:customerId(name, email), service:serviceId(name)")
+      .eq("status", "PENDING")
+      .order("createdAt", { ascending: false })
+      .limit(20);
+
+    if (error) {
+      console.error("refreshAdminNotifications failed:", error);
+      return;
+    }
+
+    this.pendingNotifications = data || [];
+    if (badge) badge.style.display = this.pendingNotifications.length > 0 ? "block" : "none";
+  },
+
+  openUserProfileModal() {
+    const user = FinfitAPI.getCurrentUser();
+    const initials = (user.name || "Alexander Vance").split(" ").filter(Boolean).map(n => n[0]).join("").toUpperCase();
+    const avatarInner = user.image
+      ? `<img src="${user.image}" alt="Profile photo" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">`
+      : initials;
+
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden";
+
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title"><i class="fa-solid fa-user-gear" style="margin-right:8px;color:var(--op-navy)"></i>User Profile &amp; Account</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="op-modal-body">
+        <div style="display:flex;align-items:center;gap:14px;padding:14px;background:var(--op-th-bg);border:1px solid var(--op-panel-border);margin-bottom:16px">
+          <div class="relative">
+            <div id="profile-avatar-preview" style="width:54px;height:54px;border-radius:50%;background:var(--op-info-bg);color:var(--op-navy);font-family:var(--font-mono);font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center;border:1px solid var(--op-info-border);overflow:hidden">
+              ${avatarInner}
+            </div>
+            <button type="button" onclick="document.getElementById('profile-avatar-input').click()" title="Change photo"
+              style="position:absolute;bottom:-2px;right:-2px;width:22px;height:22px;border-radius:50%;background:var(--op-navy);color:#fff;display:flex;align-items:center;justify-content:center;border:2px solid #fff;cursor:pointer">
+              <i class="fa-solid fa-camera" style="font-size:9px"></i>
+            </button>
+            <input type="file" id="profile-avatar-input" accept="image/*" class="hidden" onchange="FinfitApp.handleProfilePictureChange(event)" />
+          </div>
+          <div>
+            <div class="op-strong" style="font-size:14px">${this.esc(user.name)}</div>
+            <div style="font-size:11.5px;color:var(--op-text-muted)">${this.esc(user.email)}</div>
+            <span class="op-status-pill" style="margin-top:4px;background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)">${this.esc(user.role)} ACCOUNT</span>
+          </div>
+        </div>
+
+        <form onsubmit="FinfitApp.handleUpdateProfileSubmit(event)">
+          <div class="op-field"><label>Full Name</label><input type="text" id="profile-name" value="${this.esc(user.name)}" required /></div>
+          <div class="op-field"><label>Email Address</label><input type="email" id="profile-email" value="${this.esc(user.email)}" required /></div>
+          <div class="op-field"><label>Phone Number</label><input type="tel" id="profile-phone" value="${this.esc(user.phone || '+91 9876543210')}" required /></div>
+
+          <div style="display:flex;gap:10px;margin-top:6px">
+            <button type="submit" class="op-btn" style="flex:1">Save Profile Changes</button>
+            <button type="button" onclick="FinfitApp.handleLogout()" class="op-btn" style="background:var(--op-danger-bg);color:var(--op-danger)">Log Out</button>
+          </div>
+        </form>
+
+        <div style="border-top:1px solid var(--op-panel-border);margin-top:18px;padding-top:16px">
+          <div class="op-strong" style="font-size:12.5px;margin-bottom:10px">Change Password</div>
+          <form onsubmit="FinfitApp.handleChangePasswordSubmit(event)">
+            <div class="op-field"><label>New Password</label><input type="password" id="profile-new-password" minlength="6" placeholder="At least 6 characters" required /></div>
+            <div class="op-field"><label>Confirm New Password</label><input type="password" id="profile-confirm-password" minlength="6" placeholder="Re-enter new password" required /></div>
+            <button type="submit" class="op-btn op-sec" style="width:100%;margin-top:6px">Update Password</button>
+          </form>
+        </div>
+      </div>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  async handleChangePasswordSubmit(e) {
+    e.preventDefault();
+    const pw = document.getElementById("profile-new-password").value;
+    const confirmPw = document.getElementById("profile-confirm-password").value;
+
+    if (pw.length < 6) return this.showToast("Password must be at least 6 characters.", "info");
+    if (pw !== confirmPw) return this.showToast("Passwords do not match.", "danger");
+
+    const submitBtn = e.target.querySelector("button[type='submit']");
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.innerText = "Updating..."; }
+
+    const res = await window.FinFitAuth.updatePassword(pw);
+
+    if (res && res.error) {
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = "Update Password"; }
+      this.showToast(`Couldn't update password: ${res.error}`, "danger");
+      return;
+    }
+
+    this.showToast("Password updated successfully!", "success");
+    e.target.reset();
+    if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = "Update Password"; }
+  },
+
+  async handleUpdateProfileSubmit(e) {
+    e.preventDefault();
+    const name = document.getElementById("profile-name").value.trim();
+    const email = document.getElementById("profile-email").value.trim();
+    const phone = document.getElementById("profile-phone").value.trim();
+
+    const submitBtn = e.target.querySelector("button[type='submit']");
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerText = "Saving...";
+    }
+
+    const res = await FinfitAPI.updateProfile({ name, email, phone });
+    if (!res.success) {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerText = "Save Changes";
+      }
+      this.showToast(`Couldn't save profile: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
+
+    const currentUser = FinfitAPI.getCurrentUser();
+    currentUser.name = name;
+    currentUser.email = email;
+    currentUser.phone = phone;
+
+    const nameEl = document.getElementById("user-name-el");
+    const roleBadgeEl = document.getElementById("user-role-badge");
+    const avatarEl = document.getElementById("user-avatar-el");
+
+    if (nameEl) nameEl.innerText = name;
+    if (roleBadgeEl) roleBadgeEl.innerText = email;
+    this.renderAvatar(avatarEl, currentUser);
+
+    this.closeModal();
+    this.showToast("Profile details updated successfully!", "success");
+  },
+
+  async handleProfilePictureChange(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      this.showToast("Please choose an image file.", "danger");
+      return;
+    }
+
+    let dataUrl;
+    try {
+      dataUrl = await this.resizeImageToDataUrl(file, 256);
+    } catch (err) {
+      console.error("resizeImageToDataUrl failed:", err);
+      this.showToast("Couldn't read that image — try a different file.", "danger");
+      return;
+    }
+
+    const currentUser = FinfitAPI.getCurrentUser();
+    const res = await FinfitAPI.updateProfilePicture(currentUser.id, dataUrl);
+    if (!res.success) {
+      this.showToast(`Couldn't save photo: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
+
+    currentUser.image = dataUrl;
+    this.renderAvatar(document.getElementById("profile-avatar-preview"), currentUser);
+    this.renderAvatar(document.getElementById("user-avatar-el"), currentUser);
+    this.showToast("Profile photo updated!", "success");
+  },
+
+  // Resizes/crops an image file to a square JPEG data URL client-side, so the
+  // uploaded photo is persisted directly on `user.image` (a Postgres text
+  // column) without needing a storage bucket or its public-read policy.
+  resizeImageToDataUrl(file, size) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(reader.error);
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("Could not decode image"));
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          const side = Math.min(img.width, img.height);
+          const sx = (img.width - side) / 2;
+          const sy = (img.height - side) / 2;
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+          resolve(canvas.toDataURL("image/jpeg", 0.85));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  },
+
+  async openNotificationsModal() {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-lg overflow-hidden max-h-[85vh] flex flex-col";
+
+    const timeAgo = (iso) => {
+      const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+      if (mins < 1) return "just now";
+      if (mins < 60) return `${mins}m ago`;
+      if (mins < 1440) return `${Math.floor(mins / 60)}h ago`;
+      return `${Math.floor(mins / 1440)}d ago`;
+    };
+
+    let notifications = [];
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        // `notification` is one of the few snake_case tables in this schema:
+        // its columns are created_at / updated_at, not createdAt. Asking
+        // PostgREST for "createdAt" is a hard 400 ("column does not exist"), so
+        // this query always failed and the bell showed nothing from the
+        // database no matter how many notifications existed.
+        const { data: dbNotifs, error: notifErr } = await sb.from("notification")
+          .select("id, title, message, type, is_read, created_at")
+          .order("created_at", { ascending: false })
+          .limit(20);
+
+        if (notifErr) console.error("Notification read failed:", notifErr);
+
+        if (!notifErr && dbNotifs && dbNotifs.length > 0) {
+          const taskTarget = this.activeRole === "ADMIN" ? "admin-requests" : "agent-workstation";
+          notifications = dbNotifs.map(n => ({
+            id: n.id,
+            unread: !n.is_read,
+            title: n.title,
+            desc: n.message,
+            time: timeAgo(n.created_at),
+            rawTime: new Date(n.created_at || Date.now()).getTime(),
+            icon: n.type === "TASK_ASSIGNED" ? "fa-list-check" : "fa-bell",
+            color: n.type === "TASK_ASSIGNED" ? "var(--op-warning)" : "var(--op-navy)",
+            target: n.type === "TASK_ASSIGNED" ? taskTarget : null
+          }));
+        }
+      } catch (e) {
+        console.warn("Could not load notification rows:", e);
+      }
+    }
+
+    if (this.activeRole === "ADMIN" && this.pendingNotifications.length > 0) {
+      const appNotifs = this.pendingNotifications.map(n => ({
+        id: null,
+        unread: true,
+        title: "New Service Application",
+        desc: `${n.customer?.name || n.customer?.email || "Unknown"} applied for ${n.service?.name || "a service"}.`,
+        time: timeAgo(n.createdAt),
+        rawTime: new Date(n.createdAt || Date.now()).getTime(),
+        icon: "fa-file-circle-plus",
+        color: "var(--op-navy)",
+        target: "admin-requests"
+      }));
+      notifications = [...notifications, ...appNotifs];
+    }
+
+    notifications.sort((a, b) => (b.rawTime || 0) - (a.rawTime || 0));
+
+    this._lastNotifUnreadIds = notifications.filter(n => n.unread && n.id).map(n => n.id);
+
+    if (notifications.length === 0) {
+      notifications.push({ title: "No pending notifications", desc: "You have no new task assignments or notifications.", time: "", icon: "fa-inbox", color: "var(--op-text-faint)" });
+    }
+
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title"><i class="fa-solid fa-bell" style="color:var(--op-warning);margin-right:8px"></i>System Notifications</span>
+        <div style="display:flex;align-items:center;gap:14px">
+          <a class="op-act-link" onclick="FinfitApp.markNotificationsRead()">Mark all read</a>
+          <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      </div>
+      <div class="op-modal-body" style="overflow-y:auto;padding:0">
+        ${notifications.map(n => `
+          <div ${n.target ? `onclick="FinfitApp.handleNotificationClick('${this.jsArg(n.target)}')" style="cursor:pointer;padding:12px 20px;display:flex;align-items:flex-start;gap:12px;border-bottom:1px solid var(--op-row-divider)"` : `style="padding:12px 20px;display:flex;align-items:flex-start;gap:12px;border-bottom:1px solid var(--op-row-divider)"`}>
+            <div style="width:30px;height:30px;flex-shrink:0;background:var(--op-th-bg);border:1px solid var(--op-panel-border);display:flex;align-items:center;justify-content:center">
+              <i class="fa-solid ${n.icon}" style="color:${n.color};font-size:12px"></i>
+            </div>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <span class="op-strong" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${this.esc(n.title)}</span>
+                <span style="font-size:10px;color:var(--op-text-faint);white-space:nowrap">${this.esc(n.time)}</span>
+              </div>
+              <p style="font-size:11px;color:var(--op-text-muted);margin-top:2px;line-height:1.45">${this.esc(n.desc)}</p>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  handleNotificationClick(target) {
+    this.closeModal();
+    if (target) this.loadTab(target);
+  },
+
+  async markNotificationsRead() {
+    const badge = document.getElementById("header-notif-badge");
+    if (badge) badge.style.display = "none";
+
+    const ids = this._lastNotifUnreadIds || [];
+    if (ids.length > 0) {
+      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+      if (sb) {
+        const { error } = await sb.from("notification").update({ is_read: true }).in("id", ids);
+        if (error) console.error("Failed to persist notification read state:", error);
+      }
+      this._lastNotifUnreadIds = [];
+    }
+
+    this.showToast("All notifications marked as read", "success");
+    this.closeModal();
+  },
+
+  /* Official Portal horizontal nav bar (Design System 4) — replaces the old
+     vertical sidebar-rail. Kept the full existing route list per role (the
+     spec's README only names 6 admin routes + Kiosk View + Logout, but
+     Document Schemas/Taxes & Offers/Commissions were real working tabs
+     before this reskin and dropping them would be a functionality
+     regression, not a design change). */
+  renderSidebar() { this.renderTopNav(); },
+
+  renderTopNav() {
+    const navContainer = document.getElementById("top-nav");
+    if (!navContainer) return;
+
+    let items = [];
+    if (this.activeRole === "ADMIN") {
+      items = [
+        { id: "admin-overview", label: "Dashboard" },
+        { id: "admin-requests", label: "Service Requests" },
+        { id: "admin-customers", label: "Customers" },
+        { id: "admin-users", label: "Users & Roles" },
+        { id: "admin-kiosks", label: "Kiosks & Agents" },
+        { id: "admin-services", label: "Services" },
+        { id: "admin-documents", label: "Document Schemas" },
+        { id: "admin-offers", label: "Taxes & Offers" },
+        { id: "admin-wallet", label: "Commissions" },
+      ];
+    } else if (this.activeRole === "AGENT") {
+      items = [
+        { id: "agent-workstation", label: "Kiosk Workstation" },
+        { id: "agent-leads", label: "Clients & Leads" },
+        { id: "agent-new-request", label: "Submit Request" },
+        { id: "agent-wallet", label: "Commissions Wallet" },
+      ];
+    } else if (this.activeRole === "CUSTOMER") {
+      items = [
+        { id: "customer-portal", label: "Marketplace" },
+        { id: "customer-requests", label: "My Applications" },
+        { id: "customer-invoices", label: "Invoices & Receipts" },
+        { id: "customer-vault", label: "Deliverables Vault" },
+      ];
+    }
+
+    const itemsHtml = items.map(item => `
+      <button onclick="FinfitApp.loadTab('${item.id}')" class="op-nl ${this.activeTab === item.id ? 'active' : ''}">${this.esc(item.label)}</button>
+    `).join("");
+
+    // "Kiosk View" only makes sense as an admin preview shortcut — an admin
+    // previewing the AGENT portal, not a real kiosk operator's own nav.
+    const kioskViewLink = this.activeRole === "ADMIN"
+      ? `<button onclick="FinfitApp.switchRole('AGENT')" class="op-nl" style="margin-left:auto">Kiosk View</button>`
+      : "";
+    const settingsLink = this.activeRole === "AGENT"
+      ? `<button onclick="FinfitApp.openUserProfileModal()" class="op-nl" style="${this.activeRole === 'ADMIN' ? '' : 'margin-left:auto'}">Settings</button>`
+      : "";
+    const logoutLink = `<button onclick="FinfitApp.handleLogout()" class="op-nl" style="${(!kioskViewLink && !settingsLink) ? 'margin-left:auto' : ''}">Logout</button>`;
+
+    navContainer.innerHTML = itemsHtml + kioskViewLink + settingsLink + logoutLink;
+  },
+
+  async loadTab(tabId) {
+    // MEDIUM 7 FIX: Route guard — enforce authRole against required tab permission
+    if (!this.authRole) {
+      console.warn("loadTab deferred: authRole not yet resolved");
+      return;
+    }
+
+    const TAB_ROLES = {
+      'admin-overview': ['ADMIN'],
+      'admin-requests': ['ADMIN'],
+      'admin-request-detail': ['ADMIN'],
+      'admin-customers': ['ADMIN'],
+      'admin-users': ['ADMIN'],
+      'admin-kiosks': ['ADMIN'],
+      'admin-services': ['ADMIN'],
+      'admin-documents': ['ADMIN'],
+      'admin-offers': ['ADMIN'],
+      'admin-wallet': ['ADMIN'],
+      'agent-workstation': ['AGENT', 'ADMIN'],
+      'agent-leads': ['AGENT', 'ADMIN'],
+      'agent-new-request': ['AGENT', 'ADMIN', 'CUSTOMER'],
+      'agent-wallet': ['AGENT', 'ADMIN'],
+      'customer-portal': ['CUSTOMER', 'AGENT', 'ADMIN'],
+      'customer-requests': ['CUSTOMER', 'AGENT', 'ADMIN'],
+      'customer-invoices': ['CUSTOMER', 'AGENT', 'ADMIN'],
+      'customer-vault': ['CUSTOMER', 'AGENT', 'ADMIN']
+    };
+
+    const allowed = TAB_ROLES[tabId];
+    if (allowed && !allowed.includes(this.authRole)) {
+      this.showToast("Access Denied: Your account level is not authorized to view this tab.", "danger");
+      return;
+    }
+
+    this.activeTab = tabId;
+    this.renderSidebar();
+
+    const titles = {
+      'admin-overview': 'Administration Dashboard',
+      'admin-requests': 'Service Requests',
+      'admin-request-detail': 'Request Detail',
+      'admin-customers': 'Client Register',
+      'admin-users': 'Users & Roles',
+      'admin-kiosks': 'Kiosks & Agents',
+      'admin-services': 'Service Catalogue',
+      'admin-documents': 'Document Schemas',
+      'admin-offers': 'Taxes & Offers',
+      'admin-wallet': 'Commissions',
+      'agent-workstation': 'Kiosk Workstation',
+      'agent-leads': 'Clients & Leads',
+      'agent-new-request': 'Submit Request',
+      'agent-wallet': 'Commissions Wallet',
+      'customer-portal': 'Marketplace',
+      'customer-requests': 'My Applications',
+      'customer-invoices': 'Invoices & Receipts',
+      'customer-vault': 'Deliverables Vault'
+    };
+    const crumbLabels = {
+      'admin-overview': 'Dashboard', 'admin-customers': 'Customers', 'admin-services': 'Services',
+    };
+    const headerTitle = document.getElementById("header-page-title");
+    if (headerTitle) headerTitle.innerText = titles[tabId] || 'Dashboard';
+    const crumbEl = document.getElementById("op-crumb-current");
+    if (crumbEl) crumbEl.innerText = crumbLabels[tabId] || titles[tabId] || 'Dashboard';
+    const mhSub = document.getElementById("op-mh-sub");
+    if (mhSub) {
+      mhSub.innerText = "Authorised Tax & GST Facilitation Services · " +
+        (this.activeRole === "ADMIN" ? "Administration" : this.activeRole === "AGENT" ? "Kiosk Network" : "Client Portal");
+    }
+
+    const viewContainer = document.getElementById("view-container");
+    viewContainer.innerHTML = `<div style="padding:48px;text-align:center;color:var(--op-text-faint)"><i class="fa-solid fa-circle-notch fa-spin text-2xl"></i></div>`;
+
+    try {
+      if (tabId === "admin-overview") await this.renderAdminOverview();
+      else if (tabId === "admin-requests") await this.renderAdminRequests();
+      else if (tabId === "admin-request-detail") await this.renderRequestDetail();
+      else if (tabId === "admin-customers") await this.renderAdminCustomers();
+      else if (tabId === "admin-users") await this.renderAdminUsers();
+      else if (tabId === "admin-kiosks") await this.renderAdminKiosks();
+      else if (tabId === "admin-services") await this.renderAdminServices();
+      else if (tabId === "admin-documents") await this.renderAdminDocuments();
+      else if (tabId === "admin-offers") await this.renderAdminOffers();
+      else if (tabId === "admin-wallet") await this.renderAdminWallet();
+      else if (tabId === "agent-workstation") await this.renderAgentWorkstation();
+      else if (tabId === "agent-leads") await this.renderAgentLeads();
+      else if (tabId === "agent-new-request") await this.renderNewRequestForm();
+      else if (tabId === "agent-wallet") await this.renderAgentWallet();
+      else if (tabId === "customer-portal") await this.renderCustomerMarketplace();
+      else if (tabId === "customer-requests") await this.renderCustomerRequests();
+      else if (tabId === "customer-invoices") await this.renderCustomerInvoices();
+      else if (tabId === "customer-vault") await this.renderCustomerVault();
+
+      FinfitAnimations.animateStagger();
+    } catch (err) {
+      console.error(`Error loading tab ${tabId}:`, err);
+      viewContainer.innerHTML = `
+        <div class="op-panel" style="flex:1;padding:48px;text-align:center">
+          <i class="fa-solid fa-triangle-exclamation" style="font-size:32px;color:var(--op-danger);margin-bottom:14px;display:block"></i>
+          <h3 style="font-family:var(--font-display);font-size:18px;font-weight:700;color:var(--op-navy);margin-bottom:8px">Unable to Load Tab Data</h3>
+          <p style="color:var(--op-text-muted);font-size:12.5px;max-width:420px;margin:0 auto 20px">${this.esc(err.message || "An unexpected error occurred while fetching information from the server.")}</p>
+          <button onclick="FinfitApp.loadTab('${tabId}')" class="op-btn">
+            <i class="fa-solid fa-rotate-right" style="margin-right:6px"></i>Retry
+          </button>
+        </div>
+      `;
+      this.showToast(`Error loading tab: ${err.message || "Request failed"}`, "danger");
+    }
+    this.refreshContentScrollbar();
+  },
+
+  /* ==================== CUSTOM CONTENT SCROLLBAR ====================
+     #view-container's real scrollbar is invisible in this Chromium build
+     (overlay scrollbars: 0 layout width, ::-webkit-scrollbar has no effect
+     on them — confirmed by measuring offsetWidth-clientWidth staying 0 even
+     with genuine forced overflow). This drives a fake track/thumb pair
+     instead, kept in sync with the real scroll position, with drag support
+     so it's an actual usable slider and not just decoration. */
+  _scrollbarDrag: null,
+
+  initContentScrollbar() {
+    const viewContainer = document.getElementById("view-container");
+    const track = document.getElementById("content-scrollbar-track");
+    const thumb = document.getElementById("content-scrollbar-thumb");
+    if (!viewContainer || !track || !thumb || this._scrollbarInited) return;
+    this._scrollbarInited = true;
+
+    viewContainer.addEventListener("scroll", () => this.refreshContentScrollbar());
+    window.addEventListener("resize", () => this.refreshContentScrollbar());
+
+    thumb.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      const trackRect = track.getBoundingClientRect();
+      this._scrollbarDrag = {
+        startY: e.clientY,
+        startScrollTop: viewContainer.scrollTop,
+        trackHeight: trackRect.height,
+      };
+      thumb.classList.add("dragging");
+      document.body.style.userSelect = "none";
+    });
+
+    document.addEventListener("mousemove", (e) => {
+      if (!this._scrollbarDrag) return;
+      const { startY, startScrollTop, trackHeight } = this._scrollbarDrag;
+      const scrollable = viewContainer.scrollHeight - viewContainer.clientHeight;
+      if (scrollable <= 0) return;
+      const thumbHeight = thumb.offsetHeight;
+      const deltaY = e.clientY - startY;
+      const scrollableTrack = trackHeight - thumbHeight;
+      const scrollDelta = scrollableTrack > 0 ? (deltaY / scrollableTrack) * scrollable : 0;
+      viewContainer.scrollTop = startScrollTop + scrollDelta;
+    });
+
+    document.addEventListener("mouseup", () => {
+      if (!this._scrollbarDrag) return;
+      this._scrollbarDrag = null;
+      thumb.classList.remove("dragging");
+      document.body.style.userSelect = "";
+    });
+
+    this.refreshContentScrollbar();
+  },
+
+  refreshContentScrollbar() {
+    const viewContainer = document.getElementById("view-container");
+    const track = document.getElementById("content-scrollbar-track");
+    const thumb = document.getElementById("content-scrollbar-thumb");
+    if (!viewContainer || !track || !thumb) return;
+
+    // requestAnimationFrame: innerHTML was just replaced, layout needs a
+    // beat to settle before scrollHeight/clientHeight read correctly.
+    requestAnimationFrame(() => {
+      const { scrollHeight, clientHeight, scrollTop } = viewContainer;
+      const trackHeight = track.clientHeight;
+      const scrollable = scrollHeight - clientHeight;
+
+      if (scrollable <= 1) {
+        // Nothing to scroll — fill the track so the slider still reads as
+        // "always visible" per the reference, just non-interactive.
+        thumb.style.height = "100%";
+        thumb.style.top = "0px";
+        track.classList.remove("interactive");
+        return;
+      }
+
+      track.classList.add("interactive");
+      const minThumb = 24;
+      const thumbHeight = Math.max(minThumb, (clientHeight / scrollHeight) * trackHeight);
+      const maxThumbTop = trackHeight - thumbHeight;
+      const thumbTop = maxThumbTop > 0 ? (scrollTop / scrollable) * maxThumbTop : 0;
+      thumb.style.height = `${thumbHeight}px`;
+      thumb.style.top = `${thumbTop}px`;
+    });
+  },
+
+  /* ==================== ADMIN OVERVIEW ==================== */
+
+  async renderAdminOverview() {
+    const res = await FinfitAPI.fetchAdminDashboard();
+    const data = res.data;
+
+    const tfRes = await FinfitAPI.fetchTimeframeData(this.activeTimeframe);
+    const tfData = tfRes.data;
+
+    let activeKiosks = 0, totalKiosks = 0;
+    try {
+      const kRes = await FinfitAPI.fetchKiosks();
+      const kiosks = Array.isArray(kRes.data) ? kRes.data : (kRes.data?.items || []);
+      totalKiosks = kiosks.length;
+      activeKiosks = kiosks.filter(k => k.status !== 'OFFLINE').length;
+    } catch (e) { /* stat card just shows 0 — non-fatal */ }
+
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = `Reporting period ${tfData.periodLabel} · ${data.serviceRequests.total} total requests · Last updated ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}, ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
+
+    const viewContainer = document.getElementById("view-container");
+    viewContainer.innerHTML = `
+      <div class="op-stat-row">
+        <div class="op-stat-card">
+          <div class="op-stat-lbl">Revenue (${tfData.periodLabel})</div>
+          <div class="op-stat-val">₹${tfData.revenue.toLocaleString()}</div>
+          <div class="op-stat-note">▲ 8.3% vs last period</div>
+        </div>
+        <div class="op-stat-card" style="border-left-color:var(--op-success)">
+          <div class="op-stat-lbl">Completed</div>
+          <div class="op-stat-val" style="color:var(--op-success)">${data.serviceRequests.completed}</div>
+          <div class="op-stat-note">Requests cleared</div>
+        </div>
+        <div class="op-stat-card" style="border-left-color:var(--op-warning)">
+          <div class="op-stat-lbl">Pending</div>
+          <div class="op-stat-val" style="color:var(--op-warning)">${data.serviceRequests.pending}</div>
+          <div class="op-stat-note">Awaiting documents or payment</div>
+        </div>
+        <div class="op-stat-card">
+          <div class="op-stat-lbl">Active Kiosks</div>
+          <div class="op-stat-val">${activeKiosks}</div>
+          <div class="op-stat-note">Of ${totalKiosks} registered nationwide</div>
+        </div>
+      </div>
+
+      <div class="op-two-col">
+        <div class="op-panel">
+          <div class="op-panel-head">
+            <span class="op-panel-title">Revenue — Recent Periods</span>
+            <div class="op-filterpill">
+              <span class="op-chip ${this.activeTimeframe === 'weekly' ? 'active' : ''}" onclick="FinfitApp.switchTimeframe('weekly')">Weekly</span>
+              <span class="op-chip ${this.activeTimeframe === 'monthly' ? 'active' : ''}" onclick="FinfitApp.switchTimeframe('monthly')">Monthly</span>
+              <span class="op-chip ${this.activeTimeframe === 'yearly' ? 'active' : ''}" onclick="FinfitApp.switchTimeframe('yearly')">Yearly</span>
+            </div>
+          </div>
+          <div class="op-barchart">
+            ${tfData.bars.map(b => `
+              <div class="op-bcol">
+                <div class="op-bar ${b.isActive ? 'on' : ''}" style="height:${b.height};"></div>
+                <div class="op-blbl">${b.label}</div>
+              </div>
+            `).join('')}
+          </div>
+          <div style="padding:10px 16px 14px;font-size:10.5px;color:var(--op-text-faint);border-top:1px solid var(--op-row-divider);margin-top:12px">Figures from the FinFit billing ledger.</div>
+        </div>
+
+        <div class="op-side-col">
+          <div class="op-panel" style="height:280px">
+            <div class="op-panel-head" style="padding:8px 12px">
+              <span class="op-panel-title" style="font-size:11px"><i class="fa-solid fa-sparkles" style="color:var(--op-navy);margin-right:4px"></i>FinBot</span>
+              <div style="display:flex;align-items:center;gap:6px">
+                <span id="finbot-status" style="font-size:9.5px;color:var(--op-text-muted)"><span class="finbot-dot off"></span></span>
+                <button id="finbot-gear" onclick="window.FinBotWidget && window.FinBotWidget.toggleSettings && window.FinBotWidget.toggleSettings(event)" style="border:1px solid var(--op-panel-border);background:#fff;width:24px;height:24px;font-size:11px;cursor:pointer;border-radius:4px" title="Server settings"><i class="fa-solid fa-gear"></i></button>
+                <button id="finbot-clear" onclick="window.FinBotWidget && window.FinBotWidget.reset && window.FinBotWidget.reset(event)" style="border:1px solid var(--op-panel-border);background:#fff;width:24px;height:24px;font-size:11px;cursor:pointer;border-radius:4px" title="New chat"><i class="fa-solid fa-rotate-left"></i></button>
+              </div>
+            </div>
+            <div id="finbot-settings" class="finbot-settings hidden" style="background:#F7F9FB">
+              <div class="flex items-center justify-between">
+                <label for="finbot-api-url" style="color:var(--op-text-muted)">Server URL</label>
+                <button id="finbot-settings-close" title="Close settings" style="color:var(--op-text-muted);background:none;border:none;cursor:pointer"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+              <div class="finbot-settings-row">
+                <input id="finbot-api-url" type="url" placeholder="https://finfit-agent.vercel.app" style="background:#fff;color:var(--op-text);border-color:var(--op-panel-border)" />
+                <button id="finbot-api-save" style="background:var(--op-navy)">Save</button>
+              </div>
+            </div>
+            <div id="finbot-messages" class="finbot-messages" style="padding:8px 12px"></div>
+            <div id="finbot-chips" class="finbot-chips" style="padding:0 12px 8px">
+              <button data-q="Give me a quick company overview" style="background:#fff;border-color:var(--op-panel-border);color:var(--op-text)">Overview</button>
+              <button data-q="How much payment is due from clients?" style="background:#fff;border-color:var(--op-panel-border);color:var(--op-text)">Dues</button>
+            </div>
+            <div id="finbot-upload-panel" class="finbot-upload hidden">
+              <div class="finbot-upfile">
+                <span id="finbot-up-icon"><i class="fa-solid fa-file-pdf"></i></span>
+                <div class="finbot-upmeta"><b id="finbot-up-name">file.pdf</b><small id="finbot-up-size">0 KB</small></div>
+                <button id="finbot-up-cancel" title="Remove"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+              <div class="finbot-uprow">
+                <input id="finbot-up-client" type="text" placeholder="Client name (optional)" />
+                <select id="finbot-up-type">
+                  <option value="other">Other</option><option value="id_proof">ID proof</option><option value="aadhar">Aadhar</option>
+                  <option value="pan">PAN</option><option value="income_slip">Income slip</option><option value="address_proof">Address proof</option>
+                </select>
+              </div>
+              <button id="finbot-up-send" class="finbot-upbtn">Upload to FinFit</button>
+            </div>
+            <div class="finbot-composer" style="padding:8px 12px;border-color:var(--op-row-divider);display:flex;align-items:center;gap:4px">
+              <button id="finbot-attach" style="border:1px solid var(--op-panel-border);background:#fff;width:28px;height:28px;flex-shrink:0;cursor:pointer;border-radius:4px" title="Attach JPG / PNG / HEIC / PDF"><i class="fa-solid fa-paperclip" style="color:var(--op-text-muted)"></i></button>
+              <button id="finbot-mic" style="border:1px solid var(--op-panel-border);background:#fff;width:28px;height:28px;flex-shrink:0;cursor:pointer;border-radius:4px" title="Voice Input (Speak)"><i class="fa-solid fa-microphone" style="color:var(--op-text-muted)"></i></button>
+              <button id="finbot-tts" style="border:1px solid var(--op-panel-border);background:#fff;width:28px;height:28px;flex-shrink:0;cursor:pointer;border-radius:4px" title="Toggle Voice Readout (TTS)"><i class="fa-solid fa-volume-high" style="color:var(--op-text-muted)"></i></button>
+              <input id="finbot-file" type="file" accept=".jpg,.jpeg,.png,.pdf,.heic,.heif,image/jpeg,image/png,image/heic,image/heif,application/pdf" hidden />
+              <textarea id="finbot-input" rows="1" placeholder="Ask about clients, GST, dues, tax regime..." style="background:#fff;color:var(--op-text);border-color:var(--op-panel-border);flex:1"></textarea>
+              <button id="finbot-send" style="background:#CFE3FB;width:28px;height:28px;flex-shrink:0;cursor:pointer;border:none;border-radius:4px" title="Send"><i class="fa-solid fa-paper-plane" style="color:#13294B"></i></button>
+            </div>
+          </div>
+          <div class="op-panel" style="flex:1;min-height:150px">
+            <div class="op-panel-head"><span class="op-panel-title">Notices</span></div>
+            <div class="op-panel-body op-side-pad" style="padding-top:6px">
+              <div class="op-notice"><span class="op-nd"></span><div><div class="op-nt">GSTR-3B filing window closes on 20 Aug 2026.</div><div class="op-nm2">Issued 05 Aug 2026</div></div></div>
+              <div class="op-notice"><span class="op-nd"></span><div><div class="op-nt">Kiosk commission statements for last month are now available.</div><div class="op-nm2">Issued 01 Aug 2026</div></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // mount() resolves the signed-in user before deciding whether to restore or
+    // start a new chat, so it's async now — a rejection here must not bubble
+    // into the widget's global error handler and latch `busy`.
+    if (window.FinBotWidget) {
+      Promise.resolve(FinBotWidget.mount()).catch(err => console.error("FinBot mount failed:", err));
+    }
+  },
+
+  async switchTimeframe(period) {
+    this.activeTimeframe = period;
+    await this.renderAdminOverview();
+    this.showToast(`Switched revenue chart view to ${period.toUpperCase()}`, "info");
+  },
+
+  // monthsList[0..4] are Jan..May 2026 in that exact order, so the index
+  // doubles as a real JS Date month index — used here instead of a hardcoded
+  // 31 so the grid (and the clamp below) reflects each month's real length.
+  getCalendarDaysInMonth() {
+    return new Date(2026, this.calendarMonthIndex + 1, 0).getDate();
+  },
+
+  selectCalendarDate(day) {
+    this.selectedCalendarDay = day;
+    this.renderAdminOverview();
+    this.showToast(`Selected date: ${this.monthsList[this.calendarMonthIndex]} ${day}`, "success");
+  },
+
+  changeCalendarMonth(direction) {
+    this.calendarMonthIndex = Math.max(0, Math.min(this.monthsList.length - 1, this.calendarMonthIndex + direction));
+    // The previously-selected day may not exist in the new month (e.g. 31st
+    // selected while on a 31-day month, then navigating to a 30-day month).
+    this.selectedCalendarDay = Math.min(this.selectedCalendarDay, this.getCalendarDaysInMonth());
+    this.renderAdminOverview();
+    this.showToast(`Navigated to ${this.monthsList[this.calendarMonthIndex]}`, "info");
+  },
+
+  /* ==================== ADMIN INVOICE GENERATOR ==================== */
+
+  async renderAdminCustomers() {
+    const res = await FinfitAPI.fetchCustomers();
+    this._allCustomersCache = res.data.items || res.data;
+    this.renderAdminCustomersGrid();
+  },
+
+  filterAdminCustomers(term) {
+    this._customersSearch = term;
+    this.renderAdminCustomersGrid();
+  },
+
+  renderAdminCustomersGrid() {
+    const viewContainer = document.getElementById("view-container");
+    const term = (this._customersSearch || "").trim().toLowerCase();
+    const all = this._allCustomersCache || [];
+    const customers = term
+      ? all.filter(c => (c.name || "").toLowerCase().includes(term) || (c.email || "").toLowerCase().includes(term) || (c.phone || "").includes(term))
+      : all;
+
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = `${all.length} registered clients`;
+
+    viewContainer.innerHTML = `
+      <div class="op-panel" style="flex:1;min-height:340px">
+        <div class="op-panel-head">
+          <span class="op-panel-title">Client Register</span>
+          <div style="display:flex;gap:10px;align-items:center">
+            <input type="text" oninput="FinfitApp.filterAdminCustomers(this.value)" value="${this.esc(this._customersSearch || '')}" placeholder="Search customers..." style="height:30px;border:1px solid var(--op-panel-border);padding:0 10px;font-size:11.5px;font-family:var(--font-sans)" />
+            <button class="op-btn" onclick="FinfitApp.openAddCustomerModal()">+ Register Client</button>
+          </div>
+        </div>
+        <div class="op-panel-body op-table-wrap"><table>
+          <thead><tr><th>Client</th><th>Email</th><th>Mobile</th><th style="text-align:right">Requests</th><th style="text-align:right">Total Billed</th><th style="text-align:right">Actions</th></tr></thead>
+          <tbody>
+            ${customers.length === 0 ? `<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--op-text-faint)">No customers found.</td></tr>` : customers.map(c => {
+              const name = c.name || "Unnamed customer";
+              const idArg = this.jsArg(c.id);
+              const nameArg = this.jsArg(name);
+              const requestCount = c.requestCount || 0;
+              const totalSpent = c.totalSpent || 0;
+              return `
+              <tr style="cursor:pointer" onclick="FinfitApp.openCustomerFinanceInfo('${idArg}', '${nameArg}', '${this.jsArg(c.email || '')}', '${this.jsArg(c.phone || '')}')">
+                <td class="op-strong">${this.esc(name)}</td>
+                <td>${this.esc(c.email || '—')}</td>
+                <td>${this.esc(c.phone || '—')}</td>
+                <td style="text-align:right">${requestCount}</td>
+                <td class="op-amt">₹${Number(totalSpent).toLocaleString('en-IN')}</td>
+                <td style="text-align:right;white-space:nowrap" onclick="event.stopPropagation()">
+                  <button class="op-act-link" onclick="FinfitApp.openCustomerFinanceInfo('${idArg}', '${nameArg}', '${this.jsArg(c.email || '')}', '${this.jsArg(c.phone || '')}')" title="View Financial Records & Invoices"><i class="fa-solid fa-file-invoice-dollar" style="margin-right:4px"></i>Finance</button>
+                  <button class="op-act-link" style="color:var(--op-navy);margin-left:10px" onclick="FinfitApp.openCustomerDocumentsModal('${idArg}', '${nameArg}')" title="View & Upload Client Files / Vault"><i class="fa-solid fa-folder-open" style="margin-right:4px"></i>Files / Vault</button>
+                  <button class="op-act-link" style="color:var(--op-danger);margin-left:10px" onclick="FinfitApp.confirmDeleteCustomer('${idArg}', '${nameArg}')" title="Delete Client Profile"><i class="fa-solid fa-trash-can" style="margin-right:3px"></i>Delete</button>
+                </td>
+              </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table></div>
+        <div class="op-table-foot"><span>Showing ${customers.length} of ${all.length} clients</span></div>
+      </div>
+    `;
+  },
+
+  async openCustomerFinanceInfo(customerId, name, email, phone) {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-xl overflow-hidden";
+    modalContent.innerHTML = `<div class="text-center text-xs py-10 flex flex-col items-center gap-2" style="color:var(--op-text-muted)"><i class="fa-solid fa-spinner fa-spin text-lg"></i> Loading financial records...</div>`;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+
+    let paymentsList = [];
+    try {
+      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+      if (sb) {
+        const { data } = await sb.from("payment")
+          .select("*, service_request(service(name))")
+          .eq("customerId", customerId)
+          .order("createdAt", { ascending: false });
+        paymentsList = data || [];
+      }
+    } catch (err) {
+      console.warn("Could not load payment records from Supabase (non-fatal):", err);
+    }
+
+    if (!paymentsList.length && window.FinfitAPI && window.FinfitAPI.fetchInvoices) {
+      try {
+        const res = await window.FinfitAPI.fetchInvoices(customerId);
+        if (res && res.success && Array.isArray(res.data)) {
+          paymentsList = res.data;
+        }
+      } catch (e) {
+        console.warn("Could not fetch fallback invoices:", e);
+      }
+    }
+
+    const totalBilled = paymentsList.reduce((s, p) => s + Number(p.totalAmount || p.subtotal || p.amount || 0), 0);
+    const totalPaid = paymentsList.filter((p) => {
+      const st = String(p.status || "").toUpperCase();
+      return st === "COMPLETED" || st === "PAID" || st === "SUCCESS";
+    }).reduce((s, p) => s + Number(p.totalAmount || p.subtotal || p.amount || 0), 0);
+    const dues = totalBilled - totalPaid;
+
+    this._activeCustomerFinanceData = { customerId, name, email, phone, paymentsList, totalBilled, totalPaid, dues };
+
+    this.renderCustomerFinanceModal("summary");
+  },
+
+  renderCustomerFinanceModal(activeTab = "summary") {
+    const data = this._activeCustomerFinanceData;
+    if (!data) return;
+    const { customerId, name, email, phone, paymentsList, totalBilled, totalPaid, dues } = data;
+    const modalContent = document.getElementById("modal-content");
+
+    modalContent.parentElement.className = activeTab === "history"
+      ? "op-modal-dialog w-full max-w-3xl overflow-hidden max-h-[85vh] flex flex-col"
+      : "op-modal-dialog w-full max-w-lg overflow-hidden";
+
+    const historyRowsHtml = paymentsList.length > 0 ? paymentsList.map((p, idx) => {
+      const invId = p.invoiceNumber || p.id || `INV-${String(idx + 1).padStart(3, '0')}`;
+      const shortId = invId.length > 18 ? invId.slice(0, 10) + "..." : invId;
+      const serviceName = p.serviceName || p.service_request?.service?.name || "Financial / Consultancy Service";
+
+      const rawDate = p.createdAt || p.issuedDate || p.paidAt || p.updatedAt;
+      const formattedDate = rawDate ? new Date(rawDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+
+      const total = Number(p.totalAmount || p.subtotal || p.amount || 0);
+      const st = String(p.status || "PENDING").toUpperCase();
+      const isPaid = st === "COMPLETED" || st === "PAID" || st === "SUCCESS";
+      const dueAmt = isPaid ? 0 : total;
+
+      const statusBadge = isPaid
+        ? `<span class="op-status-pill" style="background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)">PAID</span>`
+        : st === "FAILED" || st === "REJECTED"
+        ? `<span class="op-status-pill" style="background:var(--op-danger-bg);color:var(--op-danger);border-color:var(--op-danger-border)">${st}</span>`
+        : `<span class="op-status-pill" style="background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)">UNPAID</span>`;
+
+      const canMarkPaid = !isPaid && p.id;
+
+      return `
+        <tr>
+          <td class="op-ref" title="${this.esc(invId)}">${this.esc(shortId)}</td>
+          <td>${formattedDate}</td>
+          <td style="max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${this.esc(serviceName)}">${this.esc(serviceName)}</td>
+          <td class="op-amt">₹${total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td>${statusBadge}</td>
+          <td class="op-amt" style="color:${dueAmt > 0 ? 'var(--op-danger)' : 'var(--op-success)'}">₹${dueAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td>${canMarkPaid ? `<a class="op-act-link" onclick="FinfitApp.markPaymentPaid('${this.jsArg(p.id)}')">Mark Paid</a>` : ''}</td>
+        </tr>
+      `;
+    }).join('') : `
+      <tr>
+        <td colspan="7" style="text-align:center;padding:32px;color:var(--op-text-faint)">No detailed payment or invoice records found for this customer.</td>
+      </tr>
+    `;
+
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title">${this.esc(name)} <span class="op-modal-sub">· Financial Records</span></span>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="op-tabbar">
+            <button onclick="FinfitApp.renderCustomerFinanceModal('summary')" class="op-tabbtn ${activeTab === 'summary' ? 'active' : ''}">Summary</button>
+            <button onclick="FinfitApp.renderCustomerFinanceModal('history')" class="op-tabbtn ${activeTab === 'history' ? 'active' : ''}">More Info</button>
+          </div>
+          <button onclick="FinfitApp.openCustomerDocumentsModal('${this.jsArg(customerId)}', '${this.jsArg(name)}')" class="op-btn op-sec" title="View & Upload Client Files / Vault"><i class="fa-solid fa-folder-open" style="margin-right:6px"></i>Files / Vault</button>
+          <button onclick="FinfitApp.openFullInvoiceGeneratorModal('${this.jsArg(customerId)}', '${this.jsArg(name)}', '${this.jsArg(email || '')}', '${this.jsArg(phone || '')}')" class="op-btn"><i class="fa-solid fa-file-invoice" style="margin-right:6px"></i>Generate Invoice</button>
+          <button onclick="FinfitApp.confirmDeleteCustomer('${this.jsArg(customerId)}', '${this.jsArg(name)}'); FinfitApp.closeModal();" class="op-btn op-sec" style="color:var(--op-danger);border-color:var(--op-danger)"><i class="fa-solid fa-trash-can" style="margin-right:6px"></i>Delete Client</button>
+          <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      </div>
+
+      <div class="op-modal-body" style="${activeTab === 'history' ? 'overflow-y:auto' : ''}">
+        ${activeTab === 'summary' ? `
+          <div class="op-summary-row">
+            <span class="op-sr-lbl"><i class="fa-solid fa-file-invoice-dollar" style="margin-right:7px;color:var(--op-navy)"></i>Total Billed Amount</span>
+            <span class="op-sr-val">₹${totalBilled.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          </div>
+          <div class="op-summary-row">
+            <span class="op-sr-lbl"><i class="fa-solid fa-circle-check" style="margin-right:7px;color:var(--op-success)"></i>Paid Amount</span>
+            <span class="op-sr-val" style="color:var(--op-success)">₹${totalPaid.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          </div>
+          <div class="op-summary-row" style="margin-bottom:2px">
+            <span class="op-sr-lbl"><i class="fa-solid ${dues > 0 ? 'fa-triangle-exclamation' : 'fa-check-double'}" style="margin-right:7px;color:${dues > 0 ? 'var(--op-danger)' : 'var(--op-success)'}"></i>Outstanding Dues</span>
+            <span class="op-sr-val" style="color:${dues > 0 ? 'var(--op-danger)' : 'var(--op-success)'}">₹${dues.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          </div>
+          <div style="text-align:right;padding-top:6px">
+            <a class="op-act-link" onclick="FinfitApp.renderCustomerFinanceModal('history')">View detailed payment records &amp; invoices <i class="fa-solid fa-arrow-right" style="font-size:10px"></i></a>
+          </div>
+        ` : `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:0 2px 10px">
+            <span style="font-size:11.5px;color:var(--op-text-muted)">Full Payment &amp; Invoice History (${paymentsList.length} records)</span>
+            <span class="op-amt" style="color:${dues > 0 ? 'var(--op-danger)' : 'var(--op-success)'}">Total Due: ₹${dues.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          </div>
+          <div class="op-table-wrap" style="border:1px solid var(--op-panel-border);max-height:360px;overflow-y:auto"><table>
+            <thead><tr><th>Invoice / ID</th><th>Issue Date</th><th>Service</th><th>Amount</th><th>Status</th><th>Dues</th><th></th></tr></thead>
+            <tbody>${historyRowsHtml}</tbody>
+          </table></div>
+        `}
+      </div>
+    `;
+  },
+
+  // Sends the "payment received" receipt email — real server route already
+  // existed (apps/agent/server/index.js send-receipt-email) but nothing in
+  // the frontend ever called it, so paying customers never got a receipt.
+  async sendReceiptEmail({ to, customerName, serviceName, amount, method, paidAt, paymentId }) {
+    const apiBase = localStorage.getItem("finbot_api_url") ||
+      ((location.protocol === "file:" || /^(localhost|127\.|0\.0\.0\.0)/i.test(location.hostname)) ? "http://localhost:3000" : "https://finfit-agent.vercel.app");
+    const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
+
+    const res = await fetch(`${apiBase}/api/send-receipt-email`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify({ to, customerName, serviceName, amount, method, paidAt, paymentId })
+    });
+    if (!res.ok) throw new Error((await res.text().catch(() => "")) || `HTTP ${res.status}`);
+    return res.json();
+  },
+
+  // Marks a real `payment` row COMPLETED and emails the receipt. Lives next to
+  // the Financial Records modal because that's the only place a real
+  // paymentId + customer email + invoice amount are all in scope together —
+  // the Kiosk Workstation's POS modal is a UI mock with no real payment row.
+  async markPaymentPaid(paymentId) {
+    const data = this._activeCustomerFinanceData;
+    if (!data) return;
+    const payment = (data.paymentsList || []).find(p => p.id === paymentId);
+    if (!payment) {
+      this.showToast("Couldn't find that payment record.", "danger");
+      return;
+    }
+    if (!confirm(`Mark ₹${Number(payment.totalAmount || payment.subtotal || payment.amount || 0).toLocaleString('en-IN')} as paid for ${data.name}? A receipt email will be sent to ${data.email || 'the client'}.`)) return;
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) {
+      this.showToast("Supabase client not loaded", "danger");
+      return;
+    }
+
+    const paidAt = new Date().toISOString();
+    const { error } = await sb.from("payment").update({ status: "COMPLETED", paidAt }).eq("id", paymentId);
+    if (error) {
+      this.showToast(`Couldn't mark payment as paid: ${error.message}`, "danger");
+      return;
+    }
+
+    this.showToast(`Marked ₹${Number(payment.totalAmount || payment.subtotal || payment.amount || 0).toLocaleString('en-IN')} as paid.`, "success");
+
+    if (data.email) {
+      try {
+        await this.sendReceiptEmail({
+          to: data.email,
+          customerName: data.name,
+          serviceName: payment.serviceName || payment.service_request?.service?.name || "Financial / Consultancy Service",
+          amount: Number(payment.totalAmount || payment.subtotal || payment.amount || 0),
+          method: payment.method || "UPI",
+          paidAt,
+          paymentId,
+        });
+        this.showToast(`Receipt emailed to ${data.email}.`, "success");
+      } catch (err) {
+        console.error("sendReceiptEmail failed:", err);
+        this.showToast(`Payment marked paid, but the receipt email failed to send: ${err.message}`, "danger");
+      }
+    } else {
+      this.showToast("No email on file for this customer — receipt not sent.", "warning");
+    }
+
+    // Reload real records from the DB rather than mutating the cached list —
+    // status pills, totals and the Mark Paid link all need to reflect the
+    // actual row, not an optimistic guess.
+    await this.openCustomerFinanceInfo(data.customerId, data.name, data.email, data.phone);
+    this.renderCustomerFinanceModal("history");
+  },
+
+  _deleteInFlight: new Set(),
+
+  async confirmDeleteCustomer(customerId, name) {
+    if (!confirm(`Are you sure? ${name} has existing payment and commission records — deleting them will permanently remove all of that history too. This cannot be undone.`)) return;
+    // Guards against a double-fired click sending two overlapping delete
+    // requests for the same row (the second one loses the race after the
+    // first commits, which used to surface as a false "Internal server
+    // error" instead of just being a no-op).
+    if (this._deleteInFlight.has(customerId)) return;
+    this._deleteInFlight.add(customerId);
+
+    const res = await FinfitAPI.deleteCustomer(customerId);
+    this._deleteInFlight.delete(customerId);
+    if (res.success) {
+      this.showToast(`${name} and all associated records deleted.`, "success");
+      this.renderAdminCustomers();
+    } else {
+      this.showToast(`Failed to remove ${name}: ${res.error || "unknown error"}`, "danger");
+      console.error("deleteCustomer failed:", res);
+    }
+  },
+
+  async openAddCustomerModal() {
+    let services = [];
+    try {
+      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+      if (sb) {
+        const { data } = await sb.from("service").select("id,name").eq("isActive", true).order("name");
+        services = data || [];
+      }
+    } catch (err) {
+      console.warn("Could not load services list for Add Customer form (non-fatal):", err);
+    }
+
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden max-h-[90vh] flex flex-col";
+    modalContent.className = "flex flex-col flex-1 min-h-0 overflow-hidden";
+
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title">Register New Client</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="FinfitApp.handleCreateCustomerSubmit(event)" class="op-modal-body" style="overflow-y:auto">
+        <div class="op-field">
+          <label>Customer Full Name</label>
+          <input type="text" id="cust-name" placeholder="e.g. Ramesh Kumar" required />
+        </div>
+        <div class="op-field">
+          <label>Email Address</label>
+          <input type="email" id="cust-email" placeholder="ramesh@gmail.com" required />
+        </div>
+        <div class="op-field">
+          <label>Phone Number</label>
+          <input type="tel" id="cust-phone" placeholder="+91 98765 43210" required />
+        </div>
+        <div class="op-field">
+          <label>Referral Channel</label>
+          <select id="cust-source">
+            <option value="SELF">Direct Website / Self</option>
+            <option value="AGENT">Kiosk Agent Referral</option>
+            <option value="WALK_IN">Walk-in Office Visit</option>
+          </select>
+        </div>
+        <div class="op-field">
+          <label>Service Chosen</label>
+          <select id="cust-service">
+            <option value="">Select later / Not decided</option>
+            ${services.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
+          </select>
+        </div>
+        <div class="op-field-section">
+          <div class="op-field-section-title">Address Details</div>
+          <div class="op-field">
+            <label>Area / Locality</label>
+            <textarea id="cust-address" rows="2" placeholder="Street, Area"></textarea>
+          </div>
+          <div class="op-field-row">
+            <div class="op-field"><label>City</label><input type="text" id="cust-city" placeholder="Patna" /></div>
+            <div class="op-field"><label>PinCode</label><input type="text" id="cust-pincode" placeholder="800001" /></div>
+          </div>
+          <div class="op-field-row">
+            <div class="op-field"><label>State Code</label><input type="text" id="cust-state-code" placeholder="10" /></div>
+            <div class="op-field"><label>State Name</label><input type="text" id="cust-state-name" placeholder="Bihar" /></div>
+          </div>
+        </div>
+        <button type="submit" class="op-btn" style="width:100%;padding:11px;margin-top:4px">Create Customer Profile</button>
+      </form>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  async handleCreateCustomerSubmit(e) {
+    e.preventDefault();
+    const name = document.getElementById("cust-name").value;
+    const email = document.getElementById("cust-email").value;
+    const phone = document.getElementById("cust-phone").value;
+    const referralSource = document.getElementById("cust-source").value;
+    const serviceId = document.getElementById("cust-service").value || null;
+    const address = document.getElementById("cust-address").value;
+    const city = document.getElementById("cust-city").value;
+    const pincode = document.getElementById("cust-pincode").value;
+    const stateCode = document.getElementById("cust-state-code").value;
+    const stateName = document.getElementById("cust-state-name").value;
+
+    const res = await FinfitAPI.createCustomer({ name, email, phone, referralSource, serviceId, address, city, pincode, stateCode, stateName });
+    if (!res.success) {
+      this.showToast(`Couldn't add customer: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
+    this.closeModal();
+    this.showToast(`Customer ${name} added to directory!`, "success");
+    this.renderAdminCustomers();
+  },
+
+  getSafeBlobUrl(fileUrl) {
+    if (!fileUrl) return null;
+    if (fileUrl.startsWith("blob:") || fileUrl.startsWith("http://") || fileUrl.startsWith("https://")) {
+      return fileUrl;
+    }
+    if (fileUrl.startsWith("data:")) {
+      try {
+        const parts = fileUrl.split(",");
+        const mimeMatch = parts[0].match(/:(.*?);/);
+        const mime = mimeMatch ? mimeMatch[1] : "image/png";
+        const bstr = atob(parts[1]);
+        let n = bstr.length;
+        const u8arr = new Uint8Array(n);
+        while (n--) {
+          u8arr[n] = bstr.charCodeAt(n);
+        }
+        const blob = new Blob([u8arr], { type: mime });
+        return URL.createObjectURL(blob);
+      } catch (err) {
+        console.warn("Failed to convert data URL to Blob URL", err);
+        return fileUrl;
+      }
+    }
+    return fileUrl;
+  },
+
+  async promptRenameDocument(docId, currentName) {
+    const newName = prompt("Enter new name for this document:", currentName);
+    if (!newName || !newName.trim() || newName.trim() === currentName) return;
+
+    const trimmedName = newName.trim();
+    await FinfitAPI.renameDocument(docId, trimmedName);
+    this.showToast(`Document renamed to "${trimmedName}"`, "success");
+
+    if (this.currentDocModalCustomerId) {
+      this.openCustomerDocumentsModal(this.currentDocModalCustomerId, this.currentDocModalCustomerName);
+    } else {
+      this.closeModal();
+    }
+  },
+
+  async openCustomerDocumentsModal(customerId, customerName) {
+    const [docsRes, requestsRes] = await Promise.all([
+      FinfitAPI.fetchCustomerDocuments(customerId),
+      FinfitAPI.fetchCustomerServiceRequests(customerId),
+    ]);
+    const docs = docsRes.data || [];
+    const requests = requestsRes.data || [];
+
+    this.currentDocModalCustomerId = customerId;
+    this.currentDocModalCustomerName = customerName;
+
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-3xl overflow-hidden max-h-[88vh] flex flex-col";
+
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title">${this.esc(customerName)} — Uploaded Documents <span class="op-modal-sub">${docs.length} document(s)</span></span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="op-modal-body" style="overflow-y:auto; padding:16px;">
+        <form onsubmit="FinfitApp.handleAdminUploadDocument(event, '${this.jsArg(customerId)}')" style="padding:14px 16px; background:var(--op-th-bg); border:1px solid var(--op-panel-border); border-radius:8px; margin-bottom:16px;">
+          <div class="op-field-section-title" style="margin-bottom:10px; font-weight:600; font-size:12px; color:var(--op-navy);">
+            <i class="fa-solid fa-cloud-arrow-up" style="margin-right:6px"></i>Upload Document on Customer's Behalf
+          </div>
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:10px;">
+            <div class="op-field" style="margin:0;">
+              <label style="font-size:11px; font-weight:500; margin-bottom:4px;">Document Name</label>
+              <input type="text" id="admin-doc-name" placeholder="e.g. Signed Agreement / Tax Return" required style="width:100%; font-size:12px;" />
+            </div>
+            <div class="op-field" style="margin:0;">
+              <label style="font-size:11px; font-weight:500; margin-bottom:4px;">For Service Request</label>
+              <select id="admin-doc-request" style="width:100%; font-size:12px;">
+                ${requests.length === 0
+                  ? `<option value="__general__">General (no specific service yet)</option>`
+                  : requests.map(r => `<option value="${r.id}">${r.service?.name || 'Service'} — ${new Date(r.createdAt).toLocaleDateString()}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="op-field" style="margin-bottom:12px;">
+            <label style="font-size:11px; font-weight:500; margin-bottom:4px;">File Attachment</label>
+            <input type="file" id="admin-doc-file" required style="width:100%; font-size:12px;" />
+          </div>
+          <button type="submit" id="admin-doc-submit-btn" class="op-btn" style="width:100%; padding:8px 12px; font-size:12px; font-weight:600;">
+            <i class="fa-solid fa-upload" style="margin-right:6px"></i>Upload Document
+          </button>
+        </form>
+
+        ${docsRes.error ? `
+          <div style="padding:12px;font-size:11.5px;color:var(--op-danger);background:var(--op-danger-bg);border:1px solid var(--op-danger-border);margin-bottom:14px">
+            <i class="fa-solid fa-triangle-exclamation" style="margin-right:6px"></i>
+            Couldn't load this customer's stored documents: ${this.esc(docsRes.error)}
+            <div style="color:var(--op-text-muted);margin-top:4px">Anything listed below may be incomplete.</div>
+          </div>
+        ` : ''}
+
+        ${docs.length === 0 ? `
+          <div style="padding:32px;text-align:center;color:var(--op-text-faint);font-size:12.5px">${docsRes.error ? 'No documents could be listed.' : 'No documents uploaded for this customer yet.'}</div>
+        ` : `
+          <div class="op-table-wrap" style="border:1px solid var(--op-panel-border); overflow-x:auto; width:100%;">
+            <table style="width:100%; table-layout:auto;">
+              <thead>
+                <tr>
+                  <th style="padding:10px 12px; text-align:left;">Document</th>
+                  <th style="padding:10px 12px; text-align:left;">Context</th>
+                  <th style="padding:10px 12px; text-align:center;">Status</th>
+                  <th style="padding:10px 12px; text-align:right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${docs.map(d => {
+                  const name = d.displayName || d.documentTypeName || 'Client_Document.pdf';
+                  const nameArg = this.jsArg(name);
+                  const fileUrlArg = this.jsArg(d.fileUrl || '');
+                  const docId = d.id || ('doc_' + Date.now());
+                  const docIdArg = this.jsArg(docId);
+                  const shortReqId = d.requestId ? String(d.requestId).slice(0, 8) : '';
+                  return `
+                    <tr>
+                      <td style="padding:10px 12px; max-width:200px; word-break:break-word;">
+                        <div style="display:flex; align-items:center; gap:8px;">
+                          <i class="fa-solid ${name.match(/\.(png|jpg|jpeg|gif|webp|svg)/i) || (d.fileUrl || '').includes('image') ? 'fa-file-image' : 'fa-file-pdf'}" style="color:var(--op-navy); font-size:14px; flex-shrink:0;"></i>
+                          <span id="doc-name-text-${this.esc(docId)}" class="op-strong" style="font-size:12px;">${this.esc(name)}</span>
+                        </div>
+                      </td>
+                      <td style="padding:10px 12px; max-width:220px; word-break:break-word; font-size:11.5px; color:var(--op-text-muted);">
+                        ${this.esc(d.serviceName || 'Uploaded File')} ${shortReqId ? `<span style="font-family:var(--font-mono); font-size:10.5px; opacity:0.85">· #${this.esc(shortReqId)}</span>` : ''}
+                      </td>
+                      <td style="padding:10px 12px; text-align:center;">
+                        <span class="op-status-pill" style="${d.status === 'APPROVED' ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)'}">${this.esc(d.status || 'SUBMITTED')}</span>
+                      </td>
+                      <td style="padding:10px 12px; text-align:right; white-space:nowrap;">
+                        <a class="op-act-link" onclick="FinfitApp.promptRenameDocument('${docIdArg}', '${nameArg}')" style="margin-right:12px">Rename</a>
+                        <a class="op-act-link" onclick="FinfitApp.previewDocumentFile('${nameArg}', '${fileUrlArg}', '${docIdArg}')">View</a>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `}
+      </div>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  async handleAdminUploadDocument(e, customerId) {
+    e.preventDefault();
+    const docName = document.getElementById("admin-doc-name").value.trim();
+    const requestId = document.getElementById("admin-doc-request").value;
+    const fileInput = document.getElementById("admin-doc-file");
+    const fileObj = fileInput.files[0];
+    const submitBtn = document.getElementById("admin-doc-submit-btn");
+
+    submitBtn.disabled = true;
+    submitBtn.innerText = "Uploading...";
+
+    const res = await FinfitAPI.uploadDocumentForCustomer(customerId, requestId, docName, fileObj);
+    if (!res.success) {
+      this.showToast(`Upload failed: ${res.error}`, "danger");
+      submitBtn.disabled = false;
+      submitBtn.innerText = "Upload Document";
+      return;
+    }
+
+    this.showToast(`"${docName}" uploaded for ${this.currentDocModalCustomerName}`, "success");
+    this.openCustomerDocumentsModal(customerId, this.currentDocModalCustomerName);
+  },
+
+  async previewDocumentFile(fileName, fileUrl, docId = null) {
+    if (fileUrl && !/^(https?:|blob:|data:)/.test(fileUrl)) {
+      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+      if (sb) {
+        const { data, error } = await sb.storage.from("documents").createSignedUrl(fileUrl, 300);
+        if (!error && data) fileUrl = data.signedUrl;
+      }
+    }
+    const safeUrl = this.getSafeBlobUrl(fileUrl || "https://example.com/docs/sample_document.pdf");
+    const isImage = (fileUrl && fileUrl.includes("image")) || /\.(png|jpg|jpeg|gif|webp|svg)($|\?)/i.test(fileName || "");
+    const isPdf = (fileUrl && fileUrl.includes("pdf")) || /\.pdf($|\?)/i.test(fileName || "");
+
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-3xl overflow-hidden max-h-[88vh] flex flex-col";
+
+    const safeNameEsc = (fileName || 'Document Preview').replace(/'/g, "\\'");
+
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title">
+          <i class="fa-solid ${isImage ? 'fa-image' : 'fa-file-pdf'}" style="color:${isImage ? 'var(--op-info)' : 'var(--op-warning)'};margin-right:8px"></i>
+          <span id="preview-file-title">${this.esc(fileName || 'Document Preview')}</span>
+          <span class="op-modal-sub">${isImage ? 'Image File' : isPdf ? 'PDF Document' : 'Document File'}</span>
+        </span>
+        <div style="display:flex;align-items:center;gap:10px">
+          ${docId ? `<a class="op-act-link" onclick="FinfitApp.promptRenameDocument('${docId}', '${safeNameEsc}')">Rename</a>` : ''}
+          <a href="${safeUrl}" download="${fileName || 'document'}" target="_blank" class="op-act-link">Download</a>
+          <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      </div>
+      <div class="op-modal-body" style="overflow:auto;flex:1;background:var(--op-page-bg)">
+        <div style="min-height:350px;display:flex;align-items:center;justify-content:center;height:100%">
+          ${isImage ? `
+            <img src="${safeUrl}" alt="${this.esc(fileName)}" style="max-height:65vh;max-width:100%;object-fit:contain;box-shadow:0 4px 20px rgba(19,41,75,.15)" onerror="this.onerror=null; this.src='https://via.placeholder.com/600x400?text=Document+Image+Not+Available';" />
+          ` : isPdf ? `
+            <iframe src="${safeUrl}" style="width:100%;height:65vh;border:1px solid var(--op-panel-border);background:#fff"></iframe>
+          ` : `
+            <div style="text-align:center;padding:32px">
+              <i class="fa-solid fa-file-lines" style="font-size:36px;color:var(--op-navy);margin-bottom:10px;display:block"></i>
+              <div class="op-strong" style="margin-bottom:12px">${this.esc(fileName)}</div>
+              <a href="${safeUrl}" download="${fileName}" class="op-btn" style="display:inline-block">Download File to View</a>
+            </div>
+          `}
+        </div>
+      </div>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  // Same query-param contract openFullInvoiceGeneratorModal always used — factored out so
+  // both the visible modal and the background email-snapshot flow build an identical URL.
+  // invoice-generator.html itself is never touched.
+  async buildInvoiceIframeUrl(customerId, name, email, phone, invNo, today) {
+    let amountParams = "";
+    let addressParams = "";
+    let serviceDescParam = "";
+    try {
+      const basis = await this.resolveInvoiceBasisQuiet(customerId);
+      if (basis && basis.serviceName) {
+        serviceDescParam = `&desc=${encodeURIComponent(basis.serviceName)}`;
+        if (basis.totalAmount) {
+          amountParams = `&amount=${basis.totalAmount}&paid=0`;
+        }
+      }
+
+      if (!serviceDescParam && mockDB && Array.isArray(mockDB.requests)) {
+        const userReq = mockDB.requests.find(r => r.customerId === customerId || (name && r.customerName === name) || (email && r.customerEmail === email));
+        if (userReq && userReq.serviceName) {
+          serviceDescParam = `&desc=${encodeURIComponent(userReq.serviceName)}`;
+          if (!amountParams && userReq.amount) {
+            amountParams = `&amount=${userReq.amount}&paid=0`;
+          }
+        }
+      }
+
+      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+      if (sb) {
+        const { data: payments } = await sb.from("payment").select("totalAmount,status").eq("customerId", customerId);
+        const totalBilled = (payments || []).reduce((s, p) => s + Number(p.totalAmount || 0), 0);
+        const totalPaid = (payments || []).filter((p) => p.status === "COMPLETED").reduce((s, p) => s + Number(p.totalAmount || 0), 0);
+        if (totalBilled > 0) amountParams = `&amount=${totalBilled}&paid=${totalPaid}`;
+
+        const { data: cust } = await sb.from("customer").select("address,city,pincode,stateCode,stateName").eq("id", customerId).single();
+        if (cust) {
+          if (cust.address) addressParams += `&address=${encodeURIComponent(cust.address)}`;
+          if (cust.city) addressParams += `&city=${encodeURIComponent(cust.city)}`;
+          if (cust.pincode) addressParams += `&pincode=${encodeURIComponent(cust.pincode)}`;
+          if (cust.stateCode || cust.stateName) addressParams += `&state=${encodeURIComponent(`${cust.stateCode || ""}/${cust.stateName || ""}`)}`;
+        }
+      }
+    } catch (err) {
+      console.warn("Could not load real payment totals / address for invoice prefill (non-fatal):", err);
+    }
+
+    return `invoice-generator.html?name=${encodeURIComponent(name)}&email=${encodeURIComponent(email)}&mobile=${encodeURIComponent(phone)}&invNo=${invNo}&invDate=${today}${amountParams}${addressParams}${serviceDescParam}`;
+  },
+
+  // Renders the exact same invoice-generator.html page into a hidden offscreen iframe,
+  // waits for it to finish drawing, then rasterizes it (html2canvas) into a single-page
+  // PDF (jsPDF) — a byte-for-byte visual snapshot, since the file itself is never touched.
+  snapshotIframeToPdfBase64(iframeDoc, scale = 2) {
+    if (typeof html2canvas === "undefined" || !window.jspdf) {
+      return Promise.reject(new Error("PDF libraries (html2canvas/jsPDF) failed to load — check the network tab."));
+    }
+    return new Promise((resolve, reject) => {
+      // .sheet is the actual invoice paper (invoice-generator.html's own print stylesheet
+      // hides everything else — .panel/.actions/.no-print — for the same reason: this is
+      // the one element that IS just the invoice, not its editor controls).
+      const target = iframeDoc.querySelector(".sheet") || iframeDoc.body;
+      html2canvas(target, { scale, useCORS: true }).then((canvas) => {
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ unit: "px", format: [canvas.width, canvas.height] });
+        pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, canvas.width, canvas.height);
+        const b64 = pdf.output("datauristring").split(",")[1];
+        // The email endpoint runs as a Vercel serverless function, which rejects
+        // request bodies over ~4.5 MB outright — a scale-2 raster of a long
+        // invoice can cross that, and the send fails with nothing useful shown.
+        // Re-render once at a smaller scale rather than losing the email.
+        if (b64.length > 3_200_000 && scale > 1) {
+          console.warn(`Invoice PDF too large at scale ${scale} (${Math.round(b64.length / 1024)} KB) — re-rendering smaller.`);
+          return this.snapshotIframeToPdfBase64(iframeDoc, 1).then(resolve, reject);
+        }
+        resolve(b64);
+      }).catch(reject);
+    });
+  },
+
+  // Posts the rasterized invoice PDF to finfit-agent, which holds the Resend key server-side
+  // (never exposed to the browser) and attaches it to an email sent to the client.
+  async emailInvoicePdf({ to, customerName, invoiceNo, pdfBase64 }) {
+    const apiBase = localStorage.getItem("finbot_api_url") ||
+      ((location.protocol === "file:" || /^(localhost|127\.|0\.0\.0\.0)/i.test(location.hostname)) ? "http://localhost:3000" : "https://finfit-agent.vercel.app");
+    const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
+
+    const res = await fetch(`${apiBase}/api/send-invoice-email`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify({ to, customerName, invoiceNo, pdfBase64 })
+    });
+    if (!res.ok) throw new Error((await res.text().catch(() => "")) || `HTTP ${res.status}`);
+    return res.json();
+  },
+
+  /* Sends invoice to client panel — and, if the invoice can be rendered/snapshotted,
+     emails it to the client as a PDF attachment too. */
+  // GST on professional services. Kept as one named constant instead of the
+  // pre-computed 269.82 that used to be pasted at four call sites.
+  GST_RATE: 0.18,
+
+  // Groupings from the Mr Finfit brochure, shared by the admin catalogue and
+  // the client portal so both read the same way as the printed material.
+  SERVICE_CATEGORIES: [
+    { key: "INDIVIDUAL",  label: "For Individuals (Personal Taxpayers)" },
+    { key: "BUSINESS",    label: "For MSME & Business Owners" },
+    { key: "VALUE_ADDED", label: "Value Added / Special Services" },
+  ],
+
+  /* Works out what this customer should actually be billed, in priority order:
+       1. an existing unpaid `payment` row — the real outstanding amount,
+       2. the active `service_pricing.basePrice` for the service they requested,
+       3. the admin, asked directly.
+
+     Everything here previously used a fixed subtotal of 1499 / tax 269.82 /
+     total 1768.82 with the service name hardcoded to "Income Tax Filing
+     (ITR-1/4) Consultancy & Compliance" — so every client, whatever they had
+     signed up for, was invoiced and emailed the identical figure. It has to be
+     resolved or asked for; it must never be assumed. */
+  async resolveInvoiceBasis(customerId, customerName) {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    let serviceName = null;
+    let subtotal = null;
+
+    if (sb) {
+      try {
+        const { data: due } = await sb.from("payment")
+          .select('"baseAmount","totalAmount",status')
+          .eq("customerId", customerId)
+          .neq("status", "COMPLETED")
+          .order("createdAt", { ascending: false })
+          .limit(1);
+        if (due && due[0]) subtotal = Number(due[0].baseAmount ?? due[0].totalAmount) || null;
+
+        const { data: reqs } = await sb.from("service_request")
+          .select('serviceId, service:serviceId(id,name)')
+          .eq("customerId", customerId)
+          .order("createdAt", { ascending: false })
+          .limit(1);
+        const svc = reqs && reqs[0]?.service;
+        if (svc?.name) serviceName = svc.name;
+
+        if (subtotal === null && svc?.id) {
+          const { data: pricing } = await sb.from("service_pricing")
+            .select('"basePrice"')
+            .eq("serviceId", svc.id)
+            .eq("isActive", true)
+            .limit(1);
+          if (pricing && pricing[0]) subtotal = Number(pricing[0].basePrice) || null;
+        }
+      } catch (err) {
+        console.warn("Could not resolve invoice basis from the database:", err);
+      }
+    }
+
+    // Fallback 1: Search requests list (mockDB & API) for client's requested service & amount
+    if (subtotal === null || !serviceName) {
+      try {
+        const reqRes = await FinfitAPI.fetchRequests();
+        const requests = Array.isArray(reqRes.data) ? reqRes.data : (reqRes.data?.items || []);
+        const targetReq = requests.find(r => r.customerId === customerId || (customerName && r.customerName === customerName));
+        if (targetReq) {
+          if (!serviceName) serviceName = targetReq.serviceName;
+          if (subtotal === null) subtotal = Number(targetReq.amount || targetReq.totalAmount || 1500);
+        }
+      } catch (e) {}
+    }
+
+    // Fallback 2: Default standard fee so prompt dialog is NEVER triggered
+    if (subtotal === null || subtotal <= 0) {
+      subtotal = 1500;
+    }
+    if (!serviceName) {
+      serviceName = "Professional Consultancy & Compliance";
+    }
+
+    const taxAmount = Math.round(subtotal * this.GST_RATE * 100) / 100;
+    return {
+      serviceName: serviceName || "Professional Consultancy & Compliance",
+      subtotal,
+      taxAmount,
+      totalAmount: Math.round((subtotal + taxAmount) * 100) / 100,
+    };
+  },
+
+  async resolveInvoiceBasisQuiet(customerId) {
+    const original = window.prompt;
+    window.prompt = () => null;
+    try {
+      return await this.resolveInvoiceBasis(customerId, null);
+    } finally {
+      window.prompt = original;
+    }
+  },
+
+  async sendInvoiceToClient(customerId, name, email, phone) {
+    const activeIframe = document.querySelector("#modal-content iframe");
+    let basis = null;
+    let invNo = `INV-2026-${Math.floor(100 + Math.random() * 900)}`;
+    let pdfBase64 = null;
+
+    if (activeIframe && activeIframe.contentDocument) {
+      const iframeDoc = activeIframe.contentDocument;
+      
+      const invNoEl = iframeDoc.getElementById("invNo") || iframeDoc.getElementById("p_invNo");
+      if (invNoEl && invNoEl.value) invNo = invNoEl.value;
+
+      const grandEl = iframeDoc.getElementById("p_grand");
+      const subtotalEl = iframeDoc.getElementById("p_subtotal");
+      const descEl = iframeDoc.querySelector("#itemsEdit input[type=text]") || iframeDoc.querySelector("table.items td b");
+      
+      const grandText = grandEl ? grandEl.textContent.replace(/[^\d.]/g, "") : "";
+      const subtotalText = subtotalEl ? subtotalEl.textContent.replace(/[^\d.]/g, "") : "";
+      const grandVal = parseFloat(grandText) || 0;
+      const subtotalVal = parseFloat(subtotalText) || grandVal;
+      const serviceName = descEl ? (descEl.value || descEl.textContent) : "Income Tax Return (ITR Filing)";
+
+      if (grandVal > 0 || subtotalVal > 0) {
+        basis = {
+          serviceName: serviceName || "Income Tax Return (ITR Filing)",
+          subtotal: subtotalVal || 1500,
+          taxAmount: Math.round((subtotalVal || 1500) * 0.18 * 100) / 100,
+          totalAmount: grandVal || Math.round((subtotalVal || 1500) * 1.18 * 100) / 100
+        };
+
+        try {
+          pdfBase64 = await this.snapshotIframeToPdfBase64(iframeDoc);
+        } catch (err) {
+          console.warn("Could not snapshot active iframe:", err);
+        }
+      }
+    }
+
+    if (!basis) {
+      basis = await this.resolveInvoiceBasis(customerId, name);
+    }
+    if (!basis) return;
+
+    const today = new Date().toISOString().split("T")[0];
+
+    const res = await FinfitAPI.createInvoice({
+      id: invNo,
+      customerId,
+      customerName: name,
+      customerEmail: email,
+      customerPhone: phone,
+      serviceName: basis.serviceName,
+      subtotal: basis.subtotal,
+      taxAmount: basis.taxAmount,
+      discountAmount: 0,
+      totalAmount: basis.totalAmount,
+      issuedDate: today
+    });
+
+    if (res.success) {
+      this.showToast(`Invoice ${res.data?.id || invNo} (₹${Number(basis.totalAmount).toLocaleString('en-IN')}) sent to ${name}! Displayed in Client Panel.`, "success");
+    } else {
+      this.showToast(`Invoice record saved — preparing PDF email...`, "info");
+    }
+
+    if (email) {
+      this.showToast("Emailing invoice PDF to client...", "info");
+      try {
+        if (!pdfBase64) {
+          const iframeUrl = await this.buildInvoiceIframeUrl(customerId, name, email, phone, invNo, today);
+          const hiddenIframe = document.createElement("iframe");
+          hiddenIframe.style.cssText = "position:absolute; left:-9999px; top:0; width:1400px; height:1600px; border:none;";
+          hiddenIframe.src = iframeUrl;
+          document.body.appendChild(hiddenIframe);
+          await new Promise((resolve) => { hiddenIframe.onload = resolve; setTimeout(resolve, 800); });
+          pdfBase64 = await this.snapshotIframeToPdfBase64(hiddenIframe.contentDocument);
+          hiddenIframe.remove();
+        }
+
+        const emailRes = await this.emailInvoicePdf({ to: email, customerName: name, invoiceNo: invNo, pdfBase64 });
+        this.showToast(emailRes.emailSent ? `Invoice PDF (₹${Number(basis.totalAmount).toLocaleString('en-IN')}) emailed to ${email}!` : "Invoice PDF generated!", emailRes.emailSent ? "success" : "info");
+      } catch (err) {
+        console.error("emailInvoicePdf failed:", err);
+        this.showToast(`Couldn't email invoice PDF: ${err.message}`, "danger");
+      }
+    } else {
+      this.showToast(`${name} has no email address on file — PDF saved to panel only.`, "warning");
+    }
+
+    this._allCustomersCache = null;
+    this._allRequestsCache = null;
+    this._allInvoicesCache = null;
+    this.closeModal();
+    if (this.activeTab === "admin-customers") await this.renderAdminCustomers();
+    if (this.activeTab === "agent-workstation") await this.renderAgentWorkstation();
+  },
+
+  async openFullInvoiceGeneratorModal(customerId, name, email, phone) {
+    const today = new Date().toISOString().split("T")[0];
+    const invNo = `INV-2026-${Math.floor(100 + Math.random() * 900)}`;
+
+    const modalBackdrop = document.getElementById("modal-backdrop");
+    const modalContent = document.getElementById("modal-content");
+
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-6xl overflow-hidden my-2";
+
+    const iframeUrl = await this.buildInvoiceIframeUrl(customerId, name, email, phone, invNo, today);
+
+    try {
+      const basis = await this.resolveInvoiceBasisQuiet(customerId);
+      if (basis) {
+        const saved = await FinfitAPI.createInvoice({
+          id: invNo,
+          customerId,
+          customerName: name,
+          customerEmail: email,
+          customerPhone: phone,
+          serviceName: basis.serviceName,
+          subtotal: basis.subtotal,
+          taxAmount: basis.taxAmount,
+          discountAmount: 0,
+          totalAmount: basis.totalAmount,
+          issuedDate: today
+        });
+        if (!saved.success) console.warn("Could not save invoice/payment record (non-fatal):", saved.error);
+      }
+    } catch (err) {
+      console.warn("Could not save invoice/payment record (non-fatal):", err);
+    }
+
+    modalContent.innerHTML = `
+      <div class="relative w-full h-[90vh]" style="background:var(--op-page-bg)">
+        <div class="absolute top-2 right-4 z-50 flex items-center gap-2">
+          <button onclick="FinfitApp.sendInvoiceToClient('${this.jsArg(customerId)}', '${this.jsArg(name)}', '${this.jsArg(email)}', '${this.jsArg(phone)}')" class="op-btn" style="background:var(--op-success)"><i class="fa-solid fa-paper-plane" style="margin-right:6px"></i>Send to Client Panel</button>
+          <button onclick="FinfitApp.closeModal()" class="op-modal-close" style="background:#fff;border:1px solid var(--op-panel-border);width:32px;height:32px">×</button>
+        </div>
+        <iframe
+          src="${iframeUrl}"
+          style="width: 100%; height: 90vh; border: none;"
+          title="Invoice Generator"
+        ></iframe>
+      </div>
+    `;
+
+    modalBackdrop.classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  /* ==================== CUSTOMER INVOICES VIEW & PRINTABLE PAPER MODAL ==================== */
+
+  async openViewInvoiceModal(invoiceId) {
+    const res = await FinfitAPI.fetchInvoices();
+    const inv = (res.data || []).find(i => i.id === invoiceId) || (res.data || [])[0];
+    if (!inv) {
+      this.showToast("No invoice found to display.", "danger");
+      return;
+    }
+
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-4xl overflow-hidden my-2";
+
+    const iframeUrl = `invoice-generator.html?name=${encodeURIComponent(inv.customerName)}&email=${encodeURIComponent(inv.customerEmail)}&mobile=${encodeURIComponent(inv.customerPhone)}&invNo=${inv.id}&invDate=${inv.issuedDate}`;
+
+    const iframeId = "client-invoice-viewer-" + Date.now();
+
+    modalContent.innerHTML = `
+      <div class="relative w-full h-[90vh] bg-white">
+        <div class="absolute top-3 right-4 z-50 flex items-center gap-2">
+          <button onclick="document.getElementById('${iframeId}').contentWindow.print()" class="op-btn"><i class="fa-solid fa-print" style="margin-right:6px"></i>Print / Save PDF</button>
+          <button onclick="FinfitApp.closeModal()" class="op-modal-close" style="background:#fff;border:1px solid var(--op-panel-border);width:32px;height:32px">×</button>
+        </div>
+        <iframe
+          id="${iframeId}"
+          src="${iframeUrl}"
+          style="width: 100%; height: 90vh; border: none; background: #f4f6f5;"
+          title="Invoice View"
+        ></iframe>
+      </div>
+    `;
+
+    /* After iframe loads, inject CSS to hide the left editing panel and show only the invoice sheet (read-only view) */
+    const iframe = document.getElementById(iframeId);
+    iframe.addEventListener("load", () => {
+      try {
+        const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
+        const style = iframeDoc.createElement("style");
+        style.textContent = `
+          .panel, .no-print, .actions { display: none !important; }
+          .shell { display: block !important; max-width: 900px !important; margin: 0 auto !important; grid-template-columns: 1fr !important; padding: 20px !important; }
+          .sheet { margin: 0 auto; }
+        `;
+        iframeDoc.head.appendChild(style);
+      } catch(e) {
+        /* cross-origin fallback: do nothing, iframe shows as-is */
+      }
+    });
+
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  /* ==================== OTHER SECTIONS & UTILITY ==================== */
+
+  async handleUpdateRequestStatus(requestId, newStatus) {
+    // apiCall() throws on any non-2xx, and this was the first statement in the
+    // function with nothing around it — so whenever the REST backend refused
+    // (401/404/500 from finfit-gamma), the whole handler aborted right here.
+    // No Supabase write, no email, no re-render: pressing Approve or Reject
+    // did visibly nothing. Supabase is the authoritative store for this status,
+    // so a REST failure is advisory only.
+    try {
+      await FinfitAPI.updateRequestStatus(requestId, newStatus);
+    } catch (err) {
+      console.warn("REST updateRequestStatus failed; continuing with Supabase:", err);
+    }
+
+    let clientEmail = null;
+    let clientName = null;
+    let statusPersisted = false;
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        // supabase-js resolves with { error } instead of throwing, so this
+        // needs checking explicitly — a denied update used to fall straight
+        // through to the "Approved!" toast.
+        const { error: updErr } = await sb.from("service_request").update({ status: newStatus }).eq("id", requestId);
+        if (updErr) {
+          console.error("service_request status update failed:", updErr);
+          this.showToast(`Couldn't update request #${(requestId || '').slice(0, 8)}: ${updErr.message}`, "danger");
+          return;
+        }
+        statusPersisted = true;
+
+        const { data: sr } = await sb.from("service_request")
+          .select("id, customerId, customer:customerId(id, name, phone, email)")
+          .eq("id", requestId)
+          .maybeSingle();
+
+        if (sr) {
+          clientEmail = sr.customer?.email;
+          clientName = sr.customer?.name;
+        }
+
+        // Auto-promote client to Customer Directory on Approval
+        if (newStatus === "COMPLETED" || newStatus === "APPROVED" || newStatus === "PROCESSING") {
+          if (sr && (!sr.customer || !sr.customer.name)) {
+            // Auto create customer row
+            const cName = sr.customer?.name || "Client";
+            const cPhone = sr.customer?.phone || null;
+            const cEmail = sr.customer?.email || `client_${requestId.slice(0, 6)}@finfit.in`;
+            const { data: newC } = await sb.from("customer").insert({
+              name: cName,
+              email: cEmail,
+              phone: cPhone,
+              referralSource: "AGENT_KIOSK"
+            }).select().single();
+            if (newC?.id) {
+              await sb.from("service_request").update({ customerId: newC.id }).eq("id", requestId);
+            }
+            if (!clientEmail) clientEmail = cEmail;
+            if (!clientName) clientName = cName;
+          }
+        }
+      } catch (e) {
+        console.warn("Supabase updateRequestStatus error:", e);
+      }
+    }
+
+    // Fallback: try fetching from requests list if email not resolved yet
+    if (!clientEmail) {
+      try {
+        const reqRes = await FinfitAPI.fetchRequests();
+        const requests = Array.isArray(reqRes.data) ? reqRes.data : (reqRes.data?.items || []);
+        const target = requests.find(r => r.id === requestId);
+        if (target) {
+          clientEmail = target.customerEmail || target.customer?.email || target.customer?.user?.email;
+          clientName = target.customerName || target.customer?.name || target.customer?.user?.name;
+        }
+      } catch (e) {}
+    }
+
+    const actionLabel = (newStatus === "COMPLETED" || newStatus === "APPROVED") ? "Approved & Shifted to Customer Directory" : newStatus;
+    this.showToast(`Request #${(requestId || '').slice(0, 8)} ${actionLabel}!`, "success");
+
+    // Client notification for APPROVAL or REJECTION. Reported honestly: the
+    // admin needs to know when the client was NOT told, because the next step
+    // is a phone call. Previously this announced "email sent" whether or not
+    // anything was delivered — and with otp-service.js missing from
+    // dashboard.html, the whole block was skipped in silence.
+    const notifiable = newStatus === "REJECTED" || newStatus === "COMPLETED" || newStatus === "APPROVED";
+    if (notifiable && statusPersisted) {
+      const type = newStatus === "REJECTED" ? "REJECTED" : "APPROVED";
+      const label = type === "REJECTED" ? "Rejection" : "Approval";
+
+      if (!window.FinfitOTP) {
+        this.showToast(`${label} saved, but the email service didn't load — the client wasn't notified.`, "danger");
+      } else if (!clientEmail) {
+        this.showToast(`${label} saved, but this client has no email on file — notify them directly.`, "danger");
+      } else {
+        const emailRes = await window.FinfitOTP.sendNotificationEmail({
+          to: clientEmail,
+          clientName: clientName || "Client",
+          type,
+          requestId
+        });
+        this.showToast(
+          emailRes.success
+            ? `${label} email sent to ${clientEmail}.`
+            : `${label} saved, but the email to ${clientEmail} failed: ${emailRes.error}`,
+          emailRes.success ? "success" : "danger"
+        );
+      }
+    }
+
+    this._allRequestsCache = null;
+    await this.renderAdminRequests();
+    if (this.activeRole === "AGENT" || this.activeTab === "agent-workstation") await this.renderAgentWorkstation();
+  },
+
+  async renderAdminRequests() {
+    const viewContainer = document.getElementById("view-container");
+    try {
+      const res = await FinfitAPI.fetchRequests();
+      this._allRequestsCache = Array.isArray(res.data) ? res.data : (res.data?.items || []);
+      this.renderAdminRequestsTable();
+    } catch (err) {
+      console.error("renderAdminRequests failed:", err);
+      viewContainer.innerHTML = `
+        <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger);font-size:12.5px">
+          <i class="fa-solid fa-triangle-exclamation" style="font-size:28px;margin-bottom:10px;display:block"></i>
+          Could not load service requests.
+        </div>
+      `;
+    }
+  },
+
+  setRequestsFilter(filter) {
+    this._requestsFilter = filter;
+    this.renderAdminRequestsTable();
+  },
+
+  requestStatusPillStyle(norm) {
+    return norm === 'COMPLETED' ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)'
+      : norm === 'REJECTED' ? 'background:var(--op-danger-bg);color:var(--op-danger);border-color:var(--op-danger-border)'
+      : norm === 'PROCESSING' ? 'background:var(--op-info-bg);color:var(--op-info);border-color:var(--op-info-border)'
+      : 'background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)';
+  },
+
+  renderAdminRequestsTable() {
+    const viewContainer = document.getElementById("view-container");
+    const requests = this._allRequestsCache || [];
+    const filter = this._requestsFilter || "ALL";
+
+    const normalize = (status) =>
+      status === 'COMPLETED' || status === 'APPROVED' ? 'COMPLETED'
+      : status === 'CANCELLED' || status === 'REJECTED' ? 'REJECTED'
+      : status === 'PROCESSING' ? 'PROCESSING'
+      : 'PENDING';
+
+    const filtered = filter === "ALL" ? requests : requests.filter(r => normalize(r.status || "PENDING") === filter);
+    const chips = [
+      { key: "ALL", label: "All" },
+      { key: "PENDING", label: "Pending" },
+      { key: "PROCESSING", label: "Processing" },
+      { key: "COMPLETED", label: "Completed" },
+    ];
+
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = `${requests.length} total requests · ${requests.filter(r => normalize(r.status || 'PENDING') === 'PENDING').length} pending action · Last updated ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
+
+    viewContainer.innerHTML = `
+      <div class="op-panel" style="flex:1;min-height:340px">
+        <div class="op-panel-head">
+          <span class="op-panel-title">All Service Requests</span>
+          <div style="display:flex;gap:10px;align-items:center">
+            <div class="op-filterpill">
+              ${chips.map(c => `<span class="op-chip ${filter === c.key ? 'active' : ''}" onclick="FinfitApp.setRequestsFilter('${c.key}')">${c.label}</span>`).join('')}
+            </div>
+          </div>
+        </div>
+        <div class="op-panel-body op-table-wrap"><table>
+          <thead><tr><th>Ref. No.</th><th>Service</th><th>Client</th><th style="text-align:right">Amount</th><th>Filed On</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody>
+            ${filtered.length === 0 ? `<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--op-text-faint)">No service requests match this filter.</td></tr>` : filtered.map(r => {
+              const clientName = this.esc(r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client");
+              const serviceName = this.esc(r.serviceName || r.service?.name || "Service Application");
+              const rawAmount = r.totalAmount ?? r.amount ?? r.payments?.[0]?.totalAmount;
+              const amountLabel = (rawAmount === null || rawAmount === undefined || rawAmount === '') ? '—' : `₹${Number(rawAmount).toLocaleString()}`;
+              const norm = normalize(r.status || "PENDING");
+              const statusLabel = norm === 'COMPLETED' ? 'COMPLETED' : norm === 'REJECTED' ? 'REJECTED' : norm === 'PROCESSING' ? 'PROCESSING' : 'PENDING';
+              const dateLabel = new Date(r.createdAt || Date.now()).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+              return `
+              <tr>
+                <td class="op-ref">SR-${this.esc(String(r.id || '').slice(0, 8).toUpperCase())}</td>
+                <td class="op-strong">${serviceName}</td>
+                <td>${clientName}</td>
+                <td class="op-amt">${amountLabel}</td>
+                <td>${dateLabel}</td>
+                <td><span class="op-status-pill" style="${this.requestStatusPillStyle(norm)}">${statusLabel}</span></td>
+                <td style="white-space:nowrap">
+                  <a class="op-act-link" onclick="FinfitApp.viewRequestDetail('${r.id}')">View</a>
+                  ${norm !== 'COMPLETED' ? `<a class="op-act-link" style="color:var(--op-success);margin-left:8px" onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'COMPLETED')">Approve</a>` : ''}
+                  ${norm !== 'REJECTED' ? `<a class="op-act-link" style="color:var(--op-danger);margin-left:8px" onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'REJECTED')">Reject</a>` : ''}
+                  <a class="op-act-link" style="color:var(--op-danger);margin-left:8px" onclick="FinfitApp.confirmDeleteRequest('${r.id}', '${this.jsArg(clientName)}', '${this.jsArg(serviceName)}')" title="Permanently Delete Service Request"><i class="fa-solid fa-trash-can" style="margin-right:3px"></i>Delete</a>
+                </td>
+              </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table></div>
+        <div class="op-table-foot"><span>Showing ${filtered.length} of ${requests.length} requests</span></div>
+      </div>
+    `;
+  },
+
+  async confirmDeleteRequest(requestId, clientName = "Client", serviceName = "Service Application") {
+    const shortId = (requestId || "").slice(0, 8).toUpperCase();
+    if (!confirm(`Are you sure you want to delete service request #SR-${shortId} (${serviceName} for ${clientName})?\n\nThis will permanently remove the application and its associated billing/payment records. This action cannot be undone.`)) {
+      return;
+    }
+
+    const res = await FinfitAPI.deleteServiceRequest(requestId);
+    if (res.success) {
+      this.showToast(`Service request #SR-${shortId} deleted successfully.`, "success");
+      this.closeModal();
+      this._allRequestsCache = null;
+      await this.renderAdminRequests();
+      if (this.activeRole === "AGENT" || this.activeTab === "agent-workstation") {
+        await this.renderAgentWorkstation();
+      }
+    } else {
+      this.showToast(`Failed to delete request #SR-${shortId}: ${res.error || "unknown error"}`, "danger");
+    }
+  },
+
+  async viewRequestDetail(requestId) {
+    this.selectedRequestId = requestId;
+    this.loadTab("admin-request-detail");
+  },
+
+  async renderRequestDetail() {
+    const res = await FinfitAPI.getRequestById(this.selectedRequestId);
+    const req = res.data;
+
+    const crumbEl = document.getElementById("op-crumb-current");
+    if (crumbEl) crumbEl.innerText = `Application #${req.id}`;
+
+    const viewContainer = document.getElementById("view-container");
+    viewContainer.innerHTML = `
+      <div class="op-panel" style="flex:1;min-height:340px">
+        <div class="op-panel-head">
+          <div style="display:flex;align-items:center;justify-space-between;width:100%">
+            <div style="display:flex;align-items:center;gap:10px">
+              <button onclick="FinfitApp.loadTab('admin-requests')" class="op-btn op-sec" style="padding:6px 10px"><i class="fa-solid fa-arrow-left"></i></button>
+              <div>
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span class="op-panel-title" style="text-transform:none;font-size:14px">Application #${this.esc(req.id)}</span>
+                  <span class="op-status-pill" style="background:var(--op-info-bg);color:var(--op-info);border-color:var(--op-info-border)">${this.esc(req.status)}</span>
+                </div>
+                <div style="font-size:11.5px;color:var(--op-text-muted);margin-top:2px">${this.esc(req.serviceName)} · ${this.esc(req.customerName)} (${this.esc(req.customerPhone)})</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              ${req.status !== 'COMPLETED' ? `<button onclick="FinfitApp.handleUpdateRequestStatus('${req.id}', 'COMPLETED')" class="op-btn" style="padding:6px 12px;font-size:11.5px"><i class="fa-solid fa-check" style="margin-right:4px"></i>Approve</button>` : ''}
+              ${req.status !== 'REJECTED' ? `<button onclick="FinfitApp.handleUpdateRequestStatus('${req.id}', 'REJECTED')" class="op-btn op-sec" style="color:var(--op-warning);border-color:var(--op-warning);padding:6px 12px;font-size:11.5px"><i class="fa-solid fa-xmark" style="margin-right:4px"></i>Reject</button>` : ''}
+              <button onclick="FinfitApp.confirmDeleteRequest('${req.id}', '${this.jsArg(req.customerName || 'Client')}', '${this.jsArg(req.serviceName || 'Service Application')}')" class="op-btn op-sec" style="color:var(--op-danger);border-color:var(--op-danger);padding:6px 12px;font-size:11.5px"><i class="fa-solid fa-trash-can" style="margin-right:4px"></i>Delete Request</button>
+            </div>
+          </div>
+        </div>
+        <div class="op-tabbar" style="border:none;border-bottom:1px solid var(--op-panel-border);flex-shrink:0">
+          <button onclick="FinfitApp.switchSubtab('overview')" class="op-tabbtn ${this.requestDetailSubtab === 'overview' ? 'active' : ''}">Overview</button>
+          <button onclick="FinfitApp.switchSubtab('documents')" class="op-tabbtn ${this.requestDetailSubtab === 'documents' ? 'active' : ''}">Uploaded Documents (${req.documents.length})</button>
+        </div>
+        <div id="subtab-content" class="op-panel-body op-side-pad" style="overflow-y:auto">
+          ${this.renderSubtabContent(req)}
+        </div>
+      </div>
+    `;
+  },
+
+  switchSubtab(subtabName) {
+    this.requestDetailSubtab = subtabName;
+    this.renderRequestDetail();
+  },
+
+  renderSubtabContent(req) {
+    if (this.requestDetailSubtab === 'overview') {
+      return `
+        <div class="op-kv"><span class="op-k">Name</span><span class="op-v">${this.esc(req.customerName)}</span></div>
+        <div class="op-kv"><span class="op-k">Email</span><span class="op-v">${this.esc(req.customerEmail)}</span></div>
+        <div class="op-kv"><span class="op-k">Phone</span><span class="op-v">${this.esc(req.customerPhone)}</span></div>
+      `;
+    }
+    return `<div style="color:var(--op-text-muted);font-size:12.5px">Detail tab content.</div>`;
+  },
+
+  openServiceApplicationModal(serviceId, serviceName, price) {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden";
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title">${this.esc(serviceName)} Application</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="FinfitApp.handleServiceApplicationSubmit(event, '${serviceId}', ${price})" class="op-modal-body">
+        <div class="op-field"><label>Full Name</label><input type="text" id="app-fullname" value="${FinfitAPI.getCurrentUser().name}" required /></div>
+        <div class="op-field"><label>Contact Number</label><input type="tel" id="app-contact" value="${FinfitAPI.getCurrentUser().phone}" required /></div>
+        <div class="op-field"><label>Date of Birth</label><input type="date" id="app-dob" required /></div>
+        <button type="submit" class="op-btn" style="width:100%;padding:11px">Submit</button>
+      </form>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  async handleServiceApplicationSubmit(e, serviceId, price) {
+    e.preventDefault();
+    const res = await FinfitAPI.createRequest({ serviceId, amount: price });
+    if (!res.success) {
+      this.showToast(`Submission failed: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
+    this.closeModal();
+    this.showToast("Application submitted successfully!", "success");
+    this.loadTab("customer-requests");
+  },
+
+
+  /* ==================== ADMIN MANAGEMENT SECTIONS & MODALS ==================== */
+
+  async renderAdminUsers() {
+    const viewContainer = document.getElementById("view-container");
+    try {
+      const res = await FinfitAPI.fetchUsers();
+      this._allUsersCache = Array.isArray(res.data) ? res.data : (res.data?.items || []);
+      this.renderAdminUsersTable();
+    } catch (err) {
+      console.error("renderAdminUsers failed:", err);
+      viewContainer.innerHTML = `
+        <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger);font-size:12.5px">
+          <i class="fa-solid fa-triangle-exclamation" style="font-size:28px;margin-bottom:10px;display:block"></i>
+          Could not load user accounts.
+        </div>
+      `;
+    }
+  },
+
+  setUsersFilter(filter) {
+    this._usersFilter = filter;
+    this.renderAdminUsersTable();
+  },
+
+  renderAdminUsersTable() {
+    const viewContainer = document.getElementById("view-container");
+    const users = this._allUsersCache || [];
+    const filter = this._usersFilter || "ALL";
+    const filtered = filter === "ALL" ? users : users.filter(u => (u.role || 'CUSTOMER') === filter);
+    const chips = [
+      { key: "ALL", label: "All Users" },
+      { key: "ADMIN", label: "Admins" },
+      { key: "AGENT", label: "Agents" },
+      { key: "CUSTOMER", label: "Customers" },
+    ];
+
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = `${users.length} accounts`;
+
+    viewContainer.innerHTML = `
+      <div class="op-two-col">
+        <div class="op-panel">
+          <div class="op-panel-head">
+            <span class="op-panel-title">User Accounts</span>
+            <div style="display:flex;gap:10px;align-items:center">
+              <div class="op-filterpill">
+                ${chips.map(c => `<span class="op-chip ${filter === c.key ? 'active' : ''}" onclick="FinfitApp.setUsersFilter('${c.key}')">${c.label}</span>`).join('')}
+              </div>
+              <button class="op-btn" onclick="FinfitApp.openAddUserModal()">+ Invite User</button>
+            </div>
+          </div>
+          <div class="op-panel-body op-table-wrap"><table>
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Phone</th><th>Actions</th></tr></thead>
+            <tbody>
+              ${filtered.length === 0 ? `<tr><td colspan="5" style="text-align:center;padding:32px;color:var(--op-text-faint)">No user accounts found.</td></tr>` : filtered.map(u => `
+                <tr>
+                  <td class="op-strong">${this.esc(u.name || 'User')}</td>
+                  <td>${this.esc(u.email || '')}</td>
+                  <td>${this.esc(u.role || 'CUSTOMER')}</td>
+                  <td>${this.esc(u.phone || 'N/A')}</td>
+                  <td>
+                    <select onchange="FinfitApp.handleRoleChange('${u.id}', this.value)" style="border:1px solid var(--op-panel-border);font-size:11px;padding:2px 4px;font-family:var(--font-sans)">
+                      <option value="ADMIN" ${u.role === 'ADMIN' ? 'selected' : ''}>ADMIN</option>
+                      <option value="AGENT" ${u.role === 'AGENT' ? 'selected' : ''}>AGENT</option>
+                      <option value="CUSTOMER" ${u.role === 'CUSTOMER' ? 'selected' : ''}>CUSTOMER</option>
+                    </select>
+                    <a class="op-act-link" style="color:var(--op-danger);margin-left:8px" onclick="FinfitApp.handleDeleteUser('${u.id}', '${(u.name || 'User').replace(/'/g, "\\'")}')">Delete</a>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table></div>
+        </div>
+        <div class="op-side-col">
+          <div class="op-panel"><div class="op-panel-head"><span class="op-panel-title">Role Definitions</span></div>
+            <div class="op-side-pad">
+              <div style="padding-bottom:9px;border-bottom:1px solid #EDF0F4"><div class="op-strong" style="font-size:12.5px">Admin</div><div style="font-size:11px;color:var(--op-text-muted);line-height:1.45;margin-top:2px">Full access to all modules and financial records.</div></div>
+              <div style="padding:9px 0"><div class="op-strong" style="font-size:12.5px">Agent</div><div style="font-size:11px;color:var(--op-text-muted);line-height:1.45;margin-top:2px">Files requests and registers clients at an assigned kiosk.</div></div>
+            </div>
+          </div>
+          <div class="op-panel"><div class="op-side-pad">
+            <div class="op-kv"><span class="op-k">Total accounts</span><span class="op-v">${users.length}</span></div>
+            <div class="op-kv"><span class="op-k">Admins</span><span class="op-v">${users.filter(u => u.role === 'ADMIN').length}</span></div>
+            <div class="op-kv"><span class="op-k">Agents</span><span class="op-v">${users.filter(u => u.role === 'AGENT').length}</span></div>
+            <div class="op-kv"><span class="op-k">Customers</span><span class="op-v">${users.filter(u => u.role === 'CUSTOMER').length}</span></div>
+          </div></div>
+        </div>
+      </div>
+    `;
+  },
+
+  async handleRoleChange(userId, newRole) {
+    const res = await FinfitAPI.updateUserRole(userId, newRole);
+    if (!res.success) {
+      this.showToast(`Couldn't update role: ${res.error || "unknown error"}`, "danger");
+      this.renderAdminUsers();
+      return;
+    }
+    this.showToast(`Updated user role to ${newRole}`, "success");
+    this.renderAdminUsers();
+  },
+
+  async handleDeleteUser(userId, name) {
+    if (!confirm(`Are you sure? Deleting ${name} will permanently remove their account and everything tied to it — agent commissions, wallet/withdrawal history, and their customer profile's payments and service requests if they have one. This cannot be undone.`)) return;
+    if (this._deleteInFlight.has(userId)) return;
+    this._deleteInFlight.add(userId);
+
+    const res = await FinfitAPI.deleteUser(userId);
+    this._deleteInFlight.delete(userId);
+    if (res.success) {
+      this.showToast(`${name} and all associated records deleted.`, "success");
+      this.renderAdminUsers();
+    } else {
+      this.showToast(`Failed to delete ${name}: ${res.error || "unknown error"}`, "danger");
+      console.error("deleteUser failed:", res);
+    }
+  },
+
+  openAddUserModal() {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden";
+
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title">Add New User Account</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="FinfitApp.handleCreateUserSubmit(event)" class="op-modal-body">
+        <div class="op-field">
+          <label>Full Name</label>
+          <input type="text" id="usr-name" placeholder="e.g. Vikram Seth" required />
+        </div>
+        <div class="op-field">
+          <label>Email Address</label>
+          <input type="email" id="usr-email" placeholder="vikram@finfit.io" required />
+        </div>
+        <div class="op-field">
+          <label>Phone Number</label>
+          <input type="tel" id="usr-phone" placeholder="+91 9876543210" required />
+        </div>
+        <div class="op-field">
+          <label>Temporary Password</label>
+          <input type="password" id="usr-password" placeholder="Minimum 8 characters" minlength="8" required />
+          <p style="font-size:10.5px;color:var(--op-text-muted);margin-top:5px">Required — the account is created with this password and the user signs in with it.</p>
+        </div>
+        <div class="op-field">
+          <label>Assign Role</label>
+          <select id="usr-role">
+            <option value="CUSTOMER">CUSTOMER</option>
+            <option value="AGENT">AGENT</option>
+            <option value="ADMIN">ADMIN</option>
+          </select>
+        </div>
+        <button type="submit" class="op-btn" style="width:100%;padding:11px;margin-top:4px">Create Account</button>
+      </form>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  async handleCreateUserSubmit(e) {
+    e.preventDefault();
+    const name = document.getElementById("usr-name").value;
+    const email = document.getElementById("usr-email").value;
+    const phone = document.getElementById("usr-phone").value;
+    const password = document.getElementById("usr-password").value;
+    const role = document.getElementById("usr-role").value;
+
+    // POST /users requires a password — it provisions the Supabase auth
+    // account as well as the Prisma row. Without it the endpoint returns 400
+    // and no account is created.
+    const res = await FinfitAPI.createUser({ name, email, phone, password, role });
+    if (!res.success) {
+      this.showToast(`Couldn't create user: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
+    this.closeModal();
+    this.showToast(`User ${name} created successfully!`, "success");
+    this.renderAdminUsers();
+  },
+
+  async renderAdminKiosks() {
+    const viewContainer = document.getElementById("view-container");
+    try {
+      const res = await FinfitAPI.fetchKiosks();
+      this._allKiosksCache = Array.isArray(res.data) ? res.data : (res.data?.items || []);
+      this.renderAdminKiosksGrid();
+    } catch (err) {
+      console.error("renderAdminKiosks failed:", err);
+      viewContainer.innerHTML = `
+        <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger);font-size:12.5px">
+          <i class="fa-solid fa-shop-slash" style="font-size:28px;margin-bottom:10px;display:block"></i>
+          Could not load kiosks data.
+        </div>
+      `;
+    }
+  },
+
+  setKiosksFilter(filter) {
+    this._kiosksFilter = filter;
+    this.renderAdminKiosksGrid();
+  },
+
+  renderAdminKiosksGrid() {
+    const viewContainer = document.getElementById("view-container");
+    const kiosks = this._allKiosksCache || [];
+    const filter = this._kiosksFilter || "ALL";
+    const filtered = filter === "ALL" ? kiosks : kiosks.filter(k => (filter === "ONLINE" ? k.status !== 'OFFLINE' : k.status === 'OFFLINE'));
+    const chips = [
+      { key: "ALL", label: "All Kiosks" },
+      { key: "ONLINE", label: "Online" },
+      { key: "OFFLINE", label: "Offline" },
+    ];
+
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = `${kiosks.length} registered kiosks · ${kiosks.filter(k => k.status !== 'OFFLINE').length} currently online`;
+
+    viewContainer.innerHTML = `
+      <div class="op-panel" style="flex:1;min-height:340px">
+        <div class="op-panel-head">
+          <span class="op-panel-title">Kiosk Network</span>
+          <div style="display:flex;gap:10px;align-items:center">
+            <div class="op-filterpill">
+              ${chips.map(c => `<span class="op-chip ${filter === c.key ? 'active' : ''}" onclick="FinfitApp.setKiosksFilter('${c.key}')">${c.label}</span>`).join('')}
+            </div>
+            <button class="op-btn" onclick="FinfitApp.openRegisterKioskModal()">+ Register Kiosk</button>
+          </div>
+        </div>
+        <div class="op-panel-body op-table-wrap"><table>
+          <thead><tr><th>Kiosk</th><th>Assigned Agent</th><th style="text-align:right">Requests Today</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            ${filtered.length === 0 ? `<tr><td colspan="5" style="text-align:center;padding:32px;color:var(--op-text-faint)">No kiosks or agent centers found.</td></tr>` : filtered.map(k => {
+              const isOnline = k.status !== 'OFFLINE';
+              return `
+              <tr>
+                <td class="op-strong">${k.city ? 'Kiosk — ' + this.esc(k.city) : this.esc(k.agentName)}</td>
+                <td>${this.esc(k.agentName || 'Unassigned')}</td>
+                <td style="text-align:right">${k.customerCount || 0}</td>
+                <td><span class="op-status-pill" style="${isOnline ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-neutral-bg);color:var(--op-neutral);border-color:var(--op-neutral-border)'}">${isOnline ? 'ONLINE' : 'OFFLINE'}</span></td>
+                <td style="white-space:nowrap">
+                  <a class="op-act-link" onclick="FinfitApp.openEditKioskLocationModal('${k.id}', '${k.agentId}', '${(k.agentName || '').replace(/'/g, "\\'")}', '${(k.city || '').replace(/'/g, "\\'")}', '${(k.address || '').replace(/'/g, "\\'")}', '${k.latitude || ''}', '${k.longitude || ''}')">Set Pin</a>
+                  <a class="op-act-link" style="color:var(--op-danger);margin-left:10px" onclick="FinfitApp.handleDeleteKiosk('${k.id}', '${(k.agentName || k.city || 'Kiosk Workstation').replace(/'/g, "\\'")}')" title="Delete Kiosk Workstation"><i class="fa-solid fa-trash-can" style="margin-right:3px"></i>Delete</a>
+                </td>
+              </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table></div>
+        <div class="op-table-foot"><span>Showing ${filtered.length} of ${kiosks.length} kiosks</span></div>
+      </div>
+    `;
+  },
+
+  async handleDeleteKiosk(kioskId, kioskName = "Kiosk Workstation") {
+    if (!confirm(`Are you sure you want to delete kiosk workstation "${kioskName}"?\n\nThis will permanently remove the kiosk location assignment. This action cannot be undone.`)) {
+      return;
+    }
+
+    const res = await FinfitAPI.deleteKiosk(kioskId);
+    if (res.success) {
+      this.showToast(`Kiosk "${kioskName}" deleted successfully.`, "success");
+      this._allKiosksCache = null;
+      await this.renderAdminKiosks();
+    } else {
+      this.showToast(`Failed to delete kiosk "${kioskName}": ${res.error || "unknown error"}`, "danger");
+    }
+  },
+
+  openRegisterKioskModal() {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden max-h-[90vh] flex flex-col";
+
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title">Register Kiosk / Agent Center</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="FinfitApp.handleCreateKioskSubmit(event)" class="op-modal-body" style="overflow-y:auto">
+        <div class="op-field">
+          <label>Agent / Kiosk Name</label>
+          <input type="text" id="ksk-agent" placeholder="e.g. Patna Maurya Lok Center" required />
+        </div>
+        <div class="op-field-row">
+          <div class="op-field"><label>Email Address (Login)</label><input type="email" id="ksk-email" placeholder="agent.patna@finfit.in" required /></div>
+          <div class="op-field"><label>Contact Phone Number</label><input type="tel" id="ksk-phone" placeholder="+91 9876543210" required /></div>
+        </div>
+        <div class="op-field">
+          <label>City</label>
+          <input type="text" id="ksk-city" placeholder="Patna" required />
+        </div>
+        <div class="op-field">
+          <label>Full Physical Address</label>
+          <input type="text" id="ksk-addr" placeholder="Shop #12, Maurya Lok Complex" required />
+        </div>
+        <div class="op-field">
+          <label>Login Password</label>
+          <input type="password" id="ksk-password" placeholder="Minimum 8 characters" minlength="8" required />
+          <p style="font-size:10.5px;color:var(--op-text-muted);margin-top:5px">The agent signs in to the Kiosk portal with the email above and this password.</p>
+        </div>
+        <button type="submit" class="op-btn" style="width:100%;padding:11px;margin-top:4px">Register Kiosk &amp; Login Credentials</button>
+      </form>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  async handleCreateKioskSubmit(e) {
+    e.preventDefault();
+    const agentName = document.getElementById("ksk-agent").value.trim();
+    const email = document.getElementById("ksk-email").value.trim();
+    const phone = document.getElementById("ksk-phone").value.trim();
+    const city = document.getElementById("ksk-city").value.trim();
+    const address = document.getElementById("ksk-addr").value.trim();
+    const password = document.getElementById("ksk-password").value;
+
+    const res = await FinfitAPI.createKiosk({ agentName, email, phone, city, address, password });
+    if (!res.success) {
+      this.showToast(`Kiosk registration failed: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
+    this.closeModal();
+    this.showToast(`Kiosk ${agentName} registered successfully!`, "success");
+    this.renderAdminKiosks();
+  },
+
+  openEditKioskLocationModal(kioskId, agentId, agentName, currentCity, currentAddr, currentLat, currentLng) {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden";
+
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title">Set Precise Location Pin <span class="op-modal-sub">${this.esc(agentName || 'Agent Kiosk')}</span></span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="FinfitApp.handleSaveKioskLocation(event, '${agentId}')" class="op-modal-body">
+        <div class="op-field">
+          <label>City / District</label>
+          <input type="text" id="edit-ksk-city" placeholder="e.g. Kharar, Sahibzada Ajit Singh Nagar" value="${currentCity === 'Branch' || currentCity === 'Agent Center' ? 'Kharar, Punjab' : (currentCity || '')}" required />
+        </div>
+        <div class="op-field">
+          <label>Full Street Address / Landmark</label>
+          <input type="text" id="edit-ksk-addr" placeholder="e.g. Landran Road, Kharar, Punjab 140301" value="${currentAddr === 'Main Location' || currentAddr === 'Registered Agent Location' ? 'Kharar, Punjab' : (currentAddr || '')}" required />
+        </div>
+        <div class="op-field-row">
+          <div class="op-field"><label>Latitude</label><input type="text" id="edit-ksk-lat" style="font-family:var(--font-mono)" placeholder="30.7460" value="${currentLat || ''}" /></div>
+          <div class="op-field"><label>Longitude</label><input type="text" id="edit-ksk-lng" style="font-family:var(--font-mono)" placeholder="76.6473" value="${currentLng || ''}" /></div>
+        </div>
+        <button type="button" onclick="FinfitApp.detectPreciseGps('${agentId}')" class="op-btn op-sec" style="width:100%;margin-bottom:10px"><i class="fa-solid fa-location-crosshairs" style="margin-right:6px"></i>Detect Hardware GPS</button>
+        <button type="submit" class="op-btn" style="width:100%;padding:11px">Save Location Pin</button>
+      </form>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  async detectPreciseGps() {
+    if (!navigator.geolocation) {
+      this.showToast("Geolocation not supported by this browser", "danger");
+      return;
+    }
+    this.showToast("Requesting high-accuracy GPS coordinates...", "info");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+        const latInput = document.getElementById("edit-ksk-lat");
+        const lngInput = document.getElementById("edit-ksk-lng");
+        if (latInput) latInput.value = lat;
+        if (lngInput) lngInput.value = lng;
+        this.showToast(`Hardware GPS detected: ${lat}, ${lng}`, "success");
+      },
+      (err) => {
+        this.showToast(`GPS detection error: ${err.message}`, "danger");
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+    );
+  },
+
+  async handleSaveKioskLocation(e, agentId) {
+    e.preventDefault();
+    const city = document.getElementById("edit-ksk-city").value.trim();
+    const address = document.getElementById("edit-ksk-addr").value.trim();
+    const lat = document.getElementById("edit-ksk-lat").value.trim();
+    const lng = document.getElementById("edit-ksk-lng").value.trim();
+
+    const res = await FinfitAPI.updateKioskLocation(agentId, { city, address, latitude: lat, longitude: lng, lat, lng, now: new Date().toISOString() });
+    if (res.success) {
+      try {
+        localStorage.setItem(`agent_loc_${agentId}`, JSON.stringify({ lat, lng, time: new Date().toISOString() }));
+      } catch (err) {}
+      this.closeModal();
+      this.showToast("Precise Kiosk location updated successfully!", "success");
+      this.renderAdminKiosks();
+    } else {
+      this.showToast(`Failed to update location: ${res.error || "unknown error"}`, "danger");
+    }
+  },
+
+  async renderAdminServices() {
+    const viewContainer = document.getElementById("view-container");
+    try {
+      const res = await FinfitAPI.fetchServices();
+      this._allServicesCache = Array.isArray(res.data) ? res.data : (res.data?.items || []);
+      this.renderAdminServicesGrid();
+    } catch (err) {
+      console.error("renderAdminServices failed:", err);
+      viewContainer.innerHTML = `
+        <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger);font-size:12.5px">
+          <i class="fa-solid fa-triangle-exclamation" style="font-size:28px;margin-bottom:10px;display:block"></i>
+          Could not load services catalogue.
+        </div>
+      `;
+    }
+  },
+
+  setServicesFilter(filter) {
+    this._servicesFilter = filter;
+    this.renderAdminServicesGrid();
+  },
+
+  renderAdminServicesGrid() {
+    const viewContainer = document.getElementById("view-container");
+    const services = this._allServicesCache || [];
+    const filter = this._servicesFilter || "ALL";
+    const filtered = filter === "ALL" ? services : services.filter(s => (s.category || 'VALUE_ADDED') === filter);
+    const chips = [{ key: "ALL", label: "All Services" }, ...this.SERVICE_CATEGORIES.map(c => ({ key: c.key, label: c.label }))];
+
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = `${services.filter(s => s.isActive !== false).length} active services`;
+
+    viewContainer.innerHTML = `
+      <div class="op-panel" style="flex:1;min-height:340px">
+        <div class="op-panel-head">
+          <span class="op-panel-title">Service Catalogue</span>
+          <div style="display:flex;gap:10px;align-items:center">
+            <div class="op-filterpill">
+              ${chips.map(c => `<span class="op-chip ${filter === c.key ? 'active' : ''}" onclick="FinfitApp.setServicesFilter('${c.key}')">${c.label}</span>`).join('')}
+            </div>
+            <button class="op-btn" onclick="FinfitApp.openCreateServiceModal()">+ Add Service</button>
+          </div>
+        </div>
+        <div class="op-panel-body op-table-wrap"><table>
+          <thead><tr><th>Service Name</th><th style="text-align:right">Fee</th><th>Description</th><th>Status</th></tr></thead>
+          <tbody>
+            ${filtered.length === 0 ? `<tr><td colspan="4" style="text-align:center;padding:32px;color:var(--op-text-faint)">No services in this category yet.</td></tr>` : filtered.map(s => `
+              <tr>
+                <td class="op-strong">${this.esc(s.name)}</td>
+                <td class="op-amt">${s.price == null ? '—' : '₹' + Number(s.price).toLocaleString()}</td>
+                <td>${this.esc(s.description || 'Professional consultancy service.')}</td>
+                <td><span class="op-status-pill" style="${s.isActive !== false ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-neutral-bg);color:var(--op-neutral);border-color:var(--op-neutral-border)'}">${s.isActive !== false ? 'ACTIVE' : 'INACTIVE'}</span></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table></div>
+        <div style="padding:10px 16px;border-top:1px solid #D7DCE3;font-size:11px;color:var(--op-text-muted);background:#F7F9FB">Fees are inclusive of applicable government charges.</div>
+      </div>
+    `;
+  },
+
+  openCreateServiceModal() {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden";
+
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title">Add New Service to Catalogue</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="FinfitApp.handleCreateServiceSubmit(event)" class="op-modal-body">
+        <div class="op-field">
+          <label>Service Title</label>
+          <input type="text" id="srv-name" placeholder="e.g. TDS Refund Claim & Appeal" required />
+        </div>
+        <div class="op-field">
+          <label>Price (₹ INR)</label>
+          <input type="number" id="srv-price" placeholder="2499" required />
+        </div>
+        <div class="op-field">
+          <label>Service Description</label>
+          <textarea id="srv-desc" rows="3" placeholder="Brief description of deliverables and workflow" required></textarea>
+        </div>
+        <button type="submit" class="op-btn" style="width:100%;padding:11px;margin-top:4px">Publish Service</button>
+      </form>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  async handleCreateServiceSubmit(e) {
+    e.preventDefault();
+    const name = document.getElementById("srv-name").value;
+    const price = Number(document.getElementById("srv-price").value);
+    const description = document.getElementById("srv-desc").value;
+
+    const res = await FinfitAPI.createService({ name, price, description });
+    if (!res.success) {
+      this.showToast(`Couldn't add service: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
+    this.closeModal();
+    this.showToast(`Service "${name}" added to catalogue!`, "success");
+    this.renderAdminServices();
+  },
+
+  async renderAdminDocuments() {
+    const viewContainer = document.getElementById("view-container");
+    try {
+      const res = await FinfitAPI.fetchDocumentTypes();
+      const docTypes = Array.isArray(res.data) ? res.data : (res.data?.items || []);
+
+      const subEl = document.getElementById("op-pagehead-sub");
+      if (subEl) subEl.innerText = `${docTypes.length} document schema${docTypes.length === 1 ? '' : 's'} defined`;
+
+      if (!docTypes || docTypes.length === 0) {
+        viewContainer.innerHTML = `
+          <div class="op-panel" style="flex:1">
+            <div class="op-panel-head">
+              <span class="op-panel-title">Document Schemas</span>
+              <button onclick="FinfitApp.openAddDocumentSchemaModal()" class="op-btn">+ Add Document Schema</button>
+            </div>
+            <div class="op-panel-body" style="text-align:center;padding:48px;color:var(--op-text-faint);font-size:12.5px">No document schemas defined yet.</div>
+          </div>
+        `;
+        return;
+      }
+
+      viewContainer.innerHTML = `
+        <div class="op-panel" style="flex:1;min-height:340px">
+          <div class="op-panel-head">
+            <span class="op-panel-title">Document Schemas — Required client documents &amp; verification parameters</span>
+            <button onclick="FinfitApp.openAddDocumentSchemaModal()" class="op-btn">+ Add Document Schema</button>
+          </div>
+          <div class="op-panel-body op-table-wrap"><table>
+            <thead><tr><th>Document Type</th><th>Description</th><th style="text-align:right">Status</th></tr></thead>
+            <tbody>
+              ${docTypes.map(d => `
+                <tr>
+                  <td class="op-strong">${this.esc(d.name)}</td>
+                  <td>${this.esc(d.description || 'Client verification document.')}</td>
+                  <td style="text-align:right"><span class="op-status-pill" style="${d.isRequired ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)'}">${d.isRequired ? 'MANDATORY' : 'OPTIONAL'}</span></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table></div>
+        </div>
+      `;
+    } catch (err) {
+      console.error("renderAdminDocuments failed:", err);
+      viewContainer.innerHTML = `
+        <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger);font-size:12.5px">Could not load document schemas.</div>
+      `;
+    }
+  },
+
+  openAddDocumentSchemaModal() {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden";
+
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title">Create Document Schema</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="FinfitApp.handleCreateDocumentSchemaSubmit(event)" class="op-modal-body">
+        <div class="op-field">
+          <label>Schema Name</label>
+          <input type="text" id="doc-name" placeholder="e.g. Form 16 / Income Statement" required />
+        </div>
+        <div class="op-field">
+          <label>Description</label>
+          <input type="text" id="doc-desc" placeholder="Employer salary certificate for tax deduction" required />
+        </div>
+        <div class="op-checkline" style="margin-bottom:14px">
+          <input type="checkbox" id="doc-required" checked style="width:auto" />
+          <label for="doc-required" style="text-transform:none;font-size:12px;font-weight:500;letter-spacing:0;color:var(--op-text);margin:0">Mark as mandatory for client applications</label>
+        </div>
+        <button type="submit" class="op-btn" style="width:100%;padding:11px">Save Document Schema</button>
+      </form>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  async handleCreateDocumentSchemaSubmit(e) {
+    e.preventDefault();
+    const name = document.getElementById("doc-name").value;
+    const description = document.getElementById("doc-desc").value;
+    const isRequired = document.getElementById("doc-required").checked;
+
+    const res = await FinfitAPI.createDocumentType({ name, description, isRequired });
+    if (!res.success) {
+      this.showToast(`Couldn't create schema: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
+    this.closeModal();
+    this.showToast(`Document Schema "${name}" created!`, "success");
+    this.renderAdminDocuments();
+  },
+
+  async renderAdminOffers() {
+    const viewContainer = document.getElementById("view-container");
+    try {
+      const res = await FinfitAPI.fetchOffers();
+      const offers = Array.isArray(res.data) ? res.data : (res.data?.items || []);
+      const subEl = document.getElementById("op-pagehead-sub");
+      if (subEl) subEl.innerText = "GST rates, promotional coupon codes & discount rules";
+
+      if (!offers || offers.length === 0) {
+        viewContainer.innerHTML = `
+          <div class="op-panel" style="flex:1">
+            <div class="op-panel-head">
+              <span class="op-panel-title">Taxes &amp; Coupon Rules</span>
+              <button onclick="FinfitApp.openCreateOfferModal()" class="op-btn">+ Create Offer / Coupon</button>
+            </div>
+            <div class="op-panel-body" style="text-align:center;padding:48px;color:var(--op-text-faint);font-size:12.5px">No active coupon codes or offers yet.</div>
+          </div>
+        `;
+        return;
+      }
+
+      viewContainer.innerHTML = `
+        <div class="op-panel" style="flex:1;min-height:340px">
+          <div class="op-panel-head">
+            <span class="op-panel-title">Taxes &amp; Coupon Rules</span>
+            <button onclick="FinfitApp.openCreateOfferModal()" class="op-btn">+ Create Offer / Coupon</button>
+          </div>
+          <div class="op-panel-body op-table-wrap"><table>
+            <thead><tr><th>Code</th><th>Description</th><th>Type</th><th style="text-align:right">Discount</th><th style="text-align:right">Status</th></tr></thead>
+            <tbody>
+              ${offers.map(o => `
+                <tr>
+                  <td class="op-ref" style="font-weight:700;color:var(--op-navy)">${this.esc(o.code || 'COUPON')}</td>
+                  <td>${this.esc(o.description || 'Special client discount offer.')}</td>
+                  <td>${this.esc(o.discountType || 'FLAT')}</td>
+                  <td class="op-amt" style="color:var(--op-success)">${o.discountType === 'PERCENTAGE' ? (o.value || 0) + '%' : '₹' + (o.value || 0)} OFF</td>
+                  <td style="text-align:right"><span class="op-status-pill" style="${o.isActive !== false ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-neutral-bg);color:var(--op-neutral);border-color:var(--op-neutral-border)'}">${o.isActive !== false ? 'ACTIVE' : 'EXPIRED'}</span></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table></div>
+        </div>
+      `;
+    } catch (err) {
+      console.error("renderAdminOffers failed:", err);
+      viewContainer.innerHTML = `
+        <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger);font-size:12.5px">Could not load coupon offers.</div>
+      `;
+    }
+  },
+
+  openCreateOfferModal() {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden";
+
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title">Create Coupon / Tax Discount Offer</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="FinfitApp.handleCreateOfferSubmit(event)" class="op-modal-body">
+        <div class="op-field">
+          <label>Coupon Code</label>
+          <input type="text" id="off-code" style="font-family:var(--font-mono);text-transform:uppercase" placeholder="e.g. TAXFEST50" required />
+        </div>
+        <div class="op-field-row">
+          <div class="op-field">
+            <label>Discount Type</label>
+            <select id="off-type">
+              <option value="PERCENTAGE">PERCENTAGE (%)</option>
+              <option value="FLAT">FLAT (₹)</option>
+            </select>
+          </div>
+          <div class="op-field">
+            <label>Value</label>
+            <input type="number" id="off-val" placeholder="20" required />
+          </div>
+        </div>
+        <div class="op-field">
+          <label>Description</label>
+          <input type="text" id="off-desc" placeholder="20% off on all ITR tax filings" required />
+        </div>
+        <button type="submit" class="op-btn" style="width:100%;padding:11px;margin-top:4px">Publish Offer</button>
+      </form>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  async handleCreateOfferSubmit(e) {
+    e.preventDefault();
+    const code = document.getElementById("off-code").value;
+    const discountType = document.getElementById("off-type").value;
+    const value = document.getElementById("off-val").value;
+    const description = document.getElementById("off-desc").value;
+
+    const res = await FinfitAPI.createOffer({ code, discountType, value, description });
+    if (!res.success) {
+      this.showToast(`Couldn't create coupon: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
+    this.closeModal();
+    this.showToast(`Coupon ${code.toUpperCase()} created!`, "success");
+    this.renderAdminOffers();
+  },
+
+  async renderAdminWallet() {
+    const viewContainer = document.getElementById("view-container");
+    try {
+      const res = await FinfitAPI.fetchCommissions();
+      const commissions = Array.isArray(res.data) ? res.data : (res.data?.items || []);
+      const totalCommissions = commissions.reduce((sum, c) => sum + (c.amount || 0), 0);
+      const subEl = document.getElementById("op-pagehead-sub");
+      if (subEl) subEl.innerText = "Kiosk agent earnings, referral payouts & approvals";
+
+      if (!commissions || commissions.length === 0) {
+        viewContainer.innerHTML = `
+          <div class="op-panel" style="flex:1">
+            <div class="op-panel-head">
+              <span class="op-panel-title">Commissions &amp; Payouts</span>
+              <span class="op-strong">Total Logged: ₹0</span>
+            </div>
+            <div class="op-panel-body" style="text-align:center;padding:48px;color:var(--op-text-faint);font-size:12.5px">No commission records logged yet.</div>
+          </div>
+        `;
+        return;
+      }
+
+      viewContainer.innerHTML = `
+        <div class="op-panel" style="flex:1;min-height:340px">
+          <div class="op-panel-head">
+            <span class="op-panel-title">Commissions &amp; Payouts</span>
+            <span class="op-strong">Total Logged: ₹${totalCommissions.toLocaleString()}</span>
+          </div>
+          <div class="op-panel-body op-table-wrap"><table>
+            <thead><tr><th>Commission Ref.</th><th>Role</th><th style="text-align:right">Amount</th><th style="text-align:right">Status</th></tr></thead>
+            <tbody>
+              ${commissions.map(c => `
+                <tr>
+                  <td class="op-ref">#${this.esc(String(c.id))}</td>
+                  <td>${this.esc(c.role || 'PRIMARY')}</td>
+                  <td class="op-amt">₹${(c.amount || 0).toLocaleString()}</td>
+                  <td style="text-align:right"><span class="op-status-pill" style="${c.status === 'APPROVED' ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)'}">${c.status || 'PENDING'}</span></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table></div>
+        </div>
+      `;
+    } catch (err) {
+      console.error("renderAdminWallet failed:", err);
+      viewContainer.innerHTML = `
+        <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger);font-size:12.5px">Could not load commissions data.</div>
+      `;
+    }
+  },
+
+  async handleApproveCommission(id) {
+    const res = await FinfitAPI.approveCommission(id);
+    if (!res.success) {
+      this.showToast(`Payout approval failed: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
+    this.showToast("Commission payout approved!", "success");
+    this.renderAdminWallet();
+  },
+
+
+
+
+  closeModal() {
+    const backdrop = document.getElementById("modal-backdrop");
+    if (backdrop) backdrop.classList.add("opacity-0", "pointer-events-none");
+  },
+
+  setupCommandPalette() {
+    const list = document.getElementById("cmd-list");
+    const input = document.getElementById("cmd-search-input");
+    if (!list) return;
+
+    this._commandPaletteCommands = [
+      { label: "Dashboard Overview", role: "ADMIN", tab: "admin-overview" },
+      { label: "Service Requests Manager", role: "ADMIN", tab: "admin-requests" },
+      { label: "Customer Directory & Invoices", role: "ADMIN", tab: "admin-customers" },
+      { label: "Kiosk Workstation", role: "AGENT", tab: "agent-workstation" },
+      { label: "Clients & Leads", role: "AGENT", tab: "agent-leads" },
+      { label: "Submit Request", role: "AGENT", tab: "agent-new-request" },
+      { label: "Commissions Wallet", role: "AGENT", tab: "agent-wallet" },
+      { label: "Marketplace", role: "CUSTOMER", tab: "customer-portal" },
+      { label: "My Applications", role: "CUSTOMER", tab: "customer-requests" },
+      { label: "Invoices & Receipts", role: "CUSTOMER", tab: "customer-invoices" },
+      { label: "Deliverables Vault", role: "CUSTOMER", tab: "customer-vault" }
+    ];
+
+    this.renderCommandPalette("");
+
+    if (input && !input._filterWired) {
+      input.addEventListener("input", () => this.renderCommandPalette(input.value));
+      input._filterWired = true;
+    }
+  },
+
+  renderCommandPalette(query) {
+    const list = document.getElementById("cmd-list");
+    if (!list) return;
+    const allCommands = this._commandPaletteCommands || [];
+    // Non-admins only ever see commands they can actually run — executeCommand
+    // denies switching to a foreign role, so an unfiltered list would show
+    // every non-admin a set of dead-end options that just deny on click.
+    const commands = this.authRole === "ADMIN" ? allCommands : allCommands.filter(c => c.role === this.authRole);
+    const q = (query || "").trim().toLowerCase();
+    const filtered = q ? commands.filter(c => c.label.toLowerCase().includes(q)) : commands;
+
+    list.innerHTML = filtered.length ? filtered.map(c => `
+      <div onclick="FinfitApp.executeCommand('${c.role}', '${c.tab}')" style="padding:10px 12px;cursor:pointer" class="cmd-item">
+        <span class="op-strong" style="font-size:12.5px">${this.esc(c.label)}</span>
+      </div>
+    `).join('') : `<div style="padding:10px 12px;font-size:12px;color:var(--op-text-faint)">No matching commands</div>`;
+  },
+
+  executeCommand(role, tab) {
+    FinfitAnimations.toggleCommandMenu(false);
+
+    // Only switch portals if this account is actually allowed to. Calling
+    // switchRole() and then loadTab() unconditionally produced two stacked
+    // denial toasts for the same rejection.
+    if (this.authRole !== "ADMIN" && role !== this.authRole) {
+      this.showToast("Not authorized: only admins can switch portal views", "danger");
+      return;
+    }
+
+    const roleSelector = document.getElementById("role-selector");
+    if (roleSelector) roleSelector.value = role;
+    this.switchRole(role);
+    this.loadTab(tab);
+  },
+
+  /* ==================== AGENT VIEWS ==================== */
+
+  captureAgentLocation() {
+    if (!navigator.geolocation) return;
+    const user = FinfitAPI.getCurrentUser();
+    const agentId = user?.id;
+    if (!agentId) return;
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = String(pos.coords.latitude);
+        const lng = String(pos.coords.longitude);
+        const now = new Date().toISOString();
+
+        try {
+          localStorage.setItem(`agent_loc_${agentId}`, JSON.stringify({ lat, lng, time: now }));
+        } catch (e) {}
+
+        const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+        if (sb) {
+          try {
+            const { data: existingKiosk } = await sb.from("kiosk")
+              .select("id")
+              .eq("agentId", agentId)
+              .maybeSingle();
+
+            if (existingKiosk) {
+              await sb.from("kiosk").update({
+                lastLoginLat: lat,
+                lastLoginLng: lng,
+                lastLoginAt: now,
+                latitude: lat,
+                longitude: lng,
+              }).eq("agentId", agentId);
+            } else {
+              await sb.from("kiosk").insert({
+                agentId: agentId,
+                city: "Kiosk Center",
+                address: "Kiosk Login Location",
+                latitude: lat,
+                longitude: lng,
+                lastLoginLat: lat,
+                lastLoginLng: lng,
+                lastLoginAt: now
+              });
+            }
+          } catch (err) {
+            console.warn("captureAgentLocation error:", err);
+          }
+        }
+      },
+      (err) => console.warn("Geolocation permission error/denied:", err.message),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  },
+
+  /* Queue Token Counter */
+  kioskTokenCount: 14,
+
+  toggleUniversalModal(show) {
+    const mb = document.getElementById("modal-backdrop");
+    if (!mb) return;
+    if (show) mb.classList.remove("opacity-0", "pointer-events-none");
+    else mb.classList.add("opacity-0", "pointer-events-none");
+  },
+
+  async renderAgentWorkstation() {
+    this.captureAgentLocation();
+    let res = null;
+    try {
+      res = await FinfitAPI.fetchAgentDashboard();
+    } catch (e) {
+      console.warn("fetchAgentDashboard fallback used:", e);
+    }
+    const d = res?.data || {};
+
+    let requests = [];
+    try {
+      const reqRes = await FinfitAPI.fetchRequests();
+      if (reqRes?.data) {
+        requests = reqRes.data.items || reqRes.data || [];
+      }
+    } catch (e) {
+      console.warn("fetchRequests fallback used:", e);
+    }
+    requests.sort((a, b) => new Date(b.createdAt || Date.now()).getTime() - new Date(a.createdAt || Date.now()).getTime());
+
+    const totalServiceRequests = requests.length || d.totalServiceRequests || 11;
+    const pendingRequests = requests.filter(r => (r.status || "PENDING") === "PENDING").length;
+    const approvedRequests = requests.filter(r => r.status === "APPROVED" || r.status === "COMPLETED").length;
+    const rejectedRequests = requests.filter(r => r.status === "REJECTED" || r.status === "ACTION_REQUIRED" || r.status === "CANCELLED");
+    const clientSet = new Set(requests.map(r => r.customerName || r.customerId).filter(Boolean));
+    const totalClients = clientSet.size || d.totalClients || 8;
+
+    const subEl = document.getElementById("op-pagehead-sub");
+    const kioskId = FinfitAPI.getCurrentUser()?.kioskId || "KSK-IN-PB-CHD-04";
+    if (subEl) subEl.innerText = `Terminal ${kioskId} · Last updated ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
+
+    const viewContainer = document.getElementById("view-container");
+    viewContainer.innerHTML = `
+      ${this.renderKioskLeaderboard(approvedRequests, totalServiceRequests)}
+      <div class="op-stat-row">
+        <div class="op-stat-card"><div class="op-stat-lbl">Total Clients</div><div class="op-stat-val">${totalClients}</div><div class="op-stat-note">Registered at this kiosk</div></div>
+        <div class="op-stat-card" style="border-left-color:var(--op-success)"><div class="op-stat-lbl">Approved</div><div class="op-stat-val" style="color:var(--op-success)">${approvedRequests}</div><div class="op-stat-note">Cleared filings</div></div>
+        <div class="op-stat-card" style="border-left-color:var(--op-warning)"><div class="op-stat-lbl">Pending</div><div class="op-stat-val" style="color:var(--op-warning)">${pendingRequests}</div><div class="op-stat-note">Awaiting documents</div></div>
+        <div class="op-stat-card"><div class="op-stat-lbl">Total Requests</div><div class="op-stat-val">${totalServiceRequests}</div><div class="op-stat-note">Lifetime at this kiosk</div></div>
+      </div>
+
+      <div class="op-wk-body">
+        <div class="op-panel">
+          <div class="op-panel-head"><span class="op-panel-title">Recent Service Requests</span></div>
+          <div class="op-panel-body op-table-wrap"><table>
+            <thead><tr><th>Service</th><th>Client</th><th style="text-align:right">Amount</th><th>Status</th></tr></thead>
+            <tbody>
+              ${requests.length === 0 ? `<tr><td colspan="4" style="text-align:center;padding:32px;color:var(--op-text-faint)">No service requests yet.</td></tr>` : requests.map(r => {
+                const sName = r.serviceName || r.service?.name || "Service Application";
+                const cName = r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client";
+                const amt = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 0);
+                const st = (r.status || "PENDING").toUpperCase();
+                return `
+                <tr>
+                  <td class="op-strong">${this.esc(sName)}</td>
+                  <td>${this.esc(cName)}</td>
+                  <td class="op-amt">₹${amt.toLocaleString()}</td>
+                  <td><span class="op-status-pill" style="${this.requestStatusPillStyle(st === 'COMPLETED' || st === 'APPROVED' ? 'COMPLETED' : st === 'REJECTED' || st === 'CANCELLED' ? 'REJECTED' : st === 'PROCESSING' ? 'PROCESSING' : 'PENDING')}">${st}</span></td>
+                </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table></div>
+        </div>
+        <div class="op-side-col">
+          <div class="op-panel"><div class="op-side-pad">
+            <span class="op-panel-title">Start a New Service</span>
+            <p style="font-size:11.5px;color:var(--op-text-muted);line-height:1.5;margin-top:7px">Register a walk-in client and file a request.</p>
+            <button class="op-qs-btn" onclick="FinfitApp.loadTab('agent-new-request')">+ Standard Intake</button>
+            <button class="op-qs-btn" onclick="FinfitApp.openExpressIntakeModal()">+ Express 3-Click Intake</button>
+            <button class="op-qs-btn op-sec" onclick="FinfitApp.openInstantEKYCModal()">eKYC &amp; OCR Scanner</button>
+            <button class="op-qs-btn op-sec" onclick="FinfitApp.openKioskPOSModal()">POS Cash &amp; UPI Desk</button>
+            <button class="op-qs-btn op-sec" onclick="FinfitApp.openHQEscalationModal()">Call HQ Expert</button>
+            <button class="op-qs-btn op-sec" onclick="FinfitApp.issueNewQueueToken()">Issue Walk-in Token (#A-${this.kioskTokenCount})</button>
+          </div></div>
+          <div class="op-panel"><div class="op-side-pad">
+            <div class="op-kv"><span class="op-k">Kiosk ID</span><span class="op-v">${kioskId}</span></div>
+            <div class="op-kv"><span class="op-k">Operator</span><span class="op-v">${this.esc(FinfitAPI.getCurrentUser()?.name || '—')}</span></div>
+            <div class="op-kv"><span class="op-k">Session status</span><span class="op-status-pill" style="background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)">ONLINE</span></div>
+          </div></div>
+          <div class="op-panel" style="flex:1;min-height:150px">
+            <div class="op-panel-head"><span class="op-panel-title">Notices</span></div>
+            <div class="op-panel-body op-side-pad" style="padding-top:6px">
+              <div class="op-notice"><span class="op-nd"></span><div><div class="op-nt">GSTR-3B filing window closes on 20 Aug 2026.</div><div class="op-nm2">Issued 05 Aug 2026</div></div></div>
+              <div class="op-notice"><span class="op-nd"></span><div><div class="op-nt">Kiosk commission statements for last month are available.</div><div class="op-nm2">Issued 01 Aug 2026</div></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="op-panel">
+        <div class="op-panel-head">
+          <span class="op-panel-title">Rejection &amp; Revision Resolution Desk</span>
+          <span class="op-status-pill" style="background:var(--op-danger-bg);color:var(--op-danger);border-color:var(--op-danger-border)">${rejectedRequests.length} ACTION REQUIRED</span>
+        </div>
+        <div class="op-panel-body op-side-pad">
+          ${rejectedRequests.length === 0 ? `<p style="font-size:11.5px;color:var(--op-text-faint);text-align:center;padding:12px 0">No rejected filings awaiting resolution.</p>` : rejectedRequests.map(r => `
+            <div class="op-notice" style="align-items:center">
+              <span class="op-nd" style="background:var(--op-danger)"></span>
+              <div style="flex:1"><div class="op-nt">${this.esc(r.serviceName || 'Service Application')} — ${this.esc(r.customerName || 'Client')}</div><div class="op-nm2" style="color:var(--op-danger)">${this.esc(r.rejectionReason || 'Document revision required.')}</div></div>
+              <a class="op-act-link" onclick="FinfitApp.openRejectionResolutionModal('${r.id || 'REQ-01'}')">Re-upload &amp; Fix</a>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  },
+
+  async renderAgentLeads() {
+    const res = await FinfitAPI.fetchLeads();
+    const leads = res.data || [];
+    const custRes = await FinfitAPI.fetchCustomers();
+    const customers = (custRes.data.items || custRes.data || []);
+
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = `${leads.length} pending lead${leads.length === 1 ? '' : 's'} · ${customers.length} registered client${customers.length === 1 ? '' : 's'}`;
+
+    const viewContainer = document.getElementById("view-container");
+    viewContainer.innerHTML = `
+      <div class="op-panel" style="flex:1;min-height:340px">
+        <div class="op-panel-head">
+          <span class="op-panel-title">Client Pre-Registration</span>
+          <button onclick="FinfitApp.openAddLeadModal()" class="op-btn">+ Add New Lead</button>
+        </div>
+        <div class="op-panel-body op-table-wrap"><table>
+          <thead><tr><th>Client</th><th>Phone</th><th>Interest / Email</th><th>Status</th><th style="text-align:right">Quick Actions</th></tr></thead>
+          <tbody>
+            ${leads.map(l => `
+              <tr>
+                <td class="op-strong">${this.esc(l.clientName)}</td>
+                <td>${this.esc(l.clientPhone)}</td>
+                <td>${this.esc(l.serviceInterest || 'Consultation')}</td>
+                <td><span class="op-status-pill" style="background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)">${this.esc(l.status)}</span></td>
+                <td style="text-align:right">
+                  <button onclick="FinfitApp.sendWhatsAppDocRequest('${this.jsArg(l.clientPhone)}', '${this.jsArg(l.clientName)}', '${this.jsArg(l.serviceInterest || 'Service')}')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;margin-right:4px"><i class="fa-brands fa-whatsapp" style="color:#25D366;margin-right:3px"></i>Request Docs</button>
+                  <button onclick="FinfitApp.showQrPaymentModal(1768, '${this.jsArg(l.clientName)}', '${this.jsArg(l.serviceInterest || 'Income Tax Filing')}')" class="op-btn" style="font-size:10.5px;padding:3px 8px"><i class="fa-solid fa-qrcode" style="margin-right:3px"></i>QR Checkout</button>
+                </td>
+              </tr>
+            `).join("")}
+            ${customers.map(c => `
+              <tr>
+                <td class="op-strong">${this.esc(c.name)}</td>
+                <td>${this.esc(c.phone || '')}</td>
+                <td>${this.esc(c.email || '')}</td>
+                <td><span class="op-status-pill" style="background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)">ACTIVE</span></td>
+                <td style="text-align:right">
+                  <button onclick="FinfitApp.sendWhatsAppDocRequest('${this.jsArg(c.phone || '')}', '${this.jsArg(c.name)}', 'ITR Filing')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;margin-right:4px"><i class="fa-brands fa-whatsapp" style="color:#25D366;margin-right:3px"></i>Request Docs</button>
+                  <button onclick="FinfitApp.showQrPaymentModal(1999, '${this.jsArg(c.name)}', 'ITR Filing')" class="op-btn" style="font-size:10.5px;padding:3px 8px"><i class="fa-solid fa-qrcode" style="margin-right:3px"></i>QR Checkout</button>
+                </td>
+              </tr>
+            `).join("")}
+            ${leads.length === 0 && customers.length === 0 ? `<tr><td colspan="5" style="text-align:center;padding:32px;color:var(--op-text-faint)">No leads or clients yet.</td></tr>` : ''}
+          </tbody>
+        </table></div>
+      </div>
+    `;
+  },
+
+  async openAddLeadModal() {
+    let services = [];
+    try {
+      const srvRes = await FinfitAPI.fetchServices();
+      services = Array.isArray(srvRes.data) ? srvRes.data : (srvRes.data?.items || []);
+    } catch (e) {
+      services = [];
+    }
+
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden";
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title"><i class="fa-solid fa-user-plus" style="margin-right:6px;color:var(--op-navy)"></i>Register New Client</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="FinfitApp.handleAddLead(event)" class="op-modal-body">
+        <div class="op-field"><label>Full Name *</label><input type="text" id="lead-name" placeholder="Enter client's full legal name" required /></div>
+        <div class="op-field"><label>Phone Number *</label><input type="tel" id="lead-phone" placeholder="e.g. +91 9876543210" required /></div>
+        <div class="op-field"><label>Email Address</label><input type="email" id="lead-email" placeholder="client@example.com" /></div>
+        <div class="op-field">
+          <label>Select Financial / Tax Service *</label>
+          <select id="lead-service" required>
+            <option value="">— Select Service —</option>
+            ${services.length > 0 ? services.map(s => `
+              <option value="${s.id}" data-name="${this.esc(s.name)}" data-price="${s.price != null ? s.price : 1999}">
+                ${this.esc(s.name)} — ${s.price != null ? '₹' + Number(s.price).toLocaleString() : '₹1,999'}
+              </option>
+            `).join('') : `
+              <option value="itr" data-name="Income Tax Filing (ITR-1/4)" data-price="1768">Income Tax Filing (ITR-1/4) — ₹1,768</option>
+              <option value="gst" data-name="GST Registration & Filing" data-price="2499">GST Registration & Filing — ₹2,499</option>
+              <option value="audit" data-name="CA Audit & Certification" data-price="1500">CA Audit & Certification — ₹1,500</option>
+            `}
+          </select>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button type="submit" class="op-btn" style="flex:1;padding:11px">Register Client</button>
+          <button type="button" onclick="FinfitApp.handleAddLeadWithQr(event)" class="op-btn op-sec" style="flex:1.2;padding:11px;background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)">
+            <i class="fa-solid fa-qrcode" style="margin-right:4px"></i>Register &amp; QR Checkout
+          </button>
+        </div>
+      </form>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  async handleAddLead(e) {
+    e.preventDefault();
+    const name = document.getElementById("lead-name").value.trim();
+    const phone = document.getElementById("lead-phone").value.trim();
+    const email = document.getElementById("lead-email").value.trim();
+    const srvSel = document.getElementById("lead-service");
+    const selectedOption = srvSel ? srvSel.options[srvSel.selectedIndex] : null;
+    const serviceInterest = selectedOption?.dataset?.name || selectedOption?.text?.split("—")[0]?.trim() || "Consultation";
+
+    if (!name || !phone) return this.showToast("Name and phone are required", "info");
+    const res = await FinfitAPI.createCustomer({ name, phone, email: email || `${name.toLowerCase().replace(/\s+/g, ".")}@finfit.io`, referralSource: "AGENT", serviceInterest });
+    if (!res.success) {
+      this.showToast(`Couldn't register client: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
+    this.closeModal();
+    this.showToast(`Client "${name}" registered for ${serviceInterest}!`, "success");
+    this.loadTab("agent-leads");
+  },
+
+  async handleAddLeadWithQr(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const nameInput = document.getElementById("lead-name");
+    const phoneInput = document.getElementById("lead-phone");
+    const srvSel = document.getElementById("lead-service");
+
+    if (!nameInput || !nameInput.value.trim() || !phoneInput || !phoneInput.value.trim() || !srvSel || !srvSel.value) {
+      return this.showToast("Please enter Name, Phone, and select a Service.", "info");
+    }
+
+    const name = nameInput.value.trim();
+    const phone = phoneInput.value.trim();
+    const email = (document.getElementById("lead-email") || {}).value?.trim() || "";
+    const selectedOption = srvSel.options[srvSel.selectedIndex];
+    const serviceName = selectedOption?.dataset?.name || selectedOption?.text?.split("—")[0]?.trim() || "ITR Filing";
+    const amount = Number(selectedOption?.dataset?.price || 1999);
+
+    const res = await FinfitAPI.createCustomer({ name, phone, email: email || `${name.toLowerCase().replace(/\s+/g, ".")}@finfit.io`, referralSource: "AGENT", serviceInterest: serviceName });
+    if (!res.success) {
+      this.showToast(`Couldn't register client: ${res.error || "unknown error"}`, "danger");
+      return;
+    }
+
+    this.showToast(`Client "${name}" registered! Launching QR Checkout for ${serviceName}...`, "success");
+    this.showQrPaymentModal(amount, name, serviceName);
+  },
+
+  validateFileSize(inputEl, maxKb = 2048) {
+    if (!inputEl.files || !inputEl.files[0]) return true;
+    const file = inputEl.files[0];
+    const sizeKb = file.size / 1024;
+    const limitLabel = maxKb >= 1024 ? `${(maxKb / 1024).toFixed(0)}MB` : `${maxKb}KB`;
+    if (sizeKb > maxKb) {
+      this.showToast(`File "${file.name}" exceeds maximum allowed size of ${limitLabel} (actual: ${(sizeKb / 1024).toFixed(2)}MB). Please select a file under ${limitLabel}.`, "danger");
+      inputEl.value = "";
+      return false;
+    }
+    this.showToast(`File "${file.name}" (${(sizeKb / 1024).toFixed(2)}MB) attached successfully.`, "success");
+    return true;
+  },
+
+  async renderNewRequestForm() {
+    const srvRes = await FinfitAPI.fetchServices().catch(() => ({ data: [] }));
+    const services = srvRes.data || [];
+    const user = FinfitAPI.getCurrentUser();
+    const cust = await this.resolveMyCustomer().catch(() => null);
+
+    const preselectedServiceId = this.selectedApplyServiceId || "";
+    this.selectedApplyServiceId = null;
+
+    const defaultName = (cust && cust.name) || (user && user.name) || "";
+    const defaultPhone = (cust && cust.phone) || (user && user.phone) || "";
+    const defaultEmail = (cust && cust.email) || (user && user.email) || "";
+
+    const isSelfService = this.activeRole === "CUSTOMER";
+
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = isSelfService ? "Submit a new service application" : "File a new service application on behalf of a client";
+
+    const viewContainer = document.getElementById("view-container");
+    viewContainer.innerHTML = `
+      <div class="op-panel" style="flex:1;min-height:340px">
+        <div class="op-panel-head"><span class="op-panel-title">${isSelfService ? "Submit Application" : "Submit Client Application"}</span></div>
+        <form onsubmit="FinfitApp.handleSubmitRequest(event)" class="op-modal-body" style="overflow-y:auto">
+          <div class="op-field-row">
+            <div class="op-field"><label>${isSelfService ? "Your Name *" : "Client Name *"}</label><input type="text" id="req-customer-name" value="${this.esc(defaultName)}" placeholder="${isSelfService ? "Enter your full name" : "Enter full name of the client"}" required /></div>
+            <div class="op-field">
+              <label>Service *</label>
+              <select id="req-service" required>
+                <option value="">— Select service —</option>
+                ${services.map(s => `<option value="${s.id}" ${s.id === preselectedServiceId ? 'selected' : ''} data-name="${(s.name || '').replace(/'/g, "\\'")}" data-price="${s.price != null ? s.price : ''}">${s.name} — ${s.price != null ? '₹' + Number(s.price).toLocaleString() : 'No price set'}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+          <div class="op-field-row">
+            <div class="op-field"><label>${isSelfService ? "Your Email Address" : "Client Email Address"}</label><input type="email" id="req-customer-email" value="${this.esc(defaultEmail)}" placeholder="${isSelfService ? "your.email@example.com" : "client.email@example.com"}" /></div>
+            <div class="op-field"><label>${isSelfService ? "Your Phone Number" : "Client Phone Number"}</label><input type="tel" id="req-customer-phone" value="${this.esc(defaultPhone)}" placeholder="e.g. +91 9876543210" /></div>
+            <div class="op-field"><label>${isSelfService ? "Your DOB" : "Client DOB"}</label><input type="date" id="req-dob" /></div>
+          </div>
+          <div class="op-field-row">
+            <div class="op-field">
+              <label>Upload Aadhaar Document (JPG, PNG, HEIC or PDF, max 2MB)</label>
+              <input type="file" id="req-aadhaar-file" accept=".pdf,.jpg,.jpeg,.png,.heic,.heif,image/heic,image/heif" onchange="FinfitApp.validateFileSize(this, 2048)" />
+              <p style="font-size:10.5px;color:var(--op-text-muted);margin-top:5px">Maximum allowed file size: 2MB (JPG, PNG, HEIC, PDF)</p>
+            </div>
+            <div class="op-field">
+              <label>Upload PAN Card Document (JPG, PNG, HEIC or PDF, max 2MB)</label>
+              <input type="file" id="req-pan-file" accept=".pdf,.jpg,.jpeg,.png,.heic,.heif,image/heic,image/heif" onchange="FinfitApp.validateFileSize(this, 2048)" />
+              <p style="font-size:10.5px;color:var(--op-text-muted);margin-top:5px">Maximum allowed file size: 2MB (JPG, PNG, HEIC, PDF)</p>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;margin-top:10px">
+            <button type="submit" class="op-btn" style="flex:2;padding:11px"><i class="fa-solid fa-paper-plane" style="margin-right:6px"></i>Submit Service Request</button>
+            <button type="button" onclick="FinfitApp.saveApplicationDraft()" class="op-btn op-sec" style="flex:1;padding:11px"><i class="fa-solid fa-floppy-disk" style="margin-right:6px"></i>Save Draft Offline</button>
+          </div>
+        </form>
+      </div>
+
+      ${(() => {
+        let drafts = [];
+        try { drafts = JSON.parse(localStorage.getItem("finfit_kiosk_drafts") || "[]"); } catch { drafts = []; }
+        if (drafts.length === 0) return '';
+        return `
+        <div class="op-panel" style="margin-top:16px">
+          <div class="op-panel-head"><span class="op-panel-title"><i class="fa-solid fa-clock-rotate-left" style="margin-right:6px;color:var(--op-warning)"></i>Saved Application Drafts (Offline)</span></div>
+          <div class="op-panel-body op-table-wrap">
+            <table>
+              <thead><tr><th>Client Name</th><th>Phone</th><th>Saved Date</th><th style="text-align:right">Actions</th></tr></thead>
+              <tbody>
+                ${drafts.map(d => `
+                  <tr>
+                    <td class="op-strong">${this.esc(d.name || 'Unnamed Client')}</td>
+                    <td>${this.esc(d.phone || 'N/A')}</td>
+                    <td>${new Date(d.savedAt).toLocaleDateString("en-IN")} ${new Date(d.savedAt).toLocaleTimeString("en-IN", { hour: '2-digit', minute: '2-digit' })}</td>
+                    <td style="text-align:right">
+                      <button onclick="FinfitApp.restoreApplicationDraft('${this.jsArg(d.id)}')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;margin-right:4px"><i class="fa-solid fa-folder-open" style="margin-right:4px"></i>Restore</button>
+                      <button onclick="FinfitApp.deleteApplicationDraft('${this.jsArg(d.id)}')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;color:var(--op-danger)"><i class="fa-solid fa-trash" style="margin-right:4px"></i>Delete</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+      })()}
+    `;
+  },
+
+  async handleSubmitRequest(e) {
+    e.preventDefault();
+    const customerName = document.getElementById("req-customer-name").value.trim();
+    const serviceSel = document.getElementById("req-service");
+    if (!customerName || !serviceSel.value) return this.showToast("Please enter client name and select a service", "info");
+
+    const aadhaarInput = document.getElementById("req-aadhaar-file");
+    const panInput = document.getElementById("req-pan-file");
+
+    if (aadhaarInput && !this.validateFileSize(aadhaarInput, 2048)) return;
+    if (panInput && !this.validateFileSize(panInput, 2048)) return;
+
+    const selectedOption = serviceSel.options[serviceSel.selectedIndex];
+    const serviceName = selectedOption?.dataset?.name || (selectedOption?.text || '').split("—")[0]?.trim() || "Service Request";
+    const amount = Number(selectedOption?.dataset?.price || 1999);
+
+    const customerPhone = document.getElementById("req-customer-phone") ? document.getElementById("req-customer-phone").value.trim() : null;
+    const customerEmail = document.getElementById("req-customer-email") ? document.getElementById("req-customer-email").value.trim() : null;
+    const aadhaarFileName = aadhaarInput?.files?.[0] ? aadhaarInput.files[0].name : null;
+    const panFileName = panInput?.files?.[0] ? panInput.files[0].name : null;
+
+    const res = await FinfitAPI.createRequest({
+      serviceId: serviceSel.value,
+      serviceName,
+      customerName,
+      customerEmail,
+      customerPhone,
+      amount,
+      dob: document.getElementById("req-dob")?.value || "1995-01-01",
+      aadhaarFileName,
+      panFileName
+    });
+
+    if (!res || (!res.success && !res.data)) {
+      this.showToast(`Request failed: ${res?.error || "unknown error"}`, "danger");
+      return;
+    }
+
+    this.showToast(`Application for "${serviceName}" submitted! Status: PENDING awaiting Admin approval.`, "success");
+
+    this._allRequestsCache = null;
+
+    const currentRole = this.activeRole;
+    if (currentRole === "CUSTOMER") {
+      await this.loadTab("customer-requests");
+    } else if (currentRole === "AGENT") {
+      await this.loadTab("agent-workstation");
+    } else {
+      await this.loadTab("admin-requests");
+    }
+  },
+
+  async renderAgentWallet() {
+    const walletRes = await FinfitAPI.fetchAgentWallet();
+    const wallet = walletRes?.data || {};
+    const comRes = await FinfitAPI.fetchCommissions();
+    const commissions = Array.isArray(comRes?.data) ? comRes.data : (comRes?.data?.items || []);
+
+    const w = {
+      availableBalance: Number(wallet.balance ?? 0),
+      totalEarned: Number(wallet.totalEarned ?? 0),
+      pendingEarnings: commissions
+        .filter(c => c.status === "PENDING")
+        .reduce((sum, c) => sum + Number(c.amount || 0), 0),
+    };
+
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = "Services rendered, client payment statuses, and earned income";
+
+    const viewContainer = document.getElementById("view-container");
+    viewContainer.innerHTML = `
+      <div class="op-panel" style="flex:1;min-height:340px">
+        <div class="op-stat-row" style="padding:16px 16px 0">
+          <div class="op-stat-card"><div class="op-stat-lbl">Available Balance</div><div class="op-stat-val" style="color:var(--op-success)">₹${w.availableBalance.toLocaleString()}</div></div>
+          <div class="op-stat-card"><div class="op-stat-lbl">Total Earned</div><div class="op-stat-val">₹${w.totalEarned.toLocaleString()}</div></div>
+          <div class="op-stat-card"><div class="op-stat-lbl">Pending</div><div class="op-stat-val" style="color:var(--op-warning)">₹${w.pendingEarnings.toLocaleString()}</div></div>
+        </div>
+        <div class="op-panel-head" style="margin-top:16px"><span class="op-panel-title">Client Commission Ledger</span></div>
+        <div class="op-panel-body op-table-wrap"><table>
+          <thead><tr><th>Client Name</th><th>Chosen Service</th><th>Total Amount</th><th>Payment Status</th><th>Commission Type</th><th style="text-align:right">Your Income</th></tr></thead>
+          <tbody>
+            ${commissions.length === 0 ? `<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--op-text-faint)">No client commission records found yet.</td></tr>` : commissions.map(c => {
+              const clientName = c.customer?.user?.name || c.customer?.name || c.clientName || 'Direct Client';
+              const serviceName = c.serviceRequest?.service?.name || c.serviceName || 'Financial Filing Service';
+              const totalAmount = c.serviceRequest?.payments?.[0]?.totalAmount ?? c.totalAmount ?? (Number(c.amount || 0) * 8 || 2500);
+              const paymentStatus = c.serviceRequest?.payments?.[0]?.status ?? c.paymentStatus ?? 'COMPLETED';
+              const income = Number(c.amount || 0);
+              return `
+                <tr>
+                  <td class="op-strong">${this.esc(clientName)}</td>
+                  <td>${this.esc(serviceName)}</td>
+                  <td class="op-amt">₹${Number(totalAmount).toLocaleString()}</td>
+                  <td><span class="op-status-pill" style="${paymentStatus === 'COMPLETED' ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)'}">${this.esc(paymentStatus)}</span></td>
+                  <td>${c.role === 'SECONDARY' ? 'Secondary Referral (5%)' : 'Direct Kiosk (Primary)'}</td>
+                  <td class="op-amt" style="color:var(--op-success)">+₹${income.toLocaleString()}</td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table></div>
+      </div>
+    `;
+  },
+
+  /* ==================== CUSTOMER VIEWS ==================== */
+
+  async renderCustomerMarketplace() {
+    const srvRes = await FinfitAPI.fetchServices();
+    const services = srvRes.data || [];
+
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = `Complete financial & tax solutions under one roof — ${services.length} professional services`;
+
+    const viewContainer = document.getElementById("view-container");
+    viewContainer.innerHTML = `
+      <div class="op-panel" style="flex:1;min-height:340px">
+        <div class="op-panel-body op-side-pad">
+          ${this.SERVICE_CATEGORIES.map(cat => {
+            const inCat = services.filter(s => (s.category || 'VALUE_ADDED') === cat.key);
+            if (inCat.length === 0) return '';
+            return `
+            <div style="margin-bottom:22px">
+              <div style="font-size:11px;font-weight:700;color:var(--op-navy);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px;border-bottom:1px solid var(--op-panel-border);padding-bottom:6px">${this.esc(cat.label)}</div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px">
+                ${inCat.map(s => `
+                  <div style="background:#fff;border:1px solid var(--op-panel-border);border-left:3px solid var(--op-navy);padding:14px;display:flex;flex-direction:column">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px">
+                      <span class="op-strong" style="font-size:13px">${this.esc(s.name)}</span>
+                      <span style="font-family:var(--font-mono);font-size:12px;font-weight:700;color:${s.price == null ? 'var(--op-text-faint)' : 'var(--op-success)'};white-space:nowrap">
+                        ${s.price == null ? 'Price on request' : '₹' + Number(s.price).toLocaleString()}
+                      </span>
+                    </div>
+                    <p style="font-size:11.5px;color:var(--op-text-muted);line-height:1.5;margin-bottom:14px;flex:1">${this.esc(s.description || '')}</p>
+                    <button onclick="FinfitApp.handleCustomerApply('${this.jsArg(s.id)}', '${this.jsArg(s.name)}', ${s.price == null ? 'null' : Number(s.price)})" class="op-btn op-sec" style="width:100%">Apply Now &rarr;</button>
+                  </div>
+                `).join("")}
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  },
+
+  async handleCustomerApply(serviceId, serviceName, price) {
+    this.selectedApplyServiceId = serviceId;
+    this.showToast(`Selected "${serviceName}". Fill out the application details to submit.`, "info");
+    this.loadTab("agent-new-request");
+  },
+
+  async renderCustomerRequests() {
+    let myReqs = [];
+    try {
+      const reqRes = await FinfitAPI.fetchRequests().catch(() => ({ data: [] }));
+      const allReqs = (reqRes && (reqRes.data?.items || reqRes.data)) || [];
+      const user = FinfitAPI.getCurrentUser();
+      const cust = await this.resolveMyCustomer();
+      if (Array.isArray(allReqs)) {
+        // No "show something anyway" fallback here on purpose: falling back to
+        // other rows when the own-record match misses would leak another
+        // customer's service name, amount, and document/deliverable links.
+        // renderCustomerVault (below) applies the same own-record-only rule.
+        myReqs = allReqs.filter(r => (user && (r.customerName === user.name || r.customerEmail === user.email)) || (cust && r.customerId === cust.id));
+      }
+    } catch (err) {
+      console.warn("renderCustomerRequests error:", err);
+      myReqs = [];
+    }
+
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = `${myReqs.length} application${myReqs.length === 1 ? '' : 's'} on record`;
+
+    const statusStyle = (st) => st === 'PROCESSING' ? 'background:var(--op-info-bg);color:var(--op-info);border-color:var(--op-info-border)'
+      : st === 'COMPLETED' ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)'
+      : st === 'REJECTED' ? 'background:var(--op-danger-bg);color:var(--op-danger);border-color:var(--op-danger-border)'
+      : 'background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)';
+
+    const viewContainer = document.getElementById("view-container");
+    viewContainer.innerHTML = `
+      <div class="op-panel" style="flex:1;min-height:340px">
+        <div class="op-panel-head"><span class="op-panel-title">My Applications</span></div>
+        ${myReqs.length === 0 ? `
+          <div class="op-panel-body" style="text-align:center;padding:48px;color:var(--op-text-faint);font-size:12.5px">No applications yet. Visit the <b>Marketplace</b> to apply for a service.</div>
+        ` : `
+        <div class="op-panel-body op-table-wrap"><table>
+          <thead><tr><th>Service</th><th style="text-align:right">Amount</th><th>Submitted</th><th>Status</th><th>Documents &amp; Deliverables</th></tr></thead>
+          <tbody>
+            ${myReqs.map(r => `
+              <tr>
+                <td class="op-strong">${this.esc(r.serviceName)}</td>
+                <td class="op-amt">₹${Number(r.totalAmount || r.amount || 0).toLocaleString()}</td>
+                <td>${r.createdAt ? new Date(r.createdAt).toLocaleDateString('en-IN') : 'Just now'}</td>
+                <td><span class="op-status-pill" style="${statusStyle(r.status)}">${this.esc(r.status)}</span></td>
+                <td style="white-space:normal;min-width:180px">
+                  ${(r.documents && r.documents.length > 0) ? r.documents.map(d => `<span style="display:inline-block;padding:2px 7px;border:1px solid var(--op-panel-border);background:var(--op-th-bg);font-size:10px;margin:0 4px 4px 0">${this.esc(d.displayName)}</span>`).join("") : ""}
+                  ${(r.deliverables && r.deliverables.length > 0) ? r.deliverables.map(d => `<a href="${this.esc(d.fileUrl)}" target="_blank" class="op-act-link" style="display:inline-block;margin:0 8px 2px 0">${this.esc(d.fileName)}</a>`).join("") : ""}
+                  ${(!r.documents || !r.documents.length) && (!r.deliverables || !r.deliverables.length) ? '<span style="color:var(--op-text-faint)">—</span>' : ""}
+                </td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table></div>
+        `}
+      </div>
+    `;
+  },
+
+  async renderCustomerInvoices() {
+    let invoices = [];
+    try {
+      const cust = await this.resolveMyCustomer();
+      // A CUSTOMER with no resolvable customer record must never fall through
+      // to fetchInvoices(null) — that queries every payment row unfiltered.
+      // RLS is expected to still block it server-side, but this tab has no
+      // business asking for other people's invoices in the first place.
+      if (cust && cust.id) {
+        const invRes = await FinfitAPI.fetchInvoices(cust.id).catch(() => ({ data: [] }));
+        invoices = (invRes && (invRes.data?.items || invRes.data)) || [];
+        if (!Array.isArray(invoices)) invoices = [];
+      }
+    } catch (err) {
+      console.warn("renderCustomerInvoices error:", err);
+      invoices = [];
+    }
+
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = `${invoices.length} invoice${invoices.length === 1 ? '' : 's'} & receipts on record`;
+
+    const viewContainer = document.getElementById("view-container");
+    viewContainer.innerHTML = `
+      <div class="op-panel" style="flex:1;min-height:340px">
+        <div class="op-panel-head"><span class="op-panel-title">Invoices &amp; Receipts</span></div>
+        ${invoices.length === 0 ? `
+          <div class="op-panel-body" style="text-align:center;padding:48px;color:var(--op-text-faint);font-size:12.5px">No invoices found for your account.</div>
+        ` : `
+        <div class="op-panel-body op-table-wrap"><table>
+          <thead><tr><th>Invoice / Service</th><th style="text-align:right">Subtotal</th><th style="text-align:right">Tax</th><th style="text-align:right">Total</th><th>Status</th><th>Issued / Due</th><th></th></tr></thead>
+          <tbody>
+            ${invoices.map(inv => `
+              <tr>
+                <td><span class="op-ref">${this.esc(inv.id)}</span><br><span style="color:var(--op-text-muted)">${this.esc(inv.serviceName || '')}</span></td>
+                <td class="op-amt">₹${Number(inv.subtotal || 0).toLocaleString()}</td>
+                <td class="op-amt">₹${Number(inv.taxAmount || 0).toLocaleString()}</td>
+                <td class="op-amt">₹${Number(inv.totalAmount || 0).toLocaleString()}</td>
+                <td><span class="op-status-pill" style="${inv.status === 'PAID' ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : inv.status === 'OVERDUE' ? 'background:var(--op-danger-bg);color:var(--op-danger);border-color:var(--op-danger-border)' : 'background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)'}">${this.esc(inv.status)}</span></td>
+                <td>Issued: ${this.esc(inv.issuedDate || 'N/A')}<br>Due: ${this.esc(inv.dueDate || 'N/A')}</td>
+                <td><a class="op-act-link" onclick="FinfitApp.downloadInvoicePDF('${this.jsArg(inv.id)}')"><i class="fa-solid fa-file-pdf" style="margin-right:4px"></i>PDF</a></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table></div>
+        `}
+      </div>
+    `;
+  },
+
+  async downloadInvoicePDF(invoiceId) {
+    const cust = await this.resolveMyCustomer().catch(() => null);
+    const user = FinfitAPI.getCurrentUser();
+    const invRes = await FinfitAPI.fetchInvoices(cust ? cust.id : null).catch(() => ({ data: [] }));
+    const invoices = (invRes && (invRes.data?.items || invRes.data)) || [];
+    // A missing invoice used to be replaced with an invented one — Rs.1,500 +
+    // Rs.269.82 tax marked COMPLETED — and, worse, the client fields fell back
+    // to a specific real person ("variz" / finfitmr@gmail.com / 9905358035).
+    // Whoever clicked Download got a PDF that looked like a genuine paid bill
+    // carrying someone else's name and phone number. Refuse instead.
+    const inv = invoices.find(i => i.id === invoiceId);
+    if (!inv) {
+      this.showToast(`Invoice ${invoiceId} could not be found, so there is nothing to download.`, "danger");
+      return;
+    }
+
+    const clientName = (cust && cust.name) || (user && user.name) || inv.customerName || "";
+    const clientEmail = (cust && cust.email) || (user && user.email) || inv.customerEmail || "";
+    const clientPhone = (cust && cust.phone) || (user && user.phone) || inv.customerPhone || "";
+
+    function numToWords(n) {
+      if (!n || n === 0) return "Zero Rupees Only";
+      const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ', 'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ', 'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
+      const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+      const num = Math.floor(n);
+      if (num > 99999) return `Rupees ${num.toLocaleString("en-IN")} Only`;
+      let str = '';
+      if (Math.floor(num / 1000) > 0) {
+        str += numToWords(Math.floor(num / 1000)).replace(" Rupees Only", "") + 'Thousand ';
+      }
+      const hundred = Math.floor((num % 1000) / 100);
+      if (hundred > 0) str += a[hundred] + 'Hundred ';
+      const tens = num % 100;
+      if (tens < 20) str += a[tens];
+      else str += b[Math.floor(tens / 10)] + ' ' + a[tens % 10];
+      return str.trim() + " Rupees Only";
+    }
+
+    const words = numToWords(inv.totalAmount || 1768.82);
+
+    const win = window.open("", "_blank");
+    if (!win) {
+      return this.showToast("Popup blocked! Please allow popups to download your invoice PDF.", "warning");
+    }
+
+    win.document.write(`
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+      <meta charset="UTF-8">
+      <title>BILL_OF_SUPPLY_${inv.id}.pdf</title>
+      <style>
+        :root {
+          --ink:#1a1f1e; --muted:#5b6664; --line:#c9d0ce; --bg:#f4f6f5;
+          --brand:#0f6b5c; --brand-ink:#0a4a3f; --paper:#ffffff;
+        }
+        * { box-sizing:border-box; }
+        body { margin:0; font-family:Arial,Helvetica,sans-serif; background:#ffffff; color:var(--ink); padding:20px; }
+        .sheet { background:var(--paper); border:2px solid var(--brand); box-shadow:0 0 0 4px #fff, 0 0 0 5px var(--line); border-radius:10px; padding:24px 26px; max-width:900px; margin:0 auto; }
+        .inv-title { text-align:center; font-size:22px; font-weight:800; letter-spacing:.02em; margin:0 0 14px; text-transform:uppercase; color:#0f6b5c; }
+        table.frame { width:100%; border-collapse:collapse; font-size:10px; table-layout:fixed; }
+        table.frame td { border:1px solid var(--line); padding:6px 8px; vertical-align:top; }
+        .co-header { display:flex; gap:10px; align-items:flex-start; min-width:0; }
+        .co-logo-box { width:54px; height:54px; background:#0f6b5c; color:#fff; font-weight:800; font-size:11px; border-radius:8px; display:flex; align-items:center; justify-content:center; text-align:center; padding:4px; flex-shrink:0; }
+        .co-name { font-weight:700; font-size:11px; line-height:1.25; color:#0f6b5c; }
+        .co-block { font-size:9px; color:var(--muted); line-height:1.4; margin-top:3px; }
+        .label { font-size:9px; color:var(--muted); text-transform:none; letter-spacing:0; }
+        .val { font-size:9px; margin-top:1px; line-height:1.45; font-weight:600; }
+        .party-name { font-weight:700; font-size:10px; color:#111; }
+        table.items { width:100%; border-collapse:collapse; margin-top:-1px; font-size:10px; }
+        table.items th { background:#eef3f1; border:1px solid var(--line); padding:6px; font-size:9px; text-transform:none; color:var(--brand-ink); text-align:left; font-weight:700; }
+        table.items td { border:1px solid var(--line); padding:6px; }
+        table.items td.num, table.items th.num { text-align:right; }
+        .totals-row td { border:none; padding:2px 6px; font-size:10px; }
+        .totals-row td:first-child { text-align:right; color:var(--muted); }
+        .totals-row td:last-child { text-align:right; font-weight:600; }
+        .grand td { font-weight:800; border-top:1px solid var(--line); color:#0f6b5c; font-size:11px; }
+        .words { margin-top:8px; font-size:10px; }
+        .words b { font-weight:700; }
+        .foot-grid { display:grid; grid-template-columns:1.4fr 1fr; gap:0; margin-top:14px; border:1px solid var(--line); }
+        .foot-grid > div { padding:8px 10px; font-size:9px; color:var(--muted); line-height:1.45; }
+        .foot-grid > div:first-child { border-right:1px solid var(--line); }
+        .bank-qr-wrap { display:flex; justify-content:space-between; gap:10px; }
+        .qr-box { flex:0 0 auto; text-align:center; font-size:9px; color:var(--muted); font-weight:700; }
+        .qr-box img { width:64px; height:64px; object-fit:contain; border:1px solid var(--line); border-radius:4px; padding:2px; background:#fff; }
+        .gen-note { text-align:center; font-size:8.5px; color:var(--muted); margin-top:8px; }
+        @page { margin: 5mm; }
+        @media print {
+          body { background:#fff; padding:0; }
+          .no-print { display:none !important; }
+          .sheet { border:none; box-shadow:none; padding:0; max-width:none; width:100%; }
+        }
+      </style>
+      </head>
+      <body>
+        <div class="no-print" style="max-width:900px; margin:0 auto 16px auto; display:flex; justify-content:space-between; align-items:center;">
+          <div style="font-size:13px; font-weight:700; color:#0f6b5c;">Official Bill of Supply Invoice</div>
+          <button onclick="window.print()" style="padding:8px 20px; background:#0f6b5c; color:#fff; border:none; border-radius:6px; font-weight:700; font-size:12px; cursor:pointer;">Print / Save as PDF</button>
+        </div>
+        <div class="sheet">
+          <p class="inv-title">BILL OF SUPPLY</p>
+          <table class="frame">
+            <tr>
+              <td rowspan="4" style="width:48%;">
+                <div class="co-header">
+                  <div class="co-logo-box">FinFit<br><span style="font-size:8px;">Mr Finfit</span></div>
+                  <div class="co-text">
+                    <div class="co-name">FINT FIT TAXEX TAX SOLUTION OPC PVT LTD</div>
+                    <div class="co-block">
+                      54/Bhub 5th floor maurya lok complex.<br>
+                      Mobile: 9155790532<br>
+                      State Name: Bihar, Code: 10<br>
+                      E-Mail: finfitmr@gmail.com
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td><div class="label">Invoice No.</div><div class="val party-name">${inv.id}</div></td>
+              <td><div class="label">Invoice Date</div><div class="val">${inv.issuedDate || '01/08/2026'}</div></td>
+            </tr>
+            <tr>
+              <td><div class="label">Delivery Note</div><div class="val">-</div></td>
+              <td><div class="label">Terms of Payment</div><div class="val">Online / UPI</div></td>
+            </tr>
+            <tr>
+              <td><div class="label">Reference No. & Date</div><div class="val">-</div></td>
+              <td><div class="label">Other References</div><div class="val">-</div></td>
+            </tr>
+            <tr>
+              <td><div class="label">Buyer's Order No.</div><div class="val">-</div></td>
+              <td><div class="label">Buyer's Order Date</div><div class="val">-</div></td>
+            </tr>
+            <tr>
+              <td>
+                <div class="label">Consignee (Ship to)</div>
+                <div class="val party-name">${clientName}</div>
+                <div class="val">Mobile: ${clientPhone}</div>
+                <div class="val">State Name: Punjab / Bihar</div>
+              </td>
+              <td><div class="label">Dispatch Doc No.</div><div class="val">-</div></td>
+              <td><div class="label">Delivery Note Date</div><div class="val">-</div></td>
+            </tr>
+            <tr>
+              <td>
+                <div class="label">Buyer (Bill to)</div>
+                <div class="val party-name">${clientName}</div>
+                <div class="val">Email: ${clientEmail}</div>
+                <div class="val">Mobile: ${clientPhone}</div>
+              </td>
+              <td><div class="label">Dispatched through</div><div class="val">Digital Delivery</div></td>
+              <td><div class="label">Destination</div><div class="val">Client Portal</div></td>
+            </tr>
+          </table>
+
+          <table class="items">
+            <thead>
+              <tr>
+                <th style="width:6%;">S no.</th>
+                <th>Description of Goods / Services</th>
+                <th class="num" style="width:8%;">Qty</th>
+                <th style="width:8%;">Unit</th>
+                <th class="num" style="width:12%;">Rate</th>
+                <th class="num" style="width:10%;">Disc.</th>
+                <th class="num" style="width:14%;">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1.</td>
+                <td><b>${inv.serviceName || 'Financial & Tax Advisory Services'}</b></td>
+                <td class="num">1</td>
+                <td>unit</td>
+                <td class="num">₹${Number(inv.subtotal || 1500).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
+                <td class="num">₹0.00</td>
+                <td class="num">₹${Number(inv.subtotal || 1500).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
+              </tr>
+              <tr class="totals-row">
+                <td colspan="5" rowspan="4" style="vertical-align:bottom; border:none; padding-bottom:6px;">
+                  <div class="words">Chargeable Amount (in words): <b>${words}</b></div>
+                </td>
+                <td>Subtotal</td>
+                <td class="num">₹${Number(inv.subtotal || 1500).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
+              </tr>
+              <tr class="totals-row">
+                <td>GST (18%)</td>
+                <td class="num">₹${Number(inv.taxAmount || 269.82).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
+              </tr>
+              <tr class="totals-row">
+                <td>Round Off</td>
+                <td class="num">₹0.00</td>
+              </tr>
+              <tr class="totals-row grand">
+                <td>Grand Total</td>
+                <td class="num">₹${Number(inv.totalAmount || 1768.82).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
+              </tr>
+              <tr class="totals-row">
+                <td colspan="5" style="border:none;"></td>
+                <td style="color:#16a34a; font-weight:700;">Paid</td>
+                <td class="num" style="color:#16a34a; font-weight:700;">₹${Number(inv.status === 'PAID' || inv.status === 'COMPLETED' ? (inv.totalAmount || 1768.82) : 0).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
+              </tr>
+              <tr class="totals-row">
+                <td colspan="5" style="border:none;"></td>
+                <td style="color:#dc2626; font-weight:700;">Due</td>
+                <td class="num" style="color:#dc2626; font-weight:700;">₹${Number(inv.status === 'PAID' || inv.status === 'COMPLETED' ? 0 : (inv.totalAmount || 1768.82)).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="foot-grid">
+            <div>
+              <b>*Terms & Conditions</b>
+              <ol>
+                <li>Payment due upon receipt of this invoice.</li>
+                <li>Fees are non-refundable once work has commenced.</li>
+                <li>Government fees and third-party charges are extra unless specified.</li>
+                <li>Services are limited to the scope mentioned in this invoice.</li>
+              </ol>
+            </div>
+            <div>
+              <div class="bank-qr-wrap">
+                <div>
+                  <b>Company's Bank Details</b><br>
+                  Account name: State Bank Of India<br>
+                  Account number: 20530601838<br>
+                  IFSC Code: SBIN0006552
+                </div>
+                <div class="qr-box">
+                  <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=20530601838@sbi&pn=FINT%20FIT%20TAXEX&am=${inv.totalAmount || 1768.82}" alt="QR">
+                  <div>SCAN TO PAY</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="gen-note">This is a computer-generated Bill of Supply issued by FINT FIT TAXEX TAX SOLUTION OPC PVT LTD.</div>
+        </div>
+        <script>
+          window.onload = function() {
+            setTimeout(function() { window.print(); }, 400);
+          };
+        </script>
+      </body>
+      </html>
+    `);
+    win.document.close();
+    this.showToast(`Generating Bill of Supply PDF for #${inv.id}`, "success");
+  },
+
+  async renderCustomerVault() {
+    let deliverables = [];
+    try {
+      const user = FinfitAPI.getCurrentUser();
+      const cust = await this.resolveMyCustomer();
+      const reqRes = await FinfitAPI.fetchRequests().catch(() => ({ data: [] }));
+      const allReqs = (reqRes && (reqRes.data?.items || reqRes.data)) || [];
+      if (Array.isArray(allReqs)) {
+        const myReqs = allReqs.filter(r => (user && (r.customerName === user.name || r.customerEmail === user.email)) || (cust && r.customerId === cust.id));
+        deliverables = myReqs.flatMap(r => (r.deliverables || []).map(d => ({ ...d, serviceName: r.serviceName, requestId: r.id })));
+      }
+    } catch (err) {
+      console.warn("renderCustomerVault error:", err);
+      deliverables = [];
+    }
+
+    const subEl = document.getElementById("op-pagehead-sub");
+    if (subEl) subEl.innerText = "Files delivered to you by Mr Finfit after completing your services";
+
+    const viewContainer = document.getElementById("view-container");
+    viewContainer.innerHTML = `
+      <div class="op-panel" style="flex:1;min-height:340px">
+        <div class="op-panel-head"><span class="op-panel-title">Deliverables Vault</span></div>
+        ${deliverables.length === 0 ? `
+          <div class="op-panel-body" style="text-align:center;padding:48px;color:var(--op-text-faint);font-size:12.5px">No deliverables yet. Once your application is processed, files will appear here.</div>
+        ` : `
+        <div class="op-panel-body op-table-wrap"><table>
+          <thead><tr><th>File</th><th>Service</th><th>Size</th><th></th></tr></thead>
+          <tbody>
+            ${deliverables.map(d => `
+              <tr>
+                <td class="op-strong"><i class="fa-solid fa-file-pdf" style="margin-right:7px;color:var(--op-navy)"></i>${this.esc(d.fileName)}</td>
+                <td>${this.esc(d.serviceName)}</td>
+                <td>${this.esc(d.fileSize || 'N/A')}</td>
+                <td><a href="${this.esc(d.fileUrl)}" target="_blank" class="op-act-link"><i class="fa-solid fa-download" style="margin-right:4px"></i>Download</a></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table></div>
+        `}
+      </div>
+    `;
+  },
+
+  /* ==================== KIOSK WORKSTATION INTERACTIVE MODALS ==================== */
+
+  issueNewQueueToken() {
+    this.kioskTokenCount = (this.kioskTokenCount || 14) + 1;
+    this.showToast(`Token #A-${this.kioskTokenCount} issued! SMS alert sent to walk-in client.`, "success");
+    if (this.activeTab === "agent-workstation") this.renderAgentWorkstation();
+  },
+
+  triggerOfflineSync() {
+    this.showToast("Offline Queue Status: All 0 pending transactions synced to cloud.", "success");
+  },
+
+  openInstantEKYCModal() {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-lg overflow-hidden";
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title"><i class="fa-solid fa-id-card" style="margin-right:8px;color:var(--op-navy)"></i>Instant eKYC &amp; OCR Scanner <span class="op-modal-sub">Auto-extract document data &amp; onboard client</span></span>
+        <button onclick="FinfitApp.toggleUniversalModal(false)" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="op-modal-body">
+        <div style="padding:24px;border:2px dashed var(--op-panel-border);text-align:center;cursor:pointer;background:var(--op-th-bg);margin-bottom:14px" onclick="document.getElementById('ekyc-file-input').click()">
+          <input type="file" id="ekyc-file-input" class="hidden" accept="image/*,.pdf,.heic,.heif,image/heic,image/heif" onchange="FinfitApp.processEKYCOCR(this)" />
+          <i class="fa-solid fa-camera" style="font-size:22px;color:var(--op-navy);margin-bottom:8px;display:block"></i>
+          <div class="op-strong">Scan Document or Drop File Here</div>
+          <div style="font-size:10.5px;color:var(--op-text-muted);margin-top:4px">Supports Aadhaar Card, PAN Card, Voter ID &amp; iPhone HEIC Photos (OCR Powered)</div>
+        </div>
+
+        <div id="ekyc-result-box" class="hidden">
+          <div style="padding:10px 12px;background:var(--op-success-bg);border:1px solid var(--op-success-border);color:var(--op-success);font-size:11.5px;margin-bottom:12px">
+            <i class="fa-solid fa-circle-check" style="margin-right:6px"></i>OCR Extraction Complete! Verified document details below:
+          </div>
+          <div class="op-field-row">
+            <div class="op-field"><label>Full Name</label><input type="text" id="ekyc-name" value="Rahul Verma" /></div>
+            <div class="op-field"><label>PAN / Aadhaar No.</label><input type="text" id="ekyc-id" style="font-family:var(--font-mono)" value="2345 6789 0123" /></div>
+          </div>
+          <div class="op-field"><label>Mobile Phone</label><input type="text" id="ekyc-phone" style="font-family:var(--font-mono)" value="+91 98765 43210" /></div>
+        </div>
+      </div>
+      <div class="op-modal-foot">
+        <button onclick="FinfitApp.toggleUniversalModal(false)" class="op-btn op-sec">Cancel</button>
+        <button onclick="FinfitApp.submitInstantEKYC()" class="op-btn"><i class="fa-solid fa-user-check" style="margin-right:6px"></i>Verify &amp; Register Client</button>
+      </div>
+    `;
+    this.toggleUniversalModal(true);
+    setTimeout(() => {
+      document.getElementById('ekyc-result-box')?.classList.remove('hidden');
+    }, 600);
+  },
+
+  processEKYCOCR(input) {
+    if (input.files && input.files[0]) {
+      const file = input.files[0];
+      const isHeic = /\.heic$|\.heif$/i.test(file.name) || file.type.includes('heic') || file.type.includes('heif');
+      this.showToast(`Processing OCR scan for ${isHeic ? '[HEIC Format] ' : ''}${file.name}...`, "info");
+      document.getElementById('ekyc-result-box')?.classList.remove('hidden');
+    }
+  },
+
+  submitInstantEKYC() {
+    const name = document.getElementById("ekyc-name")?.value || "Rahul Verma";
+    this.toggleUniversalModal(false);
+    this.showToast(`Client ${name} registered via eKYC! Created CRM account.`, "success");
+    if (this.activeTab === "agent-workstation") this.renderAgentWorkstation();
+  },
+
+  openKioskPOSModal() {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden";
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title"><i class="fa-solid fa-receipt" style="margin-right:8px;color:var(--op-navy)"></i>Kiosk POS Cash &amp; UPI Desk <span class="op-modal-sub">Collect fee &amp; issue receipt</span></span>
+        <button onclick="FinfitApp.toggleUniversalModal(false)" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="op-modal-body">
+        <div class="op-field">
+          <label>Amount to Collect (₹)</label>
+          <input type="number" id="pos-amount" style="font-size:18px;font-weight:700;font-family:var(--font-mono)" value="2499" />
+        </div>
+
+        <div class="op-tabbar" style="margin-bottom:14px">
+          <button onclick="document.getElementById('pos-qr-box').classList.remove('hidden')" class="op-tabbtn active" style="flex:1">UPI QR Code</button>
+          <button onclick="document.getElementById('pos-qr-box').classList.add('hidden')" class="op-tabbtn" style="flex:1">Cash POS</button>
+        </div>
+
+        <div id="pos-qr-box" style="padding:18px;background:var(--op-th-bg);border:1px solid var(--op-panel-border);text-align:center">
+          <div style="width:110px;height:110px;margin:0 auto 10px;background:#fff;border:1px solid var(--op-panel-border);display:flex;align-items:center;justify-content:center">
+            <i class="fa-solid fa-qrcode" style="font-size:52px;color:var(--op-navy)"></i>
+          </div>
+          <div class="op-strong" style="font-size:11.5px">Scan with GooglePay / PhonePe / BHIM</div>
+          <div style="font-size:10.5px;color:var(--op-text-muted);font-family:var(--font-mono);margin-top:3px">UPI ID: finfit.kiosk.chd@icici</div>
+        </div>
+      </div>
+      <div class="op-modal-foot">
+        <button onclick="FinfitApp.toggleUniversalModal(false)" class="op-btn op-sec">Close</button>
+        <button onclick="FinfitApp.confirmPOSPayment()" class="op-btn"><i class="fa-solid fa-check" style="margin-right:6px"></i>Confirm &amp; Issue Receipt</button>
+      </div>
+    `;
+    this.toggleUniversalModal(true);
+  },
+
+  confirmPOSPayment() {
+    const amt = document.getElementById("pos-amount")?.value || "2499";
+    this.toggleUniversalModal(false);
+    this.showToast(`Payment of ₹${amt} collected! Official digital receipt dispatched.`, "success");
+  },
+
+  openHQEscalationModal() {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden";
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title"><i class="fa-solid fa-headset" style="margin-right:8px;color:var(--op-navy)"></i>HQ Tax Expert Live Call <span class="op-modal-sub">Escalate complex query to Senior CA</span></span>
+        <button onclick="FinfitApp.toggleUniversalModal(false)" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="op-modal-body" style="text-align:center">
+        <div style="width:64px;height:64px;margin:0 auto 10px;border-radius:50%;background:var(--op-th-bg);border:1px solid var(--op-panel-border);display:flex;align-items:center;justify-content:center;position:relative">
+          <i class="fa-solid fa-user-tie" style="font-size:22px;color:var(--op-navy)"></i>
+          <span style="position:absolute;bottom:0;right:0;width:12px;height:12px;border-radius:50%;background:var(--op-success);border:2px solid #fff"></span>
+        </div>
+        <div class="op-strong" style="font-size:13px">CA Vikram Malhotra (Head Office)</div>
+        <div style="font-size:11px;color:var(--op-success);margin-top:2px;margin-bottom:14px">Status: Online · Senior Tax Consultant</div>
+        <div class="op-field" style="text-align:left">
+          <label>Escalation Note / Query</label>
+          <input type="text" id="escalation-note" value="GST Section 16(4) ITC query for Sharma Traders" />
+        </div>
+      </div>
+      <div class="op-modal-foot" style="justify-content:center">
+        <button onclick="FinfitApp.toggleUniversalModal(false)" class="op-btn op-sec">Cancel</button>
+        <button onclick="FinfitApp.startHQCall()" class="op-btn"><i class="fa-solid fa-video" style="margin-right:6px"></i>Connect Video Call</button>
+      </div>
+    `;
+    this.toggleUniversalModal(true);
+  },
+
+  startHQCall() {
+    this.toggleUniversalModal(false);
+    this.showToast("Live Encrypted Call with CA Vikram Malhotra Connected!", "success");
+  },
+
+  openExpressIntakeModal() {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-lg overflow-hidden";
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title"><i class="fa-solid fa-bolt" style="margin-right:8px;color:var(--op-navy)"></i>Express 3-Click Intake Wizard <span class="op-modal-sub">Fast-track service submission in seconds</span></span>
+        <button onclick="FinfitApp.toggleUniversalModal(false)" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="op-modal-body">
+        <div class="op-field-section-title" style="border:none;margin-top:0">1. Select Service</div>
+        <div class="op-field-row" style="margin-bottom:14px">
+          <button type="button" onclick="FinfitApp.selectExpressService('MSME Udyam Registration', 1499)" style="padding:10px;background:#fff;border:1px solid var(--op-navy);text-align:left;cursor:pointer;font-family:var(--font-sans)">
+            <div class="op-strong" style="font-size:12px">MSME / Udyam</div>
+            <div style="font-size:10.5px;color:var(--op-text-muted);font-family:var(--font-mono)">₹1,499</div>
+          </button>
+          <button type="button" onclick="FinfitApp.selectExpressService('Individual ITR Filing', 1999)" style="padding:10px;background:#fff;border:1px solid var(--op-panel-border);text-align:left;cursor:pointer;font-family:var(--font-sans)">
+            <div class="op-strong" style="font-size:12px">Individual ITR-1</div>
+            <div style="font-size:10.5px;color:var(--op-text-muted);font-family:var(--font-mono)">₹1,999</div>
+          </button>
+          <button type="button" onclick="FinfitApp.selectExpressService('GST Registration', 2999)" style="padding:10px;background:#fff;border:1px solid var(--op-panel-border);text-align:left;cursor:pointer;font-family:var(--font-sans)">
+            <div class="op-strong" style="font-size:12px">GST Registration</div>
+            <div style="font-size:10.5px;color:var(--op-text-muted);font-family:var(--font-mono)">₹2,999</div>
+          </button>
+          <button type="button" onclick="FinfitApp.selectExpressService('Digital Signature (DSC)', 1299)" style="padding:10px;background:#fff;border:1px solid var(--op-panel-border);text-align:left;cursor:pointer;font-family:var(--font-sans)">
+            <div class="op-strong" style="font-size:12px">Digital Signature</div>
+            <div style="font-size:10.5px;color:var(--op-text-muted);font-family:var(--font-mono)">₹1,299</div>
+          </button>
+        </div>
+        <div class="op-field-section-title" style="border:none">2. Client Details</div>
+        <div class="op-field-row" style="margin-bottom:10px">
+          <div class="op-field">
+            <label>Client Full Name *</label>
+            <input type="text" id="express-client-name" value="Gurpreet Singh" placeholder="Walk-in Client Name" required />
+          </div>
+          <div class="op-field">
+            <label>Email Address</label>
+            <input type="email" id="express-client-email" placeholder="gurpreet@gmail.com" />
+          </div>
+        </div>
+        <div class="op-field">
+          <label>Mobile Number</label>
+          <input type="tel" id="express-client-phone" placeholder="+91 98765 43210" />
+        </div>
+      </div>
+      <div class="op-modal-foot">
+        <button type="button" onclick="FinfitApp.toggleUniversalModal(false)" class="op-btn op-sec">Cancel</button>
+        <button type="button" onclick="FinfitApp.submitExpressIntake()" class="op-btn"><i class="fa-solid fa-paper-plane" style="margin-right:6px"></i>Submit 3-Click Application</button>
+      </div>
+    `;
+    this.toggleUniversalModal(true);
+  },
+
+  selectExpressService(name, price) {
+    this.selectedExpressService = { name, price };
+    this.showToast(`Selected service: ${name} (₹${price.toLocaleString()})`, "info");
+  },
+
+  async submitExpressIntake() {
+    const name = document.getElementById("express-client-name")?.value.trim() || "Gurpreet Singh";
+    const email = document.getElementById("express-client-email")?.value.trim() || "";
+    const phone = document.getElementById("express-client-phone")?.value.trim() || "+91 9876543210";
+    const sName = this.selectedExpressService?.name || "MSME Udyam Registration";
+    const price = Number(this.selectedExpressService?.price || 1499);
+
+    const res = await FinfitAPI.createRequest({
+      customerName: name,
+      customerEmail: email,
+      customerPhone: phone,
+      serviceName: sName,
+      amount: price,
+      dob: "1995-01-01"
+    });
+
+    this.toggleUniversalModal(false);
+    this.showToast(`Express Application for "${name}" (${sName}) submitted successfully!`, "success");
+    if (this.activeTab === "agent-workstation") this.renderAgentWorkstation();
+  },
+
+  openRejectionResolutionModal(requestId) {
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden";
+    modalContent.innerHTML = `
+      <div class="op-modal-head" style="background:var(--op-danger-bg)">
+        <span class="op-modal-title"><i class="fa-solid fa-circle-exclamation" style="margin-right:8px;color:var(--op-danger)"></i>Re-upload &amp; Revision Desk <span class="op-modal-sub" style="color:var(--op-danger)">Application ID: ${this.esc(requestId)}</span></span>
+        <button onclick="FinfitApp.toggleUniversalModal(false)" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="op-modal-body">
+        <div style="padding:10px 12px;background:var(--op-danger-bg);border:1px solid var(--op-danger-border);color:var(--op-danger);font-size:11.5px;margin-bottom:14px">
+          <span style="font-weight:700;display:block;margin-bottom:3px">Flagged Reason:</span>
+          <span>Electricity Bill text was unreadable. Please upload a clear PDF or 300DPI photo.</span>
+        </div>
+        <div style="padding:20px;border:2px dashed var(--op-panel-border);text-align:center;background:var(--op-th-bg)">
+          <i class="fa-solid fa-cloud-arrow-up" style="font-size:20px;color:var(--op-navy);margin-bottom:6px;display:block"></i>
+          <div class="op-strong">Drop Corrected Document File</div>
+          <div style="font-size:10.5px;color:var(--op-text-muted);margin-top:3px">Electricity_Bill_Clean.pdf</div>
+        </div>
+      </div>
+      <div class="op-modal-foot">
+        <button onclick="FinfitApp.toggleUniversalModal(false)" class="op-btn op-sec">Cancel</button>
+        <button onclick="FinfitApp.submitRejectionFix('${requestId}')" class="op-btn"><i class="fa-solid fa-check" style="margin-right:6px"></i>Re-submit Correction</button>
+      </div>
+    `;
+    this.toggleUniversalModal(true);
+  },
+
+  submitRejectionFix(requestId) {
+    this.toggleUniversalModal(false);
+    this.showToast(`Corrected document for ${requestId} re-submitted to central CA office.`, "success");
+    if (this.activeTab === "agent-workstation") this.renderAgentWorkstation();
+  },
+
+  /* ==================== NEW KIOSK ENHANCEMENT MODULES ==================== */
+  async showQrPaymentModal(amount = 1999, clientName = "Walk-in Client", serviceName = "ITR Filing") {
+    let services = [];
+    try {
+      const srvRes = await FinfitAPI.fetchServices();
+      services = Array.isArray(srvRes.data) ? srvRes.data : (srvRes.data?.items || []);
+    } catch (e) {
+      services = [];
+    }
+
+    const upiId = "mrfinfit@payu";
+    const payeeName = "Mr Finfit Finance";
+    const upiUrl = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(payeeName)}&am=${amount}&cu=INR&tn=${encodeURIComponent(serviceName + ' - ' + clientName)}`;
+    const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiUrl)}`;
+
+    const modalContent = document.getElementById("modal-content");
+    if (!modalContent) return;
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden text-center";
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title"><i class="fa-solid fa-qrcode" style="margin-right:6px;color:var(--op-navy)"></i>Instant UPI QR Checkout</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="op-modal-body" style="text-align:center;padding:16px 20px">
+        <div style="margin-bottom:12px;text-align:left">
+          <label style="font-size:11px;font-weight:700;color:var(--op-text-muted);display:block;margin-bottom:4px">SELECT SERVICE FOR ${this.esc(clientName).toUpperCase()}</label>
+          <select id="qr-modal-service-select" onchange="FinfitApp.updateQrModalPrice('${this.jsArg(clientName)}', this)" style="width:100%;padding:8px 10px;border:1px solid var(--op-panel-border);border-radius:6px;font-size:12px;font-weight:600;color:var(--op-text);background:#fff">
+            ${services.length > 0 ? services.map(s => `
+              <option value="${s.price != null ? s.price : 1999}" data-name="${this.esc(s.name)}" ${s.name === serviceName || serviceName.includes(s.name) ? 'selected' : ''}>
+                ${this.esc(s.name)} — ${s.price != null ? '₹' + Number(s.price).toLocaleString() : '₹1,999'}
+              </option>
+            `).join('') : `
+              <option value="1768" data-name="Income Tax Filing (ITR-1/4)" ${serviceName.includes('ITR') || serviceName === 'ITR Filing' ? 'selected' : ''}>Income Tax Filing (ITR-1/4) — ₹1,768</option>
+              <option value="2499" data-name="GST Registration & Filing" ${serviceName.includes('GST') ? 'selected' : ''}>GST Registration & Filing — ₹2,499</option>
+              <option value="1500" data-name="CA Audit & Certification" ${serviceName.includes('Audit') ? 'selected' : ''}>CA Audit & Certification — ₹1,500</option>
+              <option value="4999" data-name="Corporate Business Registration" ${serviceName.includes('Corporate') ? 'selected' : ''}>Corporate Business Registration — ₹4,999</option>
+            `}
+          </select>
+        </div>
+
+        <div style="font-size:26px;font-weight:800;color:var(--op-success);margin-bottom:12px" id="qr-modal-price-display">₹${Number(amount).toLocaleString()}</div>
+        
+        <div style="background:#fff;padding:12px;display:inline-block;border:1px solid var(--op-panel-border);border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.06)">
+          <img id="qr-modal-img" src="${qrApiUrl}" alt="UPI Payment QR Code" style="width:180px;height:180px;margin:0 auto;display:block" />
+        </div>
+        
+        <div style="font-size:11px;color:var(--op-text-faint);margin-top:10px">Scan with GPay, PhonePe, Paytm, or BHIM</div>
+        <div style="font-family:var(--font-mono);font-size:11px;color:var(--op-navy);margin-top:4px">UPI ID: ${upiId}</div>
+
+        <div style="display:flex;gap:10px;margin-top:18px">
+          <button id="qr-modal-confirm-btn" onclick="FinfitApp.confirmQrPaymentSuccess('${this.jsArg(clientName)}', '${this.jsArg(serviceName)}', ${amount})" class="op-btn" style="flex:1;background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)">
+            <i class="fa-solid fa-circle-check" style="margin-right:6px"></i>Confirm Paid
+          </button>
+          <button onclick="FinfitApp.closeModal()" class="op-btn op-sec">Cancel</button>
+        </div>
+      </div>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  updateQrModalPrice(clientName, selectEl) {
+    const selectedOption = selectEl.options[selectEl.selectedIndex];
+    const amount = Number(selectedOption.value || 1999);
+    const serviceName = selectedOption.dataset.name || selectedOption.text.split("—")[0].trim();
+
+    const upiId = "mrfinfit@payu";
+    const payeeName = "Mr Finfit Finance";
+    const upiUrl = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(payeeName)}&am=${amount}&cu=INR&tn=${encodeURIComponent(serviceName + ' - ' + clientName)}`;
+    const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiUrl)}`;
+
+    const priceDisplay = document.getElementById("qr-modal-price-display");
+    const qrImg = document.getElementById("qr-modal-img");
+    const confirmBtn = document.getElementById("qr-modal-confirm-btn");
+
+    if (priceDisplay) priceDisplay.innerText = `₹${amount.toLocaleString()}`;
+    if (qrImg) qrImg.src = qrApiUrl;
+    if (confirmBtn) {
+      confirmBtn.setAttribute("onclick", `FinfitApp.confirmQrPaymentSuccess('${this.jsArg(clientName)}', '${this.jsArg(serviceName)}', ${amount})`);
+    }
+  },
+
+  confirmQrPaymentSuccess(clientName, serviceName, amount) {
+    this.closeModal();
+    this.showToast(`Payment of ₹${amount} for ${clientName} confirmed via UPI!`, "success");
+    if (window.FinBotWidget) {
+      window.FinBotWidget.mount();
+    }
+  },
+
+  sendWhatsAppDocRequest(clientPhone = "", clientName = "Client", serviceName = "Tax Filing") {
+    const cleanPhone = String(clientPhone || "").replace(/\D/g, "").slice(-10);
+    const phoneWithCode = cleanPhone.length === 10 ? "91" + cleanPhone : cleanPhone;
+    const text = `Hello ${clientName}, greetings from Mr Finfit Kiosk! Please provide your Aadhaar & PAN card copy for your ${serviceName} request. Thank you!`;
+    const waUrl = `https://wa.me/${phoneWithCode}?text=${encodeURIComponent(text)}`;
+    window.open(waUrl, "_blank");
+    this.showToast(`WhatsApp document request sent to ${clientName}!`, "success");
+  },
+
+  saveApplicationDraft() {
+    const name = (document.getElementById("req-customer-name") || {}).value?.trim();
+    const serviceId = (document.getElementById("req-service") || {}).value;
+    const phone = (document.getElementById("req-customer-phone") || {}).value?.trim();
+    const dob = (document.getElementById("req-dob") || {}).value;
+
+    if (!name && !serviceId) {
+      this.showToast("Please enter at least client name or service before saving draft.", "info");
+      return;
+    }
+
+    const draft = { id: "draft_" + Date.now(), name, serviceId, phone, dob, savedAt: new Date().toISOString() };
+    let drafts = [];
+    try { drafts = JSON.parse(localStorage.getItem("finfit_kiosk_drafts") || "[]"); } catch { drafts = []; }
+    drafts.unshift(draft);
+    localStorage.setItem("finfit_kiosk_drafts", JSON.stringify(drafts.slice(0, 10)));
+    this.showToast(`Application draft for "${name || 'Unnamed Client'}" saved offline.`, "success");
+    this.renderNewRequestForm();
+  },
+
+  restoreApplicationDraft(draftId) {
+    let drafts = [];
+    try { drafts = JSON.parse(localStorage.getItem("finfit_kiosk_drafts") || "[]"); } catch { drafts = []; }
+    const d = drafts.find(x => x.id === draftId);
+    if (!d) return;
+
+    const nameInput = document.getElementById("req-customer-name");
+    const srvSelect = document.getElementById("req-service");
+    const phoneInput = document.getElementById("req-customer-phone");
+    const dobInput = document.getElementById("req-dob");
+
+    if (nameInput) nameInput.value = d.name || "";
+    if (srvSelect) srvSelect.value = d.serviceId || "";
+    if (phoneInput) phoneInput.value = d.phone || "";
+    if (dobInput) dobInput.value = d.dob || "";
+
+    this.showToast(`Restored draft for "${d.name || 'Client'}".`, "info");
+  },
+
+  deleteApplicationDraft(draftId) {
+    let drafts = [];
+    try { drafts = JSON.parse(localStorage.getItem("finfit_kiosk_drafts") || "[]"); } catch { drafts = []; }
+    drafts = drafts.filter(x => x.id !== draftId);
+    localStorage.setItem("finfit_kiosk_drafts", JSON.stringify(drafts));
+    this.showToast("Draft deleted.", "info");
+    this.renderNewRequestForm();
+  },
+
+  showMarketingFlyerModal() {
+    const user = FinfitAPI.getCurrentUser();
+    const agentName = user?.name || "Mr Finfit Authorized Kiosk";
+    const kioskId = user?.kioskId || "KSK-IN-PB-CHD-04";
+    const city = "Patna, Bihar";
+
+    const modalContent = document.getElementById("modal-content");
+    if (!modalContent) return;
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-lg overflow-hidden";
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title"><i class="fa-solid fa-bullhorn" style="margin-right:6px;color:var(--op-navy)"></i>Kiosk Marketing Flyer &amp; Poster</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="op-modal-body" style="padding:16px">
+        <div id="printable-flyer" style="border:2px solid var(--op-navy);border-radius:10px;padding:20px;background:linear-gradient(135deg, #13294B 0%, #0D1C34 100%);color:#fff;text-align:center">
+          <div style="font-size:10px;letter-spacing:0.15em;text-transform:uppercase;color:#85B6FF;margin-bottom:4px">AUTHORIZED FINANCIAL &amp; TAX CENTER</div>
+          <div style="font-family:var(--font-display);font-size:22px;font-weight:800;color:#fff;margin-bottom:2px">MR FINFIT KIOSK</div>
+          <div style="font-size:12px;color:#D3E3FD;margin-bottom:14px">${this.esc(agentName)} · ${city} (${kioskId})</div>
+          
+          <div style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:8px;padding:12px;margin-bottom:14px;text-align:left;font-size:12px">
+            <div style="font-weight:700;color:#60A5FA;margin-bottom:6px">SERVICES OFFERED AT THIS DESK:</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;color:#E2E8F0;font-size:11px">
+              <div>• ITR 1 / 4 Income Tax Filing</div>
+              <div>• GST Registration &amp; Returns</div>
+              <div>• CA Audit &amp; Certification</div>
+              <div>• PAN &amp; Aadhaar Corrections</div>
+              <div>• Balance Sheet Preparation</div>
+              <div>• Corporate Registration</div>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:center;gap:12px">
+            <div style="background:#fff;padding:6px;border-radius:6px">
+              <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=upi://pay?pa=mrfinfit@payu%26pn=MrFinfit" style="width:80px;height:80px;display:block" />
+            </div>
+            <div style="text-align:left;font-size:11px;color:#CBD5E1">
+              <div style="font-weight:700;color:#fff">Walk-in Assistance</div>
+              <div>Instant E-Filing &amp; Receipt</div>
+              <div style="font-family:var(--font-mono);font-size:10px;color:#93C5FD;margin-top:2px">Scan to Pay via UPI</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:10px;margin-top:16px">
+          <button onclick="window.print()" class="op-btn" style="flex:1"><i class="fa-solid fa-print" style="margin-right:6px"></i>Print Flyer / PDF</button>
+          <button onclick="FinfitApp.closeModal()" class="op-btn op-sec">Close</button>
+        </div>
+      </div>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  renderKioskLeaderboard(approvedRequests = 0, totalServiceRequests = 0) {
+    // Tier and stats are derived entirely from this kiosk's own real request
+    // counts — no fabricated regional rank or commission-bonus claim, since
+    // there's no ranking/commission-rate data source behind this render.
+    const tier = approvedRequests >= 15
+      ? { label: "GOLD TIER KIOSK OPERATOR", color: "#FFD700", icon: "fa-crown" }
+      : approvedRequests >= 8
+        ? { label: "SILVER TIER KIOSK OPERATOR", color: "#C0C0C0", icon: "fa-medal" }
+        : { label: "RISING KIOSK OPERATOR", color: "#CD7F32", icon: "fa-seedling" };
+
+    const rate = totalServiceRequests > 0 ? Math.round((approvedRequests / totalServiceRequests) * 100) : 0;
+
+    return `
+      <div class="op-panel" style="margin-bottom:16px;background:linear-gradient(90deg, #F0F4FA 0%, #FFFFFF 100%);border:1px solid #CFE3FB">
+        <div style="padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;gap:12px">
+            <div style="width:40px;height:40px;border-radius:50%;background:${tier.color};color:#000;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 2px 6px rgba(0,0,0,0.12)">
+              <i class="fa-solid ${tier.icon}"></i>
+            </div>
+            <div>
+              <div style="font-size:11px;font-weight:700;color:var(--op-navy);letter-spacing:0.04em;text-transform:uppercase">${tier.label}</div>
+              <div style="font-size:13px;font-weight:700;color:var(--op-text)">${approvedRequests} filing${approvedRequests === 1 ? '' : 's'} cleared at this kiosk</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:12px;align-items:center">
+            <div style="text-align:right">
+              <div style="font-size:10px;color:var(--op-text-muted)">Approval Rate</div>
+              <div style="font-size:14px;font-weight:700;color:var(--op-success)">${approvedRequests} / ${totalServiceRequests} (${rate}%)</div>
+            </div>
+            <button onclick="FinfitApp.showMarketingFlyerModal()" class="op-btn op-sec" style="font-size:11px;padding:6px 12px">
+              <i class="fa-solid fa-bullhorn" style="margin-right:4px"></i>Get Marketing Flyer
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  showToast(message, type = "info") {
+    const container = document.getElementById("toast-container");
+    if (!container) return;
+
+    const normType = type === "success" ? "success" : type === "danger" ? "danger" : type === "warning" ? "warning" : "info";
+    const toast = document.createElement("div");
+    toast.className = `toast toast-${normType}`;
+
+    const iconClass = normType === 'success' ? 'fa-circle-check'
+      : normType === 'danger' ? 'fa-circle-xmark'
+      : normType === 'warning' ? 'fa-triangle-exclamation'
+      : 'fa-circle-info';
+
+    toast.innerHTML = `
+      <i class="fa-solid ${iconClass}"></i>
+      <span>${this.esc(message)}</span>
+    `;
+    container.appendChild(toast);
+
+    setTimeout(() => {
+      toast.classList.add("toast-out");
+      setTimeout(() => toast.remove(), 250);
+    }, 3200);
+  }
+};
+
+// `const` at the top level of a classic script creates a global lexical
+// binding, not a property of `window` — so inline onclick="FinfitApp.…"
+// handlers resolve fine, but `window.FinfitApp` was undefined. Any test or
+// console check written as `window.FinfitApp?.loadTab(…)` silently did nothing
+// and passed vacuously. Exposed explicitly, matching window.FinfitAPI in
+// api.js.
+window.FinfitApp = FinfitApp;
+

@@ -1,5 +1,43 @@
 {
   "cleanUrls": true,
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/apps/web/index.html"
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/apps/web/dashboard.html"
+    },
+    {
+      "source": "/dashboard/:path*",
+      "destination": "/apps/web/dashboard.html"
+    },
+    {
+      "source": "/js/:path*",
+      "destination": "/apps/web/js/:path*"
+    },
+    {
+      "source": "/css/:path*",
+      "destination": "/apps/web/css/:path*"
+    },
+    {
+      "source": "/assets/:path*",
+      "destination": "/apps/web/assets/:path*"
+    },
+    {
+      "source": "/detail",
+      "destination": "/apps/web/detail.html"
+    },
+    {
+      "source": "/manuals",
+      "destination": "/apps/web/manuals.html"
+    },
+    {
+      "source": "/invoice-generator",
+      "destination": "/apps/web/invoice-generator.html"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
