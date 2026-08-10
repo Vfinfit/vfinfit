@@ -93,11 +93,20 @@ window.FinFitAuth = {
           data: { name: email.split("@")[0], role: "ADMIN" }
         }
       });
+      if (signUpRes.data?.session) {
+        return { data: signUpRes.data, user: signUpRes.data.user, session: signUpRes.data.session };
+      }
       if (!signUpRes.error) {
         res = await sb.auth.signInWithPassword({ email, password });
       }
     }
-    if (res.error) return { error: res.error.message };
+    if (res.error) {
+      if (res.error.message.includes("Email not confirmed") || res.error.message.includes("email_not_confirmed")) {
+        try { await sb.auth.signInWithOtp({ email }); } catch (e) {}
+        return { error: `Account unconfirmed. An OTP code was sent to ${email} — enter it on the Client Login tab to verify & log in!` };
+      }
+      return { error: res.error.message };
+    }
     return { data: res.data, user: res.data?.user, session: res.data?.session };
   },
 

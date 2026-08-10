@@ -36,14 +36,40 @@ class _LoginScreenState extends State<LoginScreen> {
       try {
         await supabase.auth.signInWithPassword(email: email, password: pass);
       } catch (e) {
-        if (e.toString().contains('invalid') || e.toString().contains('Invalid') || e.toString().contains('400')) {
+        final errStr = e.toString().toLowerCase();
+        if (errStr.contains('email not confirmed') || errStr.contains('email_not_confirmed')) {
+          await supabase.auth.signInWithOtp(email: email);
+          setState(() {
+            _otpSent = true;
+            _mode = _Mode.client;
+            _clientEmail.text = email;
+            _error = 'Account unconfirmed. We sent an OTP to $email — enter it below to log in!';
+          });
+          return;
+        }
+        if (errStr.contains('invalid') || errStr.contains('400')) {
           final res = await supabase.auth.signUp(
             email: email,
             password: pass,
             data: {'name': email.split('@').first, 'role': 'ADMIN'},
           );
-          if (res.session == null) {
+          if (res.session != null) return;
+
+          try {
             await supabase.auth.signInWithPassword(email: email, password: pass);
+          } catch (e2) {
+            final e2Str = e2.toString().toLowerCase();
+            if (e2Str.contains('email not confirmed') || e2Str.contains('email_not_confirmed')) {
+              await supabase.auth.signInWithOtp(email: email);
+              setState(() {
+                _otpSent = true;
+                _mode = _Mode.client;
+                _clientEmail.text = email;
+                _error = 'Account created! An OTP was sent to $email — enter it below to verify & log in!';
+              });
+              return;
+            }
+            rethrow;
           }
         } else {
           rethrow;
