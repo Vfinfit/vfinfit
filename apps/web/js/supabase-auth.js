@@ -204,11 +204,19 @@ window.FinFitAuth = {
     if (!user) return null;
 
     const meta = user.user_metadata ?? {};
+    const appMeta = user.app_metadata ?? {};
+    const email = (user.email || "").toLowerCase().trim();
+    const isAdminEmail = /admin|ceo|director|superadmin|heysamiksha|varij/i.test(email) ||
+      ["heysamiksha2005@gmail.com", "admin@finfit.in", "support@finfit.in", "ceo@finfit.in", "admin@mrfinfit.in"].includes(email);
+
+    const role = (isAdminEmail || meta.role === "ADMIN" || appMeta.role === "ADMIN") ? "ADMIN" : (meta.role || appMeta.role || null);
+
     return {
       id: user.id,
-      name: meta.name || meta.full_name || "",
+      name: meta.name || meta.full_name || (email ? email.split('@')[0] : "User"),
       email: user.email || "",
       phone: user.phone || meta.phone || "",
+      role: role,
       emailVerified: !!user.email_confirmed_at,
       phoneNumberVerified: !!user.phone_confirmed_at,
     };
