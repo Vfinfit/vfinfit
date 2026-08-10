@@ -1232,8 +1232,9 @@ const FinfitApp = {
                 <td style="text-align:right">${requestCount}</td>
                 <td class="op-amt">₹${Number(totalSpent).toLocaleString('en-IN')}</td>
                 <td style="text-align:right;white-space:nowrap" onclick="event.stopPropagation()">
-                  <button class="op-act-link" onclick="FinfitApp.openCustomerFinanceInfo('${idArg}', '${nameArg}', '${this.jsArg(c.email || '')}', '${this.jsArg(c.phone || '')}')" title="View Financial Records">View</button>
-                  <button class="op-act-link" style="color:var(--op-danger);margin-left:12px" onclick="FinfitApp.confirmDeleteCustomer('${idArg}', '${nameArg}')" title="Delete Client Profile"><i class="fa-solid fa-trash-can" style="margin-right:3px"></i>Delete</button>
+                  <button class="op-act-link" onclick="FinfitApp.openCustomerFinanceInfo('${idArg}', '${nameArg}', '${this.jsArg(c.email || '')}', '${this.jsArg(c.phone || '')}')" title="View Financial Records & Invoices"><i class="fa-solid fa-file-invoice-dollar" style="margin-right:4px"></i>Finance</button>
+                  <button class="op-act-link" style="color:var(--op-navy);margin-left:10px" onclick="FinfitApp.openCustomerDocumentsModal('${idArg}', '${nameArg}')" title="View & Upload Client Files / Vault"><i class="fa-solid fa-folder-open" style="margin-right:4px"></i>Files / Vault</button>
+                  <button class="op-act-link" style="color:var(--op-danger);margin-left:10px" onclick="FinfitApp.confirmDeleteCustomer('${idArg}', '${nameArg}')" title="Delete Client Profile"><i class="fa-solid fa-trash-can" style="margin-right:3px"></i>Delete</button>
                 </td>
               </tr>
               `;
@@ -1344,6 +1345,7 @@ const FinfitApp = {
             <button onclick="FinfitApp.renderCustomerFinanceModal('summary')" class="op-tabbtn ${activeTab === 'summary' ? 'active' : ''}">Summary</button>
             <button onclick="FinfitApp.renderCustomerFinanceModal('history')" class="op-tabbtn ${activeTab === 'history' ? 'active' : ''}">More Info</button>
           </div>
+          <button onclick="FinfitApp.openCustomerDocumentsModal('${this.jsArg(customerId)}', '${this.jsArg(name)}')" class="op-btn op-sec" title="View & Upload Client Files / Vault"><i class="fa-solid fa-folder-open" style="margin-right:6px"></i>Files / Vault</button>
           <button onclick="FinfitApp.openFullInvoiceGeneratorModal('${this.jsArg(customerId)}', '${this.jsArg(name)}', '${this.jsArg(email || '')}', '${this.jsArg(phone || '')}')" class="op-btn"><i class="fa-solid fa-file-invoice" style="margin-right:6px"></i>Generate Invoice</button>
           <button onclick="FinfitApp.confirmDeleteCustomer('${this.jsArg(customerId)}', '${this.jsArg(name)}'); FinfitApp.closeModal();" class="op-btn op-sec" style="color:var(--op-danger);border-color:var(--op-danger)"><i class="fa-solid fa-trash-can" style="margin-right:6px"></i>Delete Client</button>
           <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
