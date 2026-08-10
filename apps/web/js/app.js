@@ -144,13 +144,20 @@ const FinfitApp = {
           8000,
           "role lookup"
         );
-        if (dbErr) console.warn("Role lookup via Supabase failed, falling back to /users/me:", dbErr);
+        if (dbErr) console.warn("Role lookup via Supabase failed, falling back to email lookup:", dbErr);
         if (dbUser?.role) serverRole = dbUser.role;
+
+        if (!serverRole && session.user?.email) {
+          const { data: dbUserEmail } = await withTimeout(
+            sb.from("user").select("role").eq("email", session.user.email).maybeSingle(),
+            8000,
+            "role lookup by email"
+          );
+          if (dbUserEmail?.role) serverRole = dbUserEmail.role;
+        }
       }
 
       if (!serverRole) {
-        // apiCall throws on a denial rather than faking data, so this needs to
-        // be inside the try.
         const me = await withTimeout(FinfitAPI.fetchCurrentUser(), 8000, "/users/me");
         if (me?.success && me.data?.role) serverRole = me.data.role;
       }

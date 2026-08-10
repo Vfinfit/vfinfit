@@ -1404,8 +1404,13 @@
             const sb = window.FinFitAuth.getClient();
             if (sb) {
               const { data: dbUser, error: dbErr } = await sb.from("user").select("role").eq("id", res.user.id).maybeSingle();
-              if (dbErr) lookupError = dbErr.message;
-              else if (dbUser?.role) serverRole = dbUser.role;
+              if (dbUser?.role) serverRole = dbUser.role;
+
+              if (!serverRole && res.user?.email) {
+                const { data: dbUserEmail } = await sb.from("user").select("role").eq("email", res.user.email).maybeSingle();
+                if (dbUserEmail?.role) serverRole = dbUserEmail.role;
+              }
+              if (!serverRole && dbErr) lookupError = dbErr.message;
             } else {
               lookupError = "Auth client unavailable";
             }

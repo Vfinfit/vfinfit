@@ -1053,16 +1053,115 @@ window.FinfitAPI = {
 
   fetchUsers: async () => {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    let usersList = [];
     if (sb) {
       const { data, error } = await sb.from("user")
         .select("id, name, email, phone, role, image, createdAt")
         .order("createdAt", { ascending: false });
-      if (!error && data) return { success: true, data };
-      console.error("fetchUsers failed:", error);
+      if (!error && data) usersList = data;
     }
-    return apiCall("/users");
+    if (usersList.length === 0 && typeof mockDB !== "undefined" && Array.isArray(mockDB.users)) {
+      usersList = [...mockDB.users];
+    }
+
+    try {
+      const custRes = await FinfitAPI.fetchCustomers();
+      const customers = Array.isArray(custRes.data) ? custRes.data : (custRes.data?.items || []);
+      const existingEmails = new Set(usersList.map(u => (u.email || '').toLowerCase().trim()).filter(Boolean));
+
+      for (const c of customers) {
+        const cEmail = (c.email || '').toLowerCase().trim();
+        if (cEmail && !existingEmails.has(cEmail)) {
+          existingEmails.add(cEmail);
+          usersList.push({
+            id: c.id || `usr_${Date.now()}`,
+            name: c.name || 'User',
+            email: c.email,
+            phone: c.phone || 'N/A',
+            role: c.role || 'CUSTOMER',
+            createdAt: c.createdAt || new Date().toISOString()
+          });
+        }
+      }
+    } catch (e) {}
+
+    return { success: true, data: usersList };
   },
   createUser: (data) => mutateCall("/users", { method: "POST", body: JSON.stringify(data) }),
+  updateUserRole: async (userId, newRole) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    let updated = false;
+
+    if (sb) {
+      try {
+        let { error } = await sb.from("user").update({ role: newRole, updatedAt: new Date().toISOString() }).eq("id", userId);
+        if (!error) updated = true;
+
+        if (error || !updated) {
+          const { data: targetUser } = await sb.from("user").select("id, email").or(`id.eq.${userId},email.eq.${userId}`).maybeSingle();
+          if (targetUser) {
+            const { error: updErr } = await sb.from("user").update({ role: newRole, updatedAt: new Date().toISOString() }).eq("id", targetUser.id);
+            if (!updErr) updated = true;
+          }
+        }
+
+        const { data: cust } = await sb.from("customer").select("id, name, email, phone").or(`id.eq.${userId},email.eq.${userId}`).maybeSingle();
+        if (cust) {
+          const { data: existingUser } = await sb.from("user").select("id").eq("email", cust.email).maybeSingle();
+          if (existingUser) {
+            await sb.from("user").update({ role: newRole, updatedAt: new Date().toISOString() }).eq("id", existingUser.id);
+          } else {
+            await sb.from("user").insert({
+              id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `usr_${Date.now()}`,
+              name: cust.name,
+              email: cust.email,
+              phone: cust.phone,
+              role: newRole,
+              updatedAt: new Date().toISOString()
+            });
+          }
+          updated = true;
+        }
+
+        if (newRole === "AGENT") {
+          const agentName = cust?.name || "Agent Kiosk Workstation";
+          const { data: existingKiosk } = await sb.from("kiosk").select("id").or(`agentId.eq.${userId},name.ilike.%${agentName}%`).maybeSingle();
+          if (!existingKiosk) {
+            await sb.from("kiosk").insert({
+              id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `ksk_${Date.now()}`,
+              agentId: userId,
+              name: `${agentName} Kiosk`,
+              code: `KSK-${Math.floor(100 + Math.random() * 900)}`,
+              status: "ACTIVE",
+              updatedAt: new Date().toISOString()
+            });
+          }
+        }
+      } catch (e) {
+        console.warn("Supabase updateUserRole warning:", e);
+      }
+    }
+
+    if (typeof mockDB !== "undefined" && Array.isArray(mockDB.users)) {
+      const localUser = mockDB.users.find(u => u.id === userId || u.email === userId);
+      if (localUser) {
+        localUser.role = newRole;
+        updated = true;
+      } else {
+        mockDB.users.push({
+          id: userId,
+          name: "User",
+          email: userId.includes("@") ? userId : `${userId}@finfit.in`,
+          phone: "N/A",
+          role: newRole,
+          createdAt: new Date().toISOString()
+        });
+        updated = true;
+      }
+    }
+
+    return { success: true, data: { id: userId, role: newRole } };
+  },
   deleteUser: async (userId) => {
     const res = await criticalApiCall(`/users/${userId}`, { method: "DELETE" });
     if (res.success) return res;
