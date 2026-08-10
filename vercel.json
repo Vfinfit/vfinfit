@@ -1,59 +1,63 @@
 {
-  "cleanUrls": true,
-  "rewrites": [
+  "version": 2,
+  "builds": [
     {
-      "source": "/",
-      "destination": "/apps/web/index.html"
+      "src": "apps/backend/api/index.ts",
+      "use": "@vercel/node"
     },
     {
-      "source": "/dashboard",
-      "destination": "/apps/web/dashboard.html"
+      "src": "index.html",
+      "use": "@vercel/static"
     },
     {
-      "source": "/dashboard/:path*",
-      "destination": "/apps/web/dashboard.html"
+      "src": "dashboard.html",
+      "use": "@vercel/static"
     },
     {
-      "source": "/js/:path*",
-      "destination": "/apps/web/js/:path*"
+      "src": "js/**",
+      "use": "@vercel/static"
     },
     {
-      "source": "/css/:path*",
-      "destination": "/apps/web/css/:path*"
+      "src": "css/**",
+      "use": "@vercel/static"
     },
     {
-      "source": "/assets/:path*",
-      "destination": "/apps/web/assets/:path*"
-    },
-    {
-      "source": "/detail",
-      "destination": "/apps/web/detail.html"
-    },
-    {
-      "source": "/manuals",
-      "destination": "/apps/web/manuals.html"
-    },
-    {
-      "source": "/invoice-generator",
-      "destination": "/apps/web/invoice-generator.html"
+      "src": "assets/**",
+      "use": "@vercel/static"
     }
   ],
-  "headers": [
+  "routes": [
     {
-      "source": "/(.*)",
-      "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" }
-      ]
+      "src": "/api/(.*)",
+      "dest": "apps/backend/api/index.ts"
     },
     {
-      "source": "/dashboard(.*)",
-      "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" },
-        { "key": "Cache-Control", "value": "no-store, max-age=0, must-revalidate" },
-        { "key": "Access-Control-Allow-Origin", "value": "https://dashboard.mrfinfit.in" }
-      ]
+      "src": "/dashboard",
+      "dest": "/dashboard.html"
+    },
+    {
+      "src": "/dashboard.html",
+      "dest": "/dashboard.html"
+    },
+    {
+      "src": "/js/(.*)",
+      "dest": "/js/$1"
+    },
+    {
+      "src": "/css/(.*)",
+      "dest": "/css/$1"
+    },
+    {
+      "src": "/assets/(.*)",
+      "dest": "/assets/$1"
+    },
+    {
+      "src": "/",
+      "dest": "/index.html"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/index.html"
     }
   ]
 }
