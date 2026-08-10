@@ -1092,8 +1092,8 @@ const FinfitApp = {
               <span class="op-panel-title" style="font-size:11px"><i class="fa-solid fa-sparkles" style="color:var(--op-navy);margin-right:4px"></i>FinBot</span>
               <div style="display:flex;align-items:center;gap:6px">
                 <span id="finbot-status" style="font-size:9.5px;color:var(--op-text-muted)"><span class="finbot-dot off"></span></span>
-                <button id="finbot-gear" style="border:1px solid var(--op-panel-border);background:#fff;width:20px;height:20px;font-size:10px;cursor:pointer" title="Server settings"><i class="fa-solid fa-gear"></i></button>
-                <button id="finbot-clear" style="border:1px solid var(--op-panel-border);background:#fff;width:20px;height:20px;font-size:10px;cursor:pointer" title="New chat"><i class="fa-solid fa-rotate-left"></i></button>
+                <button id="finbot-gear" onclick="window.FinBotWidget && window.FinBotWidget.toggleSettings && window.FinBotWidget.toggleSettings(event)" style="border:1px solid var(--op-panel-border);background:#fff;width:24px;height:24px;font-size:11px;cursor:pointer;border-radius:4px" title="Server settings"><i class="fa-solid fa-gear"></i></button>
+                <button id="finbot-clear" onclick="window.FinBotWidget && window.FinBotWidget.reset && window.FinBotWidget.reset(event)" style="border:1px solid var(--op-panel-border);background:#fff;width:24px;height:24px;font-size:11px;cursor:pointer;border-radius:4px" title="New chat"><i class="fa-solid fa-rotate-left"></i></button>
               </div>
             </div>
             <div id="finbot-settings" class="finbot-settings hidden" style="background:#F7F9FB">

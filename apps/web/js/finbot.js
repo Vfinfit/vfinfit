@@ -736,19 +736,10 @@ window.FinBotWidget = (() => {
     // Document-level event delegation so re-rendered DOM elements always work
     document.addEventListener("click", (e) => {
       // 1. Settings Gear Button
-      const gearBtn = e.target.closest("#finbot-gear, .fa-gear");
-      if (gearBtn && gearBtn.closest(".finbot-card, #finbot-card")) {
+      const gearBtn = e.target.closest("#finbot-gear");
+      if (gearBtn) {
         e.preventDefault();
-        const settingsEl = $("finbot-settings");
-        const apiUrlEl = $("finbot-api-url");
-        if (settingsEl) {
-          const opened = settingsEl.classList.toggle("hidden") === false;
-          if (apiUrlEl) {
-            apiUrlEl.value = API;
-            if (opened) { apiUrlEl.focus(); apiUrlEl.select(); }
-          }
-          if (opened) settingsEl.scrollIntoView({ block: "nearest" });
-        }
+        toggleSettingsPanel(e);
         return;
       }
 
@@ -770,21 +761,10 @@ window.FinBotWidget = (() => {
       }
 
       // 3. New Chat Button
-      const clearBtn = e.target.closest("#finbot-clear, .fa-rotate-left");
-      if (clearBtn && clearBtn.closest(".finbot-card, #finbot-card")) {
+      const clearBtn = e.target.closest("#finbot-clear");
+      if (clearBtn) {
         e.preventDefault();
-        resetWidget();
-        // Confirm the click did something. Clearing an already-short chat back
-        // to the same greeting looks identical to a dead button otherwise.
-        addMsg("bot", "**New chat started.** The previous conversation has been cleared.");
-        if (window.FinfitApp && window.FinfitApp.showToast) {
-          window.FinfitApp.showToast("FinBot: started a new chat.", "info");
-        }
-        const settingsEl = $("finbot-settings");
-        if (settingsEl) settingsEl.classList.add("hidden");
-        const statusEl = $("finbot-status");
-        if (statusEl) statusEl.innerHTML = `<span class="finbot-dot on"></span> checking…`;
-        checkHealth();
+        handleReset(e);
         return;
       }
 
@@ -913,16 +893,36 @@ window.FinBotWidget = (() => {
     }
   }
 
+  function toggleSettingsPanel(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const settingsEl = $("finbot-settings");
+    const apiUrlEl = $("finbot-api-url");
+    if (settingsEl) {
+      const opened = settingsEl.classList.toggle("hidden") === false;
+      if (apiUrlEl) {
+        apiUrlEl.value = API;
+        if (opened) { apiUrlEl.focus(); apiUrlEl.select(); }
+      }
+    }
+  }
+
+  function handleReset(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    resetWidget();
+    addMsg("bot", "**New chat started.** The previous conversation has been cleared.");
+    if (window.FinfitApp && window.FinfitApp.showToast) {
+      window.FinfitApp.showToast("FinBot: started a new chat.", "info");
+    }
+    const settingsEl = $("finbot-settings");
+    if (settingsEl) settingsEl.classList.add("hidden");
+    const statusEl = $("finbot-status");
+    if (statusEl) statusEl.innerHTML = `<span class="finbot-dot on"></span> checking…`;
+    checkHealth();
+  }
+
   async function mount() {
     if (healthTimer) clearInterval(healthTimer);
 
-    // Every login starts a new conversation, the way "New chat" does in a
-    // regular assistant. This used to hinge on a sessionStorage flag, which
-    // survives a same-tab logout → login (sessionStorage is cleared by closing
-    // the tab, not by navigating), so signing in again — including as a
-    // different admin — restored the previous transcript along with whatever
-    // client data it contained. Keyed on the user id instead: a different (or
-    // unknown) user always gets a clean window.
     const userKey = await currentUserKey();
     const storedOwner = localStorage.getItem(HISTORY_OWNER_KEY);
 
@@ -939,5 +939,5 @@ window.FinBotWidget = (() => {
     healthTimer = setInterval(checkHealth, 15000);
   }
 
-  return { mount, resetWidget, renderHistory };
+  return { mount, resetWidget, renderHistory, toggleSettings: toggleSettingsPanel, reset: handleReset };
 })();
