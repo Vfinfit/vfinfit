@@ -2045,11 +2045,61 @@ window.FinfitAPI = {
       }
     }
 
+    // Filter out locally deleted requests
+    try {
+      const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_requests") || "[]");
+      if (deletedArr.length > 0) {
+        const deletedSet = new Set(deletedArr);
+        list = list.filter(r => !deletedSet.has(r.id));
+      }
+    } catch (e) {}
+
     // Sort newest first
     list.sort((a, b) => new Date(b.createdAt || Date.now()).getTime() - new Date(a.createdAt || Date.now()).getTime());
     return { success: true, data: list };
   },
   getRequestById: (id) => apiCall(`/service-requests/${id}`),
+  deleteServiceRequest: async (requestId) => {
+    const isSynthetic = String(requestId).startsWith("sr_");
+
+    const blockLocally = () => {
+      try {
+        const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_requests") || "[]");
+        const deletedSet = new Set(deletedArr);
+        deletedSet.add(requestId);
+        localStorage.setItem("finfit_deleted_requests", JSON.stringify(Array.from(deletedSet)));
+      } catch (e) {
+        console.warn("Could not persist deleted-request filter:", e);
+      }
+    };
+
+    blockLocally();
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb && !isSynthetic) {
+      try {
+        await sb.from("payment").delete().eq("serviceRequestId", requestId);
+        await sb.from("service_request_document").delete().eq("serviceRequestId", requestId);
+        const { error } = await sb.from("service_request").delete().eq("id", requestId);
+        if (error) {
+          console.warn("deleteServiceRequest Supabase warning:", error);
+        }
+      } catch (e) {
+        console.warn("deleteServiceRequest exception:", e);
+      }
+    }
+
+    if (typeof mockDB !== "undefined" && Array.isArray(mockDB.requests)) {
+      const idx = mockDB.requests.findIndex(r => r.id === requestId);
+      if (idx !== -1) mockDB.requests.splice(idx, 1);
+    }
+
+    try {
+      await apiCall(`/requests/${requestId}`, { method: "DELETE" });
+    } catch (e) {}
+
+    return { success: true, data: { id: requestId } };
+  },
   updateRequestStatus: async (id, status, reason, refundAmount) => {
     if (mockDB && Array.isArray(mockDB.requests)) {
       const target = mockDB.requests.find(r => r.id === id);

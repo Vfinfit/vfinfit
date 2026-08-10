@@ -2388,10 +2388,11 @@ const FinfitApp = {
                 <td class="op-amt">${amountLabel}</td>
                 <td>${dateLabel}</td>
                 <td><span class="op-status-pill" style="${this.requestStatusPillStyle(norm)}">${statusLabel}</span></td>
-                <td>
+                <td style="white-space:nowrap">
                   <a class="op-act-link" onclick="FinfitApp.viewRequestDetail('${r.id}')">View</a>
                   ${norm !== 'COMPLETED' ? `<a class="op-act-link" style="color:var(--op-success);margin-left:8px" onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'COMPLETED')">Approve</a>` : ''}
                   ${norm !== 'REJECTED' ? `<a class="op-act-link" style="color:var(--op-danger);margin-left:8px" onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'REJECTED')">Reject</a>` : ''}
+                  <a class="op-act-link" style="color:var(--op-danger);margin-left:8px" onclick="FinfitApp.confirmDeleteRequest('${r.id}', '${this.jsArg(clientName)}', '${this.jsArg(serviceName)}')" title="Permanently Delete Service Request"><i class="fa-solid fa-trash-can" style="margin-right:3px"></i>Delete</a>
                 </td>
               </tr>
               `;
@@ -2401,6 +2402,26 @@ const FinfitApp = {
         <div class="op-table-foot"><span>Showing ${filtered.length} of ${requests.length} requests</span></div>
       </div>
     `;
+  },
+
+  async confirmDeleteRequest(requestId, clientName = "Client", serviceName = "Service Application") {
+    const shortId = (requestId || "").slice(0, 8).toUpperCase();
+    if (!confirm(`Are you sure you want to delete service request #SR-${shortId} (${serviceName} for ${clientName})?\n\nThis will permanently remove the application and its associated billing/payment records. This action cannot be undone.`)) {
+      return;
+    }
+
+    const res = await FinfitAPI.deleteServiceRequest(requestId);
+    if (res.success) {
+      this.showToast(`Service request #SR-${shortId} deleted successfully.`, "success");
+      this.closeModal();
+      this._allRequestsCache = null;
+      await this.renderAdminRequests();
+      if (this.activeRole === "AGENT" || this.activeTab === "agent-workstation") {
+        await this.renderAgentWorkstation();
+      }
+    } else {
+      this.showToast(`Failed to delete request #SR-${shortId}: ${res.error || "unknown error"}`, "danger");
+    }
   },
 
   async viewRequestDetail(requestId) {
@@ -2419,14 +2440,21 @@ const FinfitApp = {
     viewContainer.innerHTML = `
       <div class="op-panel" style="flex:1;min-height:340px">
         <div class="op-panel-head">
-          <div style="display:flex;align-items:center;gap:10px">
-            <button onclick="FinfitApp.loadTab('admin-requests')" class="op-btn op-sec" style="padding:6px 10px"><i class="fa-solid fa-arrow-left"></i></button>
-            <div>
-              <div style="display:flex;align-items:center;gap:8px">
-                <span class="op-panel-title" style="text-transform:none;font-size:14px">Application #${this.esc(req.id)}</span>
-                <span class="op-status-pill" style="background:var(--op-info-bg);color:var(--op-info);border-color:var(--op-info-border)">${this.esc(req.status)}</span>
+          <div style="display:flex;align-items:center;justify-space-between;width:100%">
+            <div style="display:flex;align-items:center;gap:10px">
+              <button onclick="FinfitApp.loadTab('admin-requests')" class="op-btn op-sec" style="padding:6px 10px"><i class="fa-solid fa-arrow-left"></i></button>
+              <div>
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span class="op-panel-title" style="text-transform:none;font-size:14px">Application #${this.esc(req.id)}</span>
+                  <span class="op-status-pill" style="background:var(--op-info-bg);color:var(--op-info);border-color:var(--op-info-border)">${this.esc(req.status)}</span>
+                </div>
+                <div style="font-size:11.5px;color:var(--op-text-muted);margin-top:2px">${this.esc(req.serviceName)} · ${this.esc(req.customerName)} (${this.esc(req.customerPhone)})</div>
               </div>
-              <div style="font-size:11.5px;color:var(--op-text-muted);margin-top:2px">${this.esc(req.serviceName)} · ${this.esc(req.customerName)} (${this.esc(req.customerPhone)})</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              ${req.status !== 'COMPLETED' ? `<button onclick="FinfitApp.handleUpdateRequestStatus('${req.id}', 'COMPLETED')" class="op-btn" style="padding:6px 12px;font-size:11.5px"><i class="fa-solid fa-check" style="margin-right:4px"></i>Approve</button>` : ''}
+              ${req.status !== 'REJECTED' ? `<button onclick="FinfitApp.handleUpdateRequestStatus('${req.id}', 'REJECTED')" class="op-btn op-sec" style="color:var(--op-warning);border-color:var(--op-warning);padding:6px 12px;font-size:11.5px"><i class="fa-solid fa-xmark" style="margin-right:4px"></i>Reject</button>` : ''}
+              <button onclick="FinfitApp.confirmDeleteRequest('${req.id}', '${this.jsArg(req.customerName || 'Client')}', '${this.jsArg(req.serviceName || 'Service Application')}')" class="op-btn op-sec" style="color:var(--op-danger);border-color:var(--op-danger);padding:6px 12px;font-size:11.5px"><i class="fa-solid fa-trash-can" style="margin-right:4px"></i>Delete Request</button>
             </div>
           </div>
         </div>
