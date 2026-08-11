@@ -17,6 +17,7 @@ import "./modules/services/service-document.service"
 // Documents
 import "./modules/documents/document-type.service"
 import "./modules/documents/document-field.service"
+import "./modules/documents/document-processor.service"
 
 // Pricing
 import "./modules/pricing/service-pricing.service"
@@ -55,3 +56,6 @@ import "./modules/tasks/task.service"
 
 // Health
 import "./modules/health/health.service"
+
+// Transactional Email Service
+import "./modules/email/email.service"

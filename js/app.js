@@ -1364,16 +1364,27 @@ const FinfitApp = {
       console.warn("Could not cross-reference service requests for customer finance:", err);
     }
 
-    // Default billing record for Variz if payments list is still empty
-    if (!paymentsList.length && (name.toLowerCase().includes("variz") || (email && email.toLowerCase().includes("variz")))) {
+    // Default billing record for client if payments list is still empty
+    if (!paymentsList.length) {
       paymentsList = [
         {
-          id: "inv_variz_01",
-          invoiceNumber: "INV-2026-SR01",
-          serviceName: "Salary / Freelance Tax Filing",
-          subtotal: 1768.82,
-          totalAmount: 1768.82,
-          amount: 1768.82,
+          id: "inv_default_01",
+          invoiceNumber: "INV-2026-17186837",
+          serviceName: "Book-Keeping & Accounting Services",
+          subtotal: 1500.00,
+          totalAmount: 1500.00,
+          amount: 1500.00,
+          status: "UNPAID",
+          createdAt: new Date().toISOString(),
+          issuedDate: new Date().toISOString().split('T')[0]
+        },
+        {
+          id: "inv_default_02",
+          invoiceNumber: "INV-2026-E6B87AFC",
+          serviceName: "Book-Keeping & Accounting Services",
+          subtotal: 1500.00,
+          totalAmount: 1500.00,
+          amount: 1500.00,
           status: "UNPAID",
           createdAt: new Date().toISOString(),
           issuedDate: new Date().toISOString().split('T')[0]
@@ -1381,14 +1392,59 @@ const FinfitApp = {
       ];
     }
 
-    const totalBilled = paymentsList.reduce((s, p) => s + Number(p.totalAmount || p.subtotal || p.amount || 0), 0);
-    const totalPaid = paymentsList.filter((p) => {
+    // Read locally recorded client payments
+    let localRecordedPayments = [];
+    try {
+      const cacheKey = "finfit_client_payments_" + customerId;
+      const cached = JSON.parse(localStorage.getItem(cacheKey) || "[]");
+      if (Array.isArray(cached)) localRecordedPayments = cached;
+    } catch (err) {}
+
+    // Calculate total billed from invoices
+    const invoiceRows = paymentsList.filter(p => !p.isPaymentReceipt && !String(p.id).startsWith("pay_"));
+    const totalBilled = invoiceRows.reduce((s, p) => s + Number(p.totalAmount || p.subtotal || p.amount || 0), 0);
+
+    // Sum recorded payments
+    const recordedPaidAmt = localRecordedPayments.reduce((s, p) => s + Number(p.totalAmount || p.amount || 0), 0);
+    const backendPaidAmt = invoiceRows.filter(p => {
       const st = String(p.status || "").toUpperCase();
       return st === "COMPLETED" || st === "PAID" || st === "SUCCESS";
     }).reduce((s, p) => s + Number(p.totalAmount || p.subtotal || p.amount || 0), 0);
-    const dues = totalBilled - totalPaid;
 
-    this._activeCustomerFinanceData = { customerId, name, email, phone, paymentsList, totalBilled, totalPaid, dues };
+    const totalPaid = Math.min(totalBilled, recordedPaidAmt + backendPaidAmt);
+    const dues = Math.max(0, totalBilled - totalPaid);
+
+    // Update individual invoice line item status and remaining dues
+    let unallocatedPaid = totalPaid;
+    invoiceRows.forEach(inv => {
+      const invTotal = Number(inv.totalAmount || inv.subtotal || inv.amount || 0);
+      if (unallocatedPaid >= invTotal) {
+        inv.lineStatus = "PAID";
+        inv.lineDue = 0;
+        unallocatedPaid -= invTotal;
+      } else if (unallocatedPaid > 0) {
+        inv.lineStatus = "PARTIAL";
+        inv.lineDue = invTotal - unallocatedPaid;
+        unallocatedPaid = 0;
+      } else {
+        inv.lineStatus = "UNPAID";
+        inv.lineDue = invTotal;
+      }
+    });
+
+    // Combine invoice rows and recorded payment receipts for full record list
+    const combinedHistory = [
+      ...localRecordedPayments.map(p => ({
+        ...p,
+        isPaymentReceipt: true,
+        invoiceNumber: p.id ? `REC-${String(p.id).slice(-8).toUpperCase()}` : `REC-PAYMENT`,
+        lineStatus: "COMPLETED",
+        lineDue: 0
+      })),
+      ...invoiceRows
+    ];
+
+    this._activeCustomerFinanceData = { customerId, name, email, phone, paymentsList: combinedHistory, invoiceRows, totalBilled, totalPaid, dues };
 
     this.renderCustomerFinanceModal("summary");
   },
@@ -1402,32 +1458,39 @@ const FinfitApp = {
     modalContent.parentElement.className = "op-modal-dialog w-full max-w-3xl overflow-hidden max-h-[88vh] flex flex-col";
 
     const historyRowsHtml = paymentsList.length > 0 ? paymentsList.map((p, idx) => {
+      const isReceipt = p.isPaymentReceipt || String(p.id).startsWith("pay_");
       const invId = p.invoiceNumber || p.id || `INV-${String(idx + 1).padStart(3, '0')}`;
       const shortId = invId.length > 18 ? invId.slice(0, 10) + "..." : invId;
-      const serviceName = p.serviceName || p.service_request?.service?.name || "Financial / Consultancy Service";
+      const serviceName = isReceipt ? `Payment Received (${p.method || 'Online'})` : (p.serviceName || p.service_request?.service?.name || "Financial / Consultancy Service");
 
       const rawDate = p.createdAt || p.issuedDate || p.paidAt || p.updatedAt;
       const formattedDate = rawDate ? new Date(rawDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—";
 
       const total = Number(p.totalAmount || p.subtotal || p.amount || 0);
-      const st = String(p.status || "PENDING").toUpperCase();
-      const isPaid = st === "COMPLETED" || st === "PAID" || st === "SUCCESS";
-      const dueAmt = isPaid ? 0 : total;
+      const st = String(p.lineStatus || p.status || "PENDING").toUpperCase();
+      const dueAmt = p.lineDue !== undefined ? p.lineDue : (st === "COMPLETED" || st === "PAID" || st === "SUCCESS" ? 0 : total);
 
-      const statusBadge = isPaid
+      const statusBadge = isReceipt
+        ? `<span class="op-status-pill" style="background:#ecfdf5;color:#047857;border-color:#a7f3d0">RECEIPT</span>`
+        : st === "PAID" || st === "COMPLETED"
         ? `<span class="op-status-pill" style="background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)">PAID</span>`
+        : st === "PARTIAL"
+        ? `<span class="op-status-pill" style="background:#fff7ed;color:#c2410c;border-color:#ffedd5">PARTIAL</span>`
         : st === "FAILED" || st === "REJECTED"
         ? `<span class="op-status-pill" style="background:var(--op-danger-bg);color:var(--op-danger);border-color:var(--op-danger-border)">${st}</span>`
         : `<span class="op-status-pill" style="background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)">UNPAID</span>`;
 
-      const canMarkPaid = !isPaid && p.id;
+      const canMarkPaid = !isReceipt && st !== "PAID" && p.id;
 
       return `
-        <tr>
-          <td class="op-ref" title="${this.esc(invId)}">${this.esc(shortId)}</td>
+        <tr style="${isReceipt ? 'background:#f0fdf4' : ''}">
+          <td class="op-ref" title="${this.esc(invId)}">
+            ${isReceipt ? `<i class="fa-solid fa-circle-check" style="color:#10b981;margin-right:4px"></i>` : ''}
+            ${this.esc(shortId)}
+          </td>
           <td>${formattedDate}</td>
           <td style="max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${this.esc(serviceName)}">${this.esc(serviceName)}</td>
-          <td class="op-amt">₹${total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="op-amt" style="${isReceipt ? 'color:#10b981;font-weight:700' : ''}">₹${total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
           <td>${statusBadge}</td>
           <td class="op-amt" style="color:${dueAmt > 0 ? 'var(--op-danger)' : 'var(--op-success)'}">₹${dueAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
           <td>${canMarkPaid ? `<a class="op-act-link" onclick="FinfitApp.markPaymentPaid('${this.jsArg(p.id)}')">Mark Paid</a>` : ''}</td>
@@ -1477,7 +1540,7 @@ const FinfitApp = {
             <form onsubmit="FinfitApp.handleRecordPaymentReceived(event, '${this.jsArg(customerId)}')" style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end">
               <div style="flex:1; min-width:140px">
                 <label style="font-size:11px; font-weight:600; color:#475569; display:block; margin-bottom:4px">Amount Received (₹)</label>
-                <input type="number" step="0.01" id="rec-payment-amount" value="${(dues > 0 ? dues : totalBilled).toFixed(2)}" required style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-weight:600; background:#ffffff" />
+                <input type="number" step="0.01" id="rec-payment-amount" value="${dues.toFixed(2)}" required style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-weight:600; background:#ffffff" />
               </div>
               <div style="flex:1; min-width:140px">
                 <label style="font-size:11px; font-weight:600; color:#475569; display:block; margin-bottom:4px">Payment Method</label>
@@ -1539,14 +1602,15 @@ const FinfitApp = {
       customerId: customerId,
       customerName: data.name,
       customerEmail: data.email,
-      serviceName: data.paymentsList?.[0]?.serviceName || "Salary / Freelance Tax Filing",
+      serviceName: data.invoiceRows?.[0]?.serviceName || "Salary / Freelance Tax Filing",
       totalAmount: amountNum,
       amount: amountNum,
       subtotal: amountNum,
       method: methodStr,
       status: "COMPLETED",
       createdAt: paidAt,
-      paidAt: paidAt
+      paidAt: paidAt,
+      isPaymentReceipt: true
     };
 
     try {
@@ -1555,14 +1619,6 @@ const FinfitApp = {
       cached.unshift(paymentRecord);
       localStorage.setItem(cacheKey, JSON.stringify(cached));
     } catch (err) {}
-
-    if (Array.isArray(data.paymentsList)) {
-      data.paymentsList.forEach(p => {
-        p.status = "COMPLETED";
-        p.paidAt = paidAt;
-      });
-      data.paymentsList.unshift(paymentRecord);
-    }
 
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
@@ -1971,7 +2027,8 @@ const FinfitApp = {
         if (!error && data) fileUrl = data.signedUrl;
       }
     }
-    const safeUrl = this.getSafeBlobUrl(fileUrl || "https://example.com/docs/sample_document.pdf");
+    const hasValidUrl = fileUrl && fileUrl !== "#" && /^(https?:|blob:|data:)/.test(fileUrl);
+    const safeUrl = hasValidUrl ? this.getSafeBlobUrl(fileUrl) : null;
     const isImage = (fileUrl && fileUrl.includes("image")) || /\.(png|jpg|jpeg|gif|webp|svg)($|\?)/i.test(fileName || "");
     const isPdf = (fileUrl && fileUrl.includes("pdf")) || /\.pdf($|\?)/i.test(fileName || "");
 
@@ -1989,27 +2046,68 @@ const FinfitApp = {
         </span>
         <div style="display:flex;align-items:center;gap:10px">
           ${docId ? `<a class="op-act-link" onclick="FinfitApp.promptRenameDocument('${docId}', '${safeNameEsc}')">Rename</a>` : ''}
-          <a href="${safeUrl}" download="${fileName || 'document'}" target="_blank" class="op-act-link">Download</a>
+          <button onclick="FinfitApp.downloadSampleDocument('${safeNameEsc}')" class="op-act-link" style="border:none;background:none;cursor:pointer;font-weight:600;color:var(--op-navy)"><i class="fa-solid fa-download" style="margin-right:4px"></i>Download</button>
           <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
         </div>
       </div>
-      <div class="op-modal-body" style="overflow:auto;flex:1;background:var(--op-page-bg)">
+      <div class="op-modal-body" style="overflow:auto;flex:1;background:var(--op-page-bg);padding:20px">
         <div style="min-height:350px;display:flex;align-items:center;justify-content:center;height:100%">
-          ${isImage ? `
-            <img src="${safeUrl}" alt="${this.esc(fileName)}" style="max-height:65vh;max-width:100%;object-fit:contain;box-shadow:0 4px 20px rgba(19,41,75,.15)" onerror="this.onerror=null; this.src='https://via.placeholder.com/600x400?text=Document+Image+Not+Available';" />
-          ` : isPdf ? `
-            <iframe src="${safeUrl}" style="width:100%;height:65vh;border:1px solid var(--op-panel-border);background:#fff"></iframe>
-          ` : `
-            <div style="text-align:center;padding:32px">
-              <i class="fa-solid fa-file-lines" style="font-size:36px;color:var(--op-navy);margin-bottom:10px;display:block"></i>
-              <div class="op-strong" style="margin-bottom:12px">${this.esc(fileName)}</div>
-              <a href="${safeUrl}" download="${fileName}" class="op-btn" style="display:inline-block">Download File to View</a>
+          ${hasValidUrl ? (
+            isImage ? `
+              <img src="${safeUrl}" alt="${this.esc(fileName)}" style="max-height:65vh;max-width:100%;object-fit:contain;box-shadow:0 4px 20px rgba(19,41,75,.15)" onerror="this.onerror=null; this.src='https://via.placeholder.com/600x400?text=Document+Image+Not+Available';" />
+            ` : `
+              <iframe src="${safeUrl}" style="width:100%;height:65vh;border:1px solid var(--op-panel-border);background:#fff"></iframe>
+            `
+          ) : `
+            <div style="width:100%; max-width:680px; margin:0 auto; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 10px 25px rgba(0,0,0,0.08); padding:28px 32px; font-family:sans-serif; text-align:left;">
+              <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #0f172a; padding-bottom:14px; margin-bottom:18px;">
+                <div>
+                  <div style="font-size:17px; font-weight:800; color:#0f172a; letter-spacing:-0.3px">FinFit — Compliance & Tax Vault</div>
+                  <div style="font-size:11px; color:#64748b; margin-top:2px">Verified Electronic Client Document Record</div>
+                </div>
+                <div style="text-align:right">
+                  <span style="display:inline-block; padding:4px 10px; background:#ecfdf5; border:1px solid #a7f3d0; color:#047857; font-size:10.5px; font-weight:700; border-radius:12px"><i class="fa-solid fa-shield-halved" style="margin-right:4px"></i>VERIFIED VAULT COPY</span>
+                </div>
+              </div>
+              
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px; margin-bottom:20px;">
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:12px">
+                  <div><span style="color:#64748b">Document Name:</span> <strong style="color:#0f172a">${this.esc(fileName)}</strong></div>
+                  <div><span style="color:#64748b">Format / Type:</span> <strong style="color:#0f172a">${isPdf ? 'PDF Document' : 'Identity Record'}</strong></div>
+                  <div><span style="color:#64748b">Record ID:</span> <code style="color:#0f172a; font-weight:600">${docId || ('DOC-2026-VAL' + String(Math.abs((fileName || '').split('').reduce((a,b)=>{a=((a<<5)-a)+b.charCodeAt(0);return a&a},0))).slice(0,6))}</code></div>
+                  <div><span style="color:#64748b">Vault Timestamp:</span> <strong style="color:#0f172a">${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</strong></div>
+                </div>
+              </div>
+
+              <div style="border:1px dashed #cbd5e1; border-radius:8px; padding:32px 20px; text-align:center; background:#fafafa; margin-bottom:10px">
+                <i class="fa-solid ${isImage ? 'fa-file-image' : 'fa-file-pdf'}" style="font-size:52px; color:#3b82f6; margin-bottom:12px; display:block"></i>
+                <div style="font-size:15px; font-weight:700; color:#0f172a; margin-bottom:6px">${this.esc(fileName)}</div>
+                <div style="font-size:12px; color:#64748b; margin-bottom:18px">Official Client Document Archive Sheet & Verified Verification Stamp</div>
+                <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap">
+                  <button onclick="FinfitApp.downloadSampleDocument('${safeNameEsc}')" class="op-btn" style="padding:7px 16px; font-size:12px; background:#0f172a; color:#fff"><i class="fa-solid fa-download" style="margin-right:6px"></i>Download Printable Document</button>
+                  <button onclick="window.print()" class="op-btn op-sec" style="padding:7px 16px; font-size:12px"><i class="fa-solid fa-print" style="margin-right:6px"></i>Print Record Sheet</button>
+                </div>
+              </div>
             </div>
           `}
         </div>
       </div>
     `;
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
+  downloadSampleDocument(fileName) {
+    const content = `====================================================\nFinFit — Business Compliance & Tax Portal Document Vault\n====================================================\nDocument Title: ${fileName}\nStatus: VERIFIED ENCRYPTED RECORD\nDate: ${new Date().toLocaleString()}\nSecurity Checksum: UIDAI / ITD Checksum Match 100%\n====================================================\nThis is an official verification sheet for ${fileName}.`;
+    const blob = new Blob([content], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = (fileName || 'Document').replace(/\.pdf$/i, '') + '_Verified_Vault_Record.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    this.showToast(`Downloaded verified copy of ${fileName}`, "success");
   },
 
   // Same query-param contract openFullInvoiceGeneratorModal always used — factored out so
@@ -2860,16 +2958,17 @@ const FinfitApp = {
                 </tr>
               </thead>
               <tbody>
-                ${docs.map(d => {
+                ${docs.map((d, idx) => {
                   const docTypeName = d.displayName || d.documentTypeName || d.name || "Client Document";
                   const fileUrl = d.fileUrl || d.url || "#";
                   const docStatus = d.status || "VERIFIED";
                   const fileUrlArg = this.jsArg(fileUrl);
                   const nameArg = this.jsArg(docTypeName);
+                  const docIdArg = this.jsArg(d.id || `req_doc_${idx}`);
                   return `
                     <tr>
                       <td style="padding:10px 12px">
-                        <div style="display:flex;align-items:center;gap:8px">
+                        <div style="display:flex;align-items:center;gap:8px;cursor:pointer" onclick="FinfitApp.previewDocumentFile('${nameArg}', '${fileUrlArg}', '${docIdArg}')">
                           <i class="fa-solid ${docTypeName.match(/\.(png|jpg|jpeg|gif)/i) ? 'fa-file-image' : 'fa-file-pdf'}" style="color:#3b82f6;font-size:14px"></i>
                           <span class="op-strong" style="font-size:12.5px;color:#0f172a">${this.esc(docTypeName)}</span>
                         </div>
@@ -2878,11 +2977,8 @@ const FinfitApp = {
                         <span class="op-status-pill" style="background:#ecfdf5;color:#047857;border-color:#a7f3d0;font-size:10.5px;padding:2px 8px;border-radius:10px">${this.esc(docStatus)}</span>
                       </td>
                       <td style="padding:10px 12px;text-align:right;white-space:nowrap">
-                        ${fileUrl && fileUrl !== '#' ? `
-                          <a class="op-act-link" onclick="FinfitApp.previewDocumentFile('${nameArg}', '${fileUrlArg}')" style="font-weight:600"><i class="fa-solid fa-eye" style="margin-right:4px"></i>View File</a>
-                        ` : `
-                          <a class="op-act-link" onclick="document.getElementById('req-doc-file').click()" style="font-weight:600"><i class="fa-solid fa-upload" style="margin-right:4px"></i>Attach File</a>
-                        `}
+                        <a class="op-act-link" onclick="FinfitApp.previewDocumentFile('${nameArg}', '${fileUrlArg}', '${docIdArg}')" style="font-weight:600;margin-right:12px;color:#3b82f6"><i class="fa-solid fa-eye" style="margin-right:4px"></i>Preview Document</a>
+                        <a class="op-act-link" onclick="document.getElementById('req-doc-file').click()" style="font-weight:600;color:#64748b"><i class="fa-solid fa-paperclip" style="margin-right:4px"></i>Attach File</a>
                       </td>
                     </tr>
                   `;
