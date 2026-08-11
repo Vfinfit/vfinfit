@@ -13,8 +13,12 @@ window.FinBotWidget = (() => {
   // clients must never reappear for the next person to sign in on this machine.
   const HISTORY_OWNER_KEY = "finbot_history_owner";
   const API_KEY = "finbot_api_url";
-  const MAX_FILE = 3 * 1024 * 1024;
-  const OK_MIME = { "image/jpeg": true, "image/png": true, "application/pdf": true, "image/heic": true, "image/heif": true, "image/heic-sequence": true };
+  const MAX_FILE = 25 * 1024 * 1024;
+  const OK_MIME = {
+    "image/jpeg": true, "image/jpg": true, "image/pjpeg": true, "image/png": true,
+    "image/webp": true, "application/pdf": true, "image/heic": true, "image/heif": true,
+    "image/heic-sequence": true
+  };
 
   const isLocalHost = location.protocol === "file:" || /^(localhost|127\.|0\.0\.0\.0)/i.test(location.hostname);
   const DEFAULT_API = isLocalHost ? "http://localhost:3000" : "https://finfit-agent.vercel.app";
@@ -967,12 +971,20 @@ window.FinBotWidget = (() => {
         const f = fileInput.files[0];
         fileInput.value = "";
         if (!f) return;
-        if (!OK_MIME[f.type]) return addMsg("err", "Only JPG, PNG or PDF files are supported.");
-        if (f.size > MAX_FILE) return addMsg("err", `**${f.name}** is ${fmtSize(f.size)} — max is 3 MB.`);
+
+        const ext = (f.name || "").split(".").pop().toLowerCase();
+        const isValid = OK_MIME[f.type] || ["jpg", "jpeg", "png", "webp", "pdf", "heic", "heif"].includes(ext);
+        if (!isValid) return addMsg("err", "Only JPG, PNG, WEBP or PDF files are supported.");
+        if (f.size > MAX_FILE) return addMsg("err", `**${f.name}** is ${fmtSize(f.size)} — max is 25 MB.`);
+
         pickedFile = f;
         const panel = $("finbot-upload-panel");
         if ($("finbot-up-name")) $("finbot-up-name").textContent = f.name;
         if ($("finbot-up-size")) $("finbot-up-size").textContent = fmtSize(f.size);
+        if ($("finbot-up-icon")) {
+          const isImg = ext.match(/(jpg|jpeg|png|webp|heic|heif)/i);
+          $("finbot-up-icon").innerHTML = `<i class="fa-solid ${isImg ? 'fa-file-image' : 'fa-file-pdf'}"></i>`;
+        }
         if (panel) panel.classList.remove("hidden");
       }
     });
