@@ -3106,7 +3106,20 @@ const FinfitApp = {
       submitBtn.innerText = "Uploading...";
     }
 
-    const fakeUrl = fileObj ? URL.createObjectURL(fileObj) : "#";
+    let fileUrlData = "#";
+    if (fileObj) {
+      try {
+        fileUrlData = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = (evt) => resolve(evt.target.result);
+          reader.onerror = () => resolve(URL.createObjectURL(fileObj));
+          reader.readAsDataURL(fileObj);
+        });
+      } catch (e) {
+        fileUrlData = URL.createObjectURL(fileObj);
+      }
+    }
+
     const newDoc = {
       id: "doc_" + Date.now(),
       serviceRequestId: requestId,
@@ -3114,7 +3127,7 @@ const FinfitApp = {
       displayName: docName + (fileObj?.name ? ` (${fileObj.name})` : ".pdf"),
       documentTypeName: docName,
       status: "APPROVED",
-      fileUrl: fakeUrl,
+      fileUrl: fileUrlData,
       createdAt: new Date().toISOString()
     };
 
