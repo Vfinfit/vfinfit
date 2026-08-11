@@ -165,6 +165,15 @@ const FinfitApp = {
           if (dbUserEmail?.role) serverRole = dbUserEmail.role;
         }
 
+        if (!serverRole && session.user?.id) {
+          const { data: dbKiosk } = await withTimeout(
+            sb.from("kiosk").select("id").eq("agentId", session.user.id).maybeSingle(),
+            5000,
+            "kiosk lookup"
+          );
+          if (dbKiosk) serverRole = "AGENT";
+        }
+
         // Auto-heal admin user row in Supabase PostgreSQL user table
         if (serverRole === "ADMIN" || isAdminEmail) {
           serverRole = "ADMIN";
