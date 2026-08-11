@@ -4276,6 +4276,7 @@ const FinfitApp = {
                 <td>${this.esc(l.serviceInterest || 'Consultation')}</td>
                 <td><span class="op-status-pill" style="background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)">${this.esc(l.status)}</span></td>
                 <td style="text-align:right">
+                  <button onclick="FinfitApp.openCustomerDocumentsModal('${this.jsArg(l.id || l.clientPhone)}', '${this.jsArg(l.clientName)}')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;margin-right:4px;color:#2563eb;border-color:#bfdbfe" title="View & Upload Client Files / Vault"><i class="fa-solid fa-folder-open" style="margin-right:3px"></i>View Docs</button>
                   <button onclick="FinfitApp.sendWhatsAppDocRequest('${this.jsArg(l.clientPhone)}', '${this.jsArg(l.clientName)}', '${this.jsArg(l.serviceInterest || 'Service')}')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;margin-right:4px"><i class="fa-brands fa-whatsapp" style="color:#25D366;margin-right:3px"></i>Request Docs</button>
                   <button onclick="FinfitApp.showQrPaymentModal(1768, '${this.jsArg(l.clientName)}', '${this.jsArg(l.serviceInterest || 'Income Tax Filing')}')" class="op-btn" style="font-size:10.5px;padding:3px 8px"><i class="fa-solid fa-qrcode" style="margin-right:3px"></i>QR Checkout</button>
                 </td>
@@ -4288,6 +4289,7 @@ const FinfitApp = {
                 <td>${this.esc(c.email || '')}</td>
                 <td><span class="op-status-pill" style="background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)">ACTIVE</span></td>
                 <td style="text-align:right">
+                  <button onclick="FinfitApp.openCustomerDocumentsModal('${this.jsArg(c.id)}', '${this.jsArg(c.name)}')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;margin-right:4px;color:#2563eb;border-color:#bfdbfe" title="View & Upload Client Files / Vault"><i class="fa-solid fa-folder-open" style="margin-right:3px"></i>View Docs</button>
                   <button onclick="FinfitApp.sendWhatsAppDocRequest('${this.jsArg(c.phone || '')}', '${this.jsArg(c.name)}', 'ITR Filing')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;margin-right:4px"><i class="fa-brands fa-whatsapp" style="color:#25D366;margin-right:3px"></i>Request Docs</button>
                   <button onclick="FinfitApp.showQrPaymentModal(1999, '${this.jsArg(c.name)}', 'ITR Filing')" class="op-btn" style="font-size:10.5px;padding:3px 8px"><i class="fa-solid fa-qrcode" style="margin-right:3px"></i>QR Checkout</button>
                 </td>
