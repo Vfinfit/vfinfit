@@ -33,6 +33,14 @@
       "destination": "https://finfit-gamma.vercel.app/api/v1/:path*"
     },
     {
+      "source": "/mobile",
+      "destination": "/mobile.html"
+    },
+    {
+      "source": "/manifest.json",
+      "destination": "/manifest.json"
+    },
+    {
       "source": "/dashboard",
       "destination": "/dashboard.html"
     },

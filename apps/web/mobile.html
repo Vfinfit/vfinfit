@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title>FinFit Mobile - Kiosk & Compliance</title>
+  
+  <!-- iOS PWA & Home Screen Bookmark Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FinFit">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0b192c">
+  <link rel="apple-touch-icon" sizes="180x180" href="logo (2).png">
+  <link rel="icon" type="image/png" href="logo (2).png">
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Sentry Error & Performance Monitoring -->
+  <script src="https://browser.sentry-cdn.com/10.69.0/bundle.tracing.min.js" crossorigin="anonymous"></script>
+  <script>
+    if (window.Sentry) {
+      Sentry.init({
+        dsn: "https://6c296fd91b0250a1f4057a91439f9d46@o4511855144992768.ingest.de.sentry.io/4511855154036816",
+        integrations: [Sentry.browserTracingIntegration()],
+        tracesSampleRate: 0.2,
+      });
+    }
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- External Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <script>
+    window.SUPABASE_URL = "https://soxsxeubcnmkmilgkhus.supabase.co";
+    window.SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNveHN4ZXViY25ta21pbGdraHVzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxMTQwNjQsImV4cCI6MjA5OTY5MDA2NH0.2iK9x25v9gs-AGEXSEdVlthZAXTUMdVE_ZaoUQ9T4xk";
+  </script>
+  <script src="js/supabase-auth.js"></script>
+  <link rel="stylesheet" href="css/styles.css">
+
+  <style>
+    /* iOS Mobile Web App Native Shell Styles */
+    :root {
+      --safe-area-top: env(safe-area-inset-top, 0px);
+      --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    body {
+      background-color: #0b192c;
+      color: #0f172a;
+      font-family: 'Inter', sans-serif;
+      overscroll-behavior-y: none;
+      -webkit-tap-highlight-color: transparent;
+      padding-top: var(--safe-area-top);
+    }
+    .mobile-header {
+      background: #0b192c;
+      color: #ffffff;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+    .mobile-nav-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #ffffff;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      padding: 6px 0 calc(6px + var(--safe-area-bottom));
+      box-shadow: 0 -4px 12px rgba(0,0,0,0.05);
+      z-index: 50;
+    }
+    .mobile-nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #64748b;
+      padding: 4px 8px;
+      border-radius: 8px;
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .mobile-nav-item i {
+      font-size: 18px;
+      margin-bottom: 3px;
+    }
+    .mobile-nav-item.active {
+      color: #0b192c;
+    }
+    .mobile-nav-item.active i {
+      color: #2563eb;
+    }
+    .mobile-body {
+      padding-bottom: calc(68px + var(--safe-area-bottom));
+    }
+    .pwa-install-banner {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin: 12px;
+      font-size: 12px;
+      color: #1e40af;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body class="official-portal auth-pending">
+
+  <!-- Mobile Header -->
+  <header class="mobile-header">
+    <div class="flex items-center gap-2">
+      <img src="logo (2).png" alt="FinFit" class="h-7 w-auto object-contain" />
+      <div>
+        <h1 class="text-sm font-bold tracking-tight text-white font-sora">FinFit Mobile</h1>
+        <p class="text-[10px] text-slate-300 font-medium">Kiosk & Compliance App</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <span class="text-xs bg-slate-800 text-emerald-400 font-semibold px-2.5 py-1 rounded-full border border-slate-700 flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Kiosk Online
+      </span>
+    </div>
+  </header>
+
+  <!-- iOS Bookmark Guide Banner (Shows on Safari/Mobile browser) -->
+  <div id="ios-pwa-prompt" class="pwa-install-banner hidden">
+    <div class="flex items-center gap-2">
+      <i class="fa-solid fa-square-plus text-blue-600 text-base"></i>
+      <div>
+        <strong class="block text-xs text-blue-900 font-semibold">Add to Home Screen</strong>
+        <span class="text-[11px] text-blue-700">Tap <i class="fa-solid fa-arrow-up-from-bracket text-xs px-0.5"></i> Share &gt; "Add to Home Screen" to use like an iOS App</span>
+      </div>
+    </div>
+    <button onclick="document.getElementById('ios-pwa-prompt').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-sm ml-2">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+  </div>
+
+  <!-- Mobile Content Body -->
+  <main class="mobile-body p-3">
+    <!-- Shared Page Header (Hidden on mobile for full view) -->
+    <div id="op-pagehead" class="hidden">
+      <span id="op-pagehead-sub"></span>
+      <span id="op-crumb-current"></span>
+    </div>
+
+    <!-- Live Render Container -->
+    <div id="view-container" class="flex flex-col gap-4">
+      <div class="text-center py-12 text-slate-400 text-xs">
+        <i class="fa-solid fa-spinner fa-spin text-xl text-blue-600 mb-2"></i>
+        <p>Loading Mobile Kiosk Workstation...</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- iOS Bottom Navigation Tab Bar -->
+  <nav class="mobile-nav-bar">
+    <div onclick="FinfitApp.loadTab('agent-workstation'); updateMobileNav('kiosk')" id="mnav-kiosk" class="mobile-nav-item active">
+      <i class="fa-solid fa-shop"></i>
+      <span>Kiosk</span>
+    </div>
+    <div onclick="FinfitApp.loadTab('admin-customers'); updateMobileNav('clients')" id="mnav-clients" class="mobile-nav-item">
+      <i class="fa-solid fa-users"></i>
+      <span>Clients</span>
+    </div>
+    <div onclick="FinfitApp.loadTab('agent-wallet'); updateMobileNav('wallet')" id="mnav-wallet" class="mobile-nav-item">
+      <i class="fa-solid fa-wallet"></i>
+      <span>Wallet</span>
+    </div>
+    <div onclick="FinfitApp.openCustomerDocumentsModal('variz_01', 'Variz Singh'); updateMobileNav('vault')" id="mnav-vault" class="mobile-nav-item">
+      <i class="fa-solid fa-folder-open"></i>
+      <span>Vault</span>
+    </div>
+    <div onclick="FinfitApp.openFullInvoiceGeneratorModal('variz_01', 'Variz Singh', 'singh.variz31@gmail.com', '+91 9905358035'); updateMobileNav('invoice')" id="mnav-invoice" class="mobile-nav-item">
+      <i class="fa-solid fa-file-invoice"></i>
+      <span>Invoice</span>
+    </div>
+  </nav>
+
+  <!-- Shared Modal & Backdrop Container -->
+  <div id="modal-backdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 transition-opacity duration-200 opacity-0 pointer-events-none flex items-center justify-center p-3">
+    <div class="op-modal-dialog w-full max-w-lg bg-white rounded-xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+      <div id="modal-content"></div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    function updateMobileNav(target) {
+      document.querySelectorAll('.mobile-nav-item').forEach(el => el.classList.remove('active'));
+      const activeBtn = document.getElementById('mnav-' + target);
+      if (activeBtn) activeBtn.classList.add('active');
+    }
+
+    // iOS PWA Home Screen Banner Helper
+    window.addEventListener('DOMContentLoaded', () => {
+      const isStandalone = window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches;
+      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+      if (isIOS && !isStandalone) {
+        const prompt = document.getElementById('ios-pwa-prompt');
+        if (prompt) prompt.classList.remove('hidden');
+      }
+    });
+  </script>
+</body>
+</html>
