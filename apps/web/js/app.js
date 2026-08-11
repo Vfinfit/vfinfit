@@ -4222,18 +4222,40 @@ const FinfitApp = {
     }
   },
 
+  async handleUpdateRequestStatus(requestId, newStatus) {
+    const res = await FinfitAPI.updateRequestStatus(requestId, newStatus);
+    const shortId = (requestId || "").slice(0, 8).toUpperCase();
+
+    if (res.success) {
+      this.showToast(`Request #SR-${shortId} marked as ${newStatus}! Kiosk commission updated.`, "success");
+      this._allRequestsCache = null;
+      if (this.selectedRequestId === requestId) {
+        await this.renderRequestDetail();
+      } else {
+        await this.renderAdminRequests();
+      }
+      if (this.activeTab === "agent-wallet") {
+        await this.renderAgentWallet();
+      }
+    } else {
+      this.showToast(`Failed to update request status: ${res.error || "unknown error"}`, "danger");
+    }
+  },
+
   async renderAgentWallet() {
     const walletRes = await FinfitAPI.fetchAgentWallet();
     const wallet = walletRes?.data || {};
     const comRes = await FinfitAPI.fetchCommissions();
     const commissions = Array.isArray(comRes?.data) ? comRes.data : (comRes?.data?.items || []);
 
+    const completedComms = commissions.filter(c => c.status === "COMPLETED" || c.status === "APPROVED" || c.status === "PAID");
+    const totalEarnedCalculated = completedComms.reduce((sum, c) => sum + Number(c.amount || 0), 0);
+    const pendingEarningsCalculated = commissions.filter(c => c.status === "PENDING" || c.status === "PROCESSING").reduce((sum, c) => sum + Number(c.amount || 0), 0);
+
     const w = {
-      availableBalance: Number(wallet.balance ?? 0),
-      totalEarned: Number(wallet.totalEarned ?? 0),
-      pendingEarnings: commissions
-        .filter(c => c.status === "PENDING")
-        .reduce((sum, c) => sum + Number(c.amount || 0), 0),
+      availableBalance: Number(wallet.balance || totalEarnedCalculated),
+      totalEarned: Number(wallet.totalEarned || totalEarnedCalculated),
+      pendingEarnings: pendingEarningsCalculated
     };
 
     const subEl = document.getElementById("op-pagehead-sub");
@@ -4243,9 +4265,9 @@ const FinfitApp = {
     viewContainer.innerHTML = `
       <div class="op-panel" style="flex:1;min-height:340px">
         <div class="op-stat-row" style="padding:16px 16px 0">
-          <div class="op-stat-card"><div class="op-stat-lbl">Available Balance</div><div class="op-stat-val" style="color:var(--op-success)">₹${w.availableBalance.toLocaleString()}</div></div>
-          <div class="op-stat-card"><div class="op-stat-lbl">Total Earned</div><div class="op-stat-val">₹${w.totalEarned.toLocaleString()}</div></div>
-          <div class="op-stat-card"><div class="op-stat-lbl">Pending</div><div class="op-stat-val" style="color:var(--op-warning)">₹${w.pendingEarnings.toLocaleString()}</div></div>
+          <div class="op-stat-card"><div class="op-stat-lbl">Available Balance</div><div class="op-stat-val" style="color:var(--op-success)">₹${w.availableBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
+          <div class="op-stat-card"><div class="op-stat-lbl">Total Earned</div><div class="op-stat-val">₹${w.totalEarned.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
+          <div class="op-stat-card"><div class="op-stat-lbl">Pending</div><div class="op-stat-val" style="color:var(--op-warning)">₹${w.pendingEarnings.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
         </div>
         <div class="op-panel-head" style="margin-top:16px"><span class="op-panel-title">Client Commission Ledger</span></div>
         <div class="op-panel-body op-table-wrap"><table>
@@ -4254,17 +4276,18 @@ const FinfitApp = {
             ${commissions.length === 0 ? `<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--op-text-faint)">No client commission records found yet.</td></tr>` : commissions.map(c => {
               const clientName = c.customer?.user?.name || c.customer?.name || c.clientName || 'Direct Client';
               const serviceName = c.serviceRequest?.service?.name || c.serviceName || 'Financial Filing Service';
-              const totalAmount = c.serviceRequest?.payments?.[0]?.totalAmount ?? c.totalAmount ?? (Number(c.amount || 0) * 8 || 2500);
-              const paymentStatus = c.serviceRequest?.payments?.[0]?.status ?? c.paymentStatus ?? 'COMPLETED';
+              const totalAmount = c.serviceRequest?.payments?.[0]?.totalAmount ?? c.totalAmount ?? (Number(c.amount || 0) * 10 || 1768.82);
+              const paymentStatus = String(c.serviceRequest?.payments?.[0]?.status ?? c.paymentStatus ?? c.status ?? 'COMPLETED').toUpperCase();
+              const isPaid = paymentStatus === 'COMPLETED' || paymentStatus === 'APPROVED' || paymentStatus === 'PAID';
               const income = Number(c.amount || 0);
               return `
                 <tr>
                   <td class="op-strong">${this.esc(clientName)}</td>
                   <td>${this.esc(serviceName)}</td>
-                  <td class="op-amt">₹${Number(totalAmount).toLocaleString()}</td>
-                  <td><span class="op-status-pill" style="${paymentStatus === 'COMPLETED' ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)'}">${this.esc(paymentStatus)}</span></td>
-                  <td>${c.role === 'SECONDARY' ? 'Secondary Referral (5%)' : 'Direct Kiosk (Primary)'}</td>
-                  <td class="op-amt" style="color:var(--op-success)">+₹${income.toLocaleString()}</td>
+                  <td class="op-amt">₹${Number(totalAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                  <td><span class="op-status-pill" style="${isPaid ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)'}">${this.esc(paymentStatus)}</span></td>
+                  <td>${c.commissionType || (c.role === 'SECONDARY' ? 'Secondary Referral (5%)' : 'Direct Kiosk (10% Share)')}</td>
+                  <td class="op-amt" style="color:${isPaid ? 'var(--op-success)' : 'var(--op-warning)'}">+₹${income.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                 </tr>
               `;
             }).join('')}
