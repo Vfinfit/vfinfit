@@ -1404,14 +1404,16 @@ const FinfitApp = {
     const invoiceRows = paymentsList.filter(p => !p.isPaymentReceipt && !String(p.id).startsWith("pay_"));
     const totalBilled = invoiceRows.reduce((s, p) => s + Number(p.totalAmount || p.subtotal || p.amount || 0), 0);
 
-    // Sum recorded payments
+    // Sum recorded payments vs backend default statuses
     const recordedPaidAmt = localRecordedPayments.reduce((s, p) => s + Number(p.totalAmount || p.amount || 0), 0);
     const backendPaidAmt = invoiceRows.filter(p => {
       const st = String(p.status || "").toUpperCase();
       return st === "COMPLETED" || st === "PAID" || st === "SUCCESS";
     }).reduce((s, p) => s + Number(p.totalAmount || p.subtotal || p.amount || 0), 0);
 
-    const totalPaid = Math.min(totalBilled, recordedPaidAmt + backendPaidAmt);
+    // Prioritize recorded payment receipts if present; otherwise fallback to backend default paid status
+    const effectivePaid = localRecordedPayments.length > 0 ? recordedPaidAmt : backendPaidAmt;
+    const totalPaid = Math.min(totalBilled, effectivePaid);
     const dues = Math.max(0, totalBilled - totalPaid);
 
     // Update individual invoice line item status and remaining dues
