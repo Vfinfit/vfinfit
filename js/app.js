@@ -2461,37 +2461,71 @@ const FinfitApp = {
   },
 
   async renderRequestDetail() {
+    const viewContainer = document.getElementById("view-container");
+    if (!this.selectedRequestId) {
+      viewContainer.innerHTML = `
+        <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-text-muted)">
+          <i class="fa-solid fa-folder-open" style="font-size:32px;margin-bottom:12px;display:block"></i>
+          No service request selected.
+          <div style="margin-top:16px"><button onclick="FinfitApp.loadTab('admin-requests')" class="op-btn">Return to Requests</button></div>
+        </div>
+      `;
+      return;
+    }
+
     const res = await FinfitAPI.getRequestById(this.selectedRequestId);
+    if (!res || !res.success || !res.data) {
+      viewContainer.innerHTML = `
+        <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger)">
+          <i class="fa-solid fa-triangle-exclamation" style="font-size:32px;margin-bottom:12px;display:block"></i>
+          Could not load details for request #${this.esc(this.selectedRequestId)}.
+          <div style="margin-top:16px"><button onclick="FinfitApp.loadTab('admin-requests')" class="op-btn op-sec">Return to Requests</button></div>
+        </div>
+      `;
+      return;
+    }
+
     const req = res.data;
+    const clientName = req.customerName || req.customer?.user?.name || req.customer?.name || "Direct Client";
+    const clientEmail = req.customerEmail || req.customer?.user?.email || req.customer?.email || "N/A";
+    const clientPhone = req.customerPhone || req.customer?.phone || req.customer?.user?.phone || "N/A";
+    const serviceName = req.serviceName || req.service?.title || req.service?.name || "Service Application";
+    const rawAmount = req.totalAmount ?? req.amount ?? req.service?.price ?? req.payments?.[0]?.totalAmount;
+    const amountLabel = (rawAmount !== null && rawAmount !== undefined && rawAmount !== '') ? `₹${Number(rawAmount).toLocaleString('en-IN')}` : '—';
+    const documents = Array.isArray(req.documents) ? req.documents : [];
+    const dateLabel = new Date(req.createdAt || Date.now()).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+    req._normalized = { clientName, clientEmail, clientPhone, serviceName, amountLabel, documents, dateLabel };
 
     const crumbEl = document.getElementById("op-crumb-current");
     if (crumbEl) crumbEl.innerText = `Application #${req.id}`;
 
-    const viewContainer = document.getElementById("view-container");
+    const normStatus = req.status === 'APPROVED' || req.status === 'COMPLETED' ? 'COMPLETED' : req.status === 'REJECTED' || req.status === 'CANCELLED' ? 'REJECTED' : req.status === 'PROCESSING' ? 'PROCESSING' : 'PENDING';
+
     viewContainer.innerHTML = `
       <div class="op-panel" style="flex:1;min-height:340px">
         <div class="op-panel-head">
-          <div style="display:flex;align-items:center;justify-space-between;width:100%">
+          <div style="display:flex;align-items:center;justify-content:space-between;width:100%">
             <div style="display:flex;align-items:center;gap:10px">
-              <button onclick="FinfitApp.loadTab('admin-requests')" class="op-btn op-sec" style="padding:6px 10px"><i class="fa-solid fa-arrow-left"></i></button>
+              <button onclick="FinfitApp.loadTab('admin-requests')" class="op-btn op-sec" style="padding:6px 10px" title="Back to Requests"><i class="fa-solid fa-arrow-left"></i></button>
               <div>
                 <div style="display:flex;align-items:center;gap:8px">
                   <span class="op-panel-title" style="text-transform:none;font-size:14px">Application #${this.esc(req.id)}</span>
-                  <span class="op-status-pill" style="background:var(--op-info-bg);color:var(--op-info);border-color:var(--op-info-border)">${this.esc(req.status)}</span>
+                  <span class="op-status-pill" style="${this.requestStatusPillStyle(normStatus)}">${this.esc(normStatus)}</span>
                 </div>
-                <div style="font-size:11.5px;color:var(--op-text-muted);margin-top:2px">${this.esc(req.serviceName)} · ${this.esc(req.customerName)} (${this.esc(req.customerPhone)})</div>
+                <div style="font-size:11.5px;color:var(--op-text-muted);margin-top:2px">${this.esc(serviceName)} · ${this.esc(clientName)} (${this.esc(clientPhone)})</div>
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:8px">
-              ${req.status !== 'COMPLETED' ? `<button onclick="FinfitApp.handleUpdateRequestStatus('${req.id}', 'COMPLETED')" class="op-btn" style="padding:6px 12px;font-size:11.5px"><i class="fa-solid fa-check" style="margin-right:4px"></i>Approve</button>` : ''}
-              ${req.status !== 'REJECTED' ? `<button onclick="FinfitApp.handleUpdateRequestStatus('${req.id}', 'REJECTED')" class="op-btn op-sec" style="color:var(--op-warning);border-color:var(--op-warning);padding:6px 12px;font-size:11.5px"><i class="fa-solid fa-xmark" style="margin-right:4px"></i>Reject</button>` : ''}
-              <button onclick="FinfitApp.confirmDeleteRequest('${req.id}', '${this.jsArg(req.customerName || 'Client')}', '${this.jsArg(req.serviceName || 'Service Application')}')" class="op-btn op-sec" style="color:var(--op-danger);border-color:var(--op-danger);padding:6px 12px;font-size:11.5px"><i class="fa-solid fa-trash-can" style="margin-right:4px"></i>Delete Request</button>
+              ${normStatus !== 'COMPLETED' ? `<button onclick="FinfitApp.handleUpdateRequestStatus('${req.id}', 'COMPLETED')" class="op-btn" style="padding:6px 12px;font-size:11.5px"><i class="fa-solid fa-check" style="margin-right:4px"></i>Approve</button>` : ''}
+              ${normStatus !== 'REJECTED' ? `<button onclick="FinfitApp.handleUpdateRequestStatus('${req.id}', 'REJECTED')" class="op-btn op-sec" style="color:var(--op-warning);border-color:var(--op-warning);padding:6px 12px;font-size:11.5px"><i class="fa-solid fa-xmark" style="margin-right:4px"></i>Reject</button>` : ''}
+              <button onclick="FinfitApp.confirmDeleteRequest('${req.id}', '${this.jsArg(clientName)}', '${this.jsArg(serviceName)}')" class="op-btn op-sec" style="color:var(--op-danger);border-color:var(--op-danger);padding:6px 12px;font-size:11.5px"><i class="fa-solid fa-trash-can" style="margin-right:4px"></i>Delete Request</button>
             </div>
           </div>
         </div>
         <div class="op-tabbar" style="border:none;border-bottom:1px solid var(--op-panel-border);flex-shrink:0">
           <button onclick="FinfitApp.switchSubtab('overview')" class="op-tabbtn ${this.requestDetailSubtab === 'overview' ? 'active' : ''}">Overview</button>
-          <button onclick="FinfitApp.switchSubtab('documents')" class="op-tabbtn ${this.requestDetailSubtab === 'documents' ? 'active' : ''}">Uploaded Documents (${req.documents.length})</button>
+          <button onclick="FinfitApp.switchSubtab('documents')" class="op-tabbtn ${this.requestDetailSubtab === 'documents' ? 'active' : ''}">Uploaded Documents (${documents.length})</button>
         </div>
         <div id="subtab-content" class="op-panel-body op-side-pad" style="overflow-y:auto">
           ${this.renderSubtabContent(req)}
@@ -2506,14 +2540,61 @@ const FinfitApp = {
   },
 
   renderSubtabContent(req) {
+    const norm = req._normalized || {
+      clientName: req.customerName || req.customer?.user?.name || req.customer?.name || "Direct Client",
+      clientEmail: req.customerEmail || req.customer?.user?.email || req.customer?.email || "N/A",
+      clientPhone: req.customerPhone || req.customer?.phone || req.customer?.user?.phone || "N/A",
+      serviceName: req.serviceName || req.service?.title || req.service?.name || "Service Application",
+      amountLabel: (req.totalAmount ?? req.amount ?? req.service?.price) ? `₹${Number(req.totalAmount ?? req.amount ?? req.service?.price).toLocaleString('en-IN')}` : '—',
+      documents: Array.isArray(req.documents) ? req.documents : [],
+      dateLabel: new Date(req.createdAt || Date.now()).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+    };
+
     if (this.requestDetailSubtab === 'overview') {
       return `
-        <div class="op-kv"><span class="op-k">Name</span><span class="op-v">${this.esc(req.customerName)}</span></div>
-        <div class="op-kv"><span class="op-k">Email</span><span class="op-v">${this.esc(req.customerEmail)}</span></div>
-        <div class="op-kv"><span class="op-k">Phone</span><span class="op-v">${this.esc(req.customerPhone)}</span></div>
+        <div class="space-y-3 py-2">
+          <div class="op-kv"><span class="op-k">Client Name</span><span class="op-v">${this.esc(norm.clientName)}</span></div>
+          <div class="op-kv"><span class="op-k">Email Address</span><span class="op-v">${this.esc(norm.clientEmail)}</span></div>
+          <div class="op-kv"><span class="op-k">Phone Number</span><span class="op-v">${this.esc(norm.clientPhone)}</span></div>
+          <div class="op-kv"><span class="op-k">Service Requested</span><span class="op-v">${this.esc(norm.serviceName)}</span></div>
+          <div class="op-kv"><span class="op-k">Filing Fee</span><span class="op-v op-amt">${this.esc(norm.amountLabel)}</span></div>
+          <div class="op-kv"><span class="op-k">Date Submitted</span><span class="op-v">${this.esc(norm.dateLabel)}</span></div>
+          ${req.notes ? `<div class="op-kv"><span class="op-k">Internal Notes</span><span class="op-v">${this.esc(req.notes)}</span></div>` : ''}
+        </div>
       `;
     }
-    return `<div style="color:var(--op-text-muted);font-size:12.5px">Detail tab content.</div>`;
+
+    if (this.requestDetailSubtab === 'documents') {
+      const docs = norm.documents;
+      if (docs.length === 0) {
+        return `<div style="color:var(--op-text-muted);font-size:12.5px;padding:32px;text-align:center">No uploaded documents attached to this application.</div>`;
+      }
+      return `
+        <div class="op-table-wrap py-2">
+          <table>
+            <thead><tr><th>Document Type</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+              ${docs.map(d => {
+                const docTypeName = d.documentType?.name || d.name || "Client Document";
+                const fileUrl = d.fileUrl || d.url || "#";
+                const docStatus = d.status || "UPLOADED";
+                return `
+                  <tr>
+                    <td class="op-strong">${this.esc(docTypeName)}</td>
+                    <td><span class="op-status-pill" style="background:var(--op-info-bg);color:var(--op-info);border-color:var(--op-info-border)">${this.esc(docStatus)}</span></td>
+                    <td>
+                      ${fileUrl && fileUrl !== '#' ? `<a href="${this.esc(fileUrl)}" target="_blank" rel="noopener noreferrer" class="op-act-link"><i class="fa-solid fa-eye" style="margin-right:4px"></i>View File</a>` : '<span style="color:var(--op-text-faint)">No Preview</span>'}
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    return `<div style="color:var(--op-text-muted);font-size:12.5px;padding:24px">Subtab content.</div>`;
   },
 
   openServiceApplicationModal(serviceId, serviceName, price) {
