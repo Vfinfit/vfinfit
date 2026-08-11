@@ -4248,13 +4248,24 @@ const FinfitApp = {
     const comRes = await FinfitAPI.fetchCommissions();
     const commissions = Array.isArray(comRes?.data) ? comRes.data : (comRes?.data?.items || []);
 
-    const completedComms = commissions.filter(c => c.status === "COMPLETED" || c.status === "APPROVED" || c.status === "PAID");
+    const completedComms = commissions.filter(c => {
+      const st = String(c.status || c.paymentStatus || "").toUpperCase();
+      return st === "COMPLETED" || st === "APPROVED" || st === "PAID" || st === "SUCCESS";
+    });
+    const pendingComms = commissions.filter(c => {
+      const st = String(c.status || c.paymentStatus || "").toUpperCase();
+      return st === "PENDING" || st === "PROCESSING" || st === "SUBMITTED" || st === "UNPAID";
+    });
+
     const totalEarnedCalculated = completedComms.reduce((sum, c) => sum + Number(c.amount || 0), 0);
-    const pendingEarningsCalculated = commissions.filter(c => c.status === "PENDING" || c.status === "PROCESSING").reduce((sum, c) => sum + Number(c.amount || 0), 0);
+    const pendingEarningsCalculated = pendingComms.reduce((sum, c) => sum + Number(c.amount || 0), 0);
+
+    const availBalNum = (wallet.balance && Number(wallet.balance) > 0) ? Number(wallet.balance) : totalEarnedCalculated;
+    const totalEarnedNum = (wallet.totalEarned && Number(wallet.totalEarned) > 0) ? Number(wallet.totalEarned) : totalEarnedCalculated;
 
     const w = {
-      availableBalance: Number(wallet.balance || totalEarnedCalculated),
-      totalEarned: Number(wallet.totalEarned || totalEarnedCalculated),
+      availableBalance: availBalNum,
+      totalEarned: totalEarnedNum,
       pendingEarnings: pendingEarningsCalculated
     };
 
