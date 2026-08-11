@@ -2675,7 +2675,6 @@ const FinfitApp = {
     this.showToast(`Document "${docName}" attached to application!`, "success");
     await this.renderRequestDetail();
   },
-  },
 
   openServiceApplicationModal(serviceId, serviceName, price) {
     const modalContent = document.getElementById("modal-content");
