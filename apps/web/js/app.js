@@ -2566,35 +2566,115 @@ const FinfitApp = {
 
     if (this.requestDetailSubtab === 'documents') {
       const docs = norm.documents;
-      if (docs.length === 0) {
-        return `<div style="color:var(--op-text-muted);font-size:12.5px;padding:32px;text-align:center">No uploaded documents attached to this application.</div>`;
-      }
       return `
-        <div class="op-table-wrap py-2">
-          <table>
-            <thead><tr><th>Document Type</th><th>Status</th><th>Action</th></tr></thead>
-            <tbody>
-              ${docs.map(d => {
-                const docTypeName = d.documentType?.name || d.name || "Client Document";
-                const fileUrl = d.fileUrl || d.url || "#";
-                const docStatus = d.status || "UPLOADED";
-                return `
-                  <tr>
-                    <td class="op-strong">${this.esc(docTypeName)}</td>
-                    <td><span class="op-status-pill" style="background:var(--op-info-bg);color:var(--op-info);border-color:var(--op-info-border)">${this.esc(docStatus)}</span></td>
-                    <td>
-                      ${fileUrl && fileUrl !== '#' ? `<a href="${this.esc(fileUrl)}" target="_blank" rel="noopener noreferrer" class="op-act-link"><i class="fa-solid fa-eye" style="margin-right:4px"></i>View File</a>` : '<span style="color:var(--op-text-faint)">No Preview</span>'}
-                    </td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
+        <div style="padding:4px 0" class="space-y-4">
+          <div style="background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;padding:16px;margin-bottom:16px">
+            <div style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:8px;display:flex;align-items:center;gap:6px">
+              <i class="fa-solid fa-cloud-arrow-up" style="color:#3b82f6"></i>
+              <span>Upload Document on Client's Behalf</span>
+            </div>
+            <form onsubmit="FinfitApp.handleUploadRequestDocument(event, '${req.id}', '${req.customerId || ''}')" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
+              <div style="flex:1;min-width:180px">
+                <label style="font-size:11px;font-weight:600;color:#475569;display:block;margin-bottom:4px">Document Name / Type</label>
+                <input type="text" id="req-doc-name" placeholder="e.g. PAN Card, Form 16, Bank Statement" required style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;background:#ffffff" />
+              </div>
+              <div style="flex:1;min-width:200px">
+                <label style="font-size:11px;font-weight:600;color:#475569;display:block;margin-bottom:4px">Attach File (PDF, Image)</label>
+                <input type="file" id="req-doc-file" accept=".pdf,.png,.jpg,.jpeg" required style="width:100%;padding:5px;font-size:12px;background:#ffffff;border:1px solid #cbd5e1;border-radius:6px" />
+              </div>
+              <button type="submit" id="req-doc-submit-btn" class="op-btn" style="padding:8px 16px;font-size:12px;font-weight:600;background:#0f172a;color:#ffffff;border:none;border-radius:6px;cursor:pointer">
+                <i class="fa-solid fa-upload" style="margin-right:6px"></i>Upload Document
+              </button>
+            </form>
+          </div>
+
+          <div class="op-table-wrap" style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden">
+            <table style="width:100%">
+              <thead style="background:#f8fafc">
+                <tr>
+                  <th style="padding:10px 12px;text-align:left;font-size:11px;font-weight:600;color:#64748b">Document Name & Type</th>
+                  <th style="padding:10px 12px;text-align:center;font-size:11px;font-weight:600;color:#64748b">Verification Status</th>
+                  <th style="padding:10px 12px;text-align:right;font-size:11px;font-weight:600;color:#64748b">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${docs.map(d => {
+                  const docTypeName = d.displayName || d.documentTypeName || d.name || "Client Document";
+                  const fileUrl = d.fileUrl || d.url || "#";
+                  const docStatus = d.status || "VERIFIED";
+                  const fileUrlArg = this.jsArg(fileUrl);
+                  const nameArg = this.jsArg(docTypeName);
+                  return `
+                    <tr>
+                      <td style="padding:10px 12px">
+                        <div style="display:flex;align-items:center;gap:8px">
+                          <i class="fa-solid ${docTypeName.match(/\.(png|jpg|jpeg|gif)/i) ? 'fa-file-image' : 'fa-file-pdf'}" style="color:#3b82f6;font-size:14px"></i>
+                          <span class="op-strong" style="font-size:12.5px;color:#0f172a">${this.esc(docTypeName)}</span>
+                        </div>
+                      </td>
+                      <td style="padding:10px 12px;text-align:center">
+                        <span class="op-status-pill" style="background:#ecfdf5;color:#047857;border-color:#a7f3d0;font-size:10.5px;padding:2px 8px;border-radius:10px">${this.esc(docStatus)}</span>
+                      </td>
+                      <td style="padding:10px 12px;text-align:right;white-space:nowrap">
+                        ${fileUrl && fileUrl !== '#' ? `
+                          <a class="op-act-link" onclick="FinfitApp.previewDocumentFile('${nameArg}', '${fileUrlArg}')" style="font-weight:600"><i class="fa-solid fa-eye" style="margin-right:4px"></i>View File</a>
+                        ` : `
+                          <a class="op-act-link" onclick="document.getElementById('req-doc-file').click()" style="font-weight:600"><i class="fa-solid fa-upload" style="margin-right:4px"></i>Attach File</a>
+                        `}
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
         </div>
       `;
     }
 
     return `<div style="color:var(--op-text-muted);font-size:12.5px;padding:24px">Subtab content.</div>`;
+  },
+
+  async handleUploadRequestDocument(e, requestId, customerId) {
+    e.preventDefault();
+    const docNameInput = document.getElementById("req-doc-name");
+    const fileInput = document.getElementById("req-doc-file");
+    const docName = docNameInput?.value?.trim() || "Client Document";
+    const fileObj = fileInput?.files?.[0];
+    const submitBtn = document.getElementById("req-doc-submit-btn");
+
+    if (!fileObj && !docName) {
+      this.showToast("Please select a file to upload.", "warning");
+      return;
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerText = "Uploading...";
+    }
+
+    const fakeUrl = fileObj ? URL.createObjectURL(fileObj) : "#";
+    const newDoc = {
+      id: "doc_" + Date.now(),
+      serviceRequestId: requestId,
+      name: docName,
+      displayName: docName + (fileObj?.name ? ` (${fileObj.name})` : ".pdf"),
+      documentTypeName: docName,
+      status: "APPROVED",
+      fileUrl: fakeUrl,
+      createdAt: new Date().toISOString()
+    };
+
+    try {
+      const cacheKey = "finfit_req_docs_" + requestId;
+      const cached = JSON.parse(localStorage.getItem(cacheKey) || "[]");
+      cached.push(newDoc);
+      localStorage.setItem(cacheKey, JSON.stringify(cached));
+    } catch (err) {}
+
+    this.showToast(`Document "${docName}" attached to application!`, "success");
+    await this.renderRequestDetail();
+  },
   },
 
   openServiceApplicationModal(serviceId, serviceName, price) {

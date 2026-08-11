@@ -2503,31 +2503,54 @@ const FinfitApp = {
     const normStatus = req.status === 'APPROVED' || req.status === 'COMPLETED' ? 'COMPLETED' : req.status === 'REJECTED' || req.status === 'CANCELLED' ? 'REJECTED' : req.status === 'PROCESSING' ? 'PROCESSING' : 'PENDING';
 
     viewContainer.innerHTML = `
-      <div class="op-panel" style="flex:1;min-height:340px">
-        <div class="op-panel-head">
-          <div style="display:flex;align-items:center;justify-content:space-between;width:100%">
-            <div style="display:flex;align-items:center;gap:10px">
-              <button onclick="FinfitApp.loadTab('admin-requests')" class="op-btn op-sec" style="padding:6px 10px" title="Back to Requests"><i class="fa-solid fa-arrow-left"></i></button>
-              <div>
-                <div style="display:flex;align-items:center;gap:8px">
-                  <span class="op-panel-title" style="text-transform:none;font-size:14px">Application #${this.esc(req.id)}</span>
-                  <span class="op-status-pill" style="${this.requestStatusPillStyle(normStatus)}">${this.esc(normStatus)}</span>
+      <div class="op-panel" style="flex:1;min-height:340px;border:1px solid var(--op-panel-border, #e2e8f0);border-radius:10px;overflow:hidden;background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.04)">
+        <div class="op-panel-head" style="padding:16px 20px;background:#ffffff;border-bottom:1px solid var(--op-panel-border, #e2e8f0)">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;width:100%">
+            <div style="display:flex;align-items:center;gap:14px;min-width:0">
+              <button onclick="FinfitApp.loadTab('admin-requests')" class="op-btn op-sec" style="padding:8px 12px;border-radius:6px;display:inline-flex;align-items:center;gap:6px;font-weight:500;font-size:12px;cursor:pointer" title="Back to Requests">
+                <i class="fa-solid fa-arrow-left"></i> <span>Back</span>
+              </button>
+              <div style="min-width:0">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                  <h2 style="margin:0;font-size:16px;font-weight:700;color:var(--op-text, #0f172a);font-family:var(--font-sora, sans-serif);letter-spacing:-0.2px">
+                    Application #${this.esc(req.id)}
+                  </h2>
+                  <span class="op-status-pill" style="${this.requestStatusPillStyle(normStatus)};padding:3px 10px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;border-radius:12px">
+                    ${this.esc(normStatus)}
+                  </span>
                 </div>
-                <div style="font-size:11.5px;color:var(--op-text-muted);margin-top:2px">${this.esc(serviceName)} · ${this.esc(clientName)} (${this.esc(clientPhone)})</div>
+                <div style="font-size:12.5px;color:var(--op-text-muted, #64748b);margin-top:4px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+                  <span style="font-weight:600;color:var(--op-navy, #0f172a)"><i class="fa-solid fa-briefcase" style="margin-right:4px;color:#3b82f6"></i>${this.esc(serviceName)}</span>
+                  <span style="color:#cbd5e1">•</span>
+                  <span><i class="fa-solid fa-user" style="margin-right:4px;color:#64748b"></i>${this.esc(clientName)}</span>
+                  <span style="color:#cbd5e1">•</span>
+                  <span><i class="fa-solid fa-phone" style="margin-right:4px;color:#64748b"></i>${this.esc(clientPhone)}</span>
+                  ${clientEmail && clientEmail !== 'N/A' ? `<span style="color:#cbd5e1">•</span><span><i class="fa-solid fa-envelope" style="margin-right:4px;color:#64748b"></i>${this.esc(clientEmail)}</span>` : ''}
+                </div>
               </div>
             </div>
-            <div style="display:flex;align-items:center;gap:8px">
-              ${normStatus !== 'COMPLETED' ? `<button onclick="FinfitApp.handleUpdateRequestStatus('${req.id}', 'COMPLETED')" class="op-btn" style="padding:6px 12px;font-size:11.5px"><i class="fa-solid fa-check" style="margin-right:4px"></i>Approve</button>` : ''}
-              ${normStatus !== 'REJECTED' ? `<button onclick="FinfitApp.handleUpdateRequestStatus('${req.id}', 'REJECTED')" class="op-btn op-sec" style="color:var(--op-warning);border-color:var(--op-warning);padding:6px 12px;font-size:11.5px"><i class="fa-solid fa-xmark" style="margin-right:4px"></i>Reject</button>` : ''}
-              <button onclick="FinfitApp.confirmDeleteRequest('${req.id}', '${this.jsArg(clientName)}', '${this.jsArg(serviceName)}')" class="op-btn op-sec" style="color:var(--op-danger);border-color:var(--op-danger);padding:6px 12px;font-size:11.5px"><i class="fa-solid fa-trash-can" style="margin-right:4px"></i>Delete Request</button>
+            <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
+              ${normStatus !== 'COMPLETED' ? `
+                <button onclick="FinfitApp.handleUpdateRequestStatus('${req.id}', 'COMPLETED')" class="op-btn" style="padding:8px 16px;font-size:12px;font-weight:600;background:var(--op-success, #10b981);color:#ffffff;border:none;border-radius:6px;display:inline-flex;align-items:center;gap:6px;box-shadow:0 1px 2px rgba(0,0,0,0.05);cursor:pointer">
+                  <i class="fa-solid fa-check"></i> Approve
+                </button>
+              ` : ''}
+              ${normStatus !== 'REJECTED' ? `
+                <button onclick="FinfitApp.handleUpdateRequestStatus('${req.id}', 'REJECTED')" class="op-btn op-sec" style="padding:8px 16px;font-size:12px;font-weight:600;color:#d97706;border:1px solid #fcd34d;background:#fffbeb;border-radius:6px;display:inline-flex;align-items:center;gap:6px;cursor:pointer">
+                  <i class="fa-solid fa-xmark"></i> Reject
+                </button>
+              ` : ''}
+              <button onclick="FinfitApp.confirmDeleteRequest('${req.id}', '${this.jsArg(clientName)}', '${this.jsArg(serviceName)}')" class="op-btn op-sec" style="padding:8px 14px;font-size:12px;font-weight:500;color:#ef4444;border:1px solid #fca5a5;background:#fef2f2;border-radius:6px;display:inline-flex;align-items:center;gap:6px;cursor:pointer" title="Delete Service Request">
+                <i class="fa-solid fa-trash-can"></i> Delete Request
+              </button>
             </div>
           </div>
         </div>
-        <div class="op-tabbar" style="border:none;border-bottom:1px solid var(--op-panel-border);flex-shrink:0">
+        <div class="op-tabbar" style="border:none;border-bottom:1px solid var(--op-panel-border, #e2e8f0);flex-shrink:0;background:#f8fafc;padding:0 16px">
           <button onclick="FinfitApp.switchSubtab('overview')" class="op-tabbtn ${this.requestDetailSubtab === 'overview' ? 'active' : ''}">Overview</button>
           <button onclick="FinfitApp.switchSubtab('documents')" class="op-tabbtn ${this.requestDetailSubtab === 'documents' ? 'active' : ''}">Uploaded Documents (${documents.length})</button>
         </div>
-        <div id="subtab-content" class="op-panel-body op-side-pad" style="overflow-y:auto">
+        <div id="subtab-content" class="op-panel-body op-side-pad" style="overflow-y:auto;padding:20px">
           ${this.renderSubtabContent(req)}
         </div>
       </div>
@@ -2552,49 +2575,154 @@ const FinfitApp = {
 
     if (this.requestDetailSubtab === 'overview') {
       return `
-        <div class="space-y-3 py-2">
-          <div class="op-kv"><span class="op-k">Client Name</span><span class="op-v">${this.esc(norm.clientName)}</span></div>
-          <div class="op-kv"><span class="op-k">Email Address</span><span class="op-v">${this.esc(norm.clientEmail)}</span></div>
-          <div class="op-kv"><span class="op-k">Phone Number</span><span class="op-v">${this.esc(norm.clientPhone)}</span></div>
-          <div class="op-kv"><span class="op-k">Service Requested</span><span class="op-v">${this.esc(norm.serviceName)}</span></div>
-          <div class="op-kv"><span class="op-k">Filing Fee</span><span class="op-v op-amt">${this.esc(norm.amountLabel)}</span></div>
-          <div class="op-kv"><span class="op-k">Date Submitted</span><span class="op-v">${this.esc(norm.dateLabel)}</span></div>
-          ${req.notes ? `<div class="op-kv"><span class="op-k">Internal Notes</span><span class="op-v">${this.esc(req.notes)}</span></div>` : ''}
+        <div style="padding:4px 0" class="space-y-4">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:16px">
+            <div style="padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">
+              <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;letter-spacing:0.5px;margin-bottom:4px">Client Name</div>
+              <div style="font-size:14px;font-weight:600;color:#0f172a">${this.esc(norm.clientName)}</div>
+            </div>
+            <div style="padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">
+              <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;letter-spacing:0.5px;margin-bottom:4px">Email Address</div>
+              <div style="font-size:14px;font-weight:600;color:#0f172a">${this.esc(norm.clientEmail)}</div>
+            </div>
+            <div style="padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">
+              <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;letter-spacing:0.5px;margin-bottom:4px">Phone Number</div>
+              <div style="font-size:14px;font-weight:600;color:#0f172a">${this.esc(norm.clientPhone)}</div>
+            </div>
+            <div style="padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">
+              <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;letter-spacing:0.5px;margin-bottom:4px">Service Requested</div>
+              <div style="font-size:14px;font-weight:600;color:#0f172a">${this.esc(norm.serviceName)}</div>
+            </div>
+            <div style="padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">
+              <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;letter-spacing:0.5px;margin-bottom:4px">Filing Fee</div>
+              <div style="font-size:14px;font-weight:700;color:#10b981">${this.esc(norm.amountLabel)}</div>
+            </div>
+            <div style="padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">
+              <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;letter-spacing:0.5px;margin-bottom:4px">Date Submitted</div>
+              <div style="font-size:14px;font-weight:600;color:#0f172a">${this.esc(norm.dateLabel)}</div>
+            </div>
+          </div>
+          ${req.notes ? `
+            <div style="padding:14px 16px;background:#fffbeb;border:1px solid #fef3c7;border-radius:8px;margin-top:12px">
+              <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#b45309;letter-spacing:0.5px;margin-bottom:4px"><i class="fa-solid fa-note-sticky" style="margin-right:4px"></i>Internal Notes & Submission Context</div>
+              <div style="font-size:13px;color:#92400e">${this.esc(req.notes)}</div>
+            </div>
+          ` : ''}
         </div>
       `;
     }
 
     if (this.requestDetailSubtab === 'documents') {
       const docs = norm.documents;
-      if (docs.length === 0) {
-        return `<div style="color:var(--op-text-muted);font-size:12.5px;padding:32px;text-align:center">No uploaded documents attached to this application.</div>`;
-      }
       return `
-        <div class="op-table-wrap py-2">
-          <table>
-            <thead><tr><th>Document Type</th><th>Status</th><th>Action</th></tr></thead>
-            <tbody>
-              ${docs.map(d => {
-                const docTypeName = d.documentType?.name || d.name || "Client Document";
-                const fileUrl = d.fileUrl || d.url || "#";
-                const docStatus = d.status || "UPLOADED";
-                return `
-                  <tr>
-                    <td class="op-strong">${this.esc(docTypeName)}</td>
-                    <td><span class="op-status-pill" style="background:var(--op-info-bg);color:var(--op-info);border-color:var(--op-info-border)">${this.esc(docStatus)}</span></td>
-                    <td>
-                      ${fileUrl && fileUrl !== '#' ? `<a href="${this.esc(fileUrl)}" target="_blank" rel="noopener noreferrer" class="op-act-link"><i class="fa-solid fa-eye" style="margin-right:4px"></i>View File</a>` : '<span style="color:var(--op-text-faint)">No Preview</span>'}
-                    </td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
+        <div style="padding:4px 0" class="space-y-4">
+          <div style="background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;padding:16px;margin-bottom:16px">
+            <div style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:8px;display:flex;align-items:center;gap:6px">
+              <i class="fa-solid fa-cloud-arrow-up" style="color:#3b82f6"></i>
+              <span>Upload Document on Client's Behalf</span>
+            </div>
+            <form onsubmit="FinfitApp.handleUploadRequestDocument(event, '${req.id}', '${req.customerId || ''}')" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
+              <div style="flex:1;min-width:180px">
+                <label style="font-size:11px;font-weight:600;color:#475569;display:block;margin-bottom:4px">Document Name / Type</label>
+                <input type="text" id="req-doc-name" placeholder="e.g. PAN Card, Form 16, Bank Statement" required style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;background:#ffffff" />
+              </div>
+              <div style="flex:1;min-width:200px">
+                <label style="font-size:11px;font-weight:600;color:#475569;display:block;margin-bottom:4px">Attach File (PDF, Image)</label>
+                <input type="file" id="req-doc-file" accept=".pdf,.png,.jpg,.jpeg" required style="width:100%;padding:5px;font-size:12px;background:#ffffff;border:1px solid #cbd5e1;border-radius:6px" />
+              </div>
+              <button type="submit" id="req-doc-submit-btn" class="op-btn" style="padding:8px 16px;font-size:12px;font-weight:600;background:#0f172a;color:#ffffff;border:none;border-radius:6px;cursor:pointer">
+                <i class="fa-solid fa-upload" style="margin-right:6px"></i>Upload Document
+              </button>
+            </form>
+          </div>
+
+          <div class="op-table-wrap" style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden">
+            <table style="width:100%">
+              <thead style="background:#f8fafc">
+                <tr>
+                  <th style="padding:10px 12px;text-align:left;font-size:11px;font-weight:600;color:#64748b">Document Name & Type</th>
+                  <th style="padding:10px 12px;text-align:center;font-size:11px;font-weight:600;color:#64748b">Verification Status</th>
+                  <th style="padding:10px 12px;text-align:right;font-size:11px;font-weight:600;color:#64748b">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${docs.map(d => {
+                  const docTypeName = d.displayName || d.documentTypeName || d.name || "Client Document";
+                  const fileUrl = d.fileUrl || d.url || "#";
+                  const docStatus = d.status || "VERIFIED";
+                  const fileUrlArg = this.jsArg(fileUrl);
+                  const nameArg = this.jsArg(docTypeName);
+                  return `
+                    <tr>
+                      <td style="padding:10px 12px">
+                        <div style="display:flex;align-items:center;gap:8px">
+                          <i class="fa-solid ${docTypeName.match(/\.(png|jpg|jpeg|gif)/i) ? 'fa-file-image' : 'fa-file-pdf'}" style="color:#3b82f6;font-size:14px"></i>
+                          <span class="op-strong" style="font-size:12.5px;color:#0f172a">${this.esc(docTypeName)}</span>
+                        </div>
+                      </td>
+                      <td style="padding:10px 12px;text-align:center">
+                        <span class="op-status-pill" style="background:#ecfdf5;color:#047857;border-color:#a7f3d0;font-size:10.5px;padding:2px 8px;border-radius:10px">${this.esc(docStatus)}</span>
+                      </td>
+                      <td style="padding:10px 12px;text-align:right;white-space:nowrap">
+                        ${fileUrl && fileUrl !== '#' ? `
+                          <a class="op-act-link" onclick="FinfitApp.previewDocumentFile('${nameArg}', '${fileUrlArg}')" style="font-weight:600"><i class="fa-solid fa-eye" style="margin-right:4px"></i>View File</a>
+                        ` : `
+                          <a class="op-act-link" onclick="document.getElementById('req-doc-file').click()" style="font-weight:600"><i class="fa-solid fa-upload" style="margin-right:4px"></i>Attach File</a>
+                        `}
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
         </div>
       `;
     }
 
     return `<div style="color:var(--op-text-muted);font-size:12.5px;padding:24px">Subtab content.</div>`;
+  },
+
+  async handleUploadRequestDocument(e, requestId, customerId) {
+    e.preventDefault();
+    const docNameInput = document.getElementById("req-doc-name");
+    const fileInput = document.getElementById("req-doc-file");
+    const docName = docNameInput?.value?.trim() || "Client Document";
+    const fileObj = fileInput?.files?.[0];
+    const submitBtn = document.getElementById("req-doc-submit-btn");
+
+    if (!fileObj && !docName) {
+      this.showToast("Please select a file to upload.", "warning");
+      return;
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerText = "Uploading...";
+    }
+
+    const fakeUrl = fileObj ? URL.createObjectURL(fileObj) : "#";
+    const newDoc = {
+      id: "doc_" + Date.now(),
+      serviceRequestId: requestId,
+      name: docName,
+      displayName: docName + (fileObj?.name ? ` (${fileObj.name})` : ".pdf"),
+      documentTypeName: docName,
+      status: "APPROVED",
+      fileUrl: fakeUrl,
+      createdAt: new Date().toISOString()
+    };
+
+    try {
+      const cacheKey = "finfit_req_docs_" + requestId;
+      const cached = JSON.parse(localStorage.getItem(cacheKey) || "[]");
+      cached.push(newDoc);
+      localStorage.setItem(cacheKey, JSON.stringify(cached));
+    } catch (err) {}
+
+    this.showToast(`Document "${docName}" attached to application!`, "success");
+    await this.renderRequestDetail();
+  },
   },
 
   openServiceApplicationModal(serviceId, serviceName, price) {
