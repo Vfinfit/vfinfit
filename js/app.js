@@ -1994,8 +1994,12 @@ const FinfitApp = {
                         <span class="op-status-pill" style="${d.status === 'APPROVED' ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)'}">${this.esc(d.status || 'SUBMITTED')}</span>
                       </td>
                       <td style="padding:10px 12px; text-align:right; white-space:nowrap;">
-                        <a class="op-act-link" onclick="FinfitApp.promptRenameDocument('${docIdArg}', '${nameArg}')" style="margin-right:12px">Rename</a>
-                        <a class="op-act-link" onclick="FinfitApp.previewDocumentFile('${nameArg}', '${fileUrlArg}', '${docIdArg}')">View</a>
+                        <button onclick="FinfitApp.previewDocumentFile('${nameArg}', '${fileUrlArg}', '${docIdArg}')" class="op-btn" style="padding:5px 12px; font-size:11.5px; font-weight:600; background:#2563eb; color:#ffffff; border:none; border-radius:6px; margin-right:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(37,99,235,0.2)">
+                          <i class="fa-solid fa-eye"></i> <span>View</span>
+                        </button>
+                        <button onclick="FinfitApp.promptRenameDocument('${docIdArg}', '${nameArg}')" class="op-btn op-sec" style="padding:5px 12px; font-size:11.5px; font-weight:600; color:#334155; border:1px solid #cbd5e1; background:#ffffff; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px">
+                          <i class="fa-solid fa-pen-to-square"></i> <span>Rename</span>
+                        </button>
                       </td>
                     </tr>
                   `;
@@ -3120,8 +3124,12 @@ const FinfitApp = {
                         <span class="op-status-pill" style="background:#ecfdf5;color:#047857;border-color:#a7f3d0;font-size:10.5px;padding:2px 8px;border-radius:10px">${this.esc(docStatus)}</span>
                       </td>
                       <td style="padding:10px 12px;text-align:right;white-space:nowrap">
-                        <a class="op-act-link" onclick="FinfitApp.previewDocumentFile('${nameArg}', '${fileUrlArg}', '${docIdArg}')" style="font-weight:600;margin-right:12px;color:#3b82f6"><i class="fa-solid fa-eye" style="margin-right:4px"></i>Preview Document</a>
-                        <a class="op-act-link" onclick="document.getElementById('req-doc-file').click()" style="font-weight:600;color:#64748b"><i class="fa-solid fa-paperclip" style="margin-right:4px"></i>Attach File</a>
+                        <button onclick="FinfitApp.previewDocumentFile('${nameArg}', '${fileUrlArg}', '${docIdArg}')" class="op-btn" style="padding:5px 12px; font-size:11.5px; font-weight:600; background:#2563eb; color:#ffffff; border:none; border-radius:6px; margin-right:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(37,99,235,0.2)">
+                          <i class="fa-solid fa-eye"></i> <span>Preview Document</span>
+                        </button>
+                        <button onclick="document.getElementById('req-doc-file').click()" class="op-btn op-sec" style="padding:5px 12px; font-size:11.5px; font-weight:600; color:#334155; border:1px solid #cbd5e1; background:#ffffff; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px">
+                          <i class="fa-solid fa-paperclip"></i> <span>Attach File</span>
+                        </button>
                       </td>
                     </tr>
                   `;
