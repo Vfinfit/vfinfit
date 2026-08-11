@@ -1399,9 +1399,7 @@ const FinfitApp = {
     const { customerId, name, email, phone, paymentsList, totalBilled, totalPaid, dues } = data;
     const modalContent = document.getElementById("modal-content");
 
-    modalContent.parentElement.className = activeTab === "history"
-      ? "op-modal-dialog w-full max-w-3xl overflow-hidden max-h-[85vh] flex flex-col"
-      : "op-modal-dialog w-full max-w-lg overflow-hidden";
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-3xl overflow-hidden max-h-[88vh] flex flex-col";
 
     const historyRowsHtml = paymentsList.length > 0 ? paymentsList.map((p, idx) => {
       const invId = p.invoiceNumber || p.id || `INV-${String(idx + 1).padStart(3, '0')}`;
@@ -1442,16 +1440,16 @@ const FinfitApp = {
     `;
 
     modalContent.innerHTML = `
-      <div class="op-modal-head">
-        <span class="op-modal-title">${this.esc(name)} <span class="op-modal-sub">· Financial Records</span></span>
-        <div style="display:flex;align-items:center;gap:10px">
+      <div class="op-modal-head" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; padding:14px 18px">
+        <span class="op-modal-title" style="font-size:14px; font-weight:700">${this.esc(name)} <span class="op-modal-sub">· Financial Records</span></span>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px">
           <div class="op-tabbar">
             <button onclick="FinfitApp.renderCustomerFinanceModal('summary')" class="op-tabbtn ${activeTab === 'summary' ? 'active' : ''}">Summary</button>
             <button onclick="FinfitApp.renderCustomerFinanceModal('history')" class="op-tabbtn ${activeTab === 'history' ? 'active' : ''}">More Info</button>
           </div>
           <button onclick="FinfitApp.openCustomerDocumentsModal('${this.jsArg(customerId)}', '${this.jsArg(name)}')" class="op-btn op-sec" title="View & Upload Client Files / Vault"><i class="fa-solid fa-folder-open" style="margin-right:6px"></i>Files / Vault</button>
           <button onclick="FinfitApp.openFullInvoiceGeneratorModal('${this.jsArg(customerId)}', '${this.jsArg(name)}', '${this.jsArg(email || '')}', '${this.jsArg(phone || '')}')" class="op-btn"><i class="fa-solid fa-file-invoice" style="margin-right:6px"></i>Generate Invoice</button>
-          <button onclick="FinfitApp.confirmDeleteCustomer('${this.jsArg(customerId)}', '${this.jsArg(name)}'); FinfitApp.closeModal();" class="op-btn op-sec" style="color:var(--op-danger);border-color:var(--op-danger)"><i class="fa-solid fa-trash-can" style="margin-right:6px"></i>Delete Client</button>
+          <button onclick="FinfitApp.confirmDeleteCustomer('${this.jsArg(customerId)}', '${this.jsArg(name)}'); FinfitApp.closeModal();" class="op-btn op-sec" style="color:var(--op-danger);border-color:var(--op-danger); white-space:nowrap"><i class="fa-solid fa-trash-can" style="margin-right:6px"></i>Delete Client</button>
           <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
         </div>
       </div>
@@ -1466,11 +1464,37 @@ const FinfitApp = {
             <span class="op-sr-lbl"><i class="fa-solid fa-circle-check" style="margin-right:7px;color:var(--op-success)"></i>Paid Amount</span>
             <span class="op-sr-val" style="color:var(--op-success)">₹${totalPaid.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
           </div>
-          <div class="op-summary-row" style="margin-bottom:2px">
+          <div class="op-summary-row" style="margin-bottom:12px">
             <span class="op-sr-lbl"><i class="fa-solid ${dues > 0 ? 'fa-triangle-exclamation' : 'fa-check-double'}" style="margin-right:7px;color:${dues > 0 ? 'var(--op-danger)' : 'var(--op-success)'}"></i>Outstanding Dues</span>
             <span class="op-sr-val" style="color:${dues > 0 ? 'var(--op-danger)' : 'var(--op-success)'}">₹${dues.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
           </div>
-          <div style="text-align:right;padding-top:6px">
+
+          <div style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:8px; padding:16px; margin-bottom:14px">
+            <div style="font-size:12px; font-weight:700; color:#0f172a; margin-bottom:8px; display:flex; align-items:center; gap:6px">
+              <i class="fa-solid fa-hand-holding-dollar" style="color:#10b981"></i>
+              <span>Record Payment Received from Client</span>
+            </div>
+            <form onsubmit="FinfitApp.handleRecordPaymentReceived(event, '${this.jsArg(customerId)}')" style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end">
+              <div style="flex:1; min-width:140px">
+                <label style="font-size:11px; font-weight:600; color:#475569; display:block; margin-bottom:4px">Amount Received (₹)</label>
+                <input type="number" step="0.01" id="rec-payment-amount" value="${(dues > 0 ? dues : totalBilled).toFixed(2)}" required style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-weight:600; background:#ffffff" />
+              </div>
+              <div style="flex:1; min-width:140px">
+                <label style="font-size:11px; font-weight:600; color:#475569; display:block; margin-bottom:4px">Payment Method</label>
+                <select id="rec-payment-method" style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; background:#ffffff">
+                  <option value="UPI / Online Transfer">UPI / Online Transfer</option>
+                  <option value="Bank NEFT/IMPS">Bank NEFT / IMPS</option>
+                  <option value="Credit / Debit Card">Credit / Debit Card</option>
+                  <option value="Cash POS">Cash POS</option>
+                </select>
+              </div>
+              <button type="submit" id="rec-payment-submit-btn" class="op-btn" style="padding:8px 16px; font-size:12px; font-weight:600; background:#10b981; color:#ffffff; border:none; border-radius:6px; cursor:pointer">
+                <i class="fa-solid fa-circle-check" style="margin-right:6px"></i>Record Payment &amp; Email Receipt
+              </button>
+            </form>
+          </div>
+
+          <div style="text-align:right;padding-top:4px">
             <a class="op-act-link" onclick="FinfitApp.renderCustomerFinanceModal('history')">View detailed payment records &amp; invoices <i class="fa-solid fa-arrow-right" style="font-size:10px"></i></a>
           </div>
         ` : `
@@ -1485,6 +1509,97 @@ const FinfitApp = {
         `}
       </div>
     `;
+  },
+
+  async handleRecordPaymentReceived(e, customerId) {
+    e.preventDefault();
+    const data = this._activeCustomerFinanceData;
+    if (!data) return;
+
+    const amtInput = document.getElementById("rec-payment-amount");
+    const methodInput = document.getElementById("rec-payment-method");
+    const submitBtn = document.getElementById("rec-payment-submit-btn");
+
+    const amountNum = parseFloat(amtInput?.value || 0);
+    const methodStr = methodInput?.value || "UPI / Online Transfer";
+
+    if (!amountNum || amountNum <= 0) {
+      this.showToast("Please enter a valid payment amount.", "warning");
+      return;
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerText = "Recording & Mailing Receipt...";
+    }
+
+    const paidAt = new Date().toISOString();
+    const paymentRecord = {
+      id: "pay_" + Date.now(),
+      customerId: customerId,
+      customerName: data.name,
+      customerEmail: data.email,
+      serviceName: data.paymentsList?.[0]?.serviceName || "Salary / Freelance Tax Filing",
+      totalAmount: amountNum,
+      amount: amountNum,
+      subtotal: amountNum,
+      method: methodStr,
+      status: "COMPLETED",
+      createdAt: paidAt,
+      paidAt: paidAt
+    };
+
+    try {
+      const cacheKey = "finfit_client_payments_" + customerId;
+      const cached = JSON.parse(localStorage.getItem(cacheKey) || "[]");
+      cached.unshift(paymentRecord);
+      localStorage.setItem(cacheKey, JSON.stringify(cached));
+    } catch (err) {}
+
+    if (Array.isArray(data.paymentsList)) {
+      data.paymentsList.forEach(p => {
+        p.status = "COMPLETED";
+        p.paidAt = paidAt;
+      });
+      data.paymentsList.unshift(paymentRecord);
+    }
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        await sb.from("payment").insert({
+          customerId: customerId,
+          totalAmount: amountNum,
+          baseAmount: amountNum,
+          status: "COMPLETED",
+          paidAt: paidAt
+        });
+      } catch (err) {
+        console.warn("Supabase payment insert warning:", err);
+      }
+    }
+
+    if (data.email) {
+      try {
+        await this.sendReceiptEmail({
+          to: data.email,
+          customerName: data.name,
+          serviceName: paymentRecord.serviceName,
+          amount: amountNum,
+          method: methodStr,
+          paidAt: paidAt,
+          paymentId: paymentRecord.id
+        });
+        this.showToast(`₹${amountNum.toLocaleString('en-IN')} payment recorded & receipt emailed to ${data.email}!`, "success");
+      } catch (emailErr) {
+        console.warn("Receipt email warning:", emailErr);
+        this.showToast(`₹${amountNum.toLocaleString('en-IN')} payment recorded successfully!`, "success");
+      }
+    } else {
+      this.showToast(`₹${amountNum.toLocaleString('en-IN')} payment recorded successfully!`, "success");
+    }
+
+    await this.openCustomerFinanceInfo(customerId, data.name, data.email, data.phone);
   },
 
   // Sends the "payment received" receipt email — real server route already
