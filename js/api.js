@@ -2393,8 +2393,19 @@ window.FinfitAPI = {
     try {
       const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_kiosks") || "[]");
       if (deletedArr.length > 0) {
-        const deletedSet = new Set(deletedArr);
-        kiosks = kiosks.filter(k => !deletedSet.has(k.id) && !deletedSet.has(k.agentId) && !deletedSet.has(`kiosk_user_${k.agentId}`));
+        const deletedSet = new Set(deletedArr.map(x => String(x).toLowerCase().trim()));
+        kiosks = kiosks.filter(k => {
+          const id = String(k.id || "").toLowerCase().trim();
+          const agentId = String(k.agentId || "").toLowerCase().trim();
+          const name = String(k.agentName || "").toLowerCase().trim();
+          const email = String(k.email || "").toLowerCase().trim();
+
+          return !deletedSet.has(id) &&
+                 !deletedSet.has(agentId) &&
+                 !deletedSet.has(`kiosk_user_${agentId}`) &&
+                 !deletedSet.has(name) &&
+                 !deletedSet.has(email);
+        });
       }
     } catch (e) {}
 
@@ -2407,15 +2418,35 @@ window.FinfitAPI = {
     const isSynthetic = String(kioskId).startsWith("kiosk_user_");
     const rawAgentId = isSynthetic ? String(kioskId).replace(/^kiosk_user_/, "") : null;
 
+    let targetKiosk = null;
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+
+    if (sb) {
+      try {
+        const { data: dbKiosk } = await sb.from("kiosk")
+          .select("id, agentId, city, address")
+          .or(`id.eq.${kioskId},agentId.eq.${kioskId}`)
+          .maybeSingle();
+        if (dbKiosk) targetKiosk = dbKiosk;
+      } catch (e) {}
+    }
+
+    const agentIdToBlock = targetKiosk?.agentId || rawAgentId || kioskId;
+
     const blockLocally = () => {
       try {
         const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_kiosks") || "[]");
-        const deletedSet = new Set(deletedArr);
-        deletedSet.add(kioskId);
-        if (rawAgentId) {
-          deletedSet.add(rawAgentId);
-          deletedSet.add(`kiosk_user_${rawAgentId}`);
+        const deletedSet = new Set(deletedArr.map(x => String(x).toLowerCase().trim()));
+
+        deletedSet.add(String(kioskId).toLowerCase().trim());
+        if (agentIdToBlock) {
+          deletedSet.add(String(agentIdToBlock).toLowerCase().trim());
+          deletedSet.add(`kiosk_user_${String(agentIdToBlock).toLowerCase().trim()}`);
         }
+        if (targetKiosk?.id) {
+          deletedSet.add(String(targetKiosk.id).toLowerCase().trim());
+        }
+
         localStorage.setItem("finfit_deleted_kiosks", JSON.stringify(Array.from(deletedSet)));
       } catch (e) {
         console.warn("Could not persist deleted-kiosk filter:", e);
@@ -2424,13 +2455,13 @@ window.FinfitAPI = {
 
     blockLocally();
 
-    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
       try {
         if (!isSynthetic) {
           await sb.from("kiosk").delete().eq("id", kioskId);
-        } else if (rawAgentId) {
-          await sb.from("kiosk").delete().eq("agentId", rawAgentId);
+        }
+        if (agentIdToBlock) {
+          await sb.from("kiosk").delete().eq("agentId", agentIdToBlock);
         }
       } catch (e) {
         console.warn("deleteKiosk Supabase exception:", e);
@@ -2438,15 +2469,19 @@ window.FinfitAPI = {
     }
 
     if (typeof mockDB !== "undefined" && Array.isArray(mockDB.kiosks)) {
-      const idx = mockDB.kiosks.findIndex(k => k.id === kioskId || k.agentId === rawAgentId);
-      if (idx !== -1) mockDB.kiosks.splice(idx, 1);
+      mockDB.kiosks = mockDB.kiosks.filter(k => 
+        String(k.id).toLowerCase().trim() !== String(kioskId).toLowerCase().trim() && 
+        String(k.agentId || "").toLowerCase().trim() !== String(kioskId).toLowerCase().trim() && 
+        String(k.agentId || "").toLowerCase().trim() !== String(agentIdToBlock).toLowerCase().trim() &&
+        String(k.id || "").toLowerCase().trim() !== `kiosk_user_${String(agentIdToBlock).toLowerCase().trim()}`
+      );
     }
 
     try {
       await apiCall(`/kiosks/${kioskId}`, { method: "DELETE" });
     } catch (e) {}
 
-    return { success: true, data: { id: kioskId } };
+    return { success: true, data: { id: kioskId, agentId: agentIdToBlock } };
   },
   createKiosk: async (data) => {
     if (!data.password && !data.email) {

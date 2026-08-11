@@ -3347,7 +3347,8 @@ const FinfitApp = {
                 <td style="text-align:right">${k.customerCount || 0}</td>
                 <td><span class="op-status-pill" style="${isOnline ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-neutral-bg);color:var(--op-neutral);border-color:var(--op-neutral-border)'}">${isOnline ? 'ONLINE' : 'OFFLINE'}</span></td>
                 <td style="white-space:nowrap">
-                  <a class="op-act-link" onclick="FinfitApp.openEditKioskLocationModal('${k.id}', '${k.agentId}', '${(k.agentName || '').replace(/'/g, "\\'")}', '${(k.city || '').replace(/'/g, "\\'")}', '${(k.address || '').replace(/'/g, "\\'")}', '${k.latitude || ''}', '${k.longitude || ''}')">Set Pin</a>
+                  <a class="op-act-link" onclick="FinfitApp.openKioskInfoModal('${k.id}')" title="View Details"><i class="fa-solid fa-circle-info" style="margin-right:3px"></i>Info</a>
+                  <a class="op-act-link" style="margin-left:10px" onclick="FinfitApp.openEditKioskLocationModal('${k.id}', '${k.agentId}', '${(k.agentName || '').replace(/'/g, "\\'")}', '${(k.city || '').replace(/'/g, "\\'")}', '${(k.address || '').replace(/'/g, "\\'")}', '${k.latitude || ''}', '${k.longitude || ''}')"><i class="fa-solid fa-location-dot" style="margin-right:3px"></i>Set Pin</a>
                   <a class="op-act-link" style="color:var(--op-danger);margin-left:10px" onclick="FinfitApp.handleDeleteKiosk('${k.id}', '${(k.agentName || k.city || 'Kiosk Workstation').replace(/'/g, "\\'")}')" title="Delete Kiosk Workstation"><i class="fa-solid fa-trash-can" style="margin-right:3px"></i>Delete</a>
                 </td>
               </tr>
@@ -3360,6 +3361,59 @@ const FinfitApp = {
     `;
   },
 
+  openKioskInfoModal(kioskId) {
+    const kiosks = this._allKiosksCache || [];
+    const kiosk = kiosks.find(k => k.id === kioskId || k.agentId === kioskId || `kiosk_user_${k.agentId}` === kioskId);
+    if (!kiosk) {
+      this.showToast("Kiosk details not found.", "danger");
+      return;
+    }
+
+    const modalContent = document.getElementById("modal-content");
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden";
+
+    const isOnline = kiosk.status !== "OFFLINE";
+    const agentName = this.esc(kiosk.agentName || "Agent Workstation");
+    const city = this.esc(kiosk.city || "Agent Center");
+    const address = this.esc(kiosk.address || "Registered Location");
+    const email = this.esc(kiosk.email || "N/A");
+    const phone = this.esc(kiosk.phone || "N/A");
+    const lat = this.esc(kiosk.latitude || "0.0000");
+    const lng = this.esc(kiosk.longitude || "0.0000");
+    const lastActive = kiosk.lastLoginAt ? new Date(kiosk.lastLoginAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "Active Recently";
+
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title"><i class="fa-solid fa-shop" style="color:var(--op-navy);margin-right:8px"></i>Kiosk &amp; Agent Information</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="op-modal-body" style="padding:20px">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--op-th-bg);border:1px solid var(--op-panel-border);border-radius:6px;margin-bottom:14px">
+          <div>
+            <div class="op-strong" style="font-size:14px">${agentName}</div>
+            <div style="font-size:11px;color:var(--op-text-muted);margin-top:2px">${city}</div>
+          </div>
+          <span class="op-status-pill" style="${isOnline ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-neutral-bg);color:var(--op-neutral);border-color:var(--op-neutral-border)'}">${isOnline ? 'ONLINE' : 'OFFLINE'}</span>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:10px;font-size:12px">
+          <div class="op-kv"><span class="op-k">Agent Email (Login):</span><span class="op-v font-mono">${email}</span></div>
+          <div class="op-kv"><span class="op-k">Contact Phone:</span><span class="op-v">${phone}</span></div>
+          <div class="op-kv"><span class="op-k">Physical Address:</span><span class="op-v" style="text-align:right;max-width:220px">${address}</span></div>
+          <div class="op-kv"><span class="op-k">GPS Coordinates:</span><span class="op-v font-mono">${lat}, ${lng}</span></div>
+          <div class="op-kv"><span class="op-k">Last Active Session:</span><span class="op-v">${lastActive}</span></div>
+          <div class="op-kv"><span class="op-k">Applications Filed Today:</span><span class="op-v op-strong">${kiosk.customerCount || 0}</span></div>
+        </div>
+
+        <div style="margin-top:18px;display:flex;gap:10px">
+          <button onclick="FinfitApp.openEditKioskLocationModal('${kiosk.id}', '${kiosk.agentId}', '${(kiosk.agentName || '').replace(/'/g, "\\'")}', '${(kiosk.city || '').replace(/'/g, "\\'")}', '${(kiosk.address || '').replace(/'/g, "\\'")}', '${lat}', '${lng}')" class="op-btn op-sec" style="flex:1"><i class="fa-solid fa-location-dot" style="margin-right:6px"></i>Set Pin</button>
+          <button onclick="FinfitApp.closeModal()" class="op-btn" style="flex:1">Close</button>
+        </div>
+      </div>
+    `;
+    document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
+  },
+
   async handleDeleteKiosk(kioskId, kioskName = "Kiosk Workstation") {
     if (!confirm(`Are you sure you want to delete kiosk workstation "${kioskName}"?\n\nThis will permanently remove the kiosk location assignment. This action cannot be undone.`)) {
       return;
@@ -3368,8 +3422,22 @@ const FinfitApp = {
     const res = await FinfitAPI.deleteKiosk(kioskId);
     if (res.success) {
       this.showToast(`Kiosk "${kioskName}" deleted successfully.`, "success");
-      this._allKiosksCache = null;
-      await this.renderAdminKiosks();
+      const normName = (kioskName || "").toLowerCase().trim();
+      const normId = (kioskId || "").toLowerCase().trim();
+
+      if (this._allKiosksCache) {
+        this._allKiosksCache = this._allKiosksCache.filter(k => {
+          const kId = String(k.id || "").toLowerCase().trim();
+          const kAgentId = String(k.agentId || "").toLowerCase().trim();
+          const kName = String(k.agentName || "").toLowerCase().trim();
+
+          return kId !== normId &&
+                 kAgentId !== normId &&
+                 kName !== normName &&
+                 `kiosk_user_${kAgentId}` !== normId;
+        });
+      }
+      this.renderAdminKiosksGrid();
     } else {
       this.showToast(`Failed to delete kiosk "${kioskName}": ${res.error || "unknown error"}`, "danger");
     }
