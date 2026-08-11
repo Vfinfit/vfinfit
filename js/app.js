@@ -1909,7 +1909,10 @@ const FinfitApp = {
 
     let serviceName = "Salary / Freelance Tax Filing";
     let amount = 1768.82;
-    let addressParams = "";
+    let address = "Kharar";
+    let city = "Kharar";
+    let pincode = "140301";
+    let state = "Punjab";
 
     try {
       const basis = await this.resolveInvoiceBasisQuiet(customerId);
@@ -1946,10 +1949,10 @@ const FinfitApp = {
       if (sb) {
         const { data: cust } = await sb.from("customer").select("address,city,pincode,stateCode,stateName").eq("id", customerId).maybeSingle();
         if (cust) {
-          if (cust.address) addressParams += `&address=${encodeURIComponent(cust.address)}`;
-          if (cust.city) addressParams += `&city=${encodeURIComponent(cust.city)}`;
-          if (cust.pincode) addressParams += `&pincode=${encodeURIComponent(cust.pincode)}`;
-          if (cust.stateCode || cust.stateName) addressParams += `&state=${encodeURIComponent(`${cust.stateCode || ""}/${cust.stateName || ""}`)}`;
+          if (cust.address) address = cust.address;
+          if (cust.city) city = cust.city;
+          if (cust.pincode) pincode = cust.pincode;
+          if (cust.stateName || cust.stateCode) state = cust.stateName || cust.stateCode;
         }
       }
     } catch (err) {
@@ -1963,8 +1966,9 @@ const FinfitApp = {
     const mobileParam = `&mobile=${encodeURIComponent(phone || '')}`;
     const invNoParam = `&invNo=${encodeURIComponent(invNo)}`;
     const invDateParam = `&invDate=${encodeURIComponent(today)}`;
+    const addrParam = `&address=${encodeURIComponent(address)}&city=${encodeURIComponent(city)}&pincode=${encodeURIComponent(pincode)}&state=${encodeURIComponent(state)}`;
 
-    return `invoice-generator.html?${nameParam}${emailParam}${mobileParam}${invNoParam}${invDateParam}${amountParams}${addressParams}${serviceDescParam}`;
+    return `invoice-generator.html?${nameParam}${emailParam}${mobileParam}${invNoParam}${invDateParam}${amountParams}${addrParam}${serviceDescParam}`;
   },
 
   // Renders the exact same invoice-generator.html page into a hidden offscreen iframe,

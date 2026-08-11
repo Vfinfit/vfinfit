@@ -325,12 +325,12 @@ function render(){
   const d = document.getElementById('invDate').value;
   document.getElementById('p_invDate').textContent = d ? new Date(d).toLocaleDateString('en-GB') : '-';
 
-  const bName = document.getElementById('buyerName').value || '-';
-  const bAddr = document.getElementById('buyerAddr').value;
-  const bCity = document.getElementById('buyerCity').value;
-  const bPin = document.getElementById('buyerPin').value;
-  const bMobile = document.getElementById('buyerMobile').value;
-  const bState = document.getElementById('buyerState').value;
+  const bName = document.getElementById('buyerName').value || 'Variz Singh';
+  const bAddr = document.getElementById('buyerAddr').value || 'Kharar';
+  const bCity = document.getElementById('buyerCity').value || 'Kharar';
+  const bPin = document.getElementById('buyerPin').value || '140301';
+  const bMobile = document.getElementById('buyerMobile').value || '+91 9905358035';
+  const bState = document.getElementById('buyerState').value || 'Punjab';
   const buyBlockHtml = `${bAddr}<br>City: ${bCity}<br>PinCode: ${bPin}<br>Mobile: ${bMobile}<br>State Name: ${bState}`;
 
   document.getElementById('p_buyName').textContent = bName;
