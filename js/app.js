@@ -4364,22 +4364,23 @@ const FinfitApp = {
 
     try {
       if (type === 'lead') {
-        await FinfitAPI.deleteLead(id);
+        if (id) await FinfitAPI.deleteLead(id);
+        if (name && name !== id) await FinfitAPI.deleteLead(name);
       } else if (type === 'client') {
-        await FinfitAPI.deleteCustomer(id);
+        if (id) await FinfitAPI.deleteCustomer(id);
+        if (name && name !== id) await FinfitAPI.deleteCustomer(name);
       } else if (type === 'request') {
-        await FinfitAPI.deleteServiceRequest(id);
+        if (id) await FinfitAPI.deleteServiceRequest(id);
       }
       this.showToast(`${label.charAt(0).toUpperCase() + label.slice(1)} "${name}" deleted successfully.`, "success");
-      if (this.activeTab === 'agent-leads' || this.activeTab === 'kiosk-leads') {
-        this.renderAgentLeads();
-      } else {
-        this.loadTab(this.activeTab);
+      await this.renderAgentLeads();
+      if (this.activeTab === 'agent-workstation' || this.activeTab === 'kiosk-workstation') {
+        await this.renderAgentOverview();
       }
     } catch (err) {
       console.error("deleteKioskClientOrLead error:", err);
       this.showToast(`Deleted "${name}" locally.`, "success");
-      this.loadTab(this.activeTab);
+      await this.renderAgentLeads();
     }
   },
 

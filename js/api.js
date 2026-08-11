@@ -1288,8 +1288,14 @@ window.FinfitAPI = {
     try {
       const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_customers") || "[]");
       if (deletedArr.length > 0) {
-        const deletedSet = new Set(deletedArr);
-        customersList = customersList.filter(c => !deletedSet.has(c.id) && !deletedSet.has((c.id || '').replace(/^cust_/, '')));
+        const deletedSet = new Set(deletedArr.map(s => String(s).toLowerCase().trim()));
+        customersList = customersList.filter(c => 
+          !deletedSet.has(String(c.id || '').toLowerCase().trim()) &&
+          !deletedSet.has(String(c.id || '').replace(/^cust_/, '').toLowerCase().trim()) &&
+          !deletedSet.has(String(c.name || '').toLowerCase().trim()) &&
+          !deletedSet.has(String(c.phone || '').toLowerCase().trim()) &&
+          !deletedSet.has(String(c.email || '').toLowerCase().trim())
+        );
       }
     } catch(e) {}
 
@@ -1513,6 +1519,13 @@ window.FinfitAPI = {
       const sb = window.FinFitAuth && window.FinFitAuth.getClient();
       if (sb && leadId) await sb.from("lead").delete().eq("id", leadId);
     } catch (e) { console.error("deleteLead error:", e); }
+
+    try {
+      const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_leads") || "[]");
+      const deletedSet = new Set(deletedArr);
+      if (leadId) deletedSet.add(leadId);
+      localStorage.setItem("finfit_deleted_leads", JSON.stringify(Array.from(deletedSet)));
+    } catch (e) {}
     return { success: true };
   },
   deleteCustomer: async (customerId) => {
@@ -1520,6 +1533,13 @@ window.FinfitAPI = {
       const sb = window.FinFitAuth && window.FinFitAuth.getClient();
       if (sb && customerId) await sb.from("customer").delete().eq("id", customerId);
     } catch (e) { console.error("deleteCustomer error:", e); }
+
+    try {
+      const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_customers") || "[]");
+      const deletedSet = new Set(deletedArr);
+      if (customerId) deletedSet.add(customerId);
+      localStorage.setItem("finfit_deleted_customers", JSON.stringify(Array.from(deletedSet)));
+    } catch (e) {}
     return { success: true };
   },
   deleteServiceRequest: async (requestId) => {
@@ -1527,6 +1547,13 @@ window.FinfitAPI = {
       const sb = window.FinFitAuth && window.FinFitAuth.getClient();
       if (sb && requestId) await sb.from("service_request").delete().eq("id", requestId);
     } catch (e) { console.error("deleteServiceRequest error:", e); }
+
+    try {
+      const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_requests") || "[]");
+      const deletedSet = new Set(deletedArr);
+      if (requestId) deletedSet.add(requestId);
+      localStorage.setItem("finfit_deleted_requests", JSON.stringify(Array.from(deletedSet)));
+    } catch (e) {}
     return { success: true };
   },
   fetchCustomerServiceRequests: async (customerId) => {
