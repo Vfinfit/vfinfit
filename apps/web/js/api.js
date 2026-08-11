@@ -1556,6 +1556,56 @@ window.FinfitAPI = {
     } catch (e) {}
     return { success: true };
   },
+  fetchRequests: async () => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    let requestsList = [];
+    if (sb) {
+      const { data, error } = await sb.from("service_request")
+        .select(`id, status, "totalAmount", "createdAt", customer:customerId(name, email, phone), service:serviceId(name)`)
+        .order("createdAt", { ascending: false });
+      if (!error && Array.isArray(data)) requestsList = data;
+    }
+    if (requestsList.length === 0 && typeof mockDB !== "undefined" && Array.isArray(mockDB.serviceRequests)) {
+      requestsList = [...mockDB.serviceRequests];
+    }
+
+    try {
+      const statusMap = JSON.parse(localStorage.getItem("finfit_request_statuses") || "{}");
+      const deletedReqs = new Set(JSON.parse(localStorage.getItem("finfit_deleted_requests") || "[]"));
+
+      requestsList = requestsList.filter(r => !deletedReqs.has(r.id));
+      requestsList.forEach(r => {
+        if (statusMap[r.id]) {
+          r.status = statusMap[r.id];
+        }
+      });
+    } catch (e) {}
+
+    return { success: true, data: requestsList };
+  },
+  updateRequestStatus: async (requestId, newStatus) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb && requestId) {
+      try {
+        await sb.from("service_request").update({ status: newStatus }).eq("id", requestId);
+      } catch (e) {
+        console.warn("updateRequestStatus Supabase error:", e);
+      }
+    }
+
+    try {
+      const statuses = JSON.parse(localStorage.getItem("finfit_request_statuses") || "{}");
+      statuses[requestId] = newStatus;
+      localStorage.setItem("finfit_request_statuses", JSON.stringify(statuses));
+    } catch (e) {}
+
+    if (typeof mockDB !== "undefined" && Array.isArray(mockDB.serviceRequests)) {
+      const target = mockDB.serviceRequests.find(r => r.id === requestId);
+      if (target) target.status = newStatus;
+    }
+
+    return { success: true, message: `Status updated to ${newStatus}` };
+  },
   fetchCustomerServiceRequests: async (customerId) => {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
