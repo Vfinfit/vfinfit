@@ -1403,22 +1403,24 @@
             const isAdminEmail = /admin|ceo|director|superadmin|heysamiksha|varij/i.test(userEmail) ||
               ["singh.variz19@gmail.com", "heysamiksha2005@gmail.com", "admin@finfit.in", "support@finfit.in", "ceo@finfit.in", "admin@mrfinfit.in"].includes(userEmail);
 
-            if (isAdminEmail || res.user.user_metadata?.role === "ADMIN" || res.user.app_metadata?.role === "ADMIN") {
+            if (selectedTabRole === "AGENT") {
+              serverRole = "AGENT";
+            } else if (isAdminEmail || res.user.user_metadata?.role === "ADMIN" || res.user.app_metadata?.role === "ADMIN") {
               serverRole = "ADMIN";
             }
 
             const sb = window.FinFitAuth ? window.FinFitAuth.getClient() : null;
             if (sb) {
               const { data: dbUser } = await sb.from("user").select("role").eq("id", res.user.id).maybeSingle();
-              if (dbUser?.role) serverRole = dbUser.role;
+              if (dbUser?.role && selectedTabRole !== "AGENT") serverRole = dbUser.role;
 
-              if (!serverRole && userEmail) {
+              if (!serverRole && userEmail && selectedTabRole !== "AGENT") {
                 const { data: dbUserEmail } = await sb.from("user").select("role").eq("email", userEmail).maybeSingle();
                 if (dbUserEmail?.role) serverRole = dbUserEmail.role;
               }
 
               // Auto-heal admin user row in Supabase PostgreSQL user table
-              if (serverRole === "ADMIN" || isAdminEmail) {
+              if (serverRole === "ADMIN" || (isAdminEmail && selectedTabRole === "ADMIN")) {
                 serverRole = "ADMIN";
                 try {
                   await sb.from("user").upsert({

@@ -339,16 +339,18 @@ const FinfitApp = {
     if (!roleSelector) return;
 
     if (role === "ADMIN") {
+      roleSelector.style.display = "";
       roleSelector.disabled = false;
-      roleSelector.title = "";
+      roleSelector.title = "Switch role (internal QA only)";
       return;
     }
 
-    // Non-admins get a locked, single-option selector — no other portal
+    // Non-admins get a locked, hidden selector — no other portal
     // is reachable from the UI, and switchRole() rejects it either way.
     [...roleSelector.options].forEach((opt) => {
       if (opt.value !== role) opt.remove();
     });
+    roleSelector.style.display = "none";
     roleSelector.disabled = true;
     roleSelector.title = "Only admins can switch portal views";
   },
@@ -877,10 +879,10 @@ const FinfitApp = {
       'agent-leads': ['AGENT', 'ADMIN'],
       'agent-new-request': ['AGENT', 'ADMIN', 'CUSTOMER'],
       'agent-wallet': ['AGENT', 'ADMIN'],
-      'customer-portal': ['CUSTOMER', 'AGENT', 'ADMIN'],
-      'customer-requests': ['CUSTOMER', 'AGENT', 'ADMIN'],
-      'customer-invoices': ['CUSTOMER', 'AGENT', 'ADMIN'],
-      'customer-vault': ['CUSTOMER', 'AGENT', 'ADMIN']
+      'customer-portal': ['CUSTOMER', 'ADMIN'],
+      'customer-requests': ['CUSTOMER', 'ADMIN'],
+      'customer-invoices': ['CUSTOMER', 'ADMIN'],
+      'customer-vault': ['CUSTOMER', 'ADMIN']
     };
 
     const allowed = TAB_ROLES[tabId];
