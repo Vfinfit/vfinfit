@@ -1,25 +1,24 @@
-# Fix for SocketException (Failed host lookup)
+# Bypass Login for Admin Access
 
-The `SocketException: Failed host lookup` error occurring on the phone is due to the app missing the **Internet Permission** in its production configuration.
-
-While the "debug" version of the app often has this by default for development tools, the "release" version (the one you installed) requires it to be explicitly declared in the main Android configuration.
+The goal is to remove the login requirement so the app directly opens the Admin portals upon launch. This is intended for immediate testing and verification of the ported screens.
 
 ## Proposed Changes
 
-### 1. Android Configuration
-#### [MODIFY] [AndroidManifest.xml](file:///C:/Users/variz/Desktop/INTERSHIP/finfit/apps/mobile/android/app/src/main/AndroidManifest.xml)
-- Add `<uses-permission android:name="android.permission.INTERNET" />` to allow the app to connect to Supabase.
+### 1. Mock Authentication
+#### [MODIFY] [auth_provider.dart](file:///C:/Users/variz/Desktop/INTERSHIP/finfit/apps/mobile/lib/state/auth_provider.dart)
+- Update `_init()` to immediately set a mock Admin profile and set `loading` to `false`.
+- This ensures all screens that depend on `AuthProvider` (like the router and portal shells) see a valid Admin user.
 
-### 2. Build & Re-verify
-- Re-run the release build command:
-  ```powershell
-  $env:ANDROID_PREFS_ROOT = $null; C:\flutter\bin\flutter.bat build apk --release
-  ```
+### 2. Update Routing
+#### [MODIFY] [router.dart](file:///C:/Users/variz/Desktop/INTERSHIP/finfit/apps/mobile/lib/router.dart)
+- Set `initialLocation` to `/admin/overview`.
+- Simplify the `redirect` logic to avoid checking for a session/profile, allowing unrestricted access to the Admin routes.
+
+### 3. Build APK
+- Re-run the release build command to generate a new APK with these changes.
 
 ## Verification Plan
 
-### Automated Tests
-- I will verify that the `AndroidManifest.xml` contains the required tag after modification.
-
 ### Manual Verification
-- You will need to uninstall the old app from your phone and install the new `app-release.apk` generated after this fix.
+- Deploy to the simulator and verify it lands directly on the Admin Dashboard.
+- Re-install the new APK on the physical phone to verify identical behavior.

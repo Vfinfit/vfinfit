@@ -3,5 +3,6 @@
 - [x] Audit codebase for README compliance
 - [x] Accept Android SDK licenses
 - [x] Add INTERNET and Storage permissions to AndroidManifest
+- [x] Bypass login and mock Admin session
 - [x] Build final release APK
-- [ ] Launch emulator and run app
+- [x] Launch emulator and verify login bypass

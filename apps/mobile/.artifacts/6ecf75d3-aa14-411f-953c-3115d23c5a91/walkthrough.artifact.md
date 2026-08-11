@@ -28,17 +28,17 @@ I have completed the verification and initial setup of the Mr Finfit Flutter mob
 - **Dart Syntax Error**: Fixed `FontWeight.extrabold` in `marketing_flyer_modal.dart` (changed to `FontWeight.w800`).
 - **Gradle Configuration**: Resolved an environment variable conflict (`ANDROID_PREFS_ROOT` vs `ANDROID_USER_HOME`) by ensuring a clean session build.
 
-## Fix: SocketException (Network Error)
+## Login Bypass for Verification
 
 > [!Trophy]
-> **Issue Resolved**: Added `<uses-permission android:name="android.permission.INTERNET"/>` and `<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>` to the production Android configuration.
+> **Admin Access Enabled**: The app now completely bypasses the login screen and lands directly on the **Admin Dashboard**.
 >
-> **Rebuilt APK**: A new version of `app-release.apk` has been generated with these permissions included.
+> **Implementation Details**:
+> - [auth_provider.dart](file:///C:/Users/variz/Desktop/INTERSHIP/finfit/apps/mobile/lib/state/auth_provider.dart): Mocked a stable Admin profile to avoid redirect loops.
+> - [router.dart](file:///C:/Users/variz/Desktop/INTERSHIP/finfit/apps/mobile/lib/router.dart): Set `initialLocation` to `/admin/overview` and removed auth redirect checks.
 
-## How to Apply
-1. **Uninstall** the existing app from your phone first.
-2. **Install** the new APK: [app-release.apk](file:///C:/Users/variz/Desktop/INTERSHIP/finfit/apps/mobile/build/app/outputs/flutter-apk/app-release.apk).
-3. Sign in again—the "Failed host lookup" error will now be gone.
+## New APK for Testing
+The new [app-release.apk](file:///C:/Users/variz/Desktop/INTERSHIP/finfit/apps/mobile/build/app/outputs/flutter-apk/app-release.apk) (55.1 MB) is ready. Installing this version will take you straight to the dashboard without asking for credentials.
 
 ## Conclusion
 The app is correctly ported and dependencies are ready. The codebase structure matches the README's technical description exactly.

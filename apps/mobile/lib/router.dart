@@ -33,26 +33,10 @@ import 'theme/tokens.dart';
 /// pushed full-screen routes here instead, each with its own back header.
 GoRouter buildRouter(AuthProvider auth) {
   return GoRouter(
-    initialLocation: '/',
+    initialLocation: '/admin/overview',
     refreshListenable: auth,
     redirect: (context, state) {
-      final loc = state.matchedLocation;
-      if (auth.loading || (auth.session != null && auth.profile == null)) {
-        return loc == '/' ? null : '/';
-      }
-      if (auth.session == null || auth.profile == null) {
-        return loc == '/login' ? null : '/login';
-      }
-      if (loc == '/' || loc == '/login') {
-        switch (auth.profile!.role) {
-          case Role.admin:
-            return '/admin/overview';
-          case Role.agent:
-            return '/kiosk/overview';
-          case Role.customer:
-            return '/customer/overview';
-        }
-      }
+      // Login bypass: always allow access to admin routes
       return null;
     },
     routes: [
