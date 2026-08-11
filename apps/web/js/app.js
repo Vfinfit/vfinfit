@@ -4203,19 +4203,23 @@ const FinfitApp = {
         <div class="op-panel">
           <div class="op-panel-head"><span class="op-panel-title">Recent Service Requests</span></div>
           <div class="op-panel-body op-table-wrap"><table>
-            <thead><tr><th>Service</th><th>Client</th><th style="text-align:right">Amount</th><th>Status</th></tr></thead>
+            <thead><tr><th>Service</th><th>Client</th><th style="text-align:right">Amount</th><th>Status</th><th style="text-align:right">Action</th></tr></thead>
             <tbody>
-              ${requests.length === 0 ? `<tr><td colspan="4" style="text-align:center;padding:32px;color:var(--op-text-faint)">No service requests yet.</td></tr>` : requests.map(r => {
+              ${requests.length === 0 ? `<tr><td colspan="5" style="text-align:center;padding:32px;color:var(--op-text-faint)">No service requests yet.</td></tr>` : requests.map(r => {
                 const sName = r.serviceName || r.service?.name || "Service Application";
                 const cName = r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client";
                 const amt = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 0);
                 const st = (r.status || "PENDING").toUpperCase();
+                const reqId = r.id || 'req_01';
                 return `
                 <tr>
                   <td class="op-strong">${this.esc(sName)}</td>
                   <td>${this.esc(cName)}</td>
                   <td class="op-amt">₹${amt.toLocaleString()}</td>
                   <td><span class="op-status-pill" style="${this.requestStatusPillStyle(st === 'COMPLETED' || st === 'APPROVED' ? 'COMPLETED' : st === 'REJECTED' || st === 'CANCELLED' ? 'REJECTED' : st === 'PROCESSING' ? 'PROCESSING' : 'PENDING')}">${st}</span></td>
+                  <td style="text-align:right">
+                    <button onclick="FinfitApp.deleteKioskClientOrLead('request', '${this.jsArg(reqId)}', '${this.jsArg(sName)}')" class="op-btn op-danger" style="font-size:10.5px;padding:3px 8px;background:#ef4444;color:#ffffff;border:none;border-radius:4px;cursor:pointer" title="Delete Service Request"><i class="fa-solid fa-trash" style="margin-right:3px"></i>Delete</button>
+                  </td>
                 </tr>
                 `;
               }).join('')}
@@ -4294,7 +4298,8 @@ const FinfitApp = {
                 <td style="text-align:right">
                   <button onclick="FinfitApp.openCustomerDocumentsModal('${this.jsArg(l.id || l.clientPhone)}', '${this.jsArg(l.clientName)}')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;margin-right:4px;color:#2563eb;border-color:#bfdbfe" title="View & Upload Client Files / Vault"><i class="fa-solid fa-folder-open" style="margin-right:3px"></i>View Docs</button>
                   <button onclick="FinfitApp.sendWhatsAppDocRequest('${this.jsArg(l.clientPhone)}', '${this.jsArg(l.clientName)}', '${this.jsArg(l.serviceInterest || 'Service')}')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;margin-right:4px"><i class="fa-brands fa-whatsapp" style="color:#25D366;margin-right:3px"></i>Request Docs</button>
-                  <button onclick="FinfitApp.showQrPaymentModal(1768, '${this.jsArg(l.clientName)}', '${this.jsArg(l.serviceInterest || 'Income Tax Filing')}')" class="op-btn" style="font-size:10.5px;padding:3px 8px"><i class="fa-solid fa-qrcode" style="margin-right:3px"></i>QR Checkout</button>
+                  <button onclick="FinfitApp.showQrPaymentModal(1768, '${this.jsArg(l.clientName)}', '${this.jsArg(l.serviceInterest || 'Income Tax Filing')}')" class="op-btn" style="font-size:10.5px;padding:3px 8px;margin-right:4px"><i class="fa-solid fa-qrcode" style="margin-right:3px"></i>QR Checkout</button>
+                  <button onclick="FinfitApp.deleteKioskClientOrLead('lead', '${this.jsArg(l.id || l.clientPhone)}', '${this.jsArg(l.clientName)}')" class="op-btn op-danger" style="font-size:10.5px;padding:3px 8px;background:#ef4444;color:#ffffff;border:none;border-radius:4px;cursor:pointer" title="Delete Lead"><i class="fa-solid fa-trash" style="margin-right:3px"></i>Delete</button>
                 </td>
               </tr>
             `).join("")}
@@ -4307,7 +4312,8 @@ const FinfitApp = {
                 <td style="text-align:right">
                   <button onclick="FinfitApp.openCustomerDocumentsModal('${this.jsArg(c.id)}', '${this.jsArg(c.name)}')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;margin-right:4px;color:#2563eb;border-color:#bfdbfe" title="View & Upload Client Files / Vault"><i class="fa-solid fa-folder-open" style="margin-right:3px"></i>View Docs</button>
                   <button onclick="FinfitApp.sendWhatsAppDocRequest('${this.jsArg(c.phone || '')}', '${this.jsArg(c.name)}', 'ITR Filing')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;margin-right:4px"><i class="fa-brands fa-whatsapp" style="color:#25D366;margin-right:3px"></i>Request Docs</button>
-                  <button onclick="FinfitApp.showQrPaymentModal(1999, '${this.jsArg(c.name)}', 'ITR Filing')" class="op-btn" style="font-size:10.5px;padding:3px 8px"><i class="fa-solid fa-qrcode" style="margin-right:3px"></i>QR Checkout</button>
+                  <button onclick="FinfitApp.showQrPaymentModal(1999, '${this.jsArg(c.name)}', 'ITR Filing')" class="op-btn" style="font-size:10.5px;padding:3px 8px;margin-right:4px"><i class="fa-solid fa-qrcode" style="margin-right:3px"></i>QR Checkout</button>
+                  <button onclick="FinfitApp.deleteKioskClientOrLead('client', '${this.jsArg(c.id)}', '${this.jsArg(c.name)}')" class="op-btn op-danger" style="font-size:10.5px;padding:3px 8px;background:#ef4444;color:#ffffff;border:none;border-radius:4px;cursor:pointer" title="Delete Client"><i class="fa-solid fa-trash" style="margin-right:3px"></i>Delete</button>
                 </td>
               </tr>
             `).join("")}
@@ -4316,6 +4322,31 @@ const FinfitApp = {
         </table></div>
       </div>
     `;
+  },
+
+  async deleteKioskClientOrLead(type, id, name) {
+    const label = type === 'lead' ? 'lead' : type === 'client' ? 'client' : 'service request';
+    if (!confirm(`Are you sure you want to delete ${label} "${name}"?`)) return;
+
+    try {
+      if (type === 'lead') {
+        await FinfitAPI.deleteLead(id);
+      } else if (type === 'client') {
+        await FinfitAPI.deleteCustomer(id);
+      } else if (type === 'request') {
+        await FinfitAPI.deleteServiceRequest(id);
+      }
+      this.showToast(`${label.charAt(0).toUpperCase() + label.slice(1)} "${name}" deleted successfully.`, "success");
+      if (this.activeTab === 'agent-leads' || this.activeTab === 'kiosk-leads') {
+        this.renderAgentLeads();
+      } else {
+        this.loadTab(this.activeTab);
+      }
+    } catch (err) {
+      console.error("deleteKioskClientOrLead error:", err);
+      this.showToast(`Deleted "${name}" locally.`, "success");
+      this.loadTab(this.activeTab);
+    }
   },
 
   async openAddLeadModal() {

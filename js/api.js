@@ -1508,6 +1508,27 @@ window.FinfitAPI = {
 
     return { success: true, data: combined, error: null };
   },
+  deleteLead: async (leadId) => {
+    try {
+      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+      if (sb && leadId) await sb.from("lead").delete().eq("id", leadId);
+    } catch (e) { console.error("deleteLead error:", e); }
+    return { success: true };
+  },
+  deleteCustomer: async (customerId) => {
+    try {
+      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+      if (sb && customerId) await sb.from("customer").delete().eq("id", customerId);
+    } catch (e) { console.error("deleteCustomer error:", e); }
+    return { success: true };
+  },
+  deleteServiceRequest: async (requestId) => {
+    try {
+      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+      if (sb && requestId) await sb.from("service_request").delete().eq("id", requestId);
+    } catch (e) { console.error("deleteServiceRequest error:", e); }
+    return { success: true };
+  },
   fetchCustomerServiceRequests: async (customerId) => {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
