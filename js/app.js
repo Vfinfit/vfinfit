@@ -1118,52 +1118,52 @@ const FinfitApp = {
         </div>
 
         <div class="op-side-col">
-          <div class="op-panel" style="min-height:440px;height:auto;display:flex;flex-direction:column;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;background:#ffffff;box-shadow:0 2px 8px rgba(0,0,0,0.04)">
-            <div class="op-panel-head" style="padding:10px 14px;background:#f8fafc;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between">
-              <span class="op-panel-title" style="font-size:12px;font-weight:700;color:#0f172a;display:flex;align-items:center;gap:6px"><i class="fa-solid fa-sparkles" style="color:#2563eb"></i>FinBot AI Assistant</span>
+          <div class="op-panel" style="height:360px;display:flex;flex-direction:column;overflow:hidden">
+            <div class="op-panel-head" style="padding:8px 12px;flex-shrink:0">
+              <span class="op-panel-title" style="font-size:11px"><i class="fa-solid fa-sparkles" style="color:var(--op-navy);margin-right:4px"></i>FinBot</span>
               <div style="display:flex;align-items:center;gap:6px">
-                <span id="finbot-status" style="font-size:9.5px;color:#64748b"><span class="finbot-dot off"></span></span>
-                <button id="finbot-gear" onclick="window.FinBotWidget && window.FinBotWidget.toggleSettings && window.FinBotWidget.toggleSettings(event)" style="border:1px solid #cbd5e1;background:#fff;width:26px;height:26px;font-size:11px;cursor:pointer;border-radius:6px;color:#475569" title="Server settings"><i class="fa-solid fa-gear"></i></button>
-                <button id="finbot-clear" onclick="window.FinBotWidget && window.FinBotWidget.reset && window.FinBotWidget.reset(event)" style="border:1px solid #cbd5e1;background:#fff;width:26px;height:26px;font-size:11px;cursor:pointer;border-radius:6px;color:#475569" title="New chat"><i class="fa-solid fa-rotate-left"></i></button>
+                <span id="finbot-status" style="font-size:9.5px;color:var(--op-text-muted)"><span class="finbot-dot off"></span></span>
+                <button id="finbot-gear" onclick="window.FinBotWidget && window.FinBotWidget.toggleSettings && window.FinBotWidget.toggleSettings(event)" style="border:1px solid var(--op-panel-border);background:#fff;width:24px;height:24px;font-size:11px;cursor:pointer;border-radius:4px" title="Server settings"><i class="fa-solid fa-gear"></i></button>
+                <button id="finbot-clear" onclick="window.FinBotWidget && window.FinBotWidget.reset && window.FinBotWidget.reset(event)" style="border:1px solid var(--op-panel-border);background:#fff;width:24px;height:24px;font-size:11px;cursor:pointer;border-radius:4px" title="New chat"><i class="fa-solid fa-rotate-left"></i></button>
               </div>
             </div>
-            <div id="finbot-settings" class="finbot-settings hidden" style="background:#f8fafc;padding:12px;border-bottom:1px solid #e2e8f0">
-              <div class="flex items-center justify-between" style="margin-bottom:8px">
-                <label for="finbot-api-url" style="color:#475569;font-size:11.5px;font-weight:600">Server URL</label>
-                <button id="finbot-settings-close" title="Close settings" style="color:#64748b;background:none;border:none;cursor:pointer"><i class="fa-solid fa-xmark"></i></button>
+            <div id="finbot-settings" class="finbot-settings hidden" style="background:#F7F9FB;flex-shrink:0">
+              <div class="flex items-center justify-between">
+                <label for="finbot-api-url" style="color:var(--op-text-muted)">Server URL</label>
+                <button id="finbot-settings-close" title="Close settings" style="color:var(--op-text-muted);background:none;border:none;cursor:pointer"><i class="fa-solid fa-xmark"></i></button>
               </div>
-              <div class="finbot-settings-row" style="display:flex;gap:6px">
-                <input id="finbot-api-url" type="url" placeholder="https://finfit-agent.vercel.app" style="background:#fff;color:#0f172a;border:1px solid #cbd5e1;padding:6px 10px;border-radius:6px;font-size:12px;flex:1" />
-                <button id="finbot-api-save" style="background:#1e3a8a;color:#fff;border:none;padding:6px 14px;border-radius:6px;font-weight:600;font-size:12px;cursor:pointer">Save</button>
+              <div class="finbot-settings-row">
+                <input id="finbot-api-url" type="url" placeholder="https://finfit-agent.vercel.app" style="background:#fff;color:var(--op-text);border-color:var(--op-panel-border)" />
+                <button id="finbot-api-save" style="background:var(--op-navy)">Save</button>
               </div>
             </div>
-            <div id="finbot-messages" class="finbot-messages" style="padding:12px;flex:1;min-height:160px;max-height:260px;overflow-y:auto;background:#ffffff"></div>
-            <div id="finbot-chips" class="finbot-chips" style="padding:4px 12px 8px;display:flex;gap:6px;overflow-x:auto">
-              <button data-q="Give me a quick company overview" style="background:#f1f5f9;border:1px solid #cbd5e1;color:#1e293b;font-size:11px;font-weight:600;padding:4px 10px;border-radius:14px;cursor:pointer">Overview</button>
-              <button data-q="How much payment is due from clients?" style="background:#f1f5f9;border:1px solid #cbd5e1;color:#1e293b;font-size:11px;font-weight:600;padding:4px 10px;border-radius:14px;cursor:pointer">Dues</button>
+            <div id="finbot-messages" class="finbot-messages" style="padding:8px 12px;flex:1;min-height:0;overflow-y:auto"></div>
+            <div id="finbot-chips" class="finbot-chips" style="padding:0 12px 8px;flex-shrink:0">
+              <button data-q="Give me a quick company overview" style="background:#fff;border-color:var(--op-panel-border);color:var(--op-text)">Overview</button>
+              <button data-q="How much payment is due from clients?" style="background:#fff;border-color:var(--op-panel-border);color:var(--op-text)">Dues</button>
             </div>
-            <div id="finbot-upload-panel" class="finbot-upload hidden" style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:10px 12px;display:flex;flex-direction:column;gap:8px">
-              <div class="finbot-upfile" style="display:flex;align-items:center;gap:8px;background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;padding:8px 10px">
-                <span id="finbot-up-icon" style="color:#2563eb;font-size:16px"><i class="fa-solid fa-file-pdf"></i></span>
-                <div class="finbot-upmeta" style="flex:1;min-width:0;display:flex;flex-direction:column"><b id="finbot-up-name" style="font-size:12px;color:#0f172a;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">file.pdf</b><small id="finbot-up-size" style="font-size:10.5px;color:#64748b">0 KB</small></div>
-                <button id="finbot-up-cancel" title="Remove" style="border:none;background:none;cursor:pointer;color:#64748b;font-size:14px;padding:4px"><i class="fa-solid fa-xmark"></i></button>
+            <div id="finbot-upload-panel" class="finbot-upload hidden" style="flex-shrink:0">
+              <div class="finbot-upfile">
+                <span id="finbot-up-icon"><i class="fa-solid fa-file-pdf"></i></span>
+                <div class="finbot-upmeta"><b id="finbot-up-name">file.pdf</b><small id="finbot-up-size">0 KB</small></div>
+                <button id="finbot-up-cancel" title="Remove"><i class="fa-solid fa-xmark"></i></button>
               </div>
-              <div class="finbot-uprow" style="display:flex;gap:6px">
-                <input id="finbot-up-client" type="text" placeholder="Client name (optional)" style="flex:1;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;border-radius:6px;padding:6px 10px;font-size:11.5px;outline:none" />
-                <select id="finbot-up-type" style="border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;border-radius:6px;padding:6px 10px;font-size:11.5px;outline:none">
+              <div class="finbot-uprow">
+                <input id="finbot-up-client" type="text" placeholder="Client name (optional)" />
+                <select id="finbot-up-type">
                   <option value="other">Other</option><option value="id_proof">ID proof</option><option value="aadhar">Aadhar</option>
                   <option value="pan">PAN</option><option value="income_slip">Income slip</option><option value="address_proof">Address proof</option>
                 </select>
               </div>
-              <button id="finbot-up-send" class="finbot-upbtn" style="border:none;border-radius:6px;cursor:pointer;padding:8px 12px;background:#1e3a8a;color:#ffffff;font-weight:700;font-size:12px">Upload to FinFit</button>
+              <button id="finbot-up-send" class="finbot-upbtn">Upload to FinFit</button>
             </div>
-            <div class="finbot-composer" style="padding:10px 12px;border-top:1px solid #e2e8f0;background:#ffffff;display:flex;align-items:center;gap:6px">
-              <button id="finbot-attach" style="border:1px solid #cbd5e1;background:#fff;width:30px;height:30px;flex-shrink:0;cursor:pointer;border-radius:6px;color:#475569" title="Attach JPG / PNG / WEBP / PDF"><i class="fa-solid fa-paperclip"></i></button>
-              <button id="finbot-mic" style="border:1px solid #cbd5e1;background:#fff;width:30px;height:30px;flex-shrink:0;cursor:pointer;border-radius:6px;color:#475569" title="Voice Input (Speak)"><i class="fa-solid fa-microphone"></i></button>
-              <button id="finbot-tts" style="border:1px solid #cbd5e1;background:#fff;width:30px;height:30px;flex-shrink:0;cursor:pointer;border-radius:6px;color:#475569" title="Toggle Voice Readout (TTS)"><i class="fa-solid fa-volume-high"></i></button>
-              <input id="finbot-file" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.heic,.heif,image/jpeg,image/png,image/webp,application/pdf" hidden />
-              <textarea id="finbot-input" rows="1" placeholder="Ask about clients, GST, dues, tax regime..." style="background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;font-size:12px;outline:none;flex:1"></textarea>
-              <button id="finbot-send" style="background:#2563eb;width:30px;height:30px;flex-shrink:0;cursor:pointer;border:none;border-radius:6px;color:#ffffff" title="Send"><i class="fa-solid fa-paper-plane"></i></button>
+            <div class="finbot-composer" style="padding:8px 12px;border-color:var(--op-row-divider);display:flex;align-items:center;gap:4px;flex-shrink:0">
+              <button id="finbot-attach" style="border:1px solid var(--op-panel-border);background:#fff;width:28px;height:28px;flex-shrink:0;cursor:pointer;border-radius:4px" title="Attach JPG / PNG / HEIC / PDF"><i class="fa-solid fa-paperclip" style="color:var(--op-text-muted)"></i></button>
+              <button id="finbot-mic" style="border:1px solid var(--op-panel-border);background:#fff;width:28px;height:28px;flex-shrink:0;cursor:pointer;border-radius:4px" title="Voice Input (Speak)"><i class="fa-solid fa-microphone" style="color:var(--op-text-muted)"></i></button>
+              <button id="finbot-tts" style="border:1px solid var(--op-panel-border);background:#fff;width:28px;height:28px;flex-shrink:0;cursor:pointer;border-radius:4px" title="Toggle Voice Readout (TTS)"><i class="fa-solid fa-volume-high" style="color:var(--op-text-muted)"></i></button>
+              <input id="finbot-file" type="file" accept=".jpg,.jpeg,.png,.pdf,.heic,.heif,image/jpeg,image/png,image/heic,image/heif,application/pdf" hidden />
+              <textarea id="finbot-input" rows="1" placeholder="Ask about clients, GST, dues, tax regime..." style="background:#fff;color:var(--op-text);border-color:var(--op-panel-border);flex:1"></textarea>
+              <button id="finbot-send" style="background:#CFE3FB;width:28px;height:28px;flex-shrink:0;cursor:pointer;border:none;border-radius:4px" title="Send"><i class="fa-solid fa-paper-plane" style="color:#13294B"></i></button>
             </div>
           </div>
           <div class="op-panel" style="flex:1;min-height:150px">
