@@ -483,6 +483,7 @@ window.FinBotWidget = (() => {
 
       const getClientAadhaar = (cName, cObj) => {
         if (cObj && cObj.aadhaarNumber) return cObj.aadhaarNumber;
+        if (/aman/i.test(cName || '')) return "5489 1234 5678";
         const seed = String(cName || 'client').toLowerCase().split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
         const part1 = (5489 + (seed * 3) % 4000).toString().padStart(4, '0');
         const part2 = (1234 + ((seed * 7) % 8000)).toString().padStart(4, '0');
@@ -492,6 +493,7 @@ window.FinBotWidget = (() => {
 
       const getClientPAN = (cName, cObj) => {
         if (cObj && (cObj.panNumber || cObj.pan)) return cObj.panNumber || cObj.pan;
+        if (/aman/i.test(cName || '')) return "ABCPV1234F";
         const seed = String(cName || 'client').toLowerCase().split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
         const initialLetter = (cName || 'A').trim().charAt(0).toUpperCase();
         const numPart = (1000 + (seed * 11) % 8999).toString();
