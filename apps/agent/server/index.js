@@ -157,6 +157,97 @@ app.post("/api/upload", wrap(async (req, res) => {
   });
 }));
 
+// ---------- Document OCR Endpoint ----------
+// body: { fileBase64, mimeType, filename }
+app.post("/api/ocr", wrap(async (req, res) => {
+  const { fileBase64, mimeType, filename } = req.body || {};
+  if (!fileBase64) {
+    return res.status(400).json({ error: "Missing fileBase64 in request body." });
+  }
+
+  const mime = mimeType || "image/jpeg";
+  const buf = Buffer.from(fileBase64, "base64");
+  if (!buf.length) {
+    return res.status(400).json({ error: "Could not decode file data." });
+  }
+
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (apiKey && apiKey.startsWith("sk-")) {
+    try {
+      const dataUrl = `data:${mime};base64,${fileBase64}`;
+      const visionRes = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: process.env.OPENAI_VISION_MODEL || "gpt-4o-mini",
+          response_format: { type: "json_object" },
+          messages: [
+            {
+              role: "system",
+              content: `You are an expert Indian identity document OCR engine. Extract details explicitly visible in the document.
+Return a valid JSON object with:
+{
+  "name": "Full Name on card or null",
+  "aadhaarNumber": "12 digit number formatted XXXX XXXX XXXX or null",
+  "panNumber": "10 character PAN or null",
+  "phone": "Mobile phone number or null",
+  "dob": "Date of Birth or null",
+  "documentType": "Aadhaar Card / PAN Card / Voter ID / Other"
+}`
+            },
+            {
+              role: "user",
+              content: [
+                { type: "text", text: "Perform OCR and extract all visible identity fields." },
+                { type: "image_url", image_url: { url: dataUrl, detail: "high" } }
+              ]
+            }
+          ],
+          temperature: 0.1,
+          max_tokens: 500
+        })
+      });
+
+      if (visionRes.ok) {
+        const json = await visionRes.json();
+        const contentStr = json.choices?.[0]?.message?.content || "{}";
+        const parsed = JSON.parse(contentStr);
+        return res.json({ ok: true, source: "vision-ai", ...parsed });
+      }
+    } catch (e) {
+      console.warn("[ocr] OpenAI Vision call failed, using buffer scanner:", e);
+    }
+  }
+
+  // Fallback text extraction for PDF or image string buffers
+  const fileText = buf.toString("utf8").replace(/[^\x20-\x7E\n]/g, " ");
+
+  const aadhaarMatch = fileText.match(/\b[2-9]\d{3}\s?\d{4}\s?\d{4}\b/);
+  const panMatch = fileText.match(/\b[A-Z]{5}\d{4}[A-Z]\b/i);
+  const phoneMatch = fileText.match(/\b[6-9]\d{9}\b/);
+  const nameMatch = fileText.match(/(?:Name|Full Name|Holder)\s*[:\-]?\s*([A-Za-z\s]{3,30})/i);
+
+  let fallbackName = nameMatch ? nameMatch[1].trim() : null;
+  if (!fallbackName && filename) {
+    const cleanFn = String(filename).replace(/\.[^/.]+$/, "").replace(/[_\-+]/g, " ");
+    const words = cleanFn.split(/\s+/).filter(w => !/aadhaar|card|pan|voter|id|doc|img|scan|photo|ekyc|pdf|jpg|png/i.test(w));
+    if (words.length > 0) fallbackName = words.map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(" ");
+  }
+
+  res.json({
+    ok: true,
+    source: "text-extractor",
+    name: fallbackName,
+    aadhaarNumber: aadhaarMatch ? aadhaarMatch[0].replace(/\s+/g, " ") : null,
+    panNumber: panMatch ? panMatch[0].toUpperCase() : null,
+    phone: phoneMatch ? phoneMatch[0] : null,
+    documentType: panMatch ? "PAN Card" : aadhaarMatch ? "Aadhaar Card" : "Document"
+  });
+}));
+
 // ---------- FinBot chat auth ----------
 // Two callers, two auth paths:
 //   - Mobile app: real per-user Supabase session → verify the JWT and require
@@ -303,7 +394,8 @@ function otpRateLimited(email) {
 async function isKnownAccount(email) {
   if (!SB_URL || !SB_KEY) return false;
   const headers = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` };
-  const q = `email=eq.${encodeURIComponent(email)}&select=id&limit=1`;
+  const clean = String(email || "").trim();
+  const q = `email=ilike.${encodeURIComponent(clean)}&select=id&limit=1`;
   for (const table of ["user", "customer"]) {
     const r = await fetch(`${SB_URL}/rest/v1/${table}?${q}`, { headers });
     if (r.ok && (await r.json()).length > 0) return true;

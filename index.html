@@ -1582,6 +1582,11 @@
         const otpInput = document.getElementById("reset-otp").value.trim();
         const newPassword = document.getElementById("reset-newpass").value;
 
+        if (newPassword.length < 6) {
+          this.showToast("Password must be at least 6 characters.", "danger");
+          return;
+        }
+
         const verifyRes = await window.FinFitAuth.verifyOtp(email, otpInput);
         if (verifyRes.error) {
           this.showToast(verifyRes.error || "Invalid OTP code", "danger");
@@ -1589,16 +1594,14 @@
         }
 
         const updateRes = await window.FinFitAuth.updatePassword(newPassword);
-        await window.FinFitAuth.signOut();
-
         if (updateRes.error) {
           this.showToast(`Password update failed: ${updateRes.error}`, "danger");
-          this.openStaffLoginModal();
           return;
         }
 
+        await window.FinFitAuth.signOut();
         this.closeModal();
-        this.showToast(`Password for ${email} reset successfully! Please log in.`, "success");
+        this.showToast(`Password for ${email} reset & saved successfully! Please log in with your new password.`, "success");
         setTimeout(() => { this.openStaffLoginModal(); }, 1000);
       },
 

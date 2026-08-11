@@ -267,3 +267,55 @@ test('approve/reject: the list says APPROVED and REJECTED, not COMPLETED', async
   expect(text).toContain('REJECTED');
   expect(text).not.toContain('COMPLETED');
 });
+
+test('approve/reject: sends notification email to new client using notes email', async ({ page }) => {
+  page.on('console', msg => console.log('PAGE LOG:', msg.text()));
+  await openDashboardAs(page, 'ADMIN');
+  await page.route('**/api/v1/service-requests/**', r =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true }) }));
+
+  const sentEmail = await page.evaluate(async () => {
+    let emailPayload: any = null;
+    const createChain = () => {
+      const c: any = {
+        select: () => c,
+        eq: () => c,
+        in: () => c,
+        order: () => c,
+        insert: () => c,
+        update: () => c,
+        maybeSingle: async () => ({
+          data: {
+            id: 'r-new-1',
+            customerId: null,
+            notes: 'Submitted for New Client. Email: newclient@example.com. Phone: 9876543210',
+            customer: null
+          },
+          error: null
+        }),
+        single: async () => ({ data: { id: 'c-new-1' }, error: null }),
+        then: (onfulfilled: any) => Promise.resolve({ data: null, error: null }).then(onfulfilled)
+      };
+      return c;
+    };
+    (window as any).FinFitAuth.getClient = () => ({ from: () => createChain() });
+    (window as any).FinfitApp.renderAdminRequests = async () => {};
+    (window as any).FinfitOTP = (window as any).FinfitOTP || {};
+    (window as any).FinfitOTP.sendNotificationEmail = async (payload: any) => {
+      console.log('sendNotificationEmail CALLED WITH:', JSON.stringify(payload));
+      emailPayload = payload;
+      return { success: true };
+    };
+
+    await (window as any).FinfitApp.handleUpdateRequestStatus('r-new-1', 'REJECTED');
+    return emailPayload;
+  });
+
+  expect(sentEmail).toEqual({
+    to: 'newclient@example.com',
+    clientName: 'New Client',
+    type: 'REJECTED',
+    requestId: 'r-new-1'
+  });
+});
+

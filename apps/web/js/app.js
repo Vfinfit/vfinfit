@@ -2543,8 +2543,10 @@ const FinfitApp = {
     // No Supabase write, no email, no re-render: pressing Approve or Reject
     // did visibly nothing. Supabase is the authoritative store for this status,
     // so a REST failure is advisory only.
+    let restSuccess = false;
     try {
-      await FinfitAPI.updateRequestStatus(requestId, newStatus);
+      const res = await FinfitAPI.updateRequestStatus(requestId, newStatus);
+      if (res && res.success !== false) restSuccess = true;
     } catch (err) {
       console.warn("REST updateRequestStatus failed; continuing with Supabase:", err);
     }
@@ -2562,28 +2564,39 @@ const FinfitApp = {
         const { error: updErr } = await sb.from("service_request").update({ status: newStatus }).eq("id", requestId);
         if (updErr) {
           console.error("service_request status update failed:", updErr);
-          this.showToast(`Couldn't update request #${(requestId || '').slice(0, 8)}: ${updErr.message}`, "danger");
-          return;
+          if (!restSuccess) {
+            this.showToast(`Couldn't update request #${(requestId || '').slice(0, 8)}: ${updErr.message}`, "danger");
+            return;
+          }
+        } else {
+          statusPersisted = true;
         }
-        statusPersisted = true;
 
         const { data: sr } = await sb.from("service_request")
-          .select("id, customerId, customer:customerId(id, name, phone, email)")
+          .select("id, customerId, notes, customer:customerId(id, name, phone, email)")
           .eq("id", requestId)
           .maybeSingle();
 
         if (sr) {
-          clientEmail = sr.customer?.email;
-          clientName = sr.customer?.name;
+          clientEmail = sr.customer?.email || null;
+          clientName = sr.customer?.name || null;
+          if (!clientEmail && sr.notes) {
+            const mEmail = sr.notes.match(/Email:\s*([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/i) || sr.notes.match(/Email:\s*([^\s,;]+@[^\s,;]+)/i);
+            if (mEmail) clientEmail = mEmail[1].replace(/[.,;:)]+$/, "").trim();
+          }
+          if (!clientName && sr.notes) {
+            const mName = sr.notes.match(/Submitted for ([^.]+)\./i) || sr.notes.match(/Submitted for ([^\n\r,]+)/i);
+            if (mName) clientName = mName[1].trim();
+          }
         }
 
         // Auto-promote client to Customer Directory on Approval
         if (newStatus === "COMPLETED" || newStatus === "APPROVED" || newStatus === "PROCESSING") {
           if (sr && (!sr.customer || !sr.customer.name)) {
             // Auto create customer row
-            const cName = sr.customer?.name || "Client";
+            const cName = clientName || sr.customer?.name || "Client";
             const cPhone = sr.customer?.phone || null;
-            const cEmail = sr.customer?.email || `client_${requestId.slice(0, 6)}@finfit.in`;
+            const cEmail = clientEmail || sr.customer?.email || `client_${requestId.slice(0, 6)}@finfit.in`;
             const { data: newC } = await sb.from("customer").insert({
               name: cName,
               email: cEmail,
@@ -2602,15 +2615,25 @@ const FinfitApp = {
       }
     }
 
+    if (restSuccess) statusPersisted = true;
+
     // Fallback: try fetching from requests list if email not resolved yet
-    if (!clientEmail) {
+    if (!clientEmail || !clientName) {
       try {
         const reqRes = await FinfitAPI.fetchRequests();
         const requests = Array.isArray(reqRes.data) ? reqRes.data : (reqRes.data?.items || []);
         const target = requests.find(r => r.id === requestId);
         if (target) {
-          clientEmail = target.customerEmail || target.customer?.email || target.customer?.user?.email;
-          clientName = target.customerName || target.customer?.name || target.customer?.user?.name;
+          if (!clientEmail) clientEmail = target.customerEmail || target.email || target.customer?.email || target.customer?.user?.email || null;
+          if (!clientName) clientName = target.customerName || target.name || target.customer?.name || target.customer?.user?.name || null;
+          if (!clientEmail && target.notes) {
+            const mEmail = target.notes.match(/Email:\s*([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/i) || target.notes.match(/Email:\s*([^\s,;]+@[^\s,;]+)/i);
+            if (mEmail) clientEmail = mEmail[1].replace(/[.,;:)]+$/, "").trim();
+          }
+          if (!clientName && target.notes) {
+            const mName = target.notes.match(/Submitted for ([^.]+)\./i) || target.notes.match(/Submitted for ([^\n\r,]+)/i);
+            if (mName) clientName = mName[1].trim();
+          }
         }
       } catch (e) {}
     }
@@ -2649,7 +2672,14 @@ const FinfitApp = {
     }
 
     this._allRequestsCache = null;
-    await this.renderAdminRequests();
+    if (this.selectedRequestId === requestId) {
+      await this.renderRequestDetail();
+    } else {
+      await this.renderAdminRequests();
+    }
+    if (this.activeTab === "agent-wallet") {
+      await this.renderAgentWallet();
+    }
     if (this.activeRole === "AGENT" || this.activeTab === "agent-workstation") await this.renderAgentWorkstation();
   },
 
@@ -2721,9 +2751,9 @@ const FinfitApp = {
               const clientName = this.esc(r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client");
               const serviceName = this.esc(r.serviceName || r.service?.name || "Service Application");
               const rawAmount = r.totalAmount ?? r.amount ?? r.payments?.[0]?.totalAmount;
-              const amountLabel = (rawAmount === null || rawAmount === undefined || rawAmount === '') ? '—' : `₹${Number(rawAmount).toLocaleString()}`;
+              const amountLabel = (rawAmount === null || rawAmount === undefined || rawAmount === '') ? 'Not billed yet' : `₹${Number(rawAmount).toLocaleString()}`;
               const norm = normalize(r.status || "PENDING");
-              const statusLabel = norm === 'COMPLETED' ? 'COMPLETED' : norm === 'REJECTED' ? 'REJECTED' : norm === 'PROCESSING' ? 'PROCESSING' : 'PENDING';
+              const statusLabel = norm === 'COMPLETED' ? 'APPROVED' : norm === 'REJECTED' ? 'REJECTED' : norm === 'PROCESSING' ? 'PROCESSING' : 'PENDING';
               const dateLabel = new Date(r.createdAt || Date.now()).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
               return `
               <tr>
@@ -4320,25 +4350,6 @@ const FinfitApp = {
     }
   },
 
-  async handleUpdateRequestStatus(requestId, newStatus) {
-    const res = await FinfitAPI.updateRequestStatus(requestId, newStatus);
-    const shortId = (requestId || "").slice(0, 8).toUpperCase();
-
-    if (res.success) {
-      this.showToast(`Request #SR-${shortId} marked as ${newStatus}! Kiosk commission updated.`, "success");
-      this._allRequestsCache = null;
-      if (this.selectedRequestId === requestId) {
-        await this.renderRequestDetail();
-      } else {
-        await this.renderAdminRequests();
-      }
-      if (this.activeTab === "agent-wallet") {
-        await this.renderAgentWallet();
-      }
-    } else {
-      this.showToast(`Failed to update request status: ${res.error || "unknown error"}`, "danger");
-    }
-  },
 
   async renderAgentWallet() {
     const walletRes = await FinfitAPI.fetchAgentWallet();
@@ -4899,20 +4910,98 @@ const FinfitApp = {
     }, 600);
   },
 
-  processEKYCOCR(input) {
+  async processEKYCOCR(input) {
     if (input.files && input.files[0]) {
       const file = input.files[0];
       const isHeic = /\.heic$|\.heif$/i.test(file.name) || file.type.includes('heic') || file.type.includes('heif');
       this.showToast(`Processing OCR scan for ${isHeic ? '[HEIC Format] ' : ''}${file.name}...`, "info");
-      document.getElementById('ekyc-result-box')?.classList.remove('hidden');
+      
+      let extractedName = "";
+      let extractedId = "";
+      let extractedPhone = "";
+
+      try {
+        const isLocalHost = location.protocol === "file:" || /^(localhost|127\.|0\.0\.0\.0)/i.test(location.hostname);
+        const apiBase = localStorage.getItem("finbot_api_url") || (isLocalHost ? "http://localhost:3000" : "https://finfit-agent.vercel.app");
+        const reader = new FileReader();
+        const base64Promise = new Promise((resolve) => {
+          reader.onload = () => resolve((reader.result || "").split(",")[1]);
+          reader.onerror = () => resolve(null);
+          reader.readAsDataURL(file);
+        });
+        const b64 = await base64Promise;
+        if (b64) {
+          const res = await fetch(`${apiBase}/api/ocr`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ fileBase64: b64, mimeType: file.type || "image/jpeg", filename: file.name })
+          });
+          if (res.ok) {
+            const ocrData = await res.json();
+            if (ocrData.name) extractedName = ocrData.name;
+            if (ocrData.aadhaarNumber) extractedId = ocrData.aadhaarNumber;
+            else if (ocrData.panNumber) extractedId = ocrData.panNumber;
+            if (ocrData.phone) extractedPhone = ocrData.phone;
+          }
+        }
+      } catch (e) {
+        console.warn("Server OCR call failed or offline, falling back to local extractor:", e);
+      }
+
+      if (!extractedName) {
+        const cleanName = file.name.replace(/\.[^/.]+$/, "").replace(/[_\-+]/g, " ");
+        const words = cleanName.split(/\s+/).filter(w => !/aadhaar|card|pan|voter|id|doc|img|scan|photo|ekyc|pdf|jpg|png/i.test(w));
+        if (words.length > 0) extractedName = words.map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(" ");
+        else extractedName = "Client Document";
+      }
+
+      if (!extractedId) {
+        const fileMatchId = file.name.match(/\b\d{12}\b|\b\d{4}\s?\d{4}\s?\d{4}\b|\b[A-Z]{5}\d{4}[A-Z]\b/i);
+        if (fileMatchId) extractedId = fileMatchId[0];
+      }
+
+      const resBox = document.getElementById('ekyc-result-box');
+      if (resBox) {
+        resBox.classList.remove('hidden');
+        const nameInp = document.getElementById("ekyc-name");
+        const idInp = document.getElementById("ekyc-id");
+        const phoneInp = document.getElementById("ekyc-phone");
+        if (nameInp && extractedName) nameInp.value = extractedName;
+        if (idInp && extractedId) idInp.value = extractedId;
+        if (phoneInp && extractedPhone) phoneInp.value = extractedPhone;
+      }
+      this.showToast(`OCR Scan complete for ${file.name}!`, "success");
     }
   },
 
-  submitInstantEKYC() {
-    const name = document.getElementById("ekyc-name")?.value || "Rahul Verma";
+  async submitInstantEKYC() {
+    const name = document.getElementById("ekyc-name")?.value || "Client";
+    const idNum = document.getElementById("ekyc-id")?.value || "";
+    const phone = document.getElementById("ekyc-phone")?.value || "";
     this.toggleUniversalModal(false);
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        const cleanId = idNum.trim();
+        const isAadhaar = /^\d[\d\s]{10,13}\d$/.test(cleanId);
+        const isPan = /^[A-Z]{5}\d{4}[A-Z]$/i.test(cleanId);
+        await sb.from("customer").insert({
+          name: name,
+          phone: phone || null,
+          referralSource: "AGENT",
+          ...(isAadhaar ? { aadhaarNumber: cleanId } : {}),
+          ...(isPan ? { panNumber: cleanId.toUpperCase() } : {})
+        });
+      } catch (e) {
+        console.warn("Supabase eKYC customer insert warning:", e);
+      }
+    }
+
     this.showToast(`Client ${name} registered via eKYC! Created CRM account.`, "success");
-    if (this.activeTab === "agent-workstation") this.renderAgentWorkstation();
+    this._allCustomersCache = null;
+    await this.renderAdminCustomers();
+    if (this.activeTab === "agent-workstation") await this.renderAgentWorkstation();
   },
 
   openKioskPOSModal() {

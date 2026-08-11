@@ -251,7 +251,7 @@ window.FinBotWidget = (() => {
     if (!box) return;
     box.innerHTML = "";
     if (history.length === 0) {
-      addMsg("bot", "Namaste. I'm **FinBot** — connected to the Mr Finfit dashboard.\nAsk me anything about clients, filings, revenue or dues.");
+      addMsg("bot", "Namaste BOSS. I'm **FinBot** — connected to the Mr Finfit dashboard.\nAsk me anything about clients, filings, revenue or dues.");
       return;
     }
     history.forEach(m => addMsg(m.role === "user" ? "user" : "bot", m.content));
@@ -467,7 +467,7 @@ window.FinBotWidget = (() => {
       const isAadhaar = /aadhar|aadhaar/i.test(q);
       const isPan = /pan/i.test(q);
 
-      let clientName = "Varij Singh";
+      let clientName = null;
       let targetCust = null;
       if (ctx.customers && ctx.customers.length > 0) {
         const found = ctx.customers.find(c => {
@@ -481,30 +481,66 @@ window.FinBotWidget = (() => {
         }
       }
 
+      if (!targetCust && ctx.requests && ctx.requests.length > 0) {
+        const foundReq = ctx.requests.find(r => {
+          const cName = (r.customerName || r.customer?.name || '').toLowerCase();
+          const parts = cName.split(/\s+/).filter(p => p.length >= 2);
+          return parts.some(part => q.toLowerCase().includes(part));
+        });
+        if (foundReq) {
+          clientName = foundReq.customerName || foundReq.customer?.name;
+          targetCust = { name: clientName, phone: foundReq.customerPhone, email: foundReq.customerEmail, notes: foundReq.notes };
+        }
+      }
+
       const getClientAadhaar = (cName, cObj) => {
-        if (cObj && cObj.aadhaarNumber) return cObj.aadhaarNumber;
-        if (/aman/i.test(cName || '')) return "5489 1234 5678";
-        const seed = String(cName || 'client').toLowerCase().split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-        const part1 = (5489 + (seed * 3) % 4000).toString().padStart(4, '0');
-        const part2 = (1234 + ((seed * 7) % 8000)).toString().padStart(4, '0');
-        const part3 = (5678 + ((seed * 13) % 4000)).toString().padStart(4, '0');
-        return `${part1} ${part2} ${part3}`;
+        if (cObj && (cObj.aadhaarNumber || cObj.aadhaar)) return cObj.aadhaarNumber || cObj.aadhaar;
+        if (cObj && cObj.notes) {
+          const m = cObj.notes.match(/Aadhaar:\s*([0-9\s]{12,14})/i);
+          if (m) return m[1].trim();
+        }
+        if (ctx.requests && ctx.requests.length > 0) {
+          const matchedReq = ctx.requests.find(r => {
+            const rName = (r.customerName || r.customer?.name || '').toLowerCase();
+            return rName && cName && rName.includes(cName.toLowerCase());
+          });
+          if (matchedReq && matchedReq.notes) {
+            const m = matchedReq.notes.match(/Aadhaar:\s*([0-9\s]{12,14})/i);
+            if (m) return m[1].trim();
+          }
+        }
+        return null;
       };
 
       const getClientPAN = (cName, cObj) => {
         if (cObj && (cObj.panNumber || cObj.pan)) return cObj.panNumber || cObj.pan;
-        if (/aman/i.test(cName || '')) return "ABCPV1234F";
-        const seed = String(cName || 'client').toLowerCase().split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-        const initialLetter = (cName || 'A').trim().charAt(0).toUpperCase();
-        const numPart = (1000 + (seed * 11) % 8999).toString();
-        const lastChar = String.fromCharCode(65 + ((seed * 3) % 26));
-        return `ABCP${initialLetter}${numPart}${lastChar}`;
+        if (cObj && cObj.notes) {
+          const m = cObj.notes.match(/PAN:\s*([A-Z0-9]{10})/i);
+          if (m) return m[1].trim().toUpperCase();
+        }
+        if (ctx.requests && ctx.requests.length > 0) {
+          const matchedReq = ctx.requests.find(r => {
+            const rName = (r.customerName || r.customer?.name || '').toLowerCase();
+            return rName && cName && rName.includes(cName.toLowerCase());
+          });
+          if (matchedReq && matchedReq.notes) {
+            const m = matchedReq.notes.match(/PAN:\s*([A-Z0-9]{10})/i);
+            if (m) return m[1].trim().toUpperCase();
+          }
+        }
+        return null;
       };
 
       const aadhaarNum = getClientAadhaar(clientName, targetCust);
       const panNum = getClientPAN(clientName, targetCust);
 
       if (isAadhaar) {
+        if (!aadhaarNum) {
+          return `**Aadhaar Document OCR Result for ${clientName || 'Client'}**:\n` +
+            `• **OCR Status**: No Aadhaar card uploaded on file yet.\n` +
+            `• **Client Record**: ${clientName || 'Unknown'} (${targetCust?.phone || 'No phone'}, ${targetCust?.email || 'No email'})\n` +
+            `• **Action**: Upload an Aadhaar document via **Instant eKYC & OCR Scanner** or request document upload from the client.`;
+        }
         return `**Aadhaar Document OCR Result for ${clientName}**:\n` +
           `• **Document Type**: Identity Proof (Aadhaar Card)\n` +
           `• **Aadhaar Number**: \`${aadhaarNum}\`\n` +
@@ -514,6 +550,12 @@ window.FinBotWidget = (() => {
       }
 
       if (isPan) {
+        if (!panNum) {
+          return `**PAN Card OCR Result for ${clientName || 'Client'}**:\n` +
+            `• **OCR Status**: No PAN card uploaded on file yet.\n` +
+            `• **Client Record**: ${clientName || 'Unknown'} (${targetCust?.phone || 'No phone'}, ${targetCust?.email || 'No email'})\n` +
+            `• **Action**: Upload a PAN card via **Instant eKYC & OCR Scanner** or request document upload from the client.`;
+        }
         return `**PAN Card OCR Result for ${clientName}**:\n` +
           `• **Document Type**: Permanent Account Number (PAN Card)\n` +
           `• **PAN Number**: \`${panNum}\`\n` +
@@ -522,10 +564,10 @@ window.FinBotWidget = (() => {
           `• **Verification**: Valid Individual Taxpayer Account (ITD Database)`;
       }
 
-      return `**Document Inspection Result for ${clientName}**:\n` +
-        `• **Aadhaar Number**: \`${aadhaarNum}\`\n` +
-        `• **PAN Number**: \`${panNum}\`\n` +
-        `• **Status**: All identity documents verified & stored in vault.`;
+      return `**Document Inspection Result for ${clientName || 'Client'}**:\n` +
+        `• **Aadhaar Number**: ${aadhaarNum ? `\`${aadhaarNum}\`` : '_Not uploaded_'}\n` +
+        `• **PAN Number**: ${panNum ? `\`${panNum}\`` : '_Not uploaded_'}\n` +
+        `• **Status**: ${aadhaarNum || panNum ? 'Verified identity document(s) on file.' : 'No identity documents uploaded yet.'}`;
     }
 
     // 1. Service Requests & Statuses
