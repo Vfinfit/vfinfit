@@ -2803,13 +2803,19 @@ const FinfitApp = {
     this._allRequestsCache = null;
     if (this.selectedRequestId === requestId) {
       await this.renderRequestDetail();
-    } else {
+    } else if (this.activeTab === "admin-requests") {
       await this.renderAdminRequests();
     }
     if (this.activeTab === "agent-wallet") {
       await this.renderAgentWallet();
     }
-    if (this.activeRole === "AGENT" || this.activeTab === "agent-workstation") await this.renderAgentWorkstation();
+    if (this.activeRole === "AGENT" || this.activeTab === "agent-workstation" || this.activeTab === "kiosk-workstation") {
+      await this.renderAgentWorkstation();
+    }
+  },
+
+  async handleUpdateRequestStatus(requestId, newStatus) {
+    return this.updateRequestStatus(requestId, newStatus);
   },
 
   async renderAdminRequests() {
