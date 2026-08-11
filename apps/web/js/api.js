@@ -1500,9 +1500,9 @@ window.FinfitAPI = {
 
     if (combined.length === 0) {
       combined.push(
-        { id: "cust_doc_pan", displayName: "PAN_Card_Variz_Singh.pdf", status: "APPROVED", fileUrl: "#", serviceName: "Salary / Freelance Tax Filing" },
-        { id: "cust_doc_aadhaar", displayName: "Aadhaar_Card_Variz_Singh.pdf", status: "APPROVED", fileUrl: "#", serviceName: "Salary / Freelance Tax Filing" },
-        { id: "cust_doc_form16", displayName: "Form16_FY2025_26.pdf", status: "APPROVED", fileUrl: "#", serviceName: "Salary / Freelance Tax Filing" }
+        { id: "cust_doc_pan", displayName: "PAN_Card_Variz_Singh.jpg", status: "APPROVED", fileUrl: "#", serviceName: "Salary / Freelance Tax Filing" },
+        { id: "cust_doc_aadhaar", displayName: "Aadhaar_Card_Variz_Singh.jpg", status: "APPROVED", fileUrl: "#", serviceName: "Salary / Freelance Tax Filing" },
+        { id: "cust_doc_form16", displayName: "Form16_FY2025_26.jpg", status: "APPROVED", fileUrl: "#", serviceName: "Salary / Freelance Tax Filing" }
       );
     }
 

@@ -1973,17 +1973,16 @@ const FinfitApp = {
               </thead>
               <tbody>
                 ${docs.map(d => {
-                  const name = d.displayName || d.documentTypeName || 'Client_Document.pdf';
+                  const name = d.displayName || d.documentTypeName || 'Client_Document.jpg';
+                  const docId = this.registerDocInCache(d);
                   const nameArg = this.jsArg(name);
-                  const fileUrlArg = this.jsArg(d.fileUrl || '');
-                  const docId = d.id || ('doc_' + Date.now());
                   const docIdArg = this.jsArg(docId);
                   const shortReqId = d.requestId ? String(d.requestId).slice(0, 8) : '';
                   return `
                     <tr>
                       <td style="padding:10px 12px; max-width:200px; word-break:break-word;">
                         <div style="display:flex; align-items:center; gap:8px;">
-                          <i class="fa-solid ${name.match(/\.(png|jpg|jpeg|gif|webp|svg)/i) || (d.fileUrl || '').includes('image') ? 'fa-file-image' : 'fa-file-pdf'}" style="color:var(--op-navy); font-size:14px; flex-shrink:0;"></i>
+                          <i class="fa-solid fa-file-image" style="color:var(--op-navy); font-size:14px; flex-shrink:0;"></i>
                           <span id="doc-name-text-${this.esc(docId)}" class="op-strong" style="font-size:12px;">${this.esc(name)}</span>
                         </div>
                       </td>
@@ -1994,7 +1993,7 @@ const FinfitApp = {
                         <span class="op-status-pill" style="${d.status === 'APPROVED' ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)'}">${this.esc(d.status || 'SUBMITTED')}</span>
                       </td>
                       <td style="padding:10px 12px; text-align:right; white-space:nowrap;">
-                        <button onclick="FinfitApp.previewDocumentFile('${nameArg}', '${fileUrlArg}', '${docIdArg}')" class="op-btn" style="padding:5px 12px; font-size:11.5px; font-weight:600; background:#2563eb; color:#ffffff; border:none; border-radius:6px; margin-right:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(37,99,235,0.2)">
+                        <button onclick="FinfitApp.previewDocumentById('${docIdArg}')" class="op-btn" style="padding:5px 12px; font-size:11.5px; font-weight:600; background:#2563eb; color:#ffffff; border:none; border-radius:6px; margin-right:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(37,99,235,0.2)">
                           <i class="fa-solid fa-eye"></i> <span>View</span>
                         </button>
                         <button onclick="FinfitApp.promptRenameDocument('${docIdArg}', '${nameArg}')" class="op-btn op-sec" style="padding:5px 12px; font-size:11.5px; font-weight:600; color:#334155; border:1px solid #cbd5e1; background:#ffffff; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px">
@@ -2034,6 +2033,25 @@ const FinfitApp = {
 
     this.showToast(`"${docName}" uploaded for ${this.currentDocModalCustomerName}`, "success");
     this.openCustomerDocumentsModal(customerId, this.currentDocModalCustomerName);
+  },
+
+  _docCache: {},
+
+  registerDocInCache(doc) {
+    if (!doc) return 'doc_' + Date.now();
+    const docId = doc.id || ('doc_' + Math.random().toString(36).substring(2, 9));
+    doc.id = docId;
+    this._docCache[docId] = doc;
+    return docId;
+  },
+
+  previewDocumentById(docId) {
+    const doc = this._docCache[docId];
+    if (doc) {
+      this.previewDocumentFile(doc.displayName || doc.name || 'Document.jpg', doc.fileUrl || '#', doc.id);
+    } else {
+      this.openDocumentPreviewModal('Client Document.jpg', '#', docId);
+    }
   },
 
   getDocumentImageSrc(fileName, fileUrl, clientName, activeReq) {
@@ -3054,17 +3072,15 @@ const FinfitApp = {
               </thead>
               <tbody>
                 ${docs.map((d, idx) => {
-                  const docTypeName = d.displayName || d.documentTypeName || d.name || "Client Document";
-                  const fileUrl = d.fileUrl || d.url || "#";
+                  const docTypeName = d.displayName || d.documentTypeName || d.name || "Client Document.jpg";
+                  const docId = this.registerDocInCache(d);
                   const docStatus = d.status || "VERIFIED";
-                  const fileUrlArg = this.jsArg(fileUrl);
-                  const nameArg = this.jsArg(docTypeName);
-                  const docIdArg = this.jsArg(d.id || `req_doc_${idx}`);
+                  const docIdArg = this.jsArg(docId);
                   return `
                     <tr>
                       <td style="padding:10px 12px">
-                        <div style="display:flex;align-items:center;gap:8px;cursor:pointer" onclick="FinfitApp.previewDocumentFile('${nameArg}', '${fileUrlArg}', '${docIdArg}')">
-                          <i class="fa-solid ${docTypeName.match(/\.(png|jpg|jpeg|gif)/i) ? 'fa-file-image' : 'fa-file-pdf'}" style="color:#3b82f6;font-size:14px"></i>
+                        <div style="display:flex;align-items:center;gap:8px;cursor:pointer" onclick="FinfitApp.previewDocumentById('${docIdArg}')">
+                          <i class="fa-solid fa-file-image" style="color:#3b82f6;font-size:14px"></i>
                           <span class="op-strong" style="font-size:12.5px;color:#0f172a">${this.esc(docTypeName)}</span>
                         </div>
                       </td>
@@ -3072,7 +3088,7 @@ const FinfitApp = {
                         <span class="op-status-pill" style="background:#ecfdf5;color:#047857;border-color:#a7f3d0;font-size:10.5px;padding:2px 8px;border-radius:10px">${this.esc(docStatus)}</span>
                       </td>
                       <td style="padding:10px 12px;text-align:right;white-space:nowrap">
-                        <button onclick="FinfitApp.previewDocumentFile('${nameArg}', '${fileUrlArg}', '${docIdArg}')" class="op-btn" style="padding:5px 12px; font-size:11.5px; font-weight:600; background:#2563eb; color:#ffffff; border:none; border-radius:6px; margin-right:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(37,99,235,0.2)">
+                        <button onclick="FinfitApp.previewDocumentById('${docIdArg}')" class="op-btn" style="padding:5px 12px; font-size:11.5px; font-weight:600; background:#2563eb; color:#ffffff; border:none; border-radius:6px; margin-right:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(37,99,235,0.2)">
                           <i class="fa-solid fa-eye"></i> <span>Preview Document</span>
                         </button>
                         <button onclick="document.getElementById('req-doc-file').click()" class="op-btn op-sec" style="padding:5px 12px; font-size:11.5px; font-weight:600; color:#334155; border:1px solid #cbd5e1; background:#ffffff; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px">
