@@ -547,8 +547,9 @@ app.post("/api/send-invoice-whatsapp", wrap(async (req, res) => {
 
 
   // Option 2: Direct Meta Cloud API Dispatch
-  const token = process.env.META_WHATSAPP_CLOUD_API_TOKEN || "EAGHzvnfwkT8BSJ4ZBc7nhULnhmHZBNrOZBXMZA273Y3Uu4lqEyFRW7QaoYQZBC7eGAJ41OUxlcemoTZBeaZBUgyMaZBRepEBkF1B1I2dVHWXblaZB6dsP5FzEQXZBxxm4GbyINhKdYDQOM6mbcozi1mZA7Chy1ZBxZACE3VaGR6C9vZChYlx93sxb8kxzuymJWcrnj0PZBZBwsZAprunWZCeB3H3pZCOG1oOq8XYAfZBWmMPIZBPnfwRcWeM11yaYXritNNz3EpciiKG1Rv0HzGkFepITKrVtygyZAJwdx";
+  const token = process.env.META_WHATSAPP_CLOUD_API_TOKEN || "EAGHzvnfwkT8BSTkZCpEMpOmEfOSVDw7zGnsXtBkkcw0zN88ctqHz6hUBmCnIx3w3SYefL5iudy1tvBwn9KvOn6b1wBC8GP4xuErEZB90VX6ZC8BTFuGLA6V1hpxBlLtITZCbcM8Qu2FoJWHPrvxDHAgZCyFS2SWq6o3Yro9goadTo3ntqkPUye5pR2QguaOSUcwZDZD";
   const phoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1178601808679132";
+
 
   if (!token) {
     console.warn("[whatsapp] Neither MSG91_AUTH_KEY nor META_WHATSAPP_CLOUD_API_TOKEN set");
