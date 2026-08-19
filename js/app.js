@@ -5593,27 +5593,40 @@ const FinfitApp = {
     const isLocalHost = Boolean(location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.protocol === "file:");
     const agentBase = isLocalHost ? "http://localhost:3000" : "https://finfit-agent.vercel.app";
 
+    const payload = {
+      phone: phoneWithCode,
+      customerName: clientName,
+      serviceName: serviceName,
+      amount: amount,
+      pdfUrl: pdfUrl
+    };
+
     try {
       this.showToast(`Dispatching WhatsApp invoice to ${clientName}...`, "info");
+
+      // 1. Dispatch to n8n Webhook Workflow (Local or Custom Tunnel URL)
+      const n8nWebhookUrl = localStorage.getItem("n8n_invoice_webhook_url") || "http://localhost:5678/webhook/send-invoice";
+      fetch(n8nWebhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }).catch(err => console.warn("[n8n] Local webhook dispatch warning:", err));
+
+      // 2. Dispatch to Backend Agent Server API
       const apiRes = await fetch(`${agentBase}/api/send-invoice-whatsapp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          phone: phoneWithCode,
-          customerName: clientName,
-          serviceName: serviceName,
-          amount: amount,
-          pdfUrl: pdfUrl
-        })
+        body: JSON.stringify(payload)
       });
       const data = await apiRes.json().catch(() => null);
+
       if (apiRes.ok && data?.whatsappSent) {
         this.showToast(`WhatsApp invoice sent to ${clientName}!`, "success");
         return;
       } else {
-        const errMsg = data?.error || data?.reason || "API authentication expired";
-        console.warn("[whatsapp] API error:", errMsg);
-        this.showToast(`WhatsApp API: ${errMsg}. Opening WhatsApp Web chat fallback...`, "warning");
+        const errMsg = data?.error || data?.reason || "Dispatched to n8n & API";
+        console.warn("[whatsapp] API response:", data);
+        this.showToast(`WhatsApp Invoice: ${errMsg}`, "info");
       }
     } catch (err) {
       console.warn("Backend WhatsApp API call failed, falling back to Web chat:", err);
@@ -5626,6 +5639,7 @@ const FinfitApp = {
     window.open(waUrl, "_blank");
     this.showToast(`WhatsApp invoice opened for ${clientName}!`, "success");
   },
+
 
 
 
