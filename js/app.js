@@ -5590,10 +5590,12 @@ const FinfitApp = {
       return;
     }
     const phoneWithCode = cleanPhone.length === 10 ? "91" + cleanPhone : cleanPhone;
+    const isLocalHost = Boolean(location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.protocol === "file:");
+    const agentBase = isLocalHost ? "http://localhost:3000" : "https://finfit-agent.vercel.app";
 
     try {
       this.showToast(`Dispatching WhatsApp invoice to ${clientName}...`, "info");
-      const apiRes = await fetch("/api/send-invoice-whatsapp", {
+      const apiRes = await fetch(`${agentBase}/api/send-invoice-whatsapp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -5606,11 +5608,15 @@ const FinfitApp = {
       });
       const data = await apiRes.json().catch(() => null);
       if (apiRes.ok && data?.whatsappSent) {
-        this.showToast(`WhatsApp invoice sent to ${clientName} via Meta Cloud API!`, "success");
+        this.showToast(`WhatsApp invoice sent to ${clientName}!`, "success");
         return;
+      } else {
+        const errMsg = data?.error || data?.reason || "API authentication expired";
+        console.warn("[whatsapp] API error:", errMsg);
+        this.showToast(`WhatsApp API: ${errMsg}. Opening WhatsApp Web chat fallback...`, "warning");
       }
     } catch (err) {
-      console.warn("Backend Meta WhatsApp API call failed, falling back to Web chat:", err);
+      console.warn("Backend WhatsApp API call failed, falling back to Web chat:", err);
     }
 
     // Web Fallback with approved template format:
@@ -5620,6 +5626,7 @@ const FinfitApp = {
     window.open(waUrl, "_blank");
     this.showToast(`WhatsApp invoice opened for ${clientName}!`, "success");
   },
+
 
 
   saveApplicationDraft() {

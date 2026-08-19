@@ -496,7 +496,7 @@ app.post("/api/send-invoice-whatsapp", wrap(async (req, res) => {
   let cleanPhone = String(phone).replace(/[^0-9]/g, "");
   if (cleanPhone.length === 10) cleanPhone = "91" + cleanPhone;
 
-  const msg91AuthKey = process.env.MSG91_AUTH_KEY || process.env.MSG91_API_KEY;
+  const msg91AuthKey = process.env.MSG91_AUTH_KEY || process.env.MSG91_API_KEY || "555383AVvJnIUn6a848226P1";
   const msg91IntegratedNumber = process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "15559710155";
 
   // Option 1: MSG91 WhatsApp API Dispatch
@@ -514,17 +514,12 @@ app.post("/api/send-invoice-whatsapp", wrap(async (req, res) => {
       integrated_number: msg91IntegratedNumber,
       content_type: "template",
       payload: {
-        messaging_product: "whatsapp",
+        to: cleanPhone,
         type: "template",
         template: {
           name: "invoice",
           language: { code: "en", policy: "deterministic" },
-          to_and_components: [
-            {
-              to: [cleanPhone],
-              components: msg91Components
-            }
-          ]
+          components: msg91Components
         }
       }
     };
@@ -539,16 +534,17 @@ app.post("/api/send-invoice-whatsapp", wrap(async (req, res) => {
         body: JSON.stringify(msg91Payload)
       });
       const json = await r.json().catch(() => null);
-      if (!r.ok || json?.type === "error" || json?.status === "error") {
+      if (!r.ok || json?.status === "fail" || json?.hasError) {
         console.error("[whatsapp] MSG91 send-invoice error:", json);
-        return res.status(r.status || 400).json({ ok: false, error: json?.message || JSON.stringify(json) });
+        return res.status(400).json({ ok: false, error: json?.errors || json?.message || "MSG91 dispatch failed" });
       }
-      return res.status(200).json({ ok: true, whatsappSent: true, provider: "msg91", response: json });
+      return res.status(200).json({ ok: true, whatsappSent: true, provider: "msg91", messageUuid: json?.data?.message_uuid, response: json });
     } catch (err) {
       console.error("[whatsapp] MSG91 send-invoice exception:", err);
       return res.status(500).json({ ok: false, error: String(err) });
     }
   }
+
 
   // Option 2: Direct Meta Cloud API Dispatch
   const token = process.env.META_WHATSAPP_CLOUD_API_TOKEN || "EAGHzvnfwkT8BSJ4ZBc7nhULnhmHZBNrOZBXMZA273Y3Uu4lqEyFRW7QaoYQZBC7eGAJ41OUxlcemoTZBeaZBUgyMaZBRepEBkF1B1I2dVHWXblaZB6dsP5FzEQXZBxxm4GbyINhKdYDQOM6mbcozi1mZA7Chy1ZBxZACE3VaGR6C9vZChYlx93sxb8kxzuymJWcrnj0PZBZBwsZAprunWZCeB3H3pZCOG1oOq8XYAfZBWmMPIZBPnfwRcWeM11yaYXritNNz3EpciiKG1Rv0HzGkFepITKrVtygyZAJwdx";
