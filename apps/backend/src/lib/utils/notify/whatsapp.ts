@@ -28,12 +28,42 @@
  *   MSG91_WHATSAPP_NAMESPACE         — template namespace (if required by your MSG91 setup)
  */
 export async function sendWhatsAppOtp(to: string, otp: string): Promise<void> {
+    const metaToken = process.env.META_WHATSAPP_CLOUD_API_TOKEN;
+    const metaPhoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1178601808679132";
+
+    if (metaToken) {
+        const cleanPhone = to.replace(/[^0-9]/g, "");
+        const res = await fetch(`https://graph.facebook.com/v18.0/${metaPhoneId}/messages`, {
+            method: "POST",
+            headers: {
+                Authorization: `Bearer ${metaToken}`,
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                messaging_product: "whatsapp",
+                recipient_type: "individual",
+                to: cleanPhone,
+                type: "text",
+                text: {
+                    preview_url: false,
+                    body: `🔐 *FinFit Login Verification Code*\n\nYour OTP is: *${otp}*\n\nThis code expires in 5 minutes. Do not share this code with anyone.`
+                }
+            })
+        });
+
+        if (!res.ok) {
+            const text = await res.text().catch(() => "<no body>");
+            throw new Error(`Meta WhatsApp send failed: ${res.status} ${text}`);
+        }
+        return;
+    }
+
     const authKey = process.env.MSG91_AUTH_KEY;
     const integratedNumber = process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER;
     const templateName = process.env.MSG91_WHATSAPP_TEMPLATE_NAME;
 
     if (!authKey || !integratedNumber || !templateName) {
-        throw new Error("[whatsapp] not configured — MSG91_AUTH_KEY / MSG91_WHATSAPP_INTEGRATED_NUMBER / MSG91_WHATSAPP_TEMPLATE_NAME missing");
+        throw new Error("[whatsapp] not configured — META_WHATSAPP_CLOUD_API_TOKEN or MSG91 credentials missing");
     }
 
     const namespace = process.env.MSG91_WHATSAPP_NAMESPACE;
@@ -85,3 +115,85 @@ export async function sendWhatsAppOtp(to: string, otp: string): Promise<void> {
 function normalizeMobile(phone: string): string {
     return phone.replace(/^\+/, "");
 }
+
+/**
+ * Send WhatsApp Invoice notification using approved Meta Cloud API template ("invoice").
+ * Template Body variables: {{1}} Customer Name, {{2}} Service Name, {{3}} Amount
+ * Header: PDF Document Attachment (optional)
+ */
+export async function sendWhatsAppInvoiceTemplate(params: {
+    to: string;
+    customerName: string;
+    serviceName: string;
+    amount: string | number;
+    pdfUrl?: string;
+    invoiceNumber?: string;
+}): Promise<{ ok: boolean; data?: any; error?: string }> {
+    const metaToken = process.env.META_WHATSAPP_CLOUD_API_TOKEN;
+    const metaPhoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1178601808679132";
+
+    if (!metaToken) {
+        return { ok: false, error: "META_WHATSAPP_CLOUD_API_TOKEN is not configured" };
+    }
+
+    let cleanPhone = params.to.replace(/[^0-9]/g, "");
+    if (cleanPhone.length === 10) cleanPhone = "91" + cleanPhone;
+
+    const components: any[] = [];
+
+    if (params.pdfUrl) {
+        components.push({
+            type: "header",
+            parameters: [
+                {
+                    type: "document",
+                    document: {
+                        link: params.pdfUrl,
+                        filename: `Invoice_${params.invoiceNumber || 'FinFit'}.pdf`
+                    }
+                }
+            ]
+        });
+    }
+
+    components.push({
+        type: "body",
+        parameters: [
+            { type: "text", text: String(params.customerName) },
+            { type: "text", text: String(params.serviceName || "Tax & Compliance Filing") },
+            { type: "text", text: typeof params.amount === 'number' ? `₹${params.amount}` : String(params.amount) }
+        ]
+    });
+
+    const body = {
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: cleanPhone,
+        type: "template",
+        template: {
+            name: "invoice",
+            language: { code: "en" },
+            components
+        }
+    };
+
+    try {
+        const res = await fetch(`https://graph.facebook.com/v18.0/${metaPhoneId}/messages`, {
+            method: "POST",
+            headers: {
+                Authorization: `Bearer ${metaToken}`,
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify(body)
+        });
+
+        const json = await res.json();
+        if (!res.ok) {
+            return { ok: false, error: json.error?.message || `Meta HTTP ${res.status}` };
+        }
+        return { ok: true, data: json };
+    } catch (err: any) {
+        return { ok: false, error: err.message };
+    }
+}
+

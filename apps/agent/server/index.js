@@ -63,8 +63,9 @@ app.get(["/api/health", "/health"], wrap(async (req, res) => {
 }));
 
 // READ
-app.get("/api/stats",              wrap(async (req, res) => res.json(await db.getCompanyOverview())));
-app.get("/api/clients",            wrap(async (req, res) => res.json(await db.searchClients(req.query.q || ""))));
+app.get(["/api/stats", "/api/dashboard/overview", "/dashboard/overview"], wrap(async (req, res) => res.json(await db.getCompanyOverview())));
+app.get(["/api/clients", "/api/customers", "/customers"], wrap(async (req, res) => res.json(await db.searchClients(req.query.q || req.query.search || ""))));
+
 app.get("/api/clients/:id",        wrap(async (req, res) => {
   const d = await db.getClientDetails(req.params.id);
   if (d.error) return res.status(404).json(d);
@@ -429,6 +430,141 @@ app.post("/api/send-otp-email", wrap(async (req, res) => {
   const { subject, html } = otpEmailTemplate({ otp });
   const sent = await sendEmail(email, subject, html);
   res.json({ ok: true, emailSent: sent });
+}));
+
+// ---------- Send login OTP via Meta WhatsApp Cloud API ----------
+// body: { phone, otp }
+app.post("/api/send-otp-whatsapp", wrap(async (req, res) => {
+  const { phone, otp } = req.body || {};
+  if (!phone || !otp) {
+    return res.status(400).json({ error: "Body must include phone and otp." });
+  }
+  if (!/^\d{6}$/.test(String(otp))) {
+    return res.status(400).json({ error: "otp must be 6 digits." });
+  }
+
+  const token = process.env.META_WHATSAPP_CLOUD_API_TOKEN;
+  const phoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1178601808679132";
+
+  if (!token) {
+    console.warn("[whatsapp] META_WHATSAPP_CLOUD_API_TOKEN not set — skipping WhatsApp OTP send to", phone);
+    return res.status(200).json({ ok: true, whatsappSent: false, reason: "META_WHATSAPP_CLOUD_API_TOKEN missing" });
+  }
+
+  const cleanPhone = String(phone).replace(/[^0-9]/g, "");
+
+  try {
+    const r = await fetch(`https://graph.facebook.com/v18.0/${phoneId}/messages`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: cleanPhone,
+        type: "text",
+        text: {
+          preview_url: false,
+          body: `🔐 *FinFit Verification Code*\n\nYour OTP is: *${otp}*\n\nThis code expires in 5 minutes. Do not share this code with anyone.`
+        }
+      })
+    });
+
+    const body = await r.json().catch(() => null);
+    if (!r.ok) {
+      console.warn(`[whatsapp] Send failed: ${r.status}`, body);
+      return res.status(200).json({ ok: true, whatsappSent: false, error: body });
+    }
+
+    res.json({ ok: true, whatsappSent: true, messageId: body?.messages?.[0]?.id });
+  } catch (err) {
+    console.warn("[whatsapp] Network error sending OTP:", err);
+    res.status(200).json({ ok: true, whatsappSent: false, error: String(err) });
+  }
+}));
+
+// ---------- Send Invoice via Meta WhatsApp Cloud API (Template: invoice) ----------
+// body: { phone, customerName, serviceName, amount, pdfUrl, invoiceNumber }
+app.post("/api/send-invoice-whatsapp", wrap(async (req, res) => {
+  const { phone, customerName, serviceName, amount, pdfUrl, invoiceNumber } = req.body || {};
+  if (!phone || !customerName) {
+    return res.status(400).json({ error: "Body must include phone and customerName." });
+  }
+
+  const token = process.env.META_WHATSAPP_CLOUD_API_TOKEN || "EAGHzvnfwkT8BSJ4ZBc7nhULnhmHZBNrOZBXMZA273Y3Uu4lqEyFRW7QaoYQZBC7eGAJ41OUxlcemoTZBeaZBUgyMaZBRepEBkF1B1I2dVHWXblaZB6dsP5FzEQXZBxxm4GbyINhKdYDQOM6mbcozi1mZA7Chy1ZBxZACE3VaGR6C9vZChYlx93sxb8kxzuymJWcrnj0PZBZBwsZAprunWZCeB3H3pZCOG1oOq8XYAfZBWmMPIZBPnfwRcWeM11yaYXritNNz3EpciiKG1Rv0HzGkFepITKrVtygyZAJwdx";
+  const phoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1178601808679132";
+
+  if (!token) {
+    console.warn("[whatsapp] META_WHATSAPP_CLOUD_API_TOKEN not set — skipping WhatsApp invoice send");
+    return res.status(200).json({ ok: false, whatsappSent: false, reason: "META_WHATSAPP_CLOUD_API_TOKEN missing" });
+  }
+
+  let cleanPhone = String(phone).replace(/[^0-9]/g, "");
+  if (cleanPhone.length === 10) cleanPhone = "91" + cleanPhone;
+
+  const components = [];
+
+  // Header Document (if pdfUrl provided)
+  if (pdfUrl) {
+    components.push({
+      type: "header",
+      parameters: [
+        {
+          type: "document",
+          document: {
+            link: pdfUrl,
+            filename: `Invoice_${invoiceNumber || 'FinFit'}.pdf`
+          }
+        }
+      ]
+    });
+  }
+
+  // Body Variables: {{1}} = Customer Name, {{2}} = Service Name, {{3}} = Pending Amount
+  components.push({
+    type: "body",
+    parameters: [
+      { type: "text", text: String(customerName) },
+      { type: "text", text: String(serviceName || "Tax & Compliance Filing") },
+      { type: "text", text: typeof amount === 'number' ? `₹${amount}` : String(amount || "0") }
+    ]
+  });
+
+  const payload = {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: cleanPhone,
+    type: "template",
+    template: {
+      name: "invoice",
+      language: { code: "en" },
+      components
+    }
+  };
+
+  try {
+    const r = await fetch(`https://graph.facebook.com/v18.0/${phoneId}/messages`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const json = await r.json();
+    if (!r.ok) {
+      console.error("[whatsapp] Meta send-invoice error:", json);
+      return res.status(r.status).json({ ok: false, error: json.error?.message || "Failed to send WhatsApp template" });
+    }
+
+    return res.status(200).json({ ok: true, whatsappSent: true, messageId: json.messages?.[0]?.id });
+  } catch (err) {
+    console.error("[whatsapp] send-invoice exception:", err);
+    return res.status(500).json({ ok: false, error: String(err) });
+  }
 }));
 
 // ---------- Payment receipt ----------

@@ -2553,6 +2553,10 @@ const FinfitApp = {
       this.showToast(`${name} has no email address on file — PDF saved to panel only.`, "warning");
     }
 
+    if (phone) {
+      await this.sendWhatsAppInvoice(phone, name, basis.serviceName, basis.totalAmount);
+    }
+
     this._allCustomersCache = null;
     this._allRequestsCache = null;
     this._allInvoicesCache = null;
@@ -2572,8 +2576,9 @@ const FinfitApp = {
 
     const iframeUrl = await this.buildInvoiceIframeUrl(customerId, name, email, phone, invNo, today);
 
+    let basis = null;
     try {
-      const basis = await this.resolveInvoiceBasisQuiet(customerId);
+      basis = await this.resolveInvoiceBasisQuiet(customerId);
       if (basis) {
         const saved = await FinfitAPI.createInvoice({
           id: invNo,
@@ -2594,10 +2599,15 @@ const FinfitApp = {
       console.warn("Could not save invoice/payment record (non-fatal):", err);
     }
 
+    const serviceNameArg = this.jsArg(basis?.serviceName || "Tax & Compliance Filing");
+    const amountArg = this.jsArg(String(basis?.totalAmount || "1770"));
+
     modalContent.innerHTML = `
       <div class="relative w-full h-[90vh]" style="background:var(--op-page-bg)">
         <div class="absolute top-2 right-4 z-50 flex items-center gap-2">
-          <button onclick="FinfitApp.sendInvoiceToClient('${this.jsArg(customerId)}', '${this.jsArg(name)}', '${this.jsArg(email)}', '${this.jsArg(phone)}')" class="op-btn" style="background:var(--op-success)"><i class="fa-solid fa-paper-plane" style="margin-right:6px"></i>Send to Client Panel</button>
+          <button onclick="FinfitApp.sendWhatsAppInvoice('${this.jsArg(phone)}', '${this.jsArg(name)}', '${serviceNameArg}', '${amountArg}')" class="op-btn" style="background:#25D366;color:#fff"><i class="fa-brands fa-whatsapp" style="margin-right:6px"></i>Send WhatsApp Invoice</button>
+          <button onclick="FinfitApp.sendInvoiceToClient('${this.jsArg(customerId)}', '${this.jsArg(name)}', '${this.jsArg(email)}', '${this.jsArg(phone)}')" class="op-btn" style="background:var(--op-success)"><i class="fa-solid fa-paper-plane" style="margin-right:6px"></i>Send to Client (Email & WhatsApp)</button>
+
           <button onclick="FinfitApp.closeModal()" class="op-modal-close" style="background:#fff;border:1px solid var(--op-panel-border);width:32px;height:32px">×</button>
         </div>
         <iframe
@@ -5538,6 +5548,45 @@ const FinfitApp = {
     window.open(waUrl, "_blank");
     this.showToast(`WhatsApp document request sent to ${clientName}!`, "success");
   },
+
+  async sendWhatsAppInvoice(clientPhone = "", clientName = "Client", serviceName = "Tax Filing", amount = "0", pdfUrl = "") {
+    const cleanPhone = String(clientPhone || "").replace(/\D/g, "").slice(-10);
+    if (!cleanPhone) {
+      this.showToast("Customer phone number is missing for WhatsApp invoice delivery.", "warning");
+      return;
+    }
+    const phoneWithCode = cleanPhone.length === 10 ? "91" + cleanPhone : cleanPhone;
+
+    try {
+      this.showToast(`Dispatching WhatsApp invoice to ${clientName}...`, "info");
+      const apiRes = await fetch("/api/send-invoice-whatsapp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone: phoneWithCode,
+          customerName: clientName,
+          serviceName: serviceName,
+          amount: amount,
+          pdfUrl: pdfUrl
+        })
+      });
+      const data = await apiRes.json().catch(() => null);
+      if (apiRes.ok && data?.whatsappSent) {
+        this.showToast(`WhatsApp invoice sent to ${clientName} via Meta Cloud API!`, "success");
+        return;
+      }
+    } catch (err) {
+      console.warn("Backend Meta WhatsApp API call failed, falling back to Web chat:", err);
+    }
+
+    // Web Fallback with approved template format:
+    // Greetings!! Mr.{{1}} , the service you selected was {{2}} this is the invoice of it, and the pending amount is {{3}}. THANK YOU.
+    const templateText = `Greetings!! Mr.${clientName} , the service you selected was ${serviceName} this is the invoice of it, and the pending amount is ₹${amount}. THANK YOU.`;
+    const waUrl = `https://wa.me/${phoneWithCode}?text=${encodeURIComponent(templateText)}`;
+    window.open(waUrl, "_blank");
+    this.showToast(`WhatsApp invoice opened for ${clientName}!`, "success");
+  },
+
 
   saveApplicationDraft() {
     const name = (document.getElementById("req-customer-name") || {}).value?.trim();
