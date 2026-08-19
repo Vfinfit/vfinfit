@@ -547,8 +547,9 @@ app.post("/api/send-invoice-whatsapp", wrap(async (req, res) => {
 
 
   // Option 2: Direct Meta Cloud API Dispatch
-  const token = process.env.META_WHATSAPP_CLOUD_API_TOKEN || "EAGHzvnfwkT8BSTkZCpEMpOmEfOSVDw7zGnsXtBkkcw0zN88ctqHz6hUBmCnIx3w3SYefL5iudy1tvBwn9KvOn6b1wBC8GP4xuErEZB90VX6ZC8BTFuGLA6V1hpxBlLtITZCbcM8Qu2FoJWHPrvxDHAgZCyFS2SWq6o3Yro9goadTo3ntqkPUye5pR2QguaOSUcwZDZD";
+  const token = process.env.META_WHATSAPP_CLOUD_API_TOKEN || "EAGHzvnfwkT8BSatpCLOxDijlzlKA1AjKYPXu7q5fw1l3FJl3kkbhrkwAZCSuYQzFpU42vv39hnESDLayMIbBu9rp7xgaXBUQZCTXwB04HnSpeAi3kKzesoUmhtmyxY2CbcOnh6BcTldruwus5UjLNr7WFTJXQywtsaZCKIH6r0nPSjIVnYaNVQRiwczlQLQggZDZD";
   const phoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1178601808679132";
+
 
 
   if (!token) {
