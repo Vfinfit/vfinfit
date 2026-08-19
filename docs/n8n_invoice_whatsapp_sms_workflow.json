@@ -1,0 +1,181 @@
+{
+  "name": "FinFit - WhatsApp & SMS Invoice Dispatcher Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "send-invoice",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "node-webhook-trigger",
+      "name": "Dashboard Invoice Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        250,
+        300
+      ],
+      "webhookId": "send-invoice-webhook-id"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.item.json.body || $input.item.json;\nlet phone = String(item.phone || item.customerPhone || '').replace(/\\D/g, '');\nif (phone.length === 10) phone = '91' + phone;\n\nreturn {\n  cleanPhone: phone,\n  customerName: item.customerName || item.clientName || 'Valued Customer',\n  serviceName: item.serviceName || 'Tax & Compliance Filing',\n  amount: String(item.amount || '0'),\n  pdfUrl: item.pdfUrl || '',\n  invoiceNumber: item.invoiceNumber || 'INV-1001'\n};"
+      },
+      "id": "node-format-payload",
+      "name": "Clean & Format Invoice Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "authkey",
+              "value": "555383AVvJnIUn6a848226P1"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"integrated_number\": \"15559710155\",\n  \"content_type\": \"template\",\n  \"payload\": {\n    \"to\": \"{{ $json.cleanPhone }}\",\n    \"type\": \"template\",\n    \"template\": {\n      \"name\": \"invoice\",\n      \"language\": {\n        \"code\": \"en\",\n        \"policy\": \"deterministic\"\n      },\n      \"components\": {\n        \"body_1\": {\n          \"type\": \"text\",\n          \"value\": \"{{ $json.customerName }}\"\n        },\n        \"body_2\": {\n          \"type\": \"text\",\n          \"value\": \"{{ $json.serviceName }}\"\n        },\n        \"body_3\": {\n          \"type\": \"text\",\n          \"value\": \"{{ $json.amount }}\"\n        }\n      }\n    }\n  }\n}"
+      },
+      "id": "node-msg91-whatsapp",
+      "name": "Send WhatsApp via MSG91",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.hasError || $json.status === 'fail' }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "node-check-failed",
+      "name": "Check if WhatsApp Failed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://control.msg91.com/api/v5/flow/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "authkey",
+              "value": "555383AVvJnIUn6a848226P1"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"flow_id\": \"YOUR_MSG91_SMS_FLOW_ID\",\n  \"sender\": \"FINFIT\",\n  \"recipients\": [\n    {\n      \"mobiles\": \"{{ $('Clean & Format Invoice Data').item.json.cleanPhone }}\",\n      \"name\": \"{{ $('Clean & Format Invoice Data').item.json.customerName }}\",\n      \"service\": \"{{ $('Clean & Format Invoice Data').item.json.serviceName }}\",\n      \"amount\": \"{{ $('Clean & Format Invoice Data').item.json.amount }}\"\n    }\n  ]\n}"
+      },
+      "id": "node-msg91-sms-fallback",
+      "name": "Fallback SMS via MSG91",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        1200,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return {\n  ok: true,\n  status: \"invoice_dispatched\",\n  whatsappResponse: $('Send WhatsApp via MSG91').item.json\n};"
+      },
+      "id": "node-final-response",
+      "name": "Return Success to Dashboard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        420
+      ]
+    }
+  ],
+  "connections": {
+    "Dashboard Invoice Webhook": {
+      "main": [
+        [
+          {
+            "node": "Clean & Format Invoice Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean & Format Invoice Data": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp via MSG91",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp via MSG91": {
+      "main": [
+        [
+          {
+            "node": "Check if WhatsApp Failed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if WhatsApp Failed?": {
+      "main": [
+        [
+          {
+            "node": "Fallback SMS via MSG91",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Success to Dashboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
