@@ -485,7 +485,7 @@ app.post("/api/send-otp-whatsapp", wrap(async (req, res) => {
   }
 }));
 
-// ---------- Send Invoice via Meta WhatsApp Cloud API (Template: invoice) ----------
+// ---------- Send Invoice via MSG91 WhatsApp API / Meta Cloud API (Template: invoice) ----------
 // body: { phone, customerName, serviceName, amount, pdfUrl, invoiceNumber }
 app.post("/api/send-invoice-whatsapp", wrap(async (req, res) => {
   const { phone, customerName, serviceName, amount, pdfUrl, invoiceNumber } = req.body || {};
@@ -493,20 +493,74 @@ app.post("/api/send-invoice-whatsapp", wrap(async (req, res) => {
     return res.status(400).json({ error: "Body must include phone and customerName." });
   }
 
+  let cleanPhone = String(phone).replace(/[^0-9]/g, "");
+  if (cleanPhone.length === 10) cleanPhone = "91" + cleanPhone;
+
+  const msg91AuthKey = process.env.MSG91_AUTH_KEY || process.env.MSG91_API_KEY;
+  const msg91IntegratedNumber = process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "15559710155";
+
+  // Option 1: MSG91 WhatsApp API Dispatch
+  if (msg91AuthKey) {
+    const msg91Components = {
+      body_1: { type: "text", value: String(customerName) },
+      body_2: { type: "text", value: String(serviceName || "Tax & Compliance Filing") },
+      body_3: { type: "text", value: typeof amount === 'number' ? `₹${amount}` : String(amount || "0") }
+    };
+    if (pdfUrl) {
+      msg91Components.header_1 = { type: "document", value: pdfUrl };
+    }
+
+    const msg91Payload = {
+      integrated_number: msg91IntegratedNumber,
+      content_type: "template",
+      payload: {
+        messaging_product: "whatsapp",
+        type: "template",
+        template: {
+          name: "invoice",
+          language: { code: "en", policy: "deterministic" },
+          to_and_components: [
+            {
+              to: [cleanPhone],
+              components: msg91Components
+            }
+          ]
+        }
+      }
+    };
+
+    try {
+      const r = await fetch("https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          authkey: msg91AuthKey
+        },
+        body: JSON.stringify(msg91Payload)
+      });
+      const json = await r.json().catch(() => null);
+      if (!r.ok || json?.type === "error" || json?.status === "error") {
+        console.error("[whatsapp] MSG91 send-invoice error:", json);
+        return res.status(r.status || 400).json({ ok: false, error: json?.message || JSON.stringify(json) });
+      }
+      return res.status(200).json({ ok: true, whatsappSent: true, provider: "msg91", response: json });
+    } catch (err) {
+      console.error("[whatsapp] MSG91 send-invoice exception:", err);
+      return res.status(500).json({ ok: false, error: String(err) });
+    }
+  }
+
+  // Option 2: Direct Meta Cloud API Dispatch
   const token = process.env.META_WHATSAPP_CLOUD_API_TOKEN || "EAGHzvnfwkT8BSJ4ZBc7nhULnhmHZBNrOZBXMZA273Y3Uu4lqEyFRW7QaoYQZBC7eGAJ41OUxlcemoTZBeaZBUgyMaZBRepEBkF1B1I2dVHWXblaZB6dsP5FzEQXZBxxm4GbyINhKdYDQOM6mbcozi1mZA7Chy1ZBxZACE3VaGR6C9vZChYlx93sxb8kxzuymJWcrnj0PZBZBwsZAprunWZCeB3H3pZCOG1oOq8XYAfZBWmMPIZBPnfwRcWeM11yaYXritNNz3EpciiKG1Rv0HzGkFepITKrVtygyZAJwdx";
   const phoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1178601808679132";
 
   if (!token) {
-    console.warn("[whatsapp] META_WHATSAPP_CLOUD_API_TOKEN not set — skipping WhatsApp invoice send");
-    return res.status(200).json({ ok: false, whatsappSent: false, reason: "META_WHATSAPP_CLOUD_API_TOKEN missing" });
+    console.warn("[whatsapp] Neither MSG91_AUTH_KEY nor META_WHATSAPP_CLOUD_API_TOKEN set");
+    return res.status(200).json({ ok: false, whatsappSent: false, reason: "WhatsApp credentials missing" });
   }
-
-  let cleanPhone = String(phone).replace(/[^0-9]/g, "");
-  if (cleanPhone.length === 10) cleanPhone = "91" + cleanPhone;
 
   const components = [];
 
-  // Header Document (if pdfUrl provided)
   if (pdfUrl) {
     components.push({
       type: "header",
@@ -522,7 +576,6 @@ app.post("/api/send-invoice-whatsapp", wrap(async (req, res) => {
     });
   }
 
-  // Body Variables: {{1}} = Customer Name, {{2}} = Service Name, {{3}} = Pending Amount
   components.push({
     type: "body",
     parameters: [
@@ -560,12 +613,13 @@ app.post("/api/send-invoice-whatsapp", wrap(async (req, res) => {
       return res.status(r.status).json({ ok: false, error: json.error?.message || "Failed to send WhatsApp template" });
     }
 
-    return res.status(200).json({ ok: true, whatsappSent: true, messageId: json.messages?.[0]?.id });
+    return res.status(200).json({ ok: true, whatsappSent: true, provider: "meta", messageId: json.messages?.[0]?.id });
   } catch (err) {
     console.error("[whatsapp] send-invoice exception:", err);
     return res.status(500).json({ ok: false, error: String(err) });
   }
 }));
+
 
 // ---------- Payment receipt ----------
 // body: { to, customerName, serviceName, amount, method, paidAt, paymentId }
