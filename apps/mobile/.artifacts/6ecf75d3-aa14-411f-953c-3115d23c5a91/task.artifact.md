@@ -1,8 +1,18 @@
-- [x] Run `flutter pub get`
-- [x] Check connected devices
-- [x] Audit codebase for README compliance
-- [x] Accept Android SDK licenses
-- [x] Add INTERNET and Storage permissions to AndroidManifest
-- [x] Bypass login and mock Admin session
-- [x] Build final release APK
-- [x] Launch emulator and verify login bypass
+# Task Checklist: FinBot, Media, & Invoices
+
+- [ ] **Infrastructure**
+  - [ ] Add required dependencies to `pubspec.yaml`
+  - [ ] Run `flutter pub get`
+- [ ] **FinBot Integration**
+  - [ ] Update `queryFinBot` API call (Headers/Body)
+  - [ ] Implement Markdown rendering in `ChatScreen`
+  - [ ] Add Speech-to-Text (Microphone)
+  - [ ] Add Text-to-Speech (Speaker)
+- [ ] **Media & Supabase**
+  - [ ] Update bucket name to `client-docs`
+  - [ ] Implement in-app image preview
+  - [ ] Test camera/gallery upload
+- [ ] **Invoices**
+  - [ ] Create `InvoiceService` for PDF generation
+  - [ ] Create `InvoicePreviewScreen`
+  - [ ] Implement "Share PDF" and "Email Invoice"

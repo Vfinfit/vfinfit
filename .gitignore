@@ -12,3 +12,6 @@ playwright-report/
 test-results/
 
 .vercel
+unwanted/
+scratch/
+

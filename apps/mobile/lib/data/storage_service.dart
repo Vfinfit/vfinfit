@@ -6,7 +6,7 @@ import 'supabase_client.dart';
 class StorageService {
   static Future<String?> signDocumentUrl(String path) async {
     try {
-      final url = await supabase.storage.from('documents').createSignedUrl(path, 3600);
+      final url = await supabase.storage.from('client-docs').createSignedUrl(path, 3600);
       return url;
     } catch (_) {
       return null;
@@ -80,7 +80,7 @@ class StorageService {
     final objectPath = '$customerId/${DateTime.now().millisecondsSinceEpoch}_$safeName';
 
     try {
-      await supabase.storage.from('documents').uploadBinary(
+      await supabase.storage.from('client-docs').uploadBinary(
             objectPath,
             bytes,
             fileOptions: FileOptions(contentType: mimeType, upsert: false),

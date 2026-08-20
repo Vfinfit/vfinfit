@@ -454,14 +454,24 @@ class BackendAPI {
   }
 
   static Future<String> queryFinBot(String query) async {
+    final session = supabase.auth.currentSession;
     try {
       final res = await http.post(
         Uri.parse(AppConfig.finbotUrl),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'question': query}),
+        headers: {
+          'Content-Type': 'application/json',
+          if (session?.accessToken != null) 'Authorization': 'Bearer ${session!.accessToken}',
+          'x-finbot-key': 'finfit-mobile-client', // Example key as per requirements
+        },
+        body: jsonEncode({
+          'messages': [
+            {'role': 'user', 'content': query}
+          ]
+        }),
       );
       final data = jsonDecode(res.body);
-      return (data['answer'] ?? data['reply'] ?? 'Request processed successfully.') as String;
+      // Try multiple keys for response flexibility
+      return (data['answer'] ?? data['reply'] ?? data['content'] ?? 'Request processed successfully.') as String;
     } catch (_) {
       final q = query.toLowerCase();
       if (q.contains('revenue')) return 'Total platform revenue for this month is ₹2,84,500 across 8 active kiosks.';

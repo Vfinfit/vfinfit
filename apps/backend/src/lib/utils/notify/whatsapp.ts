@@ -29,7 +29,7 @@
  */
 export async function sendWhatsAppOtp(to: string, otp: string): Promise<void> {
     const metaToken = process.env.META_WHATSAPP_CLOUD_API_TOKEN;
-    const metaPhoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1178601808679132";
+    const metaPhoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1259403693927220";
 
     if (metaToken) {
         const cleanPhone = to.replace(/[^0-9]/g, "");
@@ -130,7 +130,7 @@ export async function sendWhatsAppInvoiceTemplate(params: {
     invoiceNumber?: string;
 }): Promise<{ ok: boolean; data?: any; error?: string }> {
     const metaToken = process.env.META_WHATSAPP_CLOUD_API_TOKEN;
-    const metaPhoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1178601808679132";
+    const metaPhoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1259403693927220";
 
     if (!metaToken) {
         return { ok: false, error: "META_WHATSAPP_CLOUD_API_TOKEN is not configured" };

@@ -158,20 +158,36 @@ async function liveCompanyOverview() {
   const totalBilled = payments.reduce((s, p) => s + Number(p.totalAmount || 0), 0);
   const totalCollected = payments.filter(p => p.status === "COMPLETED").reduce((s, p) => s + Number(p.totalAmount || 0), 0);
   const openStatuses = ["PENDING", "IN_REVIEW", "DOCUMENTS_REQUIRED", "PROCESSING"];
+  const completedCount = requests.filter(r => r.status === "COMPLETED").length;
+  const processingCount = requests.filter(r => ["IN_REVIEW", "PROCESSING", "DOCUMENTS_REQUIRED"].includes(r.status)).length;
+  const pendingCount = requests.filter(r => r.status === "PENDING").length;
+  const rejectedCount = requests.filter(r => ["REJECTED", "CANCELLED"].includes(r.status)).length;
+
   return {
     totalClients: customers.length,
+    activeClients: customers.length,
     totalEmployees: employees.length,
+    kiosksCount: employees.length,
+    totalRevenue: totalBilled,
+    pendingRequests: requests.filter(r => openStatuses.includes(r.status)).length,
+    requestStatusBreakdown: {
+      completed: completedCount,
+      processing: processingCount,
+      pending: pendingCount,
+      rejected: rejectedCount
+    },
     requests: {
       total: requests.length,
-      new: requests.filter(r => r.status === "PENDING").length,
-      inProgress: requests.filter(r => ["IN_REVIEW", "PROCESSING", "DOCUMENTS_REQUIRED"].includes(r.status)).length,
-      completed: requests.filter(r => r.status === "COMPLETED").length,
+      new: pendingCount,
+      inProgress: processingCount,
+      completed: completedCount,
       open: requests.filter(r => openStatuses.includes(r.status)).length
     },
     revenue: { totalBilled, totalCollected, pendingDues: totalBilled - totalCollected, currency: "INR" },
     dataSource: "live dashboard database (real customer/service_request/payment tables)"
   };
 }
+
 
 async function liveSearchClients(query) {
   const q = String(query || "").trim();

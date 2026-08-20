@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:speech_to_text/speech_to_text.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../data/api_client.dart';
 import '../theme/theme_provider.dart';
 
@@ -29,6 +33,55 @@ class _ChatScreenState extends State<ChatScreen> {
   ];
   bool _busy = false;
 
+  final SpeechToText _speech = SpeechToText();
+  final FlutterTts _tts = FlutterTts();
+  bool _isListening = false;
+  bool _ttsEnabled = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _initSpeech();
+  }
+
+  Future<void> _initSpeech() async {
+    await _speech.initialize();
+  }
+
+  Future<void> _listen() async {
+    if (!_isListening) {
+      bool available = await _speech.initialize(
+        onStatus: (status) {
+          if (status == 'notListening' || status == 'done') setState(() => _isListening = false);
+        },
+        onError: (err) => setState(() => _isListening = false),
+      );
+      if (available) {
+        setState(() => _isListening = true);
+        _speech.listen(
+          onResult: (val) {
+            setState(() {
+              _controller.text = val.recognizedWords;
+            });
+            if (val.finalResult) {
+              _isListening = false;
+              // Optionally auto-send on final result
+              // _send(val.recognizedWords);
+            }
+          },
+        );
+      }
+    } else {
+      setState(() => _isListening = false);
+      _speech.stop();
+    }
+  }
+
+  Future<void> _speak(String text) async {
+    if (!_ttsEnabled) return;
+    await _tts.speak(text);
+  }
+
   Future<void> _send(String text) async {
     if (text.trim().isEmpty || _busy) return;
     setState(() {
@@ -40,11 +93,58 @@ class _ChatScreenState extends State<ChatScreen> {
     try {
       final reply = await BackendAPI.queryFinBot(text);
       setState(() => _messages.add(_ChatMessage(isUser: false, content: reply)));
+      _speak(reply);
     } catch (_) {
       setState(() => _messages.add(_ChatMessage(isUser: false, content: '⚠️ Unable to query FinBot right now.')));
     }
     setState(() => _busy = false);
     _scrollToEnd();
+  }
+
+  void _showMediaPreview(BuildContext context, String url) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: IconButton(icon: const Icon(Icons.close, color: Colors.white), onPressed: () => Navigator.pop(ctx)),
+            ),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: url.endsWith('.pdf')
+                  ? Container(
+                      height: 400,
+                      color: Colors.white,
+                      alignment: Alignment.center,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.picture_as_pdf, size: 64, color: Colors.red),
+                          const SizedBox(height: 16),
+                          const Text('PDF Document', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 20),
+                          ElevatedButton(
+                            onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+                            child: const Text('Open in Browser'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : Image.network(
+                      url,
+                      fit: BoxFit.contain,
+                      loadingBuilder: (context, child, progress) => progress == null ? child : const Center(child: CircularProgressIndicator(color: Colors.white)),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _scrollToEnd() {
@@ -100,7 +200,47 @@ class _ChatScreenState extends State<ChatScreen> {
                     border: m.isUser ? null : Border.all(color: colors.border),
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Text(m.content, style: TextStyle(color: m.isUser ? colors.onAccent : colors.text, fontSize: 13)),
+                  child: MarkdownBody(
+                    data: m.content,
+                    selectable: true,
+                    imageBuilder: (uri, title, alt) {
+                      return GestureDetector(
+                        onTap: () => _showMediaPreview(context, uri.toString()),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.network(
+                            uri.toString(),
+                            fit: BoxFit.cover,
+                            errorBuilder: (ctx, err, stack) => Container(
+                              padding: const EdgeInsets.all(12),
+                              color: colors.surface2,
+                              child: Row(
+                                children: [
+                                  Icon(Icons.broken_image_outlined, color: colors.muted, size: 16),
+                                  const SizedBox(width: 8),
+                                  Text('Image unavailable', style: TextStyle(color: colors.muted, fontSize: 11)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                    onTapLink: (text, href, title) {
+                      if (href != null) {
+                        if (href.endsWith('.pdf') || href.contains('storage')) {
+                          _showMediaPreview(context, href);
+                        } else {
+                          launchUrl(Uri.parse(href), mode: LaunchMode.externalApplication);
+                        }
+                      }
+                    },
+                    styleSheet: MarkdownStyleSheet(
+                      p: TextStyle(color: m.isUser ? colors.onAccent : colors.text, fontSize: 13),
+                      a: TextStyle(color: m.isUser ? colors.onAccent : colors.accent, decoration: TextDecoration.underline),
+                      img: const TextStyle(fontSize: 10),
+                    ),
+                  ),
                 ),
               );
             },
@@ -117,6 +257,10 @@ class _ChatScreenState extends State<ChatScreen> {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Row(
               children: [
+                IconButton(
+                  icon: Icon(_ttsEnabled ? Icons.volume_up : Icons.volume_off, color: colors.subtle),
+                  onPressed: () => setState(() => _ttsEnabled = !_ttsEnabled),
+                ),
                 Expanded(
                   child: TextField(
                     controller: _controller,
@@ -130,6 +274,10 @@ class _ChatScreenState extends State<ChatScreen> {
                       fillColor: colors.surface2,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide(color: colors.border)),
+                      prefixIcon: IconButton(
+                        icon: Icon(_isListening ? Icons.mic : Icons.mic_none, color: _isListening ? Colors.red : colors.muted),
+                        onPressed: _listen,
+                      ),
                     ),
                   ),
                 ),

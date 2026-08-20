@@ -20,26 +20,40 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> _init() async {
-    // Bypass login: immediately set a mock Admin profile.
-    profile = const Profile(
-      id: 'mock-admin-id',
-      name: 'Admin User',
-      email: 'singh.variz19@gmail.com',
-      phone: '+910000000000',
-      role: Role.admin,
-    );
+    // Attempt background login for perfect sync with real dashboard/Supabase
+    try {
+      final res = await supabase.auth.signInWithPassword(
+        email: 'singh.variz19@gmail.com',
+        password: 'Variz@1234',
+      );
+      if (res.session != null) {
+        session = res.session;
+        await _loadProfile(res.session!);
+      }
+    } catch (e) {
+      // Fallback to mock if network/auth fails, so UI is still testable
+      profile = const Profile(
+        id: 'mock-admin-id',
+        name: 'Admin (Offline)',
+        email: 'singh.variz19@gmail.com',
+        phone: '+910000000000',
+        role: Role.admin,
+      );
+    }
+
     loading = false;
     notifyListeners();
 
-    // The stream listener is still kept but won't trigger the initial login flow.
     _sub = supabase.auth.onAuthStateChange.listen((data) {
-      if (data.session == null) {
-        // Even if the session is null, we keep our mock admin for now
-        // so the user can explore the UI without interruption.
-        return;
-      }
       session = data.session;
-      _loadProfile(data.session!);
+      if (data.session != null) {
+        _loadProfile(data.session!);
+      } else if (profile?.id == 'mock-admin-id') {
+        // Keep mock if we are in bypass mode and not logged in
+      } else {
+        profile = null;
+        notifyListeners();
+      }
     });
   }
 

@@ -2515,20 +2515,49 @@ const FinfitApp = {
       this.showToast(`Invoice record saved — preparing PDF email...`, "info");
     }
 
+    let pdfUrl = "";
+    if (!pdfBase64 && (email || phone)) {
+      try {
+        const iframeUrl = await this.buildInvoiceIframeUrl(customerId, name, email, phone, invNo, today);
+        const hiddenIframe = document.createElement("iframe");
+        hiddenIframe.style.cssText = "position:absolute; left:-9999px; top:0; width:1400px; height:1600px; border:none;";
+        hiddenIframe.src = iframeUrl;
+        document.body.appendChild(hiddenIframe);
+        await new Promise((resolve) => { hiddenIframe.onload = resolve; setTimeout(resolve, 800); });
+        pdfBase64 = await this.snapshotIframeToPdfBase64(hiddenIframe.contentDocument);
+        hiddenIframe.remove();
+      } catch (err) {
+        console.warn("Could not generate PDF snapshot:", err);
+      }
+    }
+
+    if (pdfBase64) {
+      const isLocalHost = Boolean(location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.protocol === "file:");
+      const agentBase = isLocalHost ? "http://localhost:3000" : "https://finfit-agent.vercel.app";
+      try {
+        const upRes = await fetch(`${agentBase}/api/upload`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            filename: `Invoice_${invNo}.pdf`,
+            mime: "application/pdf",
+            data: pdfBase64,
+            client: name
+          })
+        });
+        const upData = await upRes.json().catch(() => null);
+        if (upData && upData.path) {
+          const sbUrl = window.SUPABASE_URL || "https://soxsxeubcnmkmilgkhus.supabase.co";
+          pdfUrl = `${sbUrl}/storage/v1/object/public/client-docs/${upData.path}`;
+        }
+      } catch (err) {
+        console.warn("[upload] Could not upload PDF for public WhatsApp link:", err);
+      }
+    }
+
     if (email) {
       this.showToast("Emailing invoice PDF to client...", "info");
       try {
-        if (!pdfBase64) {
-          const iframeUrl = await this.buildInvoiceIframeUrl(customerId, name, email, phone, invNo, today);
-          const hiddenIframe = document.createElement("iframe");
-          hiddenIframe.style.cssText = "position:absolute; left:-9999px; top:0; width:1400px; height:1600px; border:none;";
-          hiddenIframe.src = iframeUrl;
-          document.body.appendChild(hiddenIframe);
-          await new Promise((resolve) => { hiddenIframe.onload = resolve; setTimeout(resolve, 800); });
-          pdfBase64 = await this.snapshotIframeToPdfBase64(hiddenIframe.contentDocument);
-          hiddenIframe.remove();
-        }
-
         const emailRes = await this.emailInvoicePdf({ to: email, customerName: name, invoiceNo: invNo, pdfBase64 });
         this.showToast(emailRes.emailSent ? `Invoice PDF (₹${Number(basis.totalAmount).toLocaleString('en-IN')}) emailed to ${email}!` : "Invoice PDF generated!", emailRes.emailSent ? "success" : "info");
       } catch (err) {
@@ -2536,11 +2565,11 @@ const FinfitApp = {
         this.showToast(`Couldn't email invoice PDF: ${err.message}`, "danger");
       }
     } else {
-      this.showToast(`${name} has no email address on file — PDF saved to panel only.`, "warning");
+      this.showToast(`${name} has no email address on file — PDF saved to panel & WhatsApp.`, "warning");
     }
 
     if (phone) {
-      await this.sendWhatsAppInvoice(phone, name, basis.serviceName, basis.totalAmount);
+      await this.sendWhatsAppInvoice(phone, name, basis.serviceName, basis.totalAmount, pdfUrl);
     }
 
     this._allCustomersCache = null;
@@ -4347,6 +4376,7 @@ const FinfitApp = {
                 <td><span class="op-status-pill" style="background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)">${this.esc(l.status)}</span></td>
                 <td style="text-align:right">
                   <button onclick="FinfitApp.openCustomerDocumentsModal('${this.jsArg(l.id || l.clientPhone)}', '${this.jsArg(l.clientName)}')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;margin-right:4px;color:#2563eb;border-color:#bfdbfe" title="View & Upload Client Files / Vault"><i class="fa-solid fa-folder-open" style="margin-right:3px"></i>View Docs</button>
+                  <button onclick="FinfitApp.openCustomWhatsAppModal('${this.jsArg(l.clientPhone)}', '${this.jsArg(l.clientName)}')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;margin-right:4px"><i class="fa-brands fa-whatsapp" style="color:#25D366;margin-right:3px"></i>Send Text Msg</button>
                   <button onclick="FinfitApp.sendWhatsAppDocRequest('${this.jsArg(l.clientPhone)}', '${this.jsArg(l.clientName)}', '${this.jsArg(l.serviceInterest || 'Service')}')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;margin-right:4px"><i class="fa-brands fa-whatsapp" style="color:#25D366;margin-right:3px"></i>Request Docs</button>
                   <button onclick="FinfitApp.showQrPaymentModal(1768, '${this.jsArg(l.clientName)}', '${this.jsArg(l.serviceInterest || 'Income Tax Filing')}')" class="op-btn" style="font-size:10.5px;padding:3px 8px;margin-right:4px"><i class="fa-solid fa-qrcode" style="margin-right:3px"></i>QR Checkout</button>
                   <button onclick="FinfitApp.deleteKioskClientOrLead('lead', '${this.jsArg(l.id || l.clientPhone)}', '${this.jsArg(l.clientName)}')" class="op-btn op-danger" style="font-size:10.5px;padding:3px 8px;background:#ef4444;color:#ffffff;border:none;border-radius:4px;cursor:pointer" title="Delete Lead"><i class="fa-solid fa-trash" style="margin-right:3px"></i>Delete</button>
@@ -4361,6 +4391,7 @@ const FinfitApp = {
                 <td><span class="op-status-pill" style="background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)">ACTIVE</span></td>
                 <td style="text-align:right">
                   <button onclick="FinfitApp.openCustomerDocumentsModal('${this.jsArg(c.id)}', '${this.jsArg(c.name)}')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;margin-right:4px;color:#2563eb;border-color:#bfdbfe" title="View & Upload Client Files / Vault"><i class="fa-solid fa-folder-open" style="margin-right:3px"></i>View Docs</button>
+                  <button onclick="FinfitApp.openCustomWhatsAppModal('${this.jsArg(c.phone || '')}', '${this.jsArg(c.name)}')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;margin-right:4px"><i class="fa-brands fa-whatsapp" style="color:#25D366;margin-right:3px"></i>Send Text Msg</button>
                   <button onclick="FinfitApp.sendWhatsAppDocRequest('${this.jsArg(c.phone || '')}', '${this.jsArg(c.name)}', 'ITR Filing')" class="op-btn op-sec" style="font-size:10.5px;padding:3px 8px;margin-right:4px"><i class="fa-brands fa-whatsapp" style="color:#25D366;margin-right:3px"></i>Request Docs</button>
                   <button onclick="FinfitApp.showQrPaymentModal(1999, '${this.jsArg(c.name)}', 'ITR Filing')" class="op-btn" style="font-size:10.5px;padding:3px 8px;margin-right:4px"><i class="fa-solid fa-qrcode" style="margin-right:3px"></i>QR Checkout</button>
                   <button onclick="FinfitApp.deleteKioskClientOrLead('client', '${this.jsArg(c.id)}', '${this.jsArg(c.name)}')" class="op-btn op-danger" style="font-size:10.5px;padding:3px 8px;background:#ef4444;color:#ffffff;border:none;border-radius:4px;cursor:pointer" title="Delete Client"><i class="fa-solid fa-trash" style="margin-right:3px"></i>Delete</button>
@@ -5581,6 +5612,108 @@ const FinfitApp = {
     const waUrl = `https://wa.me/${phoneWithCode}?text=${encodeURIComponent(text)}`;
     window.open(waUrl, "_blank");
     this.showToast(`WhatsApp document request sent to ${clientName}!`, "success");
+  },
+
+  async sendWhatsAppTextMessage(clientPhone = "", clientName = "Client", messageText = "") {
+    const cleanPhone = String(clientPhone || "").replace(/\D/g, "").slice(-10);
+    if (!cleanPhone) {
+      this.showToast("Customer phone number is missing.", "warning");
+      return;
+    }
+    if (!messageText.trim()) {
+      this.showToast("Message text cannot be empty.", "warning");
+      return;
+    }
+    const phoneWithCode = cleanPhone.length === 10 ? "91" + cleanPhone : cleanPhone;
+    const isLocalHost = Boolean(location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.protocol === "file:");
+    const agentBase = isLocalHost ? "http://localhost:3000" : "https://finfit-agent.vercel.app";
+
+    const payload = {
+      phone: phoneWithCode,
+      customerName: clientName,
+      messageText: messageText
+    };
+
+    try {
+      this.showToast(`Sending WhatsApp text message to ${clientName}...`, "info");
+
+      // 1. Dispatch to n8n Webhook
+      const n8nWebhookUrl = localStorage.getItem("n8n_text_webhook_url") || "http://localhost:5678/webhook/send-text";
+      fetch(n8nWebhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }).catch(err => console.warn("[n8n] Local text webhook dispatch warning:", err));
+
+      // 2. Dispatch to Backend API
+      const apiRes = await fetch(`${agentBase}/api/send-text-whatsapp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await apiRes.json().catch(() => null);
+
+      if (apiRes.ok && data?.whatsappSent) {
+        this.showToast(`WhatsApp text sent to ${clientName}!`, "success");
+        return;
+      }
+    } catch (err) {
+      console.warn("Backend WhatsApp API call failed, falling back to Web link:", err);
+    }
+
+    // Direct Web Fallback
+    const waUrl = `https://wa.me/${phoneWithCode}?text=${encodeURIComponent(messageText)}`;
+    window.open(waUrl, "_blank");
+    this.showToast(`WhatsApp text chat opened for ${clientName}!`, "success");
+  },
+
+  openCustomWhatsAppModal(clientPhone = "", clientName = "Valued Customer") {
+    const modalBody = document.getElementById("modal-body");
+    const backdrop = document.getElementById("modal-backdrop");
+    if (!modalBody || !backdrop) return;
+
+    modalBody.innerHTML = `
+      <div style="padding:4px">
+        <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:8px">
+          <i class="fa-brands fa-whatsapp" style="color:#25D366;font-size:22px"></i>
+          Send Custom WhatsApp Text Message
+        </h3>
+        <div style="margin-bottom:12px">
+          <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Recipient Name</label>
+          <input type="text" id="wa-modal-name" value="${this.escapeHtml(clientName)}" class="op-input" style="width:100%">
+        </div>
+        <div style="margin-bottom:12px">
+          <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Phone Number</label>
+          <input type="tel" id="wa-modal-phone" value="${this.escapeHtml(clientPhone)}" placeholder="9876543210" class="op-input" style="width:100%">
+        </div>
+        <div style="margin-bottom:12px">
+          <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Preset Templates</label>
+          <select class="op-input" style="width:100%" onchange="document.getElementById('wa-modal-msg').value = this.value">
+            <option value="">-- Select Quick Preset --</option>
+            <option value="Hello ${this.escapeHtml(clientName)}, your tax compliance filing status has been updated to ACTIVE. Please log in to your portal. Thank you!">Status Update Alert</option>
+            <option value="Hello ${this.escapeHtml(clientName)}, please provide your latest Bank Statement & Form 16 for ITR Filing. — Team FinFit">Document Reminder</option>
+            <option value="Hello ${this.escapeHtml(clientName)}, your invoice payment of ₹1,999 has been received with thanks. — Team FinFit">Payment Acknowledgment</option>
+          </select>
+        </div>
+        <div style="margin-bottom:16px">
+          <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Message Content (Free-form Text & Emojis)</label>
+          <textarea id="wa-modal-msg" rows="4" class="op-input" style="width:100%;font-family:inherit" placeholder="Type your custom message here..."></textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px">
+          <button onclick="FinfitApp.closeModal()" class="op-btn op-sec">Cancel</button>
+          <button onclick="
+            const name = document.getElementById('wa-modal-name').value;
+            const phone = document.getElementById('wa-modal-phone').value;
+            const msg = document.getElementById('wa-modal-msg').value;
+            FinfitApp.closeModal();
+            FinfitApp.sendWhatsAppTextMessage(phone, name, msg);
+          " class="op-btn" style="background:#25D366;color:#fff">
+            <i class="fa-brands fa-whatsapp" style="margin-right:6px"></i>Send WhatsApp Text
+          </button>
+        </div>
+      </div>
+    `;
+    backdrop.classList.remove("opacity-0", "pointer-events-none");
   },
 
   async sendWhatsAppInvoice(clientPhone = "", clientName = "Client", serviceName = "Tax Filing", amount = "0", pdfUrl = "") {

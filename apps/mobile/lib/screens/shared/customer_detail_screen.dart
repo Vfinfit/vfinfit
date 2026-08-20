@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../data/api_client.dart';
 import '../../data/storage_service.dart';
+import '../../data/invoice_service.dart';
 import '../../theme/theme_provider.dart';
 import '../../widgets/detail_header.dart';
 import '../../widgets/list_row.dart';
@@ -69,6 +71,35 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                         children: [
                           _contactCard(colors),
+                          const SizedBox(height: 12),
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              final phone = _customer?['phone']?.toString() ?? 'Unknown';
+                              context.push(
+                                '${GoRouterState.of(context).matchedLocation}/invoice',
+                                extra: {
+                                  'name': name,
+                                  'email': email,
+                                  'phone': phone,
+                                  'invoiceNo': 'INV-${DateTime.now().millisecondsSinceEpoch}',
+                                  'items': _requests
+                                      .map((r) => InvoiceItem(r['serviceName']?.toString() ?? 'Service', (r['amount'] as num?)?.toDouble() ?? 0.0))
+                                      .toList(),
+                                  'paidAmount': _payments
+                                      .where((p) => p['status'] == 'COMPLETED')
+                                      .fold(0.0, (sum, p) => sum + ((p['amount'] as num?)?.toDouble() ?? 0.0)),
+                                },
+                              );
+                            },
+                            icon: const Icon(Icons.receipt_long),
+                            label: const Text('Generate Invoice PDF'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: accent,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(double.infinity, 48),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                          ),
                           const SizedBox(height: 20),
                           _sectionHeader('Service Requests', colors),
                           if (_requests.isEmpty) _empty('No service requests yet.', colors),
@@ -134,6 +165,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     final docTypeName = d['documentType']?['name']?.toString() ?? '';
     final status = d['status']?.toString() ?? '';
     final fileUrl = d['fileUrl']?.toString();
+    final isImage = fileName.toLowerCase().endsWith('.jpg') || fileName.toLowerCase().endsWith('.jpeg') || fileName.toLowerCase().endsWith('.png');
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -141,7 +173,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         children: [
           Expanded(
             child: ListRow(
-              icon: Icons.insert_drive_file_outlined,
+              icon: isImage ? Icons.image_outlined : Icons.insert_drive_file_outlined,
               iconColor: accent,
               title: fileName,
               subtitle: docTypeName,
@@ -150,7 +182,13 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
               onPress: fileUrl != null
                   ? () async {
                       final signed = await StorageService.signDocumentUrl(fileUrl);
-                      if (signed != null) await launchUrl(Uri.parse(signed), mode: LaunchMode.externalApplication);
+                      if (signed != null) {
+                        if (isImage) {
+                          _showInAppPreview(signed);
+                        } else {
+                          await launchUrl(Uri.parse(signed), mode: LaunchMode.externalApplication);
+                        }
+                      }
                     }
                   : null,
             ),
@@ -175,6 +213,28 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                 : null,
           ),
         ],
+      ),
+    );
+  }
+
+  void _showInAppPreview(String url) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: IconButton(icon: const Icon(Icons.close, color: Colors.white), onPressed: () => Navigator.pop(ctx)),
+            ),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.network(url, fit: BoxFit.contain),
+            ),
+          ],
+        ),
       ),
     );
   }

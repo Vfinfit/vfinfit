@@ -444,7 +444,7 @@ app.post("/api/send-otp-whatsapp", wrap(async (req, res) => {
   }
 
   const token = process.env.META_WHATSAPP_CLOUD_API_TOKEN;
-  const phoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1178601808679132";
+  const phoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1259403693927220";
 
   if (!token) {
     console.warn("[whatsapp] META_WHATSAPP_CLOUD_API_TOKEN not set — skipping WhatsApp OTP send to", phone);
@@ -534,21 +534,19 @@ app.post("/api/send-invoice-whatsapp", wrap(async (req, res) => {
         body: JSON.stringify(msg91Payload)
       });
       const json = await r.json().catch(() => null);
-      if (!r.ok || json?.status === "fail" || json?.hasError) {
-        console.error("[whatsapp] MSG91 send-invoice error:", json);
-        return res.status(400).json({ ok: false, error: json?.errors || json?.message || "MSG91 dispatch failed" });
+      if (r.ok && json?.status !== "fail" && !json?.hasError) {
+        return res.status(200).json({ ok: true, whatsappSent: true, provider: "msg91", messageUuid: json?.data?.message_uuid, response: json });
       }
-      return res.status(200).json({ ok: true, whatsappSent: true, provider: "msg91", messageUuid: json?.data?.message_uuid, response: json });
+      console.warn("[whatsapp] MSG91 dispatch returned error, attempting Meta Cloud API fallback...", json);
     } catch (err) {
-      console.error("[whatsapp] MSG91 send-invoice exception:", err);
-      return res.status(500).json({ ok: false, error: String(err) });
+      console.warn("[whatsapp] MSG91 exception, attempting Meta Cloud API fallback:", err);
     }
   }
 
 
   // Option 2: Direct Meta Cloud API Dispatch
   const token = process.env.META_WHATSAPP_CLOUD_API_TOKEN || "EAGHzvnfwkT8BSatpCLOxDijlzlKA1AjKYPXu7q5fw1l3FJl3kkbhrkwAZCSuYQzFpU42vv39hnESDLayMIbBu9rp7xgaXBUQZCTXwB04HnSpeAi3kKzesoUmhtmyxY2CbcOnh6BcTldruwus5UjLNr7WFTJXQywtsaZCKIH6r0nPSjIVnYaNVQRiwczlQLQggZDZD";
-  const phoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1178601808679132";
+  const phoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1259403693927220";
 
 
 
@@ -617,6 +615,55 @@ app.post("/api/send-invoice-whatsapp", wrap(async (req, res) => {
     return res.status(500).json({ ok: false, error: String(err) });
   }
 }));
+
+// ---------- WhatsApp Direct Text Message (Only Text) ----------
+// body: { phone, customerName, messageText }
+app.post("/api/send-text-whatsapp", wrap(async (req, res) => {
+  const { phone, customerName, messageText } = req.body || {};
+  if (!phone || !messageText) {
+    return res.status(400).json({ error: "phone and messageText are required" });
+  }
+
+  let cleanPhone = String(phone).replace(/\D/g, "");
+  if (cleanPhone.length === 10) cleanPhone = "91" + cleanPhone;
+
+  const token = process.env.META_WHATSAPP_CLOUD_API_TOKEN || "EAGHzvnfwkT8BSatpCLOxDijlzlKA1AjKYPXu7q5fw1l3FJl3kkbhrkwAZCSuYQzFpU42vv39hnESDLayMIbBu9rp7xgaXBUQZCTXwB04HnSpeAi3kKzesoUmhtmyxY2CbcOnh6BcTldruwus5UjLNr7WFTJXQywtsaZCKIH6r0nPSjIVnYaNVQRiwczlQLQggZDZD";
+  const phoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1259403693927220";
+
+  const payload = {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: cleanPhone,
+    type: "text",
+    text: {
+      preview_url: false,
+      body: messageText
+    }
+  };
+
+  try {
+    const r = await fetch(`https://graph.facebook.com/v18.0/${phoneId}/messages`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const json = await r.json();
+    if (!r.ok) {
+      console.error("[whatsapp] Meta send-text error:", json);
+      return res.status(r.status).json({ ok: false, error: json.error?.message || "Failed to send WhatsApp text" });
+    }
+
+    return res.status(200).json({ ok: true, whatsappSent: true, provider: "meta", messageId: json.messages?.[0]?.id });
+  } catch (err) {
+    console.error("[whatsapp] send-text exception:", err);
+    return res.status(500).json({ ok: false, error: String(err) });
+  }
+}));
+
 
 
 // ---------- Payment receipt ----------

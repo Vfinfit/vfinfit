@@ -67,16 +67,18 @@ class FloatingTabBar extends StatelessWidget {
     if (tab.isCenter) {
       return GestureDetector(
         onTap: () => onTap(index),
-        child: Container(
-          margin: const EdgeInsets.only(top: -28),
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            color: fill,
-            shape: BoxShape.circle,
-            boxShadow: [BoxShadow(color: fill.withValues(alpha: 0.4), blurRadius: 10, offset: const Offset(0, 4))],
+        child: Transform.translate(
+          offset: const Offset(0, -20),
+          child: Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: fill,
+              shape: BoxShape.circle,
+              boxShadow: [BoxShadow(color: fill.withValues(alpha: 0.4), blurRadius: 10, offset: const Offset(0, 4))],
+            ),
+            child: Icon(tab.icon, color: iconColor, size: 22),
           ),
-          child: Icon(tab.icon, color: iconColor, size: 22),
         ),
       );
     }

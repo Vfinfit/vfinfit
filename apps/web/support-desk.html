@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>VFinFit — Technical Support &amp; Role Customization Desk</title>
+  
+  <!-- Design System (2) Fonts: Sora, Inter, IBM Plex Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Supabase JS CDN Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- Design System (2): Liquid Glass Token System & CSS -->
+  <style>
+    :root {
+      --bg-app: #0A0A0A;
+      --surface-1: #111113;
+      --surface-2: #171719;
+      --surface-3: #1E1E20;
+      --border-card: rgba(255, 255, 255, 0.08);
+      --border-subtle: rgba(255, 255, 255, 0.05);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text-primary: #FFFFFF;
+      --text-secondary: rgba(255, 255, 255, 0.55);
+      --text-tertiary: rgba(255, 255, 255, 0.35);
+      --accent-blue: #6DA4F8;
+      --accent-blue-strong: #3D7AEF;
+      --accent-blue-deep: #2258D6;
+      --accent-blue-light: #A8C8FB;
+      --success: #00B774;
+      --success-soft: #48C783;
+      --warning: #FB8222;
+      --danger: #DE4645;
+      --data-grey: #4A4A4F;
+      --glass-surface: rgba(255, 255, 255, 0.04);
+      --glass-border: rgba(255, 255, 255, 0.08);
+      --glass-glow: rgba(109, 164, 248, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background: #040405 radial-gradient(circle at 50% 0%, #0F172A 0%, #040405 70%) center/cover no-repeat;
+      min-height: 100vh;
+      color: var(--text-primary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 32px 20px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Ambient Liquid Orbs */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(90px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .orb1 {
+      width: 520px;
+      height: 520px;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.05), transparent 70%);
+      top: -160px;
+      left: -120px;
+    }
+    .orb2 {
+      width: 460px;
+      height: 460px;
+      background: radial-gradient(circle, rgba(109, 164, 248, 0.12), transparent 70%);
+      bottom: -140px;
+      right: -100px;
+    }
+
+    /* Design System (2) Main Liquid Glass Container Frame */
+    .glass-frame {
+      width: 100%;
+      max-width: 1280px;
+      border-radius: 28px;
+      background: rgba(15, 17, 22, 0.55);
+      border: 1px solid var(--border-card);
+      backdrop-filter: blur(28px) saturate(150%);
+      -webkit-backdrop-filter: blur(28px) saturate(150%);
+      box-shadow: 0 40px 120px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      position: relative;
+      z-index: 1;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Topbar Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 32px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .brand-mark {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Sora', sans-serif;
+      font-weight: 800;
+      font-size: 18px;
+      color: #0A0A0A;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+    }
+    .brand-title {
+      font-family: 'Sora', sans-serif;
+      font-size: 20px;
+      font-weight: 600;
+      color: #FFFFFF;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-title span {
+      color: var(--accent-blue);
+    }
+    .brand-badge {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(109, 164, 248, 0.15);
+      color: var(--accent-blue);
+      border: 1px solid rgba(109, 164, 248, 0.3);
+    }
+    .brand-subtitle {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .status-pill-online {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--success-soft);
+      background: rgba(0, 183, 116, 0.12);
+      border: 1px solid rgba(0, 183, 116, 0.25);
+      padding: 6px 14px;
+      border-radius: 999px;
+    }
+    .status-dot-pulse {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+      animation: pulseDot 2s infinite;
+    }
+    @keyframes pulseDot {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      50% { transform: scale(1.2); opacity: 1; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+
+    /* Glass Buttons */
+    .btn-glass {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-card);
+      border-radius: 12px;
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 9px 16px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.18s ease;
+    }
+    .btn-glass:hover {
+      background: rgba(255, 255, 255, 0.09);
+      color: #FFFFFF;
+      border-color: var(--border-strong);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-blue), var(--accent-blue-strong));
+      border: none;
+      border-radius: 12px;
+      color: #FFFFFF;
+      font-family: 'Sora', sans-serif;
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 12px 24px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 16px rgba(109, 164, 248, 0.35);
+      transition: all 0.18s ease;
+    }
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #7EB0FA, #4A83F2);
+      box-shadow: 0 6px 20px rgba(109, 164, 248, 0.45);
+      transform: translateY(-1px);
+    }
+
+    /* Content Body & Grid */
+    .content-area {
+      padding: 32px;
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 28px;
+    }
+    @media (max-width: 1024px) {
+      .content-area {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Glass Cards */
+    .glass-card {
+      background: var(--glass-surface);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      padding: 26px 28px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .glass-card.glow::before {
+      content: '';
+      position: absolute;
+      top: -60px;
+      right: -60px;
+      width: 220px;
+      height: 220px;
+      background: radial-gradient(circle, rgba(109, 164, 248, 0.12), transparent 70%);
+      pointer-events: none;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 22px;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 14px;
+    }
+    .card-title {
+      font-family: 'Sora', sans-serif;
+      font-size: 16px;
+      font-weight: 600;
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .card-title i {
+      color: var(--accent-blue);
+    }
+    .ticket-id-tag {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      color: var(--accent-blue-light);
+      background: rgba(109, 164, 248, 0.12);
+      border: 1px solid rgba(109, 164, 248, 0.25);
+      padding: 4px 10px;
+      border-radius: 8px;
+    }
+
+    /* Form Controls */
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .form-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.85) !important;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .form-label span.required {
+      color: var(--danger);
+      margin-left: 3px;
+    }
+
+    .form-control {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-card);
+      border-radius: 12px;
+      padding: 12px 16px;
+      color: #FFFFFF !important;
+      font-size: 13px;
+      transition: all 0.18s ease;
+    }
+    .form-control:focus {
+      outline: none;
+      background: rgba(255, 255, 255, 0.08);
+      border-color: var(--accent-blue);
+      box-shadow: 0 0 12px rgba(109, 164, 248, 0.25);
+    }
+    .form-control::placeholder {
+      color: rgba(255, 255, 255, 0.45) !important;
+    }
+    select.form-control {
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='rgba(255,255,255,0.4)'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      background-size: 16px;
+      background-color: #141417;
+      color: #FFFFFF !important;
+    }
+    select.form-control option,
+    select.form-control optgroup {
+      background-color: #171719 !important;
+      color: #FFFFFF !important;
+      padding: 10px 14px;
+    }
+    textarea.form-control {
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    /* Grid layout inside form */
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 640px) {
+      .form-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Priority Pills Selector */
+    .priority-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    @media (max-width: 640px) {
+      .priority-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    .priority-option {
+      position: relative;
+    }
+    .priority-option input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .priority-pill {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-card);
+      border-radius: 12px;
+      padding: 10px 12px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .priority-option input:checked + .priority-pill {
+      background: rgba(109, 164, 248, 0.15);
+      border-color: var(--accent-blue);
+      color: #FFFFFF;
+      box-shadow: 0 0 12px rgba(109, 164, 248, 0.25);
+    }
+    .priority-option input[value="URGENT"]:checked + .priority-pill {
+      background: rgba(222, 70, 69, 0.18);
+      border-color: var(--danger);
+      color: #FF8585;
+      box-shadow: 0 0 12px rgba(222, 70, 69, 0.25);
+    }
+
+    /* WhatsApp Live Preview Box */
+    .wa-preview-box {
+      background: #0B141A;
+      border: 1px solid rgba(0, 183, 116, 0.3);
+      border-radius: 16px;
+      padding: 18px;
+      font-size: 12px;
+      color: #E2E8F0;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
+    }
+    .wa-preview-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--success-soft);
+      font-weight: 600;
+      font-size: 11.5px;
+    }
+
+    /* Ticket History Item */
+    .history-item {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 14px 16px;
+      transition: all 0.18s ease;
+      margin-bottom: 10px;
+    }
+    .history-item:hover {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: var(--border-card);
+    }
+
+    /* Modal Overlay */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(12px);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Toast Notification */
+    #toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .toast-msg {
+      background: rgba(17, 17, 19, 0.95);
+      border: 1px solid var(--accent-blue);
+      color: #FFFFFF;
+      padding: 14px 20px;
+      border-radius: 14px;
+      font-size: 12.5px;
+      font-weight: 500;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      animation: toastIn 0.25s ease forwards;
+    }
+    @keyframes toastIn {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+
+  <!-- Main Glass Frame (Design System 2) -->
+  <div class="glass-frame">
+    
+    <!-- Topbar Header -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-mark"><img src="logo (2).png" alt="VFinFit Logo" style="width:100%;height:100%;object-fit:contain;padding:4px" /></div>
+        <div>
+          <div class="brand-title">
+            VFinFit <span>Technical Support Desk</span>
+          </div>
+          <div class="brand-subtitle">Employee Technical Help Desk &amp; Role Customization Portal</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Grid -->
+    <div class="content-area">
+      
+      <!-- Left Column: Support Form -->
+      <div>
+        <div class="glass-card glow">
+          
+          <div class="card-head">
+            <div class="card-title">
+              <i class="fa-solid fa-headset"></i>
+              Submit Support or Role Customization Request
+            </div>
+            <div id="ticket-id-display" class="ticket-id-tag">Ticket ID: Auto-Generated</div>
+          </div>
+
+          <form id="support-ticket-form" onsubmit="handleTicketSubmit(event)">
+            
+            <!-- Employee Info Row -->
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Employee Full Name <span class="required">*</span></label>
+                <input type="text" id="employeeName" required placeholder="e.g. Variz Singh" class="form-control" />
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">WhatsApp / Mobile Number <span class="required">*</span></label>
+                <input type="tel" id="whatsappNumber" required placeholder="+91 98765 43210" class="form-control" />
+              </div>
+            </div>
+
+            <!-- Role & Category Row -->
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Your Staff Role <span class="required">*</span></label>
+                <select id="employeeRole" required class="form-control">
+                  <option value="ADMIN">Administrator (ADMIN)</option>
+                  <option value="AGENT" selected>Kiosk Agent / Operator (AGENT)</option>
+                  <option value="MARKETING">Marketing &amp; Growth Team</option>
+                  <option value="SUPPORT">Technical Support Desk Staff</option>
+                  <option value="FINANCE">Finance &amp; CA Accountant</option>
+                  <option value="DEVELOPER">Developer / Systems Engineer</option>
+                  <option value="OTHER">Other Custom Employee Role</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Request Category <span class="required">*</span></label>
+                <select id="requestCategory" required class="form-control">
+                  <option value="ROLE_CUSTOMIZATION">⚙️ Role &amp; Permission Customization</option>
+                  <option value="TECHNICAL_BUG">🛠️ Technical Support / System Bug</option>
+                  <option value="MOBILE_APP">📱 Mobile Flutter App Support</option>
+                  <option value="ACCOUNT_ACCESS">🔑 Account Access &amp; Password Reset</option>
+                  <option value="FEATURE_REQUEST">💡 New Feature Suggestion</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Priority Selector -->
+            <div class="form-group">
+              <label class="form-label">Priority Level <span class="required">*</span></label>
+              <div class="priority-grid">
+                <label class="priority-option">
+                  <input type="radio" name="priority" value="LOW" />
+                  <div class="priority-pill">🟢 Low</div>
+                </label>
+                <label class="priority-option">
+                  <input type="radio" name="priority" value="MEDIUM" checked />
+                  <div class="priority-pill">🟡 Medium</div>
+                </label>
+                <label class="priority-option">
+                  <input type="radio" name="priority" value="HIGH" />
+                  <div class="priority-pill">🟠 High</div>
+                </label>
+                <label class="priority-option">
+                  <input type="radio" name="priority" value="URGENT" />
+                  <div class="priority-pill">🔴 Urgent / Critical</div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Desired Role Customizations -->
+            <div class="form-group">
+              <label class="form-label">
+                Desired Role &amp; App/Dashboard Customizations
+                <span style="font-weight:400;color:var(--text-tertiary)">Describe tab views or permissions needed</span>
+              </label>
+              <textarea id="roleCustomization" rows="3" placeholder="e.g. I need access to view the GST returns tab on my Agent Kiosk view and want a custom button to generate quick client invoices without switching tabs." class="form-control"></textarea>
+            </div>
+
+            <!-- Technical Support Description -->
+            <div class="form-group">
+              <label class="form-label">Detailed Technical Support Description <span class="required">*</span></label>
+              <textarea id="issueDescription" required rows="4" placeholder="Explain the technical problem, error message, steps to reproduce, or support requested..." class="form-control"></textarea>
+            </div>
+
+            <!-- Submit Button Footer -->
+            <div style="display:flex;align-items:center;justify-content:space-between;padding-top:16px;border-top:1px solid var(--border-subtle);margin-top:10px">
+              <div style="font-size:11.5px;color:var(--text-tertiary);display:flex;align-items:center;gap:6px">
+                <i class="fa-solid fa-lock" style="color:var(--success-soft)"></i>
+                Persisted to Supabase &amp; Relayed via n8n
+              </div>
+
+              <button type="submit" id="submit-btn" class="btn-primary">
+                <i class="fa-brands fa-whatsapp" style="font-size:16px"></i>
+                <span>Submit to CTO</span>
+              </button>
+            </div>
+
+          </form>
+
+        </div>
+      </div>
+
+      <!-- Right Column: Ticket History -->
+      <div style="display:flex;flex-direction:column;gap:24px">
+        
+        <!-- Ticket History -->
+        <div class="glass-card glow">
+          <div class="card-head" style="margin-bottom:14px">
+            <div class="card-title" style="font-size:15px">
+              <i class="fa-solid fa-clock-rotate-left"></i>
+              Your Ticket History
+            </div>
+            <button onclick="clearHistory()" style="font-size:11px;color:var(--text-tertiary);background:none;border:none;cursor:pointer">Clear</button>
+          </div>
+
+          <div id="tickets-history-container" style="max-height:500px;overflow-y:auto">
+            <p style="font-size:12px;color:var(--text-tertiary);text-align:center;padding:24px 0">No recent support tickets submitted yet.</p>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Automation Settings Modal -->
+  <div id="config-modal" class="modal-overlay">
+    <div class="glass-card" style="width:100%;max-width:520px;padding:32px;box-shadow:0 30px 80px rgba(0,0,0,0.9)">
+      <div class="card-head">
+        <div class="card-title">
+          <i class="fa-solid fa-sliders"></i>
+          n8n &amp; Supabase Settings
+        </div>
+        <button onclick="closeConfigModal()" style="background:none;border:none;color:var(--text-tertiary);cursor:pointer"><i class="fa-solid fa-xmark" style="font-size:18px"></i></button>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px;margin-bottom:24px">
+        <div class="form-group" style="margin:0">
+          <label class="form-label">n8n Webhook URL</label>
+          <input type="url" id="n8nWebhookInput" placeholder="https://n8n.vfinfit.com/webhook/support-ticket" class="form-control" style="font-family:'IBM Plex Mono',monospace;font-size:12px" />
+          <p style="font-size:11px;color:var(--text-tertiary);margin-top:4px">The HTTP POST endpoint triggered when employees submit tickets.</p>
+        </div>
+
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Supabase Table Name</label>
+          <input type="text" id="supabaseTableInput" value="support_tickets" class="form-control" style="font-family:'IBM Plex Mono',monospace;font-size:12px" />
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:12px">
+        <button onclick="closeConfigModal()" class="btn-glass">Cancel</button>
+        <button onclick="saveConfigModal()" class="btn-primary" style="padding:9px 20px;font-size:12.5px">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container"></div>
+
+  <script>
+    const STORAGE_KEY = 'vfinfit_support_tickets_history';
+    const CONFIG_KEY = 'vfinfit_n8n_config';
+
+    let appConfig = {
+      n8nWebhookUrl: 'http://localhost:5678/webhook/support-ticket',
+      supabaseTable: 'support_tickets'
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadConfig();
+      loadTicketHistory();
+      setupFormLivePreview();
+    });
+
+    function loadConfig() {
+      try {
+        const saved = localStorage.getItem(CONFIG_KEY);
+        if (saved) appConfig = { ...appConfig, ...JSON.parse(saved) };
+      } catch (e) {}
+    }
+
+    function openConfigModal() {
+      document.getElementById('n8nWebhookInput').value = appConfig.n8nWebhookUrl;
+      document.getElementById('supabaseTableInput').value = appConfig.supabaseTable;
+      document.getElementById('config-modal').classList.add('active');
+    }
+
+    function closeConfigModal() {
+      document.getElementById('config-modal').classList.remove('active');
+    }
+
+    function saveConfigModal() {
+      appConfig.n8nWebhookUrl = document.getElementById('n8nWebhookInput').value.trim() || appConfig.n8nWebhookUrl;
+      appConfig.supabaseTable = document.getElementById('supabaseTableInput').value.trim() || 'support_tickets';
+      localStorage.setItem(CONFIG_KEY, JSON.stringify(appConfig));
+      localStorage.setItem('n8n_webhook_url', appConfig.n8nWebhookUrl);
+      closeConfigModal();
+      showToast('Automation settings saved successfully!');
+    }
+
+    function setupFormLivePreview() {
+      const fields = ['employeeName', 'employeeRole', 'whatsappNumber', 'requestCategory', 'roleCustomization', 'issueDescription'];
+      fields.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', updateLivePreview);
+      });
+      document.querySelectorAll('input[name="priority"]').forEach(radio => {
+        radio.addEventListener('change', updateLivePreview);
+      });
+    }
+
+    function updateLivePreview() {
+      const name = document.getElementById('employeeName')?.value || 'Variz Singh';
+      const role = document.getElementById('employeeRole')?.value || 'AGENT';
+      const phone = document.getElementById('whatsappNumber')?.value || '+91 98765 43210';
+      const category = document.getElementById('requestCategory')?.value || 'Role Customization';
+      const customization = document.getElementById('roleCustomization')?.value || '';
+      const description = document.getElementById('issueDescription')?.value || '';
+      const priority = document.querySelector('input[name="priority"]:checked')?.value || 'MEDIUM';
+
+      const pName = document.getElementById('preview-name'); if (pName) pName.innerText = name;
+      const pRole = document.getElementById('preview-role'); if (pRole) pRole.innerText = role;
+      const pPhone = document.getElementById('preview-phone'); if (pPhone) pPhone.innerText = phone;
+      const pCat = document.getElementById('preview-category'); if (pCat) pCat.innerText = category.replace('_', ' ');
+      const pPrio = document.getElementById('preview-priority'); if (pPrio) pPrio.innerText = priority;
+
+      const pSum = document.getElementById('preview-summary');
+      if (pSum) {
+        const summaryText = (customization ? `Customizations: ${customization}. ` : '') + (description ? `Issue: ${description}` : 'Employee requesting role customizations & tech support.');
+        pSum.innerText = summaryText.length > 120 ? summaryText.slice(0, 120) + '...' : summaryText;
+      }
+    }
+
+    async function handleTicketSubmit(event) {
+      event.preventDefault();
+
+      const btn = document.getElementById('submit-btn');
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Submitting to CTO...</span>`;
+
+      const ticketId = 'TKT-2026-' + Math.floor(1000 + Math.random() * 9000);
+      const name = document.getElementById('employeeName').value.trim();
+      const phone = document.getElementById('whatsappNumber').value.trim();
+      const role = document.getElementById('employeeRole').value;
+      const category = document.getElementById('requestCategory').value;
+      const priority = document.querySelector('input[name="priority"]:checked')?.value || 'MEDIUM';
+      const roleCustomization = document.getElementById('roleCustomization').value.trim();
+      const issueDescription = document.getElementById('issueDescription').value.trim();
+
+      const ticketPayload = {
+        ticketId,
+        createdAt: new Date().toISOString(),
+        employeeName: name,
+        whatsappNumber: phone,
+        employeeRole: role,
+        requestCategory: category,
+        priority,
+        roleCustomization,
+        issueDescription,
+        status: 'SUBMITTED'
+      };
+
+      // 1. Trigger n8n Webhook (dispatches directly to n8n -> OpenAI -> WhatsApp)
+
+      // 2. Trigger n8n Webhook (Localhost, Local IP & Configured Endpoints)
+      const localEndpoints = [
+        appConfig.n8nWebhookUrl,
+        'http://localhost:5678/webhook-test/support-ticket',
+        'http://localhost:5678/webhook/support-ticket',
+        'http://192.168.0.105:5678/webhook/support-ticket',
+        'http://192.168.0.105:5678/webhook-test/support-ticket',
+        'http://127.0.0.1:5678/webhook-test/support-ticket',
+        'http://127.0.0.1:5678/webhook/support-ticket'
+      ];
+
+      const postToWebhook = async (url) => {
+        try {
+          await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(ticketPayload)
+          });
+        } catch (err) {
+          try {
+            // Fallback with no-cors if browser restricts file:// origin fetch
+            await fetch(url, {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(ticketPayload)
+            });
+          } catch (e) {
+            console.warn('Local n8n dispatch error:', url, e);
+          }
+        }
+      };
+
+      await Promise.allSettled(localEndpoints.map(url => postToWebhook(url)));
+
+      // 3. Save to Local Storage History
+      saveTicketToLocalHistory(ticketPayload);
+
+      // Reset Button & Form
+      btn.disabled = false;
+      btn.innerHTML = `<i class="fa-brands fa-whatsapp" style="font-size:16px"></i> <span>Submit to CTO</span>`;
+
+      showToast(`Support Ticket ${ticketId} created! WhatsApp alert dispatched.`);
+      document.getElementById('support-ticket-form').reset();
+      updateLivePreview();
+      loadTicketHistory();
+    }
+
+    function saveTicketToLocalHistory(ticket) {
+      try {
+        const history = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        history.unshift(ticket);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(0, 10)));
+      } catch (e) {}
+    }
+
+    function loadTicketHistory() {
+      const container = document.getElementById('tickets-history-container');
+      try {
+        const history = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        if (history.length === 0) {
+          container.innerHTML = `<p style="font-size:12px;color:var(--text-tertiary);text-align:center;padding:24px 0">No recent support tickets submitted yet.</p>`;
+          return;
+        }
+
+        container.innerHTML = history.map(t => `
+          <div class="history-item">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:var(--accent-blue)">${t.ticketId}</span>
+              <span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(109,164,248,0.12);color:var(--accent-blue)">${t.priority}</span>
+            </div>
+            <p style="font-size:12px;font-weight:600;color:#FFFFFF">${escHtml(t.employeeName)} <span style="font-weight:400;color:var(--text-tertiary)">(${t.employeeRole})</span></p>
+            <p style="font-size:11px;color:var(--text-secondary);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(t.issueDescription || t.roleCustomization)}</p>
+          </div>
+        `).join('');
+      } catch (e) {
+        container.innerHTML = `<p style="font-size:12px;color:var(--danger)">Failed to load history.</p>`;
+      }
+    }
+
+    function clearHistory() {
+      localStorage.removeItem(STORAGE_KEY);
+      loadTicketHistory();
+      showToast('Ticket history cleared');
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'toast-msg';
+      toast.innerHTML = `
+        <i class="fa-solid fa-circle-check" style="color:var(--success-soft);font-size:14px"></i>
+        <span>${escHtml(message)}</span>
+      `;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 4000);
+    }
+
+    function escHtml(str) {
+      return (str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+  </script>
+</body>
+</html>

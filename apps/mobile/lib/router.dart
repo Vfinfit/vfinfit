@@ -1,5 +1,4 @@
 import 'package:go_router/go_router.dart';
-import 'data/profile.dart';
 import 'state/auth_provider.dart';
 import 'screens/login_screen.dart';
 import 'screens/splash_screen.dart';
@@ -17,6 +16,8 @@ import 'screens/admin/commissions_screen.dart';
 import 'screens/admin/tasks_screen.dart';
 import 'screens/shared/chat_tab_screen.dart';
 import 'screens/shared/customer_detail_screen.dart';
+import 'screens/shared/invoice_preview_screen.dart';
+import 'data/invoice_service.dart';
 import 'screens/kiosk/kiosk_shell.dart';
 import 'screens/kiosk/overview_screen.dart';
 import 'screens/kiosk/tasks_screen.dart';
@@ -62,6 +63,22 @@ GoRouter buildRouter(AuthProvider auth) {
                     customerId: s.pathParameters['id']!,
                     name: s.uri.queryParameters['name'],
                   ),
+                  routes: [
+                    GoRoute(
+                      path: 'invoice',
+                      builder: (c, s) {
+                        final extra = s.extra as Map<String, dynamic>;
+                        return InvoicePreviewScreen(
+                          customerName: extra['name'],
+                          customerEmail: extra['email'],
+                          customerPhone: extra['phone'],
+                          invoiceNo: extra['invoiceNo'],
+                          items: extra['items'],
+                          paidAmount: extra['paidAmount'],
+                        );
+                      },
+                    ),
+                  ],
                 ),
               ],
             ),
