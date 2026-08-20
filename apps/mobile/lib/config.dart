@@ -8,7 +8,7 @@ class AppConfig {
   );
   static const finbotUrl = String.fromEnvironment(
     'FINBOT_URL',
-    defaultValue: 'https://dashboard.mrfinfit.in/api/finbot',
+    defaultValue: 'https://dashboard.mrfinfit.in/api/chat',
   );
   static const supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
