@@ -485,6 +485,16 @@ app.post("/api/send-otp-whatsapp", wrap(async (req, res) => {
   }
 }));
 
+// Meta Webhook Verification (GET)
+app.get("/api/webhook", (req, res) => {
+  const mode = req.query["hub.mode"];
+  const challenge = req.query["hub.challenge"];
+  if (mode === "subscribe") {
+    return res.status(200).send(challenge);
+  }
+  return res.status(200).send("Meta Webhook Active");
+});
+
 // ---------- Send Invoice via MSG91 WhatsApp API / Meta Cloud API (Template: invoice) ----------
 // body: { phone, customerName, serviceName, amount, pdfUrl, invoiceNumber }
 app.post("/api/send-invoice-whatsapp", wrap(async (req, res) => {
@@ -514,18 +524,26 @@ app.post("/api/send-invoice-whatsapp", wrap(async (req, res) => {
       integrated_number: msg91IntegratedNumber,
       content_type: "template",
       payload: {
-        to: cleanPhone,
         type: "template",
         template: {
-          name: "invoice",
+          name: "invoice_notification",
           language: { code: "en", policy: "deterministic" },
-          components: msg91Components
+          to_and_components: [
+            {
+              to: [cleanPhone],
+              components: {
+                body_1: { type: "text", value: String(customerName) },
+                body_2: { type: "text", value: String(serviceName || "Tax & Compliance Filing") },
+                body_3: { type: "text", value: typeof amount === 'number' ? `${amount}` : String(amount || "0") }
+              }
+            }
+          ]
         }
       }
     };
 
     try {
-      const r = await fetch("https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/", {
+      const r = await fetch("https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -545,7 +563,7 @@ app.post("/api/send-invoice-whatsapp", wrap(async (req, res) => {
 
 
   // Option 2: Direct Meta Cloud API Dispatch
-  const token = process.env.META_WHATSAPP_CLOUD_API_TOKEN || "EAGHzvnfwkT8BSatpCLOxDijlzlKA1AjKYPXu7q5fw1l3FJl3kkbhrkwAZCSuYQzFpU42vv39hnESDLayMIbBu9rp7xgaXBUQZCTXwB04HnSpeAi3kKzesoUmhtmyxY2CbcOnh6BcTldruwus5UjLNr7WFTJXQywtsaZCKIH6r0nPSjIVnYaNVQRiwczlQLQggZDZD";
+  const token = process.env.META_WHATSAPP_CLOUD_API_TOKEN || "EAGHzvnfwkT8BSUihsQosd0zmi6PXlWlDCL9zZCIkWfg9ptmmDjamLjd3zHJB5lxZBXYjKGP8y2E1M5R0mE5V6YjTi9MHV5XL35FybmZBHCiT8mTXfWt2zd74EwkzHIs3GqI5Q4wdTLkKt6X46ZCmdKhHeCGpig9KPUfhZAEYKidcGtRxA2K7Dt6JdevjblGZAVZBQZDZD";
   const phoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1259403693927220";
 
 
@@ -627,7 +645,7 @@ app.post("/api/send-text-whatsapp", wrap(async (req, res) => {
   let cleanPhone = String(phone).replace(/\D/g, "");
   if (cleanPhone.length === 10) cleanPhone = "91" + cleanPhone;
 
-  const token = process.env.META_WHATSAPP_CLOUD_API_TOKEN || "EAGHzvnfwkT8BSatpCLOxDijlzlKA1AjKYPXu7q5fw1l3FJl3kkbhrkwAZCSuYQzFpU42vv39hnESDLayMIbBu9rp7xgaXBUQZCTXwB04HnSpeAi3kKzesoUmhtmyxY2CbcOnh6BcTldruwus5UjLNr7WFTJXQywtsaZCKIH6r0nPSjIVnYaNVQRiwczlQLQggZDZD";
+  const token = process.env.META_WHATSAPP_CLOUD_API_TOKEN || "EAGHzvnfwkT8BSUihsQosd0zmi6PXlWlDCL9zZCIkWfg9ptmmDjamLjd3zHJB5lxZBXYjKGP8y2E1M5R0mE5V6YjTi9MHV5XL35FybmZBHCiT8mTXfWt2zd74EwkzHIs3GqI5Q4wdTLkKt6X46ZCmdKhHeCGpig9KPUfhZAEYKidcGtRxA2K7Dt6JdevjblGZAVZBQZDZD";
   const phoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1259403693927220";
 
   const payload = {

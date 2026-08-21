@@ -12,6 +12,17 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
+  // Meta Webhook Verification (GET)
+  if (req.method === 'GET') {
+    const mode = req.query?.['hub.mode'];
+    const challenge = req.query?.['hub.challenge'];
+
+    if (mode === 'subscribe') {
+      return res.status(200).send(challenge);
+    }
+    return res.status(200).send("Meta Webhook Endpoint Active");
+  }
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
@@ -70,7 +81,7 @@ export default async function handler(req, res) {
     }
 
     // 4. Dispatch directly to Meta WhatsApp Cloud API
-    const metaToken = process.env.META_WHATSAPP_CLOUD_API_TOKEN || "EAGHzvnfwkT8BSatpCLOxDijlzlKA1AjKYPXu7q5fw1l3FJl3kkbhrkwAZCSuYQzFpU42vv39hnESDLayMIbBu9rp7xgaXBUQZCTXwB04HnSpeAi3kKzesoUmhtmyxY2CbcOnh6BcTldruwus5UjLNr7WFTJXQywtsaZCKIH6r0nPSjIVnYaNVQRiwczlQLQggZDZD";
+    const metaToken = process.env.META_WHATSAPP_CLOUD_API_TOKEN || "EAGHzvnfwkT8BSUihsQosd0zmi6PXlWlDCL9zZCIkWfg9ptmmDjamLjd3zHJB5lxZBXYjKGP8y2E1M5R0mE5V6YjTi9MHV5XL35FybmZBHCiT8mTXfWt2zd74EwkzHIs3GqI5Q4wdTLkKt6X46ZCmdKhHeCGpig9KPUfhZAEYKidcGtRxA2K7Dt6JdevjblGZAVZBQZDZD";
     const phoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1178601808679132";
 
 

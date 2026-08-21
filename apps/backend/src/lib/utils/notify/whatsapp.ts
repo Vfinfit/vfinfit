@@ -129,18 +129,63 @@ export async function sendWhatsAppInvoiceTemplate(params: {
     pdfUrl?: string;
     invoiceNumber?: string;
 }): Promise<{ ok: boolean; data?: any; error?: string }> {
+    let cleanPhone = params.to.replace(/[^0-9]/g, "");
+    if (cleanPhone.length === 10) cleanPhone = "91" + cleanPhone;
+
+    const authKey = process.env.MSG91_AUTH_KEY || process.env.MSG91_API_KEY || "555383AVvJnIUn6a848226P1";
+    const integratedNumber = process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "15559710155";
+
+    // Primary Dispatch: MSG91 Approved Bulk Template
+    if (authKey && integratedNumber) {
+        const msg91Payload = {
+            integrated_number: integratedNumber,
+            content_type: "template",
+            payload: {
+                type: "template",
+                template: {
+                    name: "invoice_notification",
+                    language: { code: "en", policy: "deterministic" },
+                    to_and_components: [
+                        {
+                            to: [cleanPhone],
+                            components: {
+                                body_1: { type: "text", value: String(params.customerName) },
+                                body_2: { type: "text", value: String(params.serviceName || "Tax & Compliance Filing") },
+                                body_3: { type: "text", value: typeof params.amount === 'number' ? `₹${params.amount}` : String(params.amount) }
+                            }
+                        }
+                    ]
+                }
+            }
+        };
+
+        try {
+            const res = await fetch("https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    authkey: authKey,
+                },
+                body: JSON.stringify(msg91Payload)
+            });
+
+            const json = await res.json().catch(() => null);
+            if (res.ok && json?.status !== "fail" && !json?.hasError) {
+                return { ok: true, data: json };
+            }
+        } catch (e) {
+            console.warn("[whatsapp] MSG91 dispatch failed, falling back to Meta Cloud API", e);
+        }
+    }
+
     const metaToken = process.env.META_WHATSAPP_CLOUD_API_TOKEN;
     const metaPhoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1259403693927220";
 
     if (!metaToken) {
-        return { ok: false, error: "META_WHATSAPP_CLOUD_API_TOKEN is not configured" };
+        return { ok: false, error: "Neither MSG91 nor Meta Cloud API is configured" };
     }
 
-    let cleanPhone = params.to.replace(/[^0-9]/g, "");
-    if (cleanPhone.length === 10) cleanPhone = "91" + cleanPhone;
-
     const components: any[] = [];
-
     if (params.pdfUrl) {
         components.push({
             type: "header",
