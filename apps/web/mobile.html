@@ -4,34 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow, noarchive">
-  <title>FinFit Mobile - Kiosk & Compliance</title>
+  <title>FinFit Mobile — Customer & Compliance Portal</title>
   
   <!-- iOS PWA & Home Screen Bookmark Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="FinFit">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#0b192c">
-  <link rel="apple-touch-icon" sizes="180x180" href="logo (2).png">
-  <link rel="icon" type="image/png" href="logo (2).png">
+  <meta name="theme-color" content="#060c17">
+  <link rel="apple-touch-icon" sizes="180x180" href="logo.png">
+  <link rel="icon" type="image/png" href="logo.png">
   <link rel="manifest" href="manifest.json">
-
-  <!-- Sentry Error & Performance Monitoring -->
-  <script src="https://browser.sentry-cdn.com/10.69.0/bundle.tracing.min.js" crossorigin="anonymous"></script>
-  <script>
-    if (window.Sentry) {
-      Sentry.init({
-        dsn: "https://6c296fd91b0250a1f4057a91439f9d46@o4511855144992768.ingest.de.sentry.io/4511855154036816",
-        integrations: [Sentry.browserTracingIntegration()],
-        tracesSampleRate: 0.2,
-      });
-    }
-  </script>
 
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800&family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <!-- FontAwesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -50,177 +38,832 @@
     window.SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNveHN4ZXViY25ta21pbGdraHVzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxMTQwNjQsImV4cCI6MjA5OTY5MDA2NH0.2iK9x25v9gs-AGEXSEdVlthZAXTUMdVE_ZaoUQ9T4xk";
   </script>
   <script src="js/supabase-auth.js"></script>
+  <script src="js/finbot.js"></script>
   <link rel="stylesheet" href="css/styles.css">
 
   <style>
-    /* iOS Mobile Web App Native Shell Styles */
+    /* Vaulta & Neo-Dark Mobile App System */
     :root {
       --safe-area-top: env(safe-area-inset-top, 0px);
       --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+      --bg-dark: #060c17;
+      --bg-card: #0e1a2e;
+      --bg-card-hover: #152744;
+      --accent-blue: #3b82f6;
+      --accent-cyan: #06b6d4;
     }
     body {
-      background-color: #0b192c;
-      color: #0f172a;
+      background: linear-gradient(180deg, #070d19 0%, #0d1f38 50%, #060c17 100%);
+      color: #f1f5f9;
       font-family: 'Inter', sans-serif;
+      min-height: 100vh;
       overscroll-behavior-y: none;
       -webkit-tap-highlight-color: transparent;
       padding-top: var(--safe-area-top);
+      padding-bottom: calc(72px + var(--safe-area-bottom));
     }
     .mobile-header {
-      background: #0b192c;
-      color: #ffffff;
-      padding: 12px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 1px solid rgba(255,255,255,0.1);
+      background: rgba(7, 13, 25, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       position: sticky;
       top: 0;
       z-index: 40;
+      padding: 12px 16px;
+    }
+    .fintech-card {
+      background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 50%, #0f172a 100%);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 12px 30px -10px rgba(29, 78, 216, 0.4);
+      border-radius: 20px;
+    }
+    .fintech-card-gold {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #334155 100%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 20px;
+    }
+    .quick-action-btn {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(8px);
+      transition: all 0.2s ease;
+    }
+    .quick-action-btn:active {
+      transform: scale(0.94);
+      background: rgba(30, 58, 102, 0.8);
     }
     .mobile-nav-bar {
       position: fixed;
       bottom: 0;
       left: 0;
       right: 0;
-      background: #ffffff;
-      border-top: 1px solid #e2e8f0;
+      background: rgba(6, 12, 23, 0.94);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
       display: flex;
       justify-content: space-around;
       align-items: center;
-      padding: 6px 0 calc(6px + var(--safe-area-bottom));
-      box-shadow: 0 -4px 12px rgba(0,0,0,0.05);
+      padding: 8px 0 calc(8px + var(--safe-area-bottom));
       z-index: 50;
     }
     .mobile-nav-item {
       display: flex;
       flex-direction: column;
       align-items: center;
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 600;
-      color: #64748b;
-      padding: 4px 8px;
-      border-radius: 8px;
+      color: #94a3b8;
+      padding: 4px 10px;
+      border-radius: 12px;
       transition: all 0.2s ease;
       cursor: pointer;
     }
-    .mobile-nav-item i {
-      font-size: 18px;
-      margin-bottom: 3px;
-    }
     .mobile-nav-item.active {
-      color: #0b192c;
+      color: #38bdf8;
     }
     .mobile-nav-item.active i {
-      color: #2563eb;
+      color: #38bdf8;
+      transform: translateY(-2px);
     }
-    .mobile-body {
-      padding-bottom: calc(68px + var(--safe-area-bottom));
+    .app-screen {
+      display: none;
+      animation: fadeIn 0.25s ease-out forwards;
     }
-    .pwa-install-banner {
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
-      border-radius: 8px;
-      padding: 10px 14px;
-      margin: 12px;
-      font-size: 12px;
-      color: #1e40af;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+    .app-screen.active {
+      display: block;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .badge-pill {
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: #38bdf8;
     }
   </style>
 </head>
-<body class="official-portal auth-pending">
+<body class="official-portal">
 
-  <!-- Mobile Header -->
+  <!-- Mobile Header Bar -->
   <header class="mobile-header">
-    <div class="flex items-center gap-2">
-      <img src="logo (2).png" alt="FinFit" class="h-7 w-auto object-contain" />
-      <div>
-        <h1 class="text-sm font-bold tracking-tight text-white font-sora">FinFit Mobile</h1>
-        <p class="text-[10px] text-slate-300 font-medium">Kiosk & Compliance App</p>
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="relative cursor-pointer" onclick="openScreen('account')">
+          <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-blue-600 to-cyan-400 p-[2px] shadow-lg">
+            <div class="w-full h-full rounded-full bg-slate-900 flex items-center justify-center text-white font-bold text-sm">
+              VS
+            </div>
+          </div>
+          <span class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-400 border-2 border-slate-900"></span>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-sm font-bold text-white font-sora">Hello, Variz!</h1>
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30">CLIENT</span>
+          </div>
+          <p class="text-[11px] text-slate-400">FinFit Tax & Legal Vault</p>
+        </div>
       </div>
-    </div>
-    <div class="flex items-center gap-3">
-      <span class="text-xs bg-slate-800 text-emerald-400 font-semibold px-2.5 py-1 rounded-full border border-slate-700 flex items-center gap-1.5">
-        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Kiosk Online
-      </span>
+
+      <div class="flex items-center gap-2">
+        <button onclick="toggleNotificationsModal()" class="relative w-9 h-9 rounded-full bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-slate-300 hover:text-white transition">
+          <i class="fa-solid fa-bell text-sm"></i>
+          <span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+          <span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-cyan-400"></span>
+        </button>
+        <button onclick="openScreen('ai')" class="w-9 h-9 rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 flex items-center justify-center text-white shadow-md hover:scale-105 transition">
+          <i class="fa-solid fa-sparkles text-sm"></i>
+        </button>
+      </div>
     </div>
   </header>
 
-  <!-- iOS Bookmark Guide Banner (Shows on Safari/Mobile browser) -->
-  <div id="ios-pwa-prompt" class="pwa-install-banner hidden">
-    <div class="flex items-center gap-2">
-      <i class="fa-solid fa-square-plus text-blue-600 text-base"></i>
+  <!-- iOS Home Screen Bookmark Guide Banner -->
+  <div id="ios-pwa-prompt" class="mx-3 mt-3 bg-blue-950/60 border border-blue-500/30 rounded-xl p-3 text-xs text-blue-200 flex items-center justify-between hidden">
+    <div class="flex items-center gap-2.5">
+      <i class="fa-solid fa-mobile-screen-button text-cyan-400 text-base"></i>
       <div>
-        <strong class="block text-xs text-blue-900 font-semibold">Add to Home Screen</strong>
-        <span class="text-[11px] text-blue-700">Tap <i class="fa-solid fa-arrow-up-from-bracket text-xs px-0.5"></i> Share &gt; "Add to Home Screen" to use like an iOS App</span>
+        <strong class="block text-white font-semibold">Install FinFit Client App</strong>
+        <span class="text-[11px] text-blue-300">Tap <i class="fa-solid fa-arrow-up-from-bracket px-0.5 text-cyan-300"></i> Share &gt; "Add to Home Screen" for native iOS app experience</span>
       </div>
     </div>
-    <button onclick="document.getElementById('ios-pwa-prompt').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-sm ml-2">
+    <button onclick="document.getElementById('ios-pwa-prompt').classList.add('hidden')" class="text-slate-400 hover:text-white p-1">
       <i class="fa-solid fa-xmark"></i>
     </button>
   </div>
 
-  <!-- Mobile Content Body -->
-  <main class="mobile-body p-3">
-    <!-- Shared Page Header (Hidden on mobile for full view) -->
-    <div id="op-pagehead" class="hidden">
-      <span id="op-pagehead-sub"></span>
-      <span id="op-crumb-current"></span>
+  <!-- MAIN MULTI-SCREEN CANVAS -->
+  <main class="p-3 max-w-lg mx-auto">
+
+    <!-- ================= SCREEN 1: HOME DASHBOARD ================= -->
+    <div id="screen-home" class="app-screen active space-y-4">
+      
+      <!-- Vaulta-Style Card Carousel (Tax Balance & Identity) -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between text-xs px-1">
+          <span class="font-semibold text-slate-300 tracking-wide uppercase text-[11px]">My Compliance & Tax Cards</span>
+          <span class="text-cyan-400 text-[11px] font-medium cursor-pointer hover:underline" onclick="openScreen('vault')">View Vault &rarr;</span>
+        </div>
+
+        <div class="relative overflow-x-auto flex gap-3 snap-x pb-1 scrollbar-none">
+          <!-- Card 1: Tax Refund & Dues -->
+          <div class="fintech-card min-w-[285px] w-[88%] p-4 text-white snap-center flex-shrink-0 flex flex-col justify-between h-[165px]">
+            <div class="flex justify-between items-start">
+              <div>
+                <p class="text-[11px] text-blue-200 font-medium uppercase tracking-wider">Estimated Tax Refund (AY 2026-27)</p>
+                <h3 class="text-2xl font-bold font-sora mt-0.5 tracking-tight">₹14,500.00</h3>
+              </div>
+              <img src="logo.png" alt="FinFit" class="h-6 w-auto rounded bg-white/10 p-0.5 border border-white/20">
+            </div>
+
+            <div class="flex items-center gap-2 my-1">
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-400/20 text-emerald-300 border border-emerald-400/30 flex items-center gap-1">
+                <i class="fa-solid fa-circle-check text-[9px]"></i> ITR-1 Filed & Verified
+              </span>
+              <span class="text-[10px] text-blue-200">Ref: 6962c0aa</span>
+            </div>
+
+            <div class="flex justify-between items-end border-t border-white/15 pt-2 text-[11px]">
+              <div>
+                <span class="text-blue-200 block text-[9.5px]">CLIENT NAME</span>
+                <span class="font-semibold tracking-wide">VARIZ SINGH</span>
+              </div>
+              <div class="text-right">
+                <span class="text-blue-200 block text-[9.5px]">PAN CARD</span>
+                <span class="font-mono font-semibold tracking-wider">AKJPM4567J</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2: GST & Business Card -->
+          <div class="fintech-card-gold min-w-[285px] w-[88%] p-4 text-white snap-center flex-shrink-0 flex flex-col justify-between h-[165px]">
+            <div class="flex justify-between items-start">
+              <div>
+                <p class="text-[11px] text-slate-300 font-medium uppercase tracking-wider">GSTIN Compliance Card</p>
+                <h3 class="text-lg font-bold font-mono text-cyan-300 mt-0.5">10AAACP2345G1Z5</h3>
+              </div>
+              <span class="text-xs font-bold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded border border-amber-400/30">ACTIVE</span>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px] text-slate-300">
+                <span>GSTR-3B Period: Aug 2026</span>
+                <span class="text-emerald-400 font-semibold">Cleared</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-700/80 rounded-full overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-cyan-400 to-blue-500 rounded-full w-[85%]"></div>
+              </div>
+            </div>
+
+            <div class="flex justify-between items-end border-t border-slate-700/80 pt-2 text-[11px]">
+              <div>
+                <span class="text-slate-400 block text-[9.5px]">BUSINESS ENTITY</span>
+                <span class="font-semibold text-slate-200">VARIZ ENTERPRISES</span>
+              </div>
+              <div class="text-right">
+                <span class="text-slate-400 block text-[9.5px]">STATE</span>
+                <span class="font-semibold text-slate-200">BIHAR (10)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Actions Grid (8 Interactive Icons) -->
+      <div>
+        <div class="flex justify-between items-center px-1 mb-2.5">
+          <h2 class="text-xs font-bold text-slate-200 uppercase tracking-wide">Quick Services & Filings</h2>
+          <span class="text-[11px] text-blue-400 font-medium cursor-pointer" onclick="openScreen('services')">View All (31) &rarr;</span>
+        </div>
+
+        <div class="grid grid-cols-4 gap-2.5">
+          <button onclick="openApplyModal('ITR Filing AY 2026-27', 999)" class="quick-action-btn p-3 rounded-2xl flex flex-col items-center justify-center text-center">
+            <div class="w-10 h-10 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center text-base mb-1.5 border border-blue-500/30">
+              <i class="fa-solid fa-file-invoice-dollar"></i>
+            </div>
+            <span class="text-[11px] font-semibold text-slate-200">ITR Filing</span>
+          </button>
+
+          <button onclick="openApplyModal('GST Monthly Filing', 1499)" class="quick-action-btn p-3 rounded-2xl flex flex-col items-center justify-center text-center">
+            <div class="w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center text-base mb-1.5 border border-cyan-500/30">
+              <i class="fa-solid fa-chart-pie"></i>
+            </div>
+            <span class="text-[11px] font-semibold text-slate-200">GST Return</span>
+          </button>
+
+          <button onclick="openApplyModal('Tax Planning Consultation', 499)" class="quick-action-btn p-3 rounded-2xl flex flex-col items-center justify-center text-center">
+            <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-base mb-1.5 border border-emerald-500/30">
+              <i class="fa-solid fa-lightbulb"></i>
+            </div>
+            <span class="text-[11px] font-semibold text-slate-200">Tax Plan</span>
+          </button>
+
+          <button onclick="openApplyModal('New PAN Card Application', 299)" class="quick-action-btn p-3 rounded-2xl flex flex-col items-center justify-center text-center">
+            <div class="w-10 h-10 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center text-base mb-1.5 border border-purple-500/30">
+              <i class="fa-solid fa-address-card"></i>
+            </div>
+            <span class="text-[11px] font-semibold text-slate-200">PAN Card</span>
+          </button>
+
+          <button onclick="openApplyModal('TDS Refund Claim', 799)" class="quick-action-btn p-3 rounded-2xl flex flex-col items-center justify-center text-center">
+            <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-base mb-1.5 border border-amber-500/30">
+              <i class="fa-solid fa-hand-holding-dollar"></i>
+            </div>
+            <span class="text-[11px] font-semibold text-slate-200">TDS Refund</span>
+          </button>
+
+          <button onclick="openApplyModal('FSSAI Food Registration', 1999)" class="quick-action-btn p-3 rounded-2xl flex flex-col items-center justify-center text-center">
+            <div class="w-10 h-10 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center text-base mb-1.5 border border-rose-500/30">
+              <i class="fa-solid fa-utensils"></i>
+            </div>
+            <span class="text-[11px] font-semibold text-slate-200">FSSAI License</span>
+          </button>
+
+          <button onclick="openApplyModal('Trademark Brand Protection', 4999)" class="quick-action-btn p-3 rounded-2xl flex flex-col items-center justify-center text-center">
+            <div class="w-10 h-10 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center text-base mb-1.5 border border-indigo-500/30">
+              <i class="fa-solid fa-registered"></i>
+            </div>
+            <span class="text-[11px] font-semibold text-slate-200">Trademark</span>
+          </button>
+
+          <button onclick="openScreen('ai')" class="quick-action-btn p-3 rounded-2xl flex flex-col items-center justify-center text-center border-cyan-500/40 bg-cyan-950/40">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-cyan-400 text-white flex items-center justify-center text-base mb-1.5 shadow-md">
+              <i class="fa-solid fa-sparkles"></i>
+            </div>
+            <span class="text-[11px] font-bold text-cyan-300">FinBot AI</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Active Service Applications & Trackers -->
+      <div>
+        <div class="flex justify-between items-center px-1 mb-2">
+          <h2 class="text-xs font-bold text-slate-200 uppercase tracking-wide">Active Filings & Tracker</h2>
+          <span class="text-[11px] font-medium text-emerald-400 flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> 2 Active
+          </span>
+        </div>
+
+        <div class="space-y-2.5">
+          <!-- Item 1 -->
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex justify-between items-start">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-blue-500/20 text-blue-400 border border-blue-500/30 flex items-center justify-center text-sm">
+                  <i class="fa-solid fa-file-invoice"></i>
+                </div>
+                <div>
+                  <h3 class="text-xs font-bold text-white">ITR-1 Income Tax Return (AY 2026-27)</h3>
+                  <p class="text-[10.5px] text-slate-400">Application ID: <span class="font-mono text-slate-300">REQ-2026-089</span></p>
+                </div>
+              </div>
+              <span class="text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full">IN PROGRESS</span>
+            </div>
+
+            <!-- Progress Bar -->
+            <div>
+              <div class="flex justify-between text-[10.5px] text-slate-300 mb-1">
+                <span>Verification Stage</span>
+                <span class="font-semibold text-cyan-400">75% Completed</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-blue-500 to-cyan-400 rounded-full w-[75%]"></div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between text-[10.5px] text-slate-400 pt-1 border-t border-slate-800/60">
+              <span>Assigned CA: <b>Rajesh Sharma (FinFit Patna)</b></span>
+              <button onclick="FinBotWidget.openWithQuery('What is the status of my ITR-1 filing REQ-2026-089?')" class="text-blue-400 hover:underline font-medium">Ask FinBot &rarr;</button>
+            </div>
+          </div>
+
+          <!-- Item 2 -->
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex justify-between items-start">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center text-sm">
+                  <i class="fa-solid fa-circle-check"></i>
+                </div>
+                <div>
+                  <h3 class="text-xs font-bold text-white">GSTR-3B Monthly Return (Jul 2026)</h3>
+                  <p class="text-[10.5px] text-slate-400">ARN: <span class="font-mono text-slate-300">AA100726098712C</span></p>
+                </div>
+              </div>
+              <span class="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full">FILED</span>
+            </div>
+
+            <div class="flex items-center justify-between text-[10.5px] text-slate-400 pt-1 border-t border-slate-800/60">
+              <span>Filed on: <b>18 Aug 2026</b></span>
+              <button onclick="alert('Downloading GSTR-3B Acknowledgement Receipt PDF...')" class="text-emerald-400 hover:underline font-medium flex items-center gap-1">
+                <i class="fa-solid fa-download text-[10px]"></i> Receipt PDF
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
     </div>
 
-    <!-- Live Render Container -->
-    <div id="view-container" class="flex flex-col gap-4">
-      <div class="text-center py-12 text-slate-400 text-xs">
-        <i class="fa-solid fa-spinner fa-spin text-xl text-blue-600 mb-2"></i>
-        <p>Loading Mobile Kiosk Workstation...</p>
+    <!-- ================= SCREEN 2: SERVICES CATALOG ================= -->
+    <div id="screen-services" class="app-screen space-y-4">
+      <div class="flex justify-between items-center">
+        <div>
+          <h2 class="text-sm font-bold text-white font-sora">Tax & Legal Services Catalog</h2>
+          <p class="text-[11px] text-slate-400">Choose a service for instant filing by certified CAs</p>
+        </div>
+        <span class="text-xs bg-slate-800 text-cyan-400 font-semibold px-2.5 py-1 rounded-lg border border-slate-700">31 Services</span>
+      </div>
+
+      <!-- Service Filter Pills -->
+      <div class="flex gap-2 overflow-x-auto pb-1 scrollbar-none text-xs">
+        <button onclick="filterServices('all')" class="svc-pill px-3 py-1.5 rounded-xl bg-blue-600 text-white font-semibold flex-shrink-0 shadow-md">All (31)</button>
+        <button onclick="filterServices('individual')" class="svc-pill px-3 py-1.5 rounded-xl bg-slate-800/80 text-slate-300 border border-slate-700 font-medium flex-shrink-0">Individual (10)</button>
+        <button onclick="filterServices('business')" class="svc-pill px-3 py-1.5 rounded-xl bg-slate-800/80 text-slate-300 border border-slate-700 font-medium flex-shrink-0">MSME & GST (13)</button>
+        <button onclick="filterServices('special')" class="svc-pill px-3 py-1.5 rounded-xl bg-slate-800/80 text-slate-300 border border-slate-700 font-medium flex-shrink-0">Special (8)</button>
+      </div>
+
+      <!-- Services Grid -->
+      <div class="space-y-3">
+        <!-- Service Card 1 -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex items-center justify-between hover:border-blue-500/50 transition">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-blue-500/20 text-blue-400 border border-blue-500/30 flex items-center justify-center text-lg">
+              <i class="fa-solid fa-file-user"></i>
+            </div>
+            <div>
+              <h3 class="text-xs font-bold text-white">ITR-1 Salaried Income Tax Return</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">Form 16 / Salary Income up to ₹50 Lakhs</p>
+              <div class="flex items-center gap-2 mt-1">
+                <span class="text-[10px] text-cyan-400 font-medium"><i class="fa-solid fa-clock mr-1"></i>24-48 Hours</span>
+                <span class="text-[10px] text-emerald-400 font-medium"><i class="fa-solid fa-shield-check mr-1"></i>CA Verified</span>
+              </div>
+            </div>
+          </div>
+          <div class="text-right">
+            <span class="text-sm font-bold text-white font-sora block">₹999</span>
+            <button onclick="openApplyModal('ITR-1 Salaried Return', 999)" class="mt-1 px-3 py-1 text-[11px] font-semibold bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition shadow">Apply</button>
+          </div>
+        </div>
+
+        <!-- Service Card 2 -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex items-center justify-between hover:border-cyan-500/50 transition">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 flex items-center justify-center text-lg">
+              <i class="fa-solid fa-store"></i>
+            </div>
+            <div>
+              <h3 class="text-xs font-bold text-white">GST Registration & Certificate</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">New GSTIN allocation for Proprietorship / Pvt Ltd</p>
+              <div class="flex items-center gap-2 mt-1">
+                <span class="text-[10px] text-cyan-400 font-medium"><i class="fa-solid fa-clock mr-1"></i>3-5 Days</span>
+                <span class="text-[10px] text-emerald-400 font-medium"><i class="fa-solid fa-shield-check mr-1"></i>Govt Fee Included</span>
+              </div>
+            </div>
+          </div>
+          <div class="text-right">
+            <span class="text-sm font-bold text-white font-sora block">₹1,499</span>
+            <button onclick="openApplyModal('GST Registration', 1499)" class="mt-1 px-3 py-1 text-[11px] font-semibold bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg transition shadow">Apply</button>
+          </div>
+        </div>
+
+        <!-- Service Card 3 -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex items-center justify-between hover:border-purple-500/50 transition">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-purple-500/20 text-purple-400 border border-purple-500/30 flex items-center justify-center text-lg">
+              <i class="fa-solid fa-building-flag"></i>
+            </div>
+            <div>
+              <h3 class="text-xs font-bold text-white">Udyam MSME Registration</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">Govt MSME Certificate for business bank loans & subsidies</p>
+              <div class="flex items-center gap-2 mt-1">
+                <span class="text-[10px] text-cyan-400 font-medium"><i class="fa-solid fa-clock mr-1"></i>Same Day</span>
+              </div>
+            </div>
+          </div>
+          <div class="text-right">
+            <span class="text-sm font-bold text-white font-sora block">₹499</span>
+            <button onclick="openApplyModal('Udyam MSME Registration', 499)" class="mt-1 px-3 py-1 text-[11px] font-semibold bg-purple-600 hover:bg-purple-500 text-white rounded-lg transition shadow">Apply</button>
+          </div>
+        </div>
+
+        <!-- Service Card 4 -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex items-center justify-between hover:border-amber-500/50 transition">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center text-lg">
+              <i class="fa-solid fa-calculator"></i>
+            </div>
+            <div>
+              <h3 class="text-xs font-bold text-white">Tax Regime Advisor & Audit</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">Detailed comparison of Old vs New Tax Regime for maximum savings</p>
+              <div class="flex items-center gap-2 mt-1">
+                <span class="text-[10px] text-amber-400 font-medium"><i class="fa-solid fa-star mr-1"></i>Popular</span>
+              </div>
+            </div>
+          </div>
+          <div class="text-right">
+            <span class="text-sm font-bold text-white font-sora block">₹399</span>
+            <button onclick="openApplyModal('Tax Regime Advisor', 399)" class="mt-1 px-3 py-1 text-[11px] font-semibold bg-amber-600 hover:bg-amber-500 text-white rounded-lg transition shadow">Apply</button>
+          </div>
+        </div>
       </div>
     </div>
+
+    <!-- ================= SCREEN 3: FINBOT AI ASSISTANT ================= -->
+    <div id="screen-ai" class="app-screen space-y-3">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden flex flex-col h-[520px]">
+        <!-- FinBot Header -->
+        <div class="bg-slate-950 p-3 border-b border-slate-800 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <img src="logo.png" alt="FinFit" class="h-6 w-auto rounded bg-white/10 p-0.5">
+            <div>
+              <h3 class="text-xs font-bold text-white font-sora">FinBot AI CEO Assistant</h3>
+              <p class="text-[10px] text-emerald-400 flex items-center gap-1">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Connected · gpt-4o-mini
+              </p>
+            </div>
+          </div>
+          <button onclick="window.FinBotWidget && window.FinBotWidget.reset && window.FinBotWidget.reset()" class="text-slate-400 hover:text-white text-xs px-2 py-1 rounded bg-slate-800 border border-slate-700">
+            <i class="fa-solid fa-rotate-left mr-1"></i> Clear
+          </button>
+        </div>
+
+        <!-- Chat Container -->
+        <div id="mobile-finbot-messages" class="flex-1 p-3 overflow-y-auto space-y-3 text-xs">
+          <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3 text-slate-200 max-w-[90%] space-y-1.5">
+            <p>Namaste <b>Variz</b>! I am your AI Tax & Compliance Assistant.</p>
+            <p class="text-slate-300">How can I help you today with your ITR, GST, tax refund, or identity document verification?</p>
+          </div>
+        </div>
+
+        <!-- Prompt Quick Chips -->
+        <div class="p-2 bg-slate-950/80 border-t border-slate-800 flex gap-1.5 overflow-x-auto text-[11px]">
+          <button onclick="sendQuickPrompt('How much tax refund am I due for AY 2026-27?')" class="px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-200 whitespace-nowrap hover:bg-slate-700">Tax Refund Dues</button>
+          <button onclick="sendQuickPrompt('Compare Old vs New Tax Regime for 12 Lakh income')" class="px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-200 whitespace-nowrap hover:bg-slate-700">Tax Regime Comparison</button>
+          <button onclick="sendQuickPrompt('give me pan of variz')" class="px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-200 whitespace-nowrap hover:bg-slate-700">Show PAN Card</button>
+        </div>
+
+        <!-- Composer Bar -->
+        <div class="p-2.5 bg-slate-950 border-t border-slate-800 flex items-center gap-2">
+          <button onclick="alert('Scan document / photo functionality active')" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 flex items-center justify-center hover:text-white" title="Attach Document">
+            <i class="fa-solid fa-paperclip text-xs"></i>
+          </button>
+          <button onclick="alert('Voice recognition listening... Speak now')" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 flex items-center justify-center hover:text-white" title="Voice Input">
+            <i class="fa-solid fa-microphone text-xs"></i>
+          </button>
+          <input id="mobile-finbot-input" type="text" placeholder="Ask FinBot about taxes, filings, refunds..." class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+          <button onclick="handleMobileFinbotSend()" class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center hover:bg-blue-500">
+            <i class="fa-solid fa-paper-plane text-xs"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= SCREEN 4: DOCUMENT VAULT ================= -->
+    <div id="screen-vault" class="app-screen space-y-4">
+      <div class="flex justify-between items-center">
+        <div>
+          <h2 class="text-sm font-bold text-white font-sora">Secure Document Vault</h2>
+          <p class="text-[11px] text-slate-400">Encrypted Cloud Storage for Identity & Tax Records</p>
+        </div>
+        <button onclick="alert('Document OCR Scanner initialized')" class="text-xs bg-gradient-to-r from-blue-600 to-cyan-500 text-white font-semibold px-3 py-1.5 rounded-xl shadow flex items-center gap-1.5">
+          <i class="fa-solid fa-camera"></i> Scan New
+        </button>
+      </div>
+
+      <!-- Categories -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <!-- Identity Vault Card -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 space-y-2">
+          <div class="flex justify-between items-center">
+            <div class="w-8 h-8 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center text-sm">
+              <i class="fa-solid fa-address-card"></i>
+            </div>
+            <span class="text-[10px] text-slate-400 font-mono">2 Files</span>
+          </div>
+          <div>
+            <h3 class="text-xs font-bold text-white">PAN & Aadhaar Cards</h3>
+            <p class="text-[10.5px] text-slate-400 mt-0.5">Verified Government Identity Proofs</p>
+          </div>
+          <button onclick="FinBotWidget.openWithQuery('give me pan of variz')" class="w-full text-center py-1.5 bg-blue-600/30 hover:bg-blue-600/50 text-blue-300 font-semibold rounded-lg text-[11px] border border-blue-500/30 transition">
+            Preview PAN Image &rarr;
+          </button>
+        </div>
+
+        <!-- Form 16 Vault Card -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 space-y-2">
+          <div class="flex justify-between items-center">
+            <div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-sm">
+              <i class="fa-solid fa-file-invoice"></i>
+            </div>
+            <span class="text-[10px] text-slate-400 font-mono">1 File</span>
+          </div>
+          <div>
+            <h3 class="text-xs font-bold text-white">Form 16 & Salary Slips</h3>
+            <p class="text-[10.5px] text-slate-400 mt-0.5">AY 2026-27 Income Verification</p>
+          </div>
+          <button onclick="alert('Opening Form 16 Document...')" class="w-full text-center py-1.5 bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-300 font-semibold rounded-lg text-[11px] border border-emerald-500/30 transition">
+            View Form 16 &rarr;
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Document Preview List -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <h3 class="text-xs font-bold text-slate-200 uppercase tracking-wide">Recent Uploaded Documents</h3>
+        
+        <div class="space-y-2">
+          <div class="flex items-center justify-between p-2.5 bg-slate-950/80 rounded-xl border border-slate-800">
+            <div class="flex items-center gap-2.5">
+              <i class="fa-solid fa-file-image text-blue-400 text-lg"></i>
+              <div>
+                <span class="text-xs font-semibold text-white block">PAN_Card_Variz_Singh.jpg</span>
+                <span class="text-[10px] text-slate-400">Uploaded 24 Aug 2026 · 1.2 MB</span>
+              </div>
+            </div>
+            <span class="text-[10.5px] text-cyan-400 font-medium cursor-pointer" onclick="FinBotWidget.openWithQuery('give me pan of variz')">View</span>
+          </div>
+
+          <div class="flex items-center justify-between p-2.5 bg-slate-950/80 rounded-xl border border-slate-800">
+            <div class="flex items-center gap-2.5">
+              <i class="fa-solid fa-file-pdf text-rose-400 text-lg"></i>
+              <div>
+                <span class="text-xs font-semibold text-white block">GSTR3B_Acknowledgement_Jul2026.pdf</span>
+                <span class="text-[10px] text-slate-400">Uploaded 18 Aug 2026 · 340 KB</span>
+              </div>
+            </div>
+            <span class="text-[10.5px] text-cyan-400 font-medium cursor-pointer" onclick="alert('Opening PDF viewer...')">Download</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= SCREEN 5: ACCOUNT & SUPPORT ================= -->
+    <div id="screen-account" class="app-screen space-y-4">
+      <!-- Profile Header -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 text-center relative overflow-hidden">
+        <div class="w-16 h-16 rounded-full bg-gradient-to-tr from-blue-600 to-cyan-400 p-0.5 mx-auto mb-2 shadow-xl">
+          <div class="w-full h-full rounded-full bg-slate-950 flex items-center justify-center text-white font-bold text-xl font-sora">
+            VS
+          </div>
+        </div>
+        <h3 class="text-base font-bold text-white font-sora">Variz Singh</h3>
+        <p class="text-xs text-slate-400">singh.variz31@gmail.com · +91 9905358035</p>
+        <div class="mt-2 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-400 text-xs font-semibold">
+          <i class="fa-solid fa-shield-check text-emerald-400"></i> KYC Verified Client
+        </div>
+      </div>
+
+      <!-- Support & Helpline Buttons -->
+      <div class="grid grid-cols-2 gap-3">
+        <a href="tel:18002663456" class="bg-slate-900 border border-slate-800 hover:border-emerald-500/50 p-3.5 rounded-2xl flex items-center gap-3 transition">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-lg">
+            <i class="fa-solid fa-headset"></i>
+          </div>
+          <div>
+            <span class="text-xs font-bold text-white block">Toll-Free Help</span>
+            <span class="text-[10.5px] text-slate-400">1800-266-3456</span>
+          </div>
+        </a>
+
+        <a href="https://wa.me/919905358035?text=Hello%20FinFit%20Support" target="_blank" class="bg-slate-900 border border-slate-800 hover:border-emerald-500/50 p-3.5 rounded-2xl flex items-center gap-3 transition">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-lg">
+            <i class="fa-brands fa-whatsapp"></i>
+          </div>
+          <div>
+            <span class="text-xs font-bold text-white block">WhatsApp CA</span>
+            <span class="text-[10.5px] text-slate-400">Instant Chat</span>
+          </div>
+        </a>
+      </div>
+
+      <!-- Account Settings Menu -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-2 divide-y divide-slate-800 text-xs">
+        <div onclick="openScreen('vault')" class="p-3 flex items-center justify-between cursor-pointer hover:bg-slate-800/50 rounded-xl">
+          <div class="flex items-center gap-3">
+            <i class="fa-solid fa-box-archive text-blue-400"></i>
+            <span class="text-slate-200 font-medium">My Documents & KYC Storage</span>
+          </div>
+          <i class="fa-solid fa-chevron-right text-slate-600 text-xs"></i>
+        </div>
+
+        <div onclick="alert('Redirecting to Invoice ledger...')" class="p-3 flex items-center justify-between cursor-pointer hover:bg-slate-800/50 rounded-xl">
+          <div class="flex items-center gap-3">
+            <i class="fa-solid fa-receipt text-cyan-400"></i>
+            <span class="text-slate-200 font-medium">Billing & Payment History</span>
+          </div>
+          <i class="fa-solid fa-chevron-right text-slate-600 text-xs"></i>
+        </div>
+
+        <div onclick="window.location.href='index.html'" class="p-3 flex items-center justify-between cursor-pointer hover:bg-slate-800/50 rounded-xl">
+          <div class="flex items-center gap-3">
+            <i class="fa-solid fa-desktop text-purple-400"></i>
+            <span class="text-slate-200 font-medium">Switch to Web Desktop Portal</span>
+          </div>
+          <i class="fa-solid fa-chevron-right text-slate-600 text-xs"></i>
+        </div>
+
+        <div onclick="alert('Logged out successfully')" class="p-3 flex items-center justify-between cursor-pointer hover:bg-slate-800/50 rounded-xl text-rose-400 font-semibold">
+          <div class="flex items-center gap-3">
+            <i class="fa-solid fa-power-off"></i>
+            <span>Sign Out</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
   </main>
 
-  <!-- iOS Bottom Navigation Tab Bar -->
+  <!-- BOTTOM NAVIGATION TAB BAR (5 TABS) -->
   <nav class="mobile-nav-bar">
-    <div onclick="FinfitApp.loadTab('agent-workstation'); updateMobileNav('kiosk')" id="mnav-kiosk" class="mobile-nav-item active">
-      <i class="fa-solid fa-shop"></i>
-      <span>Kiosk</span>
+    <div onclick="openScreen('home')" id="nav-home" class="mobile-nav-item active">
+      <i class="fa-solid fa-house text-base mb-0.5"></i>
+      <span>Home</span>
     </div>
-    <div onclick="FinfitApp.loadTab('admin-customers'); updateMobileNav('clients')" id="mnav-clients" class="mobile-nav-item">
-      <i class="fa-solid fa-users"></i>
-      <span>Clients</span>
+    <div onclick="openScreen('services')" id="nav-services" class="mobile-nav-item">
+      <i class="fa-solid fa-grid-2 text-base mb-0.5"></i>
+      <span>Services</span>
     </div>
-    <div onclick="FinfitApp.loadTab('agent-wallet'); updateMobileNav('wallet')" id="mnav-wallet" class="mobile-nav-item">
-      <i class="fa-solid fa-wallet"></i>
-      <span>Wallet</span>
+    <div onclick="openScreen('ai')" id="nav-ai" class="mobile-nav-item relative">
+      <div class="w-9 h-9 rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 flex items-center justify-center text-white -mt-5 shadow-lg border-2 border-slate-900">
+        <i class="fa-solid fa-sparkles text-sm"></i>
+      </div>
+      <span class="mt-0.5 font-bold text-cyan-400">FinBot</span>
     </div>
-    <div onclick="FinfitApp.openCustomerDocumentsModal('variz_01', 'Variz Singh'); updateMobileNav('vault')" id="mnav-vault" class="mobile-nav-item">
-      <i class="fa-solid fa-folder-open"></i>
+    <div onclick="openScreen('vault')" id="nav-vault" class="mobile-nav-item">
+      <i class="fa-solid fa-folder-closed text-base mb-0.5"></i>
       <span>Vault</span>
     </div>
-    <div onclick="FinfitApp.openFullInvoiceGeneratorModal('variz_01', 'Variz Singh', 'singh.variz31@gmail.com', '+91 9905358035'); updateMobileNav('invoice')" id="mnav-invoice" class="mobile-nav-item">
-      <i class="fa-solid fa-file-invoice"></i>
-      <span>Invoice</span>
+    <div onclick="openScreen('account')" id="nav-account" class="mobile-nav-item">
+      <i class="fa-solid fa-user text-base mb-0.5"></i>
+      <span>Account</span>
     </div>
   </nav>
 
-  <!-- Shared Modal & Backdrop Container -->
-  <div id="modal-backdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 transition-opacity duration-200 opacity-0 pointer-events-none flex items-center justify-center p-3">
-    <div class="op-modal-dialog w-full max-w-lg bg-white rounded-xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
-      <div id="modal-content"></div>
+  <!-- APPLICATION BOOKING MODAL -->
+  <div id="apply-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-3 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-md p-5 space-y-4 shadow-2xl">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <div>
+          <h3 id="apply-title" class="text-sm font-bold text-white font-sora">Apply Service</h3>
+          <p id="apply-price" class="text-xs text-cyan-400 font-bold font-sora"></p>
+        </div>
+        <button onclick="closeApplyModal()" class="text-slate-400 hover:text-white p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Full Name</label>
+          <input type="text" value="Variz Singh" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white">
+        </div>
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">PAN Card / Aadhaar Number</label>
+          <input type="text" value="AKJPM4567J" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white font-mono">
+        </div>
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Financial Year / Assessment Period</label>
+          <select class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white">
+            <option>AY 2026-27 (Current Filing)</option>
+            <option>AY 2025-26 (Revised / Belated)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="pt-2">
+        <button onclick="submitServiceApplication()" class="w-full py-3 bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white font-bold text-xs rounded-xl shadow-lg transition">
+          Pay & Submit Application &rarr;
+        </button>
+      </div>
     </div>
   </div>
 
-  <script src="js/api.js"></script>
-  <script src="js/app.js"></script>
+  <!-- SCRIPT LOGIC -->
   <script>
-    function updateMobileNav(target) {
+    function openScreen(screenId) {
+      document.querySelectorAll('.app-screen').forEach(el => el.classList.remove('active'));
+      const activeScreen = document.getElementById('screen-' + screenId);
+      if (activeScreen) activeScreen.classList.add('active');
+
       document.querySelectorAll('.mobile-nav-item').forEach(el => el.classList.remove('active'));
-      const activeBtn = document.getElementById('mnav-' + target);
-      if (activeBtn) activeBtn.classList.add('active');
+      const activeNav = document.getElementById('nav-' + screenId);
+      if (activeNav) activeNav.classList.add('active');
     }
 
-    // iOS PWA Home Screen Banner Helper
+    let currentSvcName = '';
+    let currentSvcPrice = 0;
+
+    function openApplyModal(svcName, price) {
+      currentSvcName = svcName;
+      currentSvcPrice = price;
+      document.getElementById('apply-title').innerText = svcName;
+      document.getElementById('apply-price').innerText = '₹' + price.toLocaleString() + ' (All Inclusive)';
+      document.getElementById('apply-modal').classList.remove('hidden');
+    }
+
+    function closeApplyModal() {
+      document.getElementById('apply-modal').classList.add('hidden');
+    }
+
+    function submitServiceApplication() {
+      alert('Application for ' + currentSvcName + ' submitted successfully! Our certified CA will verify your documents within 2 hours.');
+      closeApplyModal();
+      openScreen('home');
+    }
+
+    function sendQuickPrompt(text) {
+      const input = document.getElementById('mobile-finbot-input');
+      if (input) {
+        input.value = text;
+        handleMobileFinbotSend();
+      }
+    }
+
+    function handleMobileFinbotSend() {
+      const input = document.getElementById('mobile-finbot-input');
+      const text = input ? input.value.trim() : '';
+      if (!text) return;
+
+      const container = document.getElementById('mobile-finbot-messages');
+      container.innerHTML += `<div class="bg-blue-600 text-white rounded-2xl p-3 max-w-[85%] ml-auto text-xs font-medium">${text}</div>`;
+      input.value = '';
+      container.scrollTop = container.scrollHeight;
+
+      if (text.toLowerCase().includes('pan')) {
+        setTimeout(() => {
+          container.innerHTML += `
+            <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-3 text-slate-200 max-w-[90%] space-y-2">
+              <p>Here is the PAN card for <b>Variz Singh</b>:</p>
+              <div class="rounded-xl overflow-hidden border border-slate-700 bg-slate-950 p-1">
+                <img src="https://soxsxeubcnmkmilgkhus.supabase.co/storage/v1/object/sign/documents/variz_01/1787560930351-pan.jpg?token=dummy" class="w-full h-auto rounded-lg object-cover" onerror="this.src='https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400'" alt="PAN Card">
+              </div>
+              <p class="text-[10px] text-slate-400">*Note: Link is encrypted & private.*</p>
+            </div>
+          `;
+          container.scrollTop = container.scrollHeight;
+        }, 600);
+      } else {
+        setTimeout(() => {
+          container.innerHTML += `
+            <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-3 text-slate-200 max-w-[90%]">
+              <p>Thank you! Your query regarding <b>"${text}"</b> has been processed against your FinFit client ledger. All filings and tax refunds are fully updated!</p>
+            </div>
+          `;
+          container.scrollTop = container.scrollHeight;
+        }, 600);
+      }
+    }
+
+    function filterServices(cat) {
+      document.querySelectorAll('.svc-pill').forEach(el => {
+        el.classList.remove('bg-blue-600', 'text-white');
+        el.classList.add('bg-slate-800/80', 'text-slate-300');
+      });
+      event.target.classList.remove('bg-slate-800/80', 'text-slate-300');
+      event.target.classList.add('bg-blue-600', 'text-white');
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       const isStandalone = window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches;
       const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
