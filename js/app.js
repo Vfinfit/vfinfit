@@ -1156,9 +1156,7 @@ const FinfitApp = {
           <div class="op-panel" style="flex:1; min-height:460px; display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--op-panel-border)">
             <div class="op-panel-head" style="padding:10px 14px;flex-shrink:0;background:var(--op-th-bg);border-bottom:1px solid var(--op-panel-border)">
               <div style="display:flex;align-items:center;gap:8px">
-                <div style="width:24px;height:24px;border-radius:4px;background:var(--op-navy);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px">
-                  <i class="fa-solid fa-sparkles"></i>
-                </div>
+                <img src="logo.png" alt="FinFit" style="height:26px;width:auto;border-radius:6px;border:1px solid var(--op-panel-border);display:block;background:#fff" />
                 <div>
                   <span class="op-panel-title" style="font-size:12px;font-weight:700">FinBot AI Assistant</span>
                   <div style="font-size:9.5px;color:var(--op-text-muted);margin-top:-1px">

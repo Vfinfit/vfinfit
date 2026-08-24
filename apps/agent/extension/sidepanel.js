@@ -166,11 +166,23 @@ function md(s) {
     return `___MEDIA_IMG_${idx}___`;
   });
 
-  // 2. Process Markdown Links: [text](url)
+  // 2. Process Markdown Links: [text](url) -> Direct Embedded Image if image file or document image link!
   const links = [];
   str = str.replace(/\[([^\]]+)\]\((data:[^\s)]+|https?:\/\/[^\s)]+)\)/gi, (match, text, url) => {
     const idx = links.length;
-    links.push(`<a class="chatlink" href="${url.trim()}" target="_blank" rel="noopener">${esc(text)}</a>`);
+    const safeUrl = url.trim();
+    const cleanText = esc(text).replace(/^Download\s+/i, '');
+    
+    // Direct embedded image if URL is image format or storage image document link
+    const isImageFile = /\.(jpg|jpeg|png|webp|heic|gif)(\?.*)?$/i.test(safeUrl) ||
+                        /^data:image\//i.test(safeUrl) ||
+                        (/\/storage\/v1\/object\/sign\/|\/storage\/v1\/object\/public\//i.test(safeUrl) && /aadhaar|aadhar|pan|card|document|slip|proof|identity|image/i.test(text));
+
+    if (isImageFile) {
+      links.push(`<div class="media-box"><a href="${safeUrl}" target="_blank" rel="noopener"><img class="chatimg" src="${safeUrl}" alt="${cleanText}" loading="lazy" /></a></div>`);
+    } else {
+      links.push(`<a class="chatlink" href="${safeUrl}" target="_blank" rel="noopener">${esc(text)}</a>`);
+    }
     return `___MEDIA_LINK_${idx}___`;
   });
 

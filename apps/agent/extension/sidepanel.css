@@ -237,6 +237,41 @@ body {
 }
 .msg b { font-weight: 700; color: var(--text-primary); }
 
+/* Direct Embedded Image Media Box & Links */
+.media-box {
+  margin: 8px 0;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border-card);
+  background: var(--surface-2);
+  display: block;
+}
+.chatimg {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.chatimg:hover {
+  opacity: 0.92;
+  transform: scale(1.01);
+}
+.chatlink {
+  color: var(--accent-blue);
+  text-decoration: none;
+  font-weight: 600;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s;
+}
+.chatlink:hover {
+  border-color: var(--accent-blue);
+}
+
 /* Typing Indicator */
 .typing { display: flex; gap: 4px; padding: 12px 16px; }
 .typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-blue); opacity: 0.4; animation: blink 1.2s infinite; }
