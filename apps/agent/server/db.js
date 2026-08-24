@@ -233,35 +233,84 @@ async function liveClientDocuments(idOrName) {
   let c;
   try { c = await resolveCustomer(idOrName); } catch (err) { return { error: err.message }; }
 
-  const docs = await sb(
-    `service_request_document?select=id,status,"createdAt",documentType:documentTypeId(name),serviceRequest:serviceRequestId!inner(id,customerId,service:serviceId(name)),document_field_value(fileUrl,fileName,mimeType)` +
-    `&serviceRequest.customerId=eq.${c.id}&order=createdAt.desc`
-  );
-  if (!docs.length) return { client: c.name, documents: [], note: "No documents uploaded for this client yet." };
-
   const documents = [];
-  for (const d of docs) {
-    const fv = (d.document_field_value || [])[0];
-    if (!fv || !fv.fileUrl) continue;
-    let url = null;
-    try {
-      const r = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/${DOCS_BUCKET}/${fv.fileUrl}`, {
-        method: "POST",
-        headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ expiresIn: 3600 })
+
+  // 1. Check service_request_document table
+  try {
+    const docs = await sb(
+      `service_request_document?select=id,status,"createdAt",documentType:documentTypeId(name),serviceRequest:serviceRequestId!inner(id,customerId,service:serviceId(name)),document_field_value(fileUrl,fileName,mimeType)` +
+      `&serviceRequest.customerId=eq.${c.id}&order=createdAt.desc`
+    );
+    for (const d of docs) {
+      const fv = (d.document_field_value || [])[0];
+      if (!fv || !fv.fileUrl) continue;
+      let url = null;
+      try {
+        const r = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/${DOCS_BUCKET}/${fv.fileUrl}`, {
+          method: "POST",
+          headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ expiresIn: 3600 })
+        });
+        if (r.ok) url = `${SUPABASE_URL}/storage/v1${(await r.json()).signedURL}`;
+      } catch { /* leave url null */ }
+      documents.push({
+        file: fv.fileName || fv.fileUrl.split("/").pop(),
+        type: d.documentType?.name || "Document",
+        service: d.serviceRequest?.service?.name || "Service Application",
+        status: d.status,
+        uploaded: d.createdAt,
+        is_image: (fv.mimeType || "").startsWith("image/"),
+        download_url: url || "(link generation failed)"
       });
-      if (r.ok) url = `${SUPABASE_URL}/storage/v1${(await r.json()).signedURL}`;
-    } catch { /* leave url null */ }
-    documents.push({
-      file: fv.fileName || fv.fileUrl.split("/").pop(),
-      type: d.documentType?.name || "Document",
-      service: d.serviceRequest?.service?.name,
-      status: d.status,
-      uploaded: d.createdAt,
-      is_image: (fv.mimeType || "").startsWith("image/"),
-      download_url: url || "(link generation failed)"
-    });
+    }
+  } catch (err) {
+    console.warn("service_request_document query notice:", err.message);
   }
+
+  // 2. Also check direct storage bucket objects under <customer-id>/
+  try {
+    const listRes = await fetch(`${SUPABASE_URL}/storage/v1/object/list/${DOCS_BUCKET}`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ prefix: `${c.id}/`, limit: 50, sortBy: { column: "created_at", order: "desc" } })
+    });
+    if (listRes.ok) {
+      const objects = await listRes.json();
+      for (const obj of objects) {
+        if (!obj.name) continue;
+        const objectPath = `${c.id}/${obj.name}`;
+        // Skip if already added via service_request_document
+        if (documents.some(d => d.file === obj.name)) continue;
+
+        let url = null;
+        try {
+          const signRes = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/${DOCS_BUCKET}/${objectPath}`, {
+            method: "POST",
+            headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ expiresIn: 3600 })
+          });
+          if (signRes.ok) url = `${SUPABASE_URL}/storage/v1${(await signRes.json()).signedURL}`;
+        } catch { /* leave url null */ }
+
+        const isImg = /\.(jpg|jpeg|png|webp|heic)$/i.test(obj.name);
+        const isAadhaar = /aadhaar|aadhar/i.test(obj.name);
+        const isPan = /pan/i.test(obj.name);
+
+        documents.push({
+          file: obj.name,
+          type: isAadhaar ? "Aadhaar Card" : isPan ? "PAN Card" : isImg ? "Identity Image" : "Document",
+          service: "Uploaded File",
+          status: "UPLOADED",
+          uploaded: obj.created_at || new Date().toISOString(),
+          is_image: isImg,
+          download_url: url || "(link generation failed)"
+        });
+      }
+    }
+  } catch (err) {
+    console.warn("Storage list objects notice:", err.message);
+  }
+
   return { client: c.name, documents, note: documents.length ? "Links are private and expire in 1 hour." : "No documents uploaded for this client yet." };
 }
 

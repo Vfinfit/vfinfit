@@ -108,18 +108,18 @@ app.post("/api/upload", wrap(async (req, res) => {
   if (!buf.length) return res.status(400).json({ error: "File data could not be decoded." });
   if (buf.length > MAX_FILE_BYTES) return res.status(413).json({ error: "File too large — max 3MB." });
 
-  // optional: match to a client (by id or name) so it links into the documents table
+  // optional: match to a client (by id or name) so it links into customer documents
   let clientRow = null;
   if (client) {
     const q = String(client).trim();
     const isUuid = /^[0-9a-f-]{36}$/i.test(q);
     const path = isUuid
-      ? `clients?select=id,full_name&id=eq.${q}`
-      : `clients?select=id,full_name&full_name=ilike.*${encodeURIComponent(q)}*&deleted_at=is.null&limit=2`;
+      ? `customer?select=id,name&id=eq.${q}`
+      : `customer?select=id,name&name=ilike.*${encodeURIComponent(q)}*&limit=2`;
     const r = await fetch(`${SB_URL}/rest/v1/${path}`, { headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` } });
     const rows = r.ok ? await r.json() : [];
     if (rows.length === 1) clientRow = rows[0];
-    else if (rows.length > 1) return res.status(400).json({ error: `"${q}" matches multiple clients (${rows.map(x => x.full_name).join(", ")}). Be more specific.` });
+    else if (rows.length > 1) return res.status(400).json({ error: `"${q}" matches multiple clients (${rows.map(x => x.name).join(", ")}). Be more specific.` });
     else return res.status(404).json({ error: `No client found matching "${q}". Leave client blank to store unlinked, or check the name.` });
   }
 
@@ -127,34 +127,20 @@ app.post("/api/upload", wrap(async (req, res) => {
   const safeName = String(filename || "file").replace(/[^\w.\-]+/g, "_").slice(0, 80).replace(/\.[^.]*$/, "") + ALLOWED_MIME[mime];
   const objectPath = `${clientRow ? clientRow.id : "unsorted"}/${Date.now()}-${safeName}`;
 
-  const up = await fetch(`${SB_URL}/storage/v1/object/client-docs/${objectPath}`, {
+  const up = await fetch(`${SB_URL}/storage/v1/object/documents/${objectPath}`, {
     method: "POST",
     headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": mime, "x-upsert": "false" },
     body: buf
   });
   if (!up.ok) return res.status(502).json({ error: `Storage upload failed (${up.status}): ${(await up.text()).slice(0, 200)}` });
 
-  // log in documents table when linked to a client (client_id is required there)
-  let linked = false;
-  if (clientRow) {
-    const dt = DOC_TYPES.includes(doc_type) ? doc_type : "other";
-    try {
-      const ins = await fetch(`${SB_URL}/rest/v1/documents`, {
-        method: "POST",
-        headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json", Prefer: "return=minimal" },
-        body: JSON.stringify({ client_id: clientRow.id, doc_type: dt, storage_path: objectPath })
-      });
-      linked = ins.ok;
-    } catch { linked = false; }
-  }
-
   res.json({
     ok: true,
     path: objectPath,
     size: buf.length,
-    client: clientRow ? clientRow.full_name : null,
-    linked,
-    note: clientRow && !linked ? "File stored, but logging to the documents table failed — it won't show in get_client_documents." : undefined
+    client: clientRow ? clientRow.name : null,
+    linked: !!clientRow,
+    note: clientRow ? undefined : "File saved to storage (unlinked — no client given)."
   });
 }));
 

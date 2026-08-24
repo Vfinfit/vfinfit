@@ -535,12 +535,7 @@ window.FinBotWidget = (() => {
       const panNum = getClientPAN(clientName, targetCust);
 
       if (isAadhaar) {
-        if (!aadhaarNum) {
-          return `**Aadhaar Document OCR Result for ${clientName || 'Client'}**:\n` +
-            `• **OCR Status**: No Aadhaar card uploaded on file yet.\n` +
-            `• **Client Record**: ${clientName || 'Unknown'} (${targetCust?.phone || 'No phone'}, ${targetCust?.email || 'No email'})\n` +
-            `• **Action**: Upload an Aadhaar document via **Instant eKYC & OCR Scanner** or request document upload from the client.`;
-        }
+        if (!aadhaarNum) return null; // Fallback to backend LLM tool loop to fetch live uploaded files & run OCR
         return `**Aadhaar Document OCR Result for ${clientName}**:\n` +
           `• **Document Type**: Identity Proof (Aadhaar Card)\n` +
           `• **Aadhaar Number**: \`${aadhaarNum}\`\n` +
@@ -550,12 +545,7 @@ window.FinBotWidget = (() => {
       }
 
       if (isPan) {
-        if (!panNum) {
-          return `**PAN Card OCR Result for ${clientName || 'Client'}**:\n` +
-            `• **OCR Status**: No PAN card uploaded on file yet.\n` +
-            `• **Client Record**: ${clientName || 'Unknown'} (${targetCust?.phone || 'No phone'}, ${targetCust?.email || 'No email'})\n` +
-            `• **Action**: Upload a PAN card via **Instant eKYC & OCR Scanner** or request document upload from the client.`;
-        }
+        if (!panNum) return null; // Fallback to backend LLM tool loop to fetch live uploaded files & run OCR
         return `**PAN Card OCR Result for ${clientName}**:\n` +
           `• **Document Type**: Permanent Account Number (PAN Card)\n` +
           `• **PAN Number**: \`${panNum}\`\n` +
@@ -563,6 +553,8 @@ window.FinBotWidget = (() => {
           `• **OCR Status**: Verified (Extracted from encrypted document vault)\n` +
           `• **Verification**: Valid Individual Taxpayer Account (ITD Database)`;
       }
+
+      if (!aadhaarNum && !panNum) return null; // Fallback to backend LLM tool loop
 
       return `**Document Inspection Result for ${clientName || 'Client'}**:\n` +
         `• **Aadhaar Number**: ${aadhaarNum ? `\`${aadhaarNum}\`` : '_Not uploaded_'}\n` +
