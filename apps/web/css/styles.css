@@ -1752,8 +1752,8 @@ body.official-portal .glass-mesh-bg { display: none; }
 .op-footer { background: var(--op-navy-deep); color: rgba(255, 255, 255, 0.6); font-size: 10.5px; padding: 10px 24px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; gap: 16px; white-space: nowrap; overflow: hidden; }
 .op-footer a { color: rgba(255, 255, 255, 0.8); }
 
-.op-two-col { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; flex: 1; min-height: 420px; }
-.op-side-col { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: auto; }
+.op-two-col { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; flex: 1; min-height: 540px; }
+.op-side-col { display: flex; flex-direction: column; gap: 14px; min-height: 540px; height: 100%; }
 .op-notice { display: flex; gap: 9px; padding: 9px 0; border-bottom: 1px solid #EDF0F4; font-size: 11.5px; }
 .op-notice:last-child { border-bottom: none; }
 .op-notice .op-nd { width: 5px; height: 5px; background: var(--op-navy); margin-top: 6px; flex-shrink: 0; }
@@ -1769,15 +1769,25 @@ body.official-portal .glass-mesh-bg { display: none; }
 .op-qs-btn { width: 100%; background: var(--op-navy); color: #fff; border: none; padding: 11px; font-size: 12.5px; font-weight: 700; cursor: pointer; margin-top: 10px; font-family: var(--font-sans); }
 .op-qs-btn.op-sec { background: #fff; color: var(--op-navy); border: 1px solid var(--op-navy); margin-top: 7px; }
 
-.op-wk-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; flex: 1; min-height: 420px; }
+.op-wk-body { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; flex: 1; min-height: 540px; }
+
+@media (min-width: 1440px) {
+  .op-two-col, .op-wk-body { grid-template-columns: minmax(0, 1fr) 380px; }
+}
+
+@media (max-width: 1024px) {
+  .op-two-col, .op-wk-body { grid-template-columns: minmax(0, 1fr) 320px; }
+}
 
 @media (max-width: 860px) {
   .op-frame { min-height: 0; }
   .op-utility { display: none; }
   .op-stat-row { grid-template-columns: repeat(2, 1fr); }
   .op-two-col, .op-wk-body { grid-template-columns: 1fr; }
+  .op-side-col { min-height: 480px; }
   .op-searchbar { display: none; }
 }
+
 
 /* Official Portal — modal & form chrome (dialogs, Add/Create forms) */
 .op-modal-dialog { background: #fff; border: 1px solid var(--op-panel-border); box-shadow: 0 20px 60px rgba(19,41,75,.28); display: flex; flex-direction: column; max-height: 90vh; overflow: hidden; }

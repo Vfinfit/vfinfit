@@ -1125,17 +1125,40 @@ const FinfitApp = {
               </div>
             `).join('')}
           </div>
-          <div style="padding:10px 16px 14px;font-size:10.5px;color:var(--op-text-faint);border-top:1px solid var(--op-row-divider);margin-top:12px">Figures from the FinFit billing ledger.</div>
+          </div>
+          <div style="padding:10px 16px 14px;font-size:10.5px;color:var(--op-text-faint);border-top:1px solid var(--op-row-divider);margin-top:12px;display:flex;align-items:center;justify-content:space-between">
+            <span>Figures from the FinFit billing ledger.</span>
+            <span style="font-weight:600;color:var(--op-navy)"><i class="fa-solid fa-circle-check" style="color:var(--op-success);margin-right:4px"></i>Live Data Sync</span>
+          </div>
+
+          <!-- Compliance Notices inside main column -->
+          <div style="border-top:1px solid var(--op-panel-border);padding:12px 16px">
+            <div class="op-panel-head" style="padding:0 0 8px 0;border-bottom:none"><span class="op-panel-title" style="font-size:11.5px"><i class="fa-solid fa-bullhorn" style="color:var(--op-navy);margin-right:6px"></i>Compliance & System Notices</span></div>
+            <div class="op-side-pad" style="padding:0">
+              <div class="op-notice"><span class="op-nd"></span><div><div class="op-nt">GSTR-3B filing window closes on 20 Aug 2026.</div><div class="op-nm2">Issued 05 Aug 2026</div></div></div>
+              <div class="op-notice"><span class="op-nd"></span><div><div class="op-nt">Kiosk commission statements for last month are now available.</div><div class="op-nm2">Issued 01 Aug 2026</div></div></div>
+            </div>
+          </div>
         </div>
 
         <div class="op-side-col">
-          <div class="op-panel" style="height:360px;display:flex;flex-direction:column;overflow:hidden">
-            <div class="op-panel-head" style="padding:8px 12px;flex-shrink:0">
-              <span class="op-panel-title" style="font-size:11px"><i class="fa-solid fa-sparkles" style="color:var(--op-navy);margin-right:4px"></i>FinBot</span>
+          <!-- Expanded Full-Height FinBot AI Workspace -->
+          <div class="op-panel" style="height:100%;min-height:540px;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--op-panel-border)">
+            <div class="op-panel-head" style="padding:10px 14px;flex-shrink:0;background:var(--op-th-bg);border-bottom:1px solid var(--op-panel-border)">
+              <div style="display:flex;align-items:center;gap:8px">
+                <div style="width:24px;height:24px;border-radius:4px;background:var(--op-navy);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px">
+                  <i class="fa-solid fa-sparkles"></i>
+                </div>
+                <div>
+                  <span class="op-panel-title" style="font-size:12px;font-weight:700">FinBot AI Assistant</span>
+                  <div style="font-size:9.5px;color:var(--op-text-muted);margin-top:-1px">
+                    <span id="finbot-status"><span class="finbot-dot off"></span> Offline</span>
+                  </div>
+                </div>
+              </div>
               <div style="display:flex;align-items:center;gap:6px">
-                <span id="finbot-status" style="font-size:9.5px;color:var(--op-text-muted)"><span class="finbot-dot off"></span></span>
-                <button id="finbot-gear" onclick="window.FinBotWidget && window.FinBotWidget.toggleSettings && window.FinBotWidget.toggleSettings(event)" style="border:1px solid var(--op-panel-border);background:#fff;width:24px;height:24px;font-size:11px;cursor:pointer;border-radius:4px" title="Server settings"><i class="fa-solid fa-gear"></i></button>
-                <button id="finbot-clear" onclick="window.FinBotWidget && window.FinBotWidget.reset && window.FinBotWidget.reset(event)" style="border:1px solid var(--op-panel-border);background:#fff;width:24px;height:24px;font-size:11px;cursor:pointer;border-radius:4px" title="New chat"><i class="fa-solid fa-rotate-left"></i></button>
+                <button id="finbot-gear" onclick="window.FinBotWidget && window.FinBotWidget.toggleSettings && window.FinBotWidget.toggleSettings(event)" style="border:1px solid var(--op-panel-border);background:#fff;width:26px;height:26px;font-size:11px;cursor:pointer;border-radius:4px;color:var(--op-text)" title="Server settings"><i class="fa-solid fa-gear"></i></button>
+                <button id="finbot-clear" onclick="window.FinBotWidget && window.FinBotWidget.reset && window.FinBotWidget.reset(event)" style="border:1px solid var(--op-panel-border);background:#fff;width:26px;height:26px;font-size:11px;cursor:pointer;border-radius:4px;color:var(--op-text)" title="New chat"><i class="fa-solid fa-rotate-left"></i></button>
               </div>
             </div>
             <div id="finbot-settings" class="finbot-settings hidden" style="background:#F7F9FB;flex-shrink:0">
@@ -1148,10 +1171,11 @@ const FinfitApp = {
                 <button id="finbot-api-save" style="background:var(--op-navy)">Save</button>
               </div>
             </div>
-            <div id="finbot-messages" class="finbot-messages" style="padding:8px 12px;flex:1;min-height:0;overflow-y:auto"></div>
-            <div id="finbot-chips" class="finbot-chips" style="padding:0 12px 8px;flex-shrink:0">
-              <button data-q="Give me a quick company overview" style="background:#fff;border-color:var(--op-panel-border);color:var(--op-text)">Overview</button>
-              <button data-q="How much payment is due from clients?" style="background:#fff;border-color:var(--op-panel-border);color:var(--op-text)">Dues</button>
+            <div id="finbot-messages" class="finbot-messages" style="padding:12px 14px;flex:1;min-height:300px;overflow-y:auto"></div>
+            <div id="finbot-chips" class="finbot-chips" style="padding:6px 12px 10px;flex-shrink:0;display:flex;gap:6px;flex-wrap:wrap">
+              <button data-q="Give me a quick company overview" style="background:#fff;border:1px solid var(--op-panel-border);color:var(--op-text);font-size:11px;padding:4px 10px;border-radius:12px;cursor:pointer">Overview</button>
+              <button data-q="How much payment is due from clients?" style="background:#fff;border:1px solid var(--op-panel-border);color:var(--op-text);font-size:11px;padding:4px 10px;border-radius:12px;cursor:pointer">Dues</button>
+              <button data-q="Show all pending filings" style="background:#fff;border:1px solid var(--op-panel-border);color:var(--op-text);font-size:11px;padding:4px 10px;border-radius:12px;cursor:pointer">Pending</button>
             </div>
             <div id="finbot-upload-panel" class="finbot-upload hidden" style="flex-shrink:0">
               <div class="finbot-upfile">
@@ -1168,20 +1192,13 @@ const FinfitApp = {
               </div>
               <button id="finbot-up-send" class="finbot-upbtn">Upload to FinFit</button>
             </div>
-            <div class="finbot-composer" style="padding:8px 12px;border-color:var(--op-row-divider);display:flex;align-items:center;gap:4px;flex-shrink:0">
-              <button id="finbot-attach" style="border:1px solid var(--op-panel-border);background:#fff;width:28px;height:28px;flex-shrink:0;cursor:pointer;border-radius:4px" title="Attach JPG / PNG / HEIC / PDF"><i class="fa-solid fa-paperclip" style="color:var(--op-text-muted)"></i></button>
-              <button id="finbot-mic" style="border:1px solid var(--op-panel-border);background:#fff;width:28px;height:28px;flex-shrink:0;cursor:pointer;border-radius:4px" title="Voice Input (Speak)"><i class="fa-solid fa-microphone" style="color:var(--op-text-muted)"></i></button>
-              <button id="finbot-tts" style="border:1px solid var(--op-panel-border);background:#fff;width:28px;height:28px;flex-shrink:0;cursor:pointer;border-radius:4px" title="Toggle Voice Readout (TTS)"><i class="fa-solid fa-volume-high" style="color:var(--op-text-muted)"></i></button>
+            <div class="finbot-composer" style="padding:10px 12px;border-top:1px solid var(--op-row-divider);display:flex;align-items:center;gap:6px;flex-shrink:0;background:#fff">
+              <button id="finbot-attach" style="border:1px solid var(--op-panel-border);background:#fff;width:30px;height:30px;flex-shrink:0;cursor:pointer;border-radius:4px" title="Attach JPG / PNG / HEIC / PDF"><i class="fa-solid fa-paperclip" style="color:var(--op-text-muted)"></i></button>
+              <button id="finbot-mic" style="border:1px solid var(--op-panel-border);background:#fff;width:30px;height:30px;flex-shrink:0;cursor:pointer;border-radius:4px" title="Voice Input (Speak)"><i class="fa-solid fa-microphone" style="color:var(--op-text-muted)"></i></button>
+              <button id="finbot-tts" style="border:1px solid var(--op-panel-border);background:#fff;width:30px;height:30px;flex-shrink:0;cursor:pointer;border-radius:4px" title="Toggle Voice Readout (TTS)"><i class="fa-solid fa-volume-high" style="color:var(--op-text-muted)"></i></button>
               <input id="finbot-file" type="file" accept=".jpg,.jpeg,.png,.pdf,.heic,.heif,image/jpeg,image/png,image/heic,image/heif,application/pdf" hidden />
-              <textarea id="finbot-input" rows="1" placeholder="Ask about clients, GST, dues, tax regime..." style="background:#fff;color:var(--op-text);border-color:var(--op-panel-border);flex:1"></textarea>
-              <button id="finbot-send" style="background:#CFE3FB;width:28px;height:28px;flex-shrink:0;cursor:pointer;border:none;border-radius:4px" title="Send"><i class="fa-solid fa-paper-plane" style="color:#13294B"></i></button>
-            </div>
-          </div>
-          <div class="op-panel" style="flex:1;min-height:150px">
-            <div class="op-panel-head"><span class="op-panel-title">Notices</span></div>
-            <div class="op-panel-body op-side-pad" style="padding-top:6px">
-              <div class="op-notice"><span class="op-nd"></span><div><div class="op-nt">GSTR-3B filing window closes on 20 Aug 2026.</div><div class="op-nm2">Issued 05 Aug 2026</div></div></div>
-              <div class="op-notice"><span class="op-nd"></span><div><div class="op-nt">Kiosk commission statements for last month are now available.</div><div class="op-nm2">Issued 01 Aug 2026</div></div></div>
+              <textarea id="finbot-input" rows="1" placeholder="Ask about clients, GST, dues, tax regime..." style="background:#fff;color:var(--op-text);border-color:var(--op-panel-border);flex:1;padding:6px 10px;font-size:12px;border-radius:4px"></textarea>
+              <button id="finbot-send" style="background:var(--op-navy);width:32px;height:30px;flex-shrink:0;cursor:pointer;border:none;border-radius:4px;color:#fff" title="Send"><i class="fa-solid fa-paper-plane"></i></button>
             </div>
           </div>
         </div>
