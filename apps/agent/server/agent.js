@@ -525,6 +525,38 @@ const TOOLS = [
   {
     type: "function",
     function: {
+      name: "scan_document_universal",
+      description: "Universal Document Intelligence Engine: Process, classify, validate and extract requested fields (PAN, Aadhaar, Passport, DL, Voter ID, GSTIN, Invoice, Receipt) for any authorized client. Uses 7-stage escalation pipeline and cross-validation.",
+      parameters: {
+        type: "object",
+        properties: {
+          client: { type: "string", description: "Client name, phone, email or UUID" },
+          docType: { type: "string", description: "Document type to scan: PAN_CARD, AADHAAR_CARD, PASSPORT, DRIVING_LICENSE, VOTER_ID, GSTIN, INVOICE, RECEIPT, CERTIFICATE" },
+          requestedFields: { type: "array", items: { type: "string" }, description: "Specific fields requested (e.g. ['pan_number'] or ['aadhaar_number', 'name'])" },
+          file: { type: "string", description: "Optional specific filename to target" }
+        },
+        required: ["client"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "display_document_media",
+      description: "Return structured media viewer payload for inline document display (e.g. 'Show me Rahul's PAN card'). Does not run OCR.",
+      parameters: {
+        type: "object",
+        properties: {
+          client: { type: "string", description: "Client name, phone, email or UUID" },
+          docType: { type: "string", description: "Document type to display" }
+        },
+        required: ["client"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
       name: "mark_payment_received",
       description: "Mark a customer's pending payment as paid and email them a receipt. Can match by client name, email address, phone number, or payment ID. Use email or phone to disambiguate accounts with identical names.",
       parameters: {
@@ -577,6 +609,10 @@ async function runTool(name, args = {}) {
       case "get_revenue_for_period":  return await db.getRevenueForPeriod(args.month);
       case "get_missing_documents":   return await db.getMissingDocuments(args.document_type);
       case "get_employee_report":     return await db.getEmployeeReport();
+
+      // Universal Document Intelligence Engine
+      case "scan_document_universal": return await db.scanDocumentUniversal(args);
+      case "display_document_media":  return await db.displayDocumentMedia(args);
 
       // Kiosk tools
       case "list_kiosks":             return await db.listKiosks();

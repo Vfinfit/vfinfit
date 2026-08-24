@@ -21,6 +21,7 @@ const demo = require("./data");
 const { sendEmail, receiptEmailTemplate } = require("./email");
 const knowledge = require("./knowledge");
 const audit = require("./audit");
+const docEngine = require("./doc_engine");
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY || "";
@@ -1171,6 +1172,83 @@ async function extractDocInfo(args = {}) {
   };
 }
 
+async function scanDocumentUniversal(args = {}) {
+  const clientQuery = args.client || args.clientName || null;
+  const docType = args.docType || args.documentType || "general";
+  const requestedFields = Array.isArray(args.requestedFields) ? args.requestedFields : (args.field ? [args.field] : []);
+
+  if (!clientQuery) {
+    return { success: false, verified: false, error: docEngine.ERROR_CODES.CLIENT_NOT_FOUND, message: "Client identifier is required." };
+  }
+
+  let customer;
+  try {
+    customer = await resolveCustomer(clientQuery);
+  } catch (err) {
+    return { success: false, verified: false, error: docEngine.ERROR_CODES.CLIENT_NOT_FOUND, message: err.message };
+  }
+
+  // Retrieve client's uploaded documents
+  const docRes = await safeGetClientDocuments(customer.id);
+  if (!docRes || !docRes.documents || !docRes.documents.length) {
+    return { success: false, verified: false, error: docEngine.ERROR_CODES.DOCUMENT_NOT_FOUND, message: `No documents on file for client ${customer.name}.` };
+  }
+
+  // Locate the target document file
+  let targetDoc = null;
+  if (args.file || args.filename) {
+    const fn = (args.file || args.filename).toLowerCase();
+    targetDoc = docRes.documents.find(d => d.file.toLowerCase().includes(fn));
+  }
+  if (!targetDoc) {
+    const qType = docType.toLowerCase();
+    targetDoc = docRes.documents.find(d => (d.type || "").toLowerCase().includes(qType) || (d.file || "").toLowerCase().includes(qType));
+  }
+  if (!targetDoc) {
+    targetDoc = docRes.documents[0]; // default to latest uploaded file
+  }
+
+  // Derive storage path from download_url or file name
+  const storagePath = targetDoc.storage_path || `${customer.id}/${targetDoc.file}`;
+
+  // Execute 7-Stage Universal Document Pipeline
+  return docEngine.processDocumentPipeline({
+    supabaseUrl: SUPABASE_URL,
+    supabaseKey: SUPABASE_KEY,
+    bucket: DOCS_BUCKET,
+    storagePath,
+    documentType: targetDoc.type || docType,
+    requestedFields,
+    clientId: customer.id,
+    documentId: targetDoc.id || null
+  });
+}
+
+async function displayDocumentMedia(args = {}) {
+  const clientQuery = args.client || args.clientName || null;
+  const docType = args.docType || "general";
+
+  if (!clientQuery) {
+    return { error: docEngine.ERROR_CODES.CLIENT_NOT_FOUND, message: "Client identifier is required for document display." };
+  }
+
+  let customer;
+  try { customer = await resolveCustomer(clientQuery); }
+  catch (err) { return { error: docEngine.ERROR_CODES.CLIENT_NOT_FOUND, message: err.message }; }
+
+  const docRes = await safeGetClientDocuments(customer.id);
+  if (!docRes || !docRes.documents || !docRes.documents.length) {
+    return { error: docEngine.ERROR_CODES.DOCUMENT_NOT_FOUND, message: `No documents on file for client ${customer.name}.` };
+  }
+
+  const targetDoc = docRes.documents[0];
+  return docEngine.buildDisplayMediaPayload({
+    documentId: targetDoc.id || `${customer.id}_doc`,
+    mimeType: targetDoc.is_image ? "image/jpeg" : "application/pdf",
+    signedUrl: targetDoc.download_url
+  });
+}
+
 // ============================================================
 // Public API
 // ============================================================
@@ -1190,6 +1268,10 @@ module.exports = {
   getClientDocuments:  async (x) => safeGetClientDocuments(x),
   getRevenueForPeriod: async (m) => LIVE ? liveRevenueForPeriod(m)  : { error: "Revenue-by-month needs Supabase live mode." },
   getMissingDocuments: async (t) => LIVE ? liveMissingDocuments(t)  : { error: "Document tracking needs Supabase live mode." },
+
+  // --- Universal Document Intelligence Engine (NEW) ---
+  scanDocumentUniversal: async (a) => LIVE ? scanDocumentUniversal(a) : { success: false, verified: false, error: "SUPABASE_STORAGE_ERROR", message: "Universal document engine needs Supabase live mode." },
+  displayDocumentMedia:  async (a) => LIVE ? displayDocumentMedia(a)  : { error: "SUPABASE_STORAGE_ERROR", message: "Document media viewer needs Supabase live mode." },
 
   // --- Kiosk tools (NEW) ---
   listKiosks:          async ()  => LIVE ? liveListKiosks()          : { kiosks: [], error: "Kiosk data needs Supabase live mode." },
