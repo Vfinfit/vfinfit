@@ -1084,66 +1084,76 @@ const FinfitApp = {
 
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
-      <div class="op-stat-row">
-        <div class="op-stat-card">
-          <div class="op-stat-lbl">Revenue (${tfData.periodLabel})</div>
-          <div class="op-stat-val">₹${tfData.revenue.toLocaleString()}</div>
-          <div class="op-stat-note">▲ 8.3% vs last period</div>
-        </div>
-        <div class="op-stat-card" style="border-left-color:var(--op-success)">
-          <div class="op-stat-lbl">Completed</div>
-          <div class="op-stat-val" style="color:var(--op-success)">${data.serviceRequests.completed}</div>
-          <div class="op-stat-note">Requests cleared</div>
-        </div>
-        <div class="op-stat-card" style="border-left-color:var(--op-warning)">
-          <div class="op-stat-lbl">Pending</div>
-          <div class="op-stat-val" style="color:var(--op-warning)">${data.serviceRequests.pending}</div>
-          <div class="op-stat-note">Awaiting documents or payment</div>
-        </div>
-        <div class="op-stat-card">
-          <div class="op-stat-lbl">Active Kiosks</div>
-          <div class="op-stat-val">${activeKiosks}</div>
-          <div class="op-stat-note">Of ${totalKiosks} registered nationwide</div>
-        </div>
-      </div>
-
-      <div class="op-two-col">
-        <div class="op-panel">
-          <div class="op-panel-head">
-            <span class="op-panel-title">Revenue — Recent Periods</span>
-            <div class="op-filterpill">
-              <span class="op-chip ${this.activeTimeframe === 'weekly' ? 'active' : ''}" onclick="FinfitApp.switchTimeframe('weekly')">Weekly</span>
-              <span class="op-chip ${this.activeTimeframe === 'monthly' ? 'active' : ''}" onclick="FinfitApp.switchTimeframe('monthly')">Monthly</span>
-              <span class="op-chip ${this.activeTimeframe === 'yearly' ? 'active' : ''}" onclick="FinfitApp.switchTimeframe('yearly')">Yearly</span>
+      <div class="op-two-col" style="align-items: flex-start;">
+        <!-- LEFT COLUMN (Green Box area: 3 stat cards + Revenue Chart + Compliance Notices) -->
+        <div class="op-main-col" style="display:flex; flex-direction:column; gap:16px; min-width:0; flex:1">
+          
+          <!-- Top Row: 3 Stat Cards (Revenue, Completed, Pending) -->
+          <div class="op-stat-row" style="grid-template-columns: repeat(3, 1fr);">
+            <div class="op-stat-card">
+              <div class="op-stat-lbl">Revenue (${tfData.periodLabel})</div>
+              <div class="op-stat-val">₹${tfData.revenue.toLocaleString()}</div>
+              <div class="op-stat-note">▲ 8.3% vs last period</div>
+            </div>
+            <div class="op-stat-card" style="border-left-color:var(--op-success)">
+              <div class="op-stat-lbl">Completed</div>
+              <div class="op-stat-val" style="color:var(--op-success)">${data.serviceRequests.completed}</div>
+              <div class="op-stat-note">Requests cleared</div>
+            </div>
+            <div class="op-stat-card" style="border-left-color:var(--op-warning)">
+              <div class="op-stat-lbl">Pending</div>
+              <div class="op-stat-val" style="color:var(--op-warning)">${data.serviceRequests.pending}</div>
+              <div class="op-stat-note">Awaiting documents or payment</div>
             </div>
           </div>
-          <div class="op-barchart">
-            ${tfData.bars.map(b => `
-              <div class="op-bcol">
-                <div class="op-bar ${b.isActive ? 'on' : ''}" style="height:${b.height};"></div>
-                <div class="op-blbl">${b.label}</div>
+
+          <!-- Revenue Chart Panel -->
+          <div class="op-panel">
+            <div class="op-panel-head">
+              <span class="op-panel-title">Revenue — Recent Periods</span>
+              <div class="op-filterpill">
+                <span class="op-chip ${this.activeTimeframe === 'weekly' ? 'active' : ''}" onclick="FinfitApp.switchTimeframe('weekly')">Weekly</span>
+                <span class="op-chip ${this.activeTimeframe === 'monthly' ? 'active' : ''}" onclick="FinfitApp.switchTimeframe('monthly')">Monthly</span>
+                <span class="op-chip ${this.activeTimeframe === 'yearly' ? 'active' : ''}" onclick="FinfitApp.switchTimeframe('yearly')">Yearly</span>
               </div>
-            `).join('')}
-          </div>
-          </div>
-          <div style="padding:10px 16px 14px;font-size:10.5px;color:var(--op-text-faint);border-top:1px solid var(--op-row-divider);margin-top:12px;display:flex;align-items:center;justify-content:space-between">
-            <span>Figures from the FinFit billing ledger.</span>
-            <span style="font-weight:600;color:var(--op-navy)"><i class="fa-solid fa-circle-check" style="color:var(--op-success);margin-right:4px"></i>Live Data Sync</span>
+            </div>
+            <div class="op-barchart">
+              ${tfData.bars.map(b => `
+                <div class="op-bcol">
+                  <div class="op-bar ${b.isActive ? 'on' : ''}" style="height:${b.height};"></div>
+                  <div class="op-blbl">${b.label}</div>
+                </div>
+              `).join('')}
+            </div>
+            <div style="padding:10px 16px 14px;font-size:10.5px;color:var(--op-text-faint);border-top:1px solid var(--op-row-divider);margin-top:12px;display:flex;align-items:center;justify-content:space-between">
+              <span>Figures from the FinFit billing ledger.</span>
+              <span style="font-weight:600;color:var(--op-navy)"><i class="fa-solid fa-circle-check" style="color:var(--op-success);margin-right:4px"></i>Live Data Sync</span>
+            </div>
           </div>
 
-          <!-- Compliance Notices inside main column -->
-          <div style="border-top:1px solid var(--op-panel-border);padding:12px 16px">
-            <div class="op-panel-head" style="padding:0 0 8px 0;border-bottom:none"><span class="op-panel-title" style="font-size:11.5px"><i class="fa-solid fa-bullhorn" style="color:var(--op-navy);margin-right:6px"></i>Compliance & System Notices</span></div>
-            <div class="op-side-pad" style="padding:0">
+          <!-- Compliance Notices -->
+          <div class="op-panel">
+            <div class="op-panel-head" style="padding:10px 14px"><span class="op-panel-title" style="font-size:12px"><i class="fa-solid fa-bullhorn" style="color:var(--op-navy);margin-right:6px"></i>Compliance & System Notices</span></div>
+            <div class="op-side-pad" style="padding:10px 14px">
               <div class="op-notice"><span class="op-nd"></span><div><div class="op-nt">GSTR-3B filing window closes on 20 Aug 2026.</div><div class="op-nm2">Issued 05 Aug 2026</div></div></div>
               <div class="op-notice"><span class="op-nd"></span><div><div class="op-nt">Kiosk commission statements for last month are now available.</div><div class="op-nm2">Issued 01 Aug 2026</div></div></div>
             </div>
           </div>
+
         </div>
 
-        <div class="op-side-col">
-          <!-- Expanded Full-Height FinBot AI Workspace -->
-          <div class="op-panel" style="height:100%;min-height:540px;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--op-panel-border)">
+        <!-- RIGHT COLUMN (Purple Box area: Active Kiosks + FinBot Chatbot) -->
+        <div class="op-side-col" style="display:flex; flex-direction:column; gap:14px; min-height:560px; height:100%;">
+          
+          <!-- Active Kiosks Card (Top of Purple Box) -->
+          <div class="op-stat-card" style="margin:0">
+            <div class="op-stat-lbl">Active Kiosks</div>
+            <div class="op-stat-val">${activeKiosks}</div>
+            <div class="op-stat-note">Of ${totalKiosks} registered nationwide</div>
+          </div>
+
+          <!-- FinBot AI Chatbot Panel -->
+          <div class="op-panel" style="flex:1; min-height:460px; display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--op-panel-border)">
             <div class="op-panel-head" style="padding:10px 14px;flex-shrink:0;background:var(--op-th-bg);border-bottom:1px solid var(--op-panel-border)">
               <div style="display:flex;align-items:center;gap:8px">
                 <div style="width:24px;height:24px;border-radius:4px;background:var(--op-navy);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px">
@@ -1161,6 +1171,7 @@ const FinfitApp = {
                 <button id="finbot-clear" onclick="window.FinBotWidget && window.FinBotWidget.reset && window.FinBotWidget.reset(event)" style="border:1px solid var(--op-panel-border);background:#fff;width:26px;height:26px;font-size:11px;cursor:pointer;border-radius:4px;color:var(--op-text)" title="New chat"><i class="fa-solid fa-rotate-left"></i></button>
               </div>
             </div>
+            
             <div id="finbot-settings" class="finbot-settings hidden" style="background:#F7F9FB;flex-shrink:0">
               <div class="flex items-center justify-between">
                 <label for="finbot-api-url" style="color:var(--op-text-muted)">Server URL</label>
@@ -1171,12 +1182,15 @@ const FinfitApp = {
                 <button id="finbot-api-save" style="background:var(--op-navy)">Save</button>
               </div>
             </div>
-            <div id="finbot-messages" class="finbot-messages" style="padding:12px 14px;flex:1;min-height:300px;overflow-y:auto"></div>
+
+            <div id="finbot-messages" class="finbot-messages" style="padding:12px 14px;flex:1;min-height:240px;max-height:550px;overflow-y:auto"></div>
+
             <div id="finbot-chips" class="finbot-chips" style="padding:6px 12px 10px;flex-shrink:0;display:flex;gap:6px;flex-wrap:wrap">
               <button data-q="Give me a quick company overview" style="background:#fff;border:1px solid var(--op-panel-border);color:var(--op-text);font-size:11px;padding:4px 10px;border-radius:12px;cursor:pointer">Overview</button>
               <button data-q="How much payment is due from clients?" style="background:#fff;border:1px solid var(--op-panel-border);color:var(--op-text);font-size:11px;padding:4px 10px;border-radius:12px;cursor:pointer">Dues</button>
               <button data-q="Show all pending filings" style="background:#fff;border:1px solid var(--op-panel-border);color:var(--op-text);font-size:11px;padding:4px 10px;border-radius:12px;cursor:pointer">Pending</button>
             </div>
+
             <div id="finbot-upload-panel" class="finbot-upload hidden" style="flex-shrink:0">
               <div class="finbot-upfile">
                 <span id="finbot-up-icon"><i class="fa-solid fa-file-pdf"></i></span>
@@ -1192,6 +1206,7 @@ const FinfitApp = {
               </div>
               <button id="finbot-up-send" class="finbot-upbtn">Upload to FinFit</button>
             </div>
+
             <div class="finbot-composer" style="padding:10px 12px;border-top:1px solid var(--op-row-divider);display:flex;align-items:center;gap:6px;flex-shrink:0;background:#fff">
               <button id="finbot-attach" style="border:1px solid var(--op-panel-border);background:#fff;width:30px;height:30px;flex-shrink:0;cursor:pointer;border-radius:4px" title="Attach JPG / PNG / HEIC / PDF"><i class="fa-solid fa-paperclip" style="color:var(--op-text-muted)"></i></button>
               <button id="finbot-mic" style="border:1px solid var(--op-panel-border);background:#fff;width:30px;height:30px;flex-shrink:0;cursor:pointer;border-radius:4px" title="Voice Input (Speak)"><i class="fa-solid fa-microphone" style="color:var(--op-text-muted)"></i></button>
@@ -1201,6 +1216,7 @@ const FinfitApp = {
               <button id="finbot-send" style="background:var(--op-navy);width:32px;height:30px;flex-shrink:0;cursor:pointer;border:none;border-radius:4px;color:#fff" title="Send"><i class="fa-solid fa-paper-plane"></i></button>
             </div>
           </div>
+
         </div>
       </div>
     `;
