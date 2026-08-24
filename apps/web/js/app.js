@@ -2853,10 +2853,6 @@ const FinfitApp = {
     }
   },
 
-  async handleUpdateRequestStatus(requestId, newStatus) {
-    return this.updateRequestStatus(requestId, newStatus);
-  },
-
   async renderAdminRequests() {
     const viewContainer = document.getElementById("view-container");
     try {
@@ -5720,10 +5716,10 @@ const FinfitApp = {
       const data = await apiRes.json().catch(() => null);
 
       if (apiRes.ok && data?.whatsappSent) {
-        this.showToast(`WhatsApp invoice sent to ${clientName}!`, "success");
+        this.showToast(`WhatsApp invoice template sent via MSG91 to ${clientName}!`, "success");
         return;
       } else {
-        const errMsg = data?.error || data?.reason || "Dispatched to n8n & API";
+        const errMsg = data?.error || data?.reason || "Dispatched to MSG91 & API";
         console.warn("[whatsapp] API response:", data);
         this.showToast(`WhatsApp Invoice: ${errMsg}`, "info");
       }
@@ -5731,8 +5727,7 @@ const FinfitApp = {
       console.warn("Backend WhatsApp API call failed, falling back to Web chat:", err);
     }
 
-    // Web Fallback with approved template format:
-    // Greetings!! Mr.{{1}} , the service you selected was {{2}} this is the invoice of it, and the pending amount is {{3}}. THANK YOU.
+    // Web Fallback:
     const templateText = `Greetings!! Mr.${clientName} , the service you selected was ${serviceName} this is the invoice of it, and the pending amount is ₹${amount}. THANK YOU.`;
     const waUrl = `https://wa.me/${phoneWithCode}?text=${encodeURIComponent(templateText)}`;
     window.open(waUrl, "_blank");

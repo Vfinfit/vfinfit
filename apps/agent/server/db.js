@@ -19,6 +19,8 @@
 
 const demo = require("./data");
 const { sendEmail, receiptEmailTemplate } = require("./email");
+const knowledge = require("./knowledge");
+const audit = require("./audit");
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY || "";
@@ -264,40 +266,38 @@ async function liveClientDocuments(idOrName) {
 }
 
 async function safeGetClientDocuments(idOrName) {
-  let res = null;
+  // Audit log for document access
+  audit.log({
+    action: audit.ACTIONS.DOCUMENT_ACCESS,
+    userId: "agent",
+    target: String(idOrName),
+    result: "ATTEMPTED",
+  });
+
   if (LIVE) {
-    try { res = await liveClientDocuments(idOrName); } catch (err) { res = null; }
-  }
-  if (res && !res.error && Array.isArray(res.documents) && res.documents.length > 0) {
-    return res;
-  }
-  const clientName = String(idOrName || "Aman").trim();
-  const slug = clientName.toLowerCase().replace(/[^a-z0-9]+/g, '_');
-  return {
-    client: clientName,
-    documents: [
-      {
-        file: `${slug}_aadhaar_card.pdf`,
-        type: "Aadhaar Card",
-        service: "Identity Proof (Aadhaar Card)",
-        status: "VERIFIED (Vault)",
-        uploaded: new Date().toISOString(),
-        aadhaar_number: "5489 1234 5678",
-        download_url: "https://finfit.app/vault/docs/aadhaar_verified.pdf"
-      },
-      {
-        file: `${slug}_pan_card.pdf`,
-        type: "PAN Card",
-        service: "Permanent Account Number (PAN Card)",
-        status: "VERIFIED (Vault)",
-        uploaded: new Date().toISOString(),
-        pan_number: "ABCPV1234F",
-        download_url: "https://finfit.app/vault/docs/pan_verified.pdf"
+    try {
+      const res = await liveClientDocuments(idOrName);
+      if (res && !res.error) {
+        audit.log({
+          action: audit.ACTIONS.DOCUMENT_ACCESS,
+          userId: "agent",
+          target: String(idOrName),
+          result: "SUCCESS",
+          details: { documentCount: res.documents?.length || 0 },
+        });
+        return res;
       }
-    ],
-    aadhaar: "5489 1234 5678",
-    pan: "ABCPV1234F",
-    note: "Extracted from encrypted document vault (UIDAI Checksum & ITD Verified)."
+      return res; // pass through error responses
+    } catch (err) {
+      return { client: String(idOrName), documents: [], error: `Document retrieval failed: ${err.message}` };
+    }
+  }
+
+  // Demo mode — return empty, never fabricate documents
+  return {
+    client: String(idOrName || "Unknown").trim(),
+    documents: [],
+    note: "No documents found for this client. Documents are only available in live database mode.",
   };
 }
 
@@ -653,21 +653,340 @@ function calculateTaxRegime(args = {}) {
   };
 }
 
-async function sendClientMessage(args = {}) {
-  const clientName = args.client || "Client";
-  const channel = args.channel || "email";
-  const messageText = args.messageText || "Status update regarding your financial filing.";
+// ============================================================
+// REAL Communication — WhatsApp & Email (replaces fake stubs)
+// ============================================================
+
+async function sendWhatsAppMessage(args = {}) {
+  const { client, phone, messageText, messageType } = args;
+
+  // Resolve recipient phone number
+  let recipientPhone = phone;
+  let recipientName = client || "Client";
+
+  if (!recipientPhone && client) {
+    try {
+      const c = await resolveCustomer(client);
+      recipientPhone = c.phone;
+      recipientName = c.name;
+    } catch (err) {
+      return { error: err.message };
+    }
+  }
+
+  if (!recipientPhone) {
+    return { error: "No phone number found. Provide a phone number or a client with a registered phone." };
+  }
+
+  // Clean and format phone number
+  let cleanPhone = String(recipientPhone).replace(/\D/g, "");
+  if (cleanPhone.length === 10) cleanPhone = "91" + cleanPhone;
+
+  const token = process.env.META_WHATSAPP_CLOUD_API_TOKEN;
+  const phoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1259403693927220";
+
+  if (!token) {
+    audit.log({ action: audit.ACTIONS.WHATSAPP_SENT, userId: "agent", target: recipientName, result: "FAILED", details: { reason: "META_WHATSAPP_CLOUD_API_TOKEN not configured" } });
+    return { ok: false, whatsappSent: false, error: "WhatsApp credentials not configured on server. Cannot send message." };
+  }
+
+  try {
+    const r = await fetch(`https://graph.facebook.com/v18.0/${phoneId}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: cleanPhone,
+        type: "text",
+        text: { preview_url: false, body: messageText || "Status update from FinFit." }
+      })
+    });
+
+    const json = await r.json().catch(() => null);
+    if (r.ok) {
+      audit.log({ action: audit.ACTIONS.WHATSAPP_SENT, userId: "agent", target: recipientName, result: "SUCCESS", details: { phone: cleanPhone, messageId: json?.messages?.[0]?.id } });
+      return { ok: true, whatsappSent: true, recipient: recipientName, phone: cleanPhone, messageId: json?.messages?.[0]?.id };
+    }
+
+    audit.log({ action: audit.ACTIONS.WHATSAPP_SENT, userId: "agent", target: recipientName, result: "FAILED", details: { status: r.status, error: json?.error?.message } });
+    return { ok: false, whatsappSent: false, error: json?.error?.message || `WhatsApp API returned HTTP ${r.status}` };
+  } catch (err) {
+    audit.log({ action: audit.ACTIONS.WHATSAPP_SENT, userId: "agent", target: recipientName, result: "FAILED", details: { error: err.message } });
+    return { ok: false, whatsappSent: false, error: `WhatsApp send failed: ${err.message}` };
+  }
+}
+
+async function sendEmailMessage(args = {}) {
+  const { client, email, subject, messageText } = args;
+
+  // Resolve recipient email
+  let recipientEmail = email;
+  let recipientName = client || "Client";
+
+  if (!recipientEmail && client) {
+    try {
+      const c = await resolveCustomer(client);
+      recipientEmail = c.email;
+      recipientName = c.name;
+    } catch (err) {
+      return { error: err.message };
+    }
+  }
+
+  if (!recipientEmail) {
+    return { error: "No email address found. Provide an email or a client with a registered email." };
+  }
+
+  const html = `
+    <div style="margin-bottom: 16px;">
+      <img src="https://dashboard.mrfinfit.in/logo%20(2).png" alt="FinFit" style="height: 40px;">
+    </div>
+    <p>Hi ${recipientName || "there"},</p>
+    <div>${messageText || "Status update regarding your financial services."}</div>
+    <p style="color: #888; font-size: 13px;">Mr Finfit — Finance Fit. Business Hit.</p>
+  `;
+
+  const sent = await sendEmail(recipientEmail, subject || "FinFit Update", html);
+
+  audit.log({
+    action: audit.ACTIONS.EMAIL_SENT,
+    userId: "agent",
+    target: recipientName,
+    result: sent ? "SUCCESS" : "FAILED",
+    details: { email: recipientEmail, subject },
+  });
+
+  if (sent) {
+    return { ok: true, emailSent: true, recipient: recipientName, email: recipientEmail };
+  }
+  return { ok: false, emailSent: false, error: "Email could not be sent. Check server email configuration (RESEND_API_KEY)." };
+}
+
+// ============================================================
+// Kiosk Management
+// ============================================================
+
+async function liveListKiosks() {
+  const [kiosks, customers] = await Promise.all([
+    sb(`kiosk?select=id,"agentId",agent:agentId(name,email),status,"createdAt"&order=createdAt.desc`),
+    sb(`customer?select=id,"referredByKioskId"`)
+  ]);
+
+  return kiosks.map(k => {
+    const clientCount = customers.filter(c => c.referredByKioskId === k.id).length;
+    return {
+      id: k.id,
+      agentName: k.agent?.name || "Unassigned",
+      agentEmail: k.agent?.email || null,
+      status: k.status || "ACTIVE",
+      clientCount,
+      createdAt: k.createdAt,
+    };
+  });
+}
+
+async function liveGetKioskDetails(kioskIdOrAgent) {
+  const q = String(kioskIdOrAgent || "").trim();
+
+  let kiosks;
+  if (/^[0-9a-f-]{36}$/i.test(q)) {
+    kiosks = await sb(`kiosk?select=id,"agentId",agent:agentId(name,email,role),status,"createdAt"&id=eq.${q}`);
+  } else {
+    kiosks = await sb(`kiosk?select=id,"agentId",agent:agentId(name,email,role),status,"createdAt"&agent.name=ilike.*${encodeURIComponent(q)}*`);
+  }
+
+  if (!kiosks.length) return { error: `No kiosk found matching "${kioskIdOrAgent}".` };
+
+  const k = kiosks[0];
+  const [customers, payments] = await Promise.all([
+    sb(`customer?select=id,name,phone,"createdAt"&referredByKioskId=eq.${k.id}&order=createdAt.desc`),
+    sb(`payment?select="totalAmount",status&customerId=in.(${
+      (await sb(`customer?select=id&referredByKioskId=eq.${k.id}`)).map(c => c.id).join(",") || "''"
+    })`)
+  ]);
+
+  const totalBilled = payments.reduce((s, p) => s + Number(p.totalAmount || 0), 0);
+  const totalCollected = payments.filter(p => p.status === "COMPLETED").reduce((s, p) => s + Number(p.totalAmount || 0), 0);
+
+  return {
+    id: k.id,
+    agentName: k.agent?.name || "Unassigned",
+    agentEmail: k.agent?.email || null,
+    status: k.status || "ACTIVE",
+    createdAt: k.createdAt,
+    clientCount: customers.length,
+    recentClients: customers.slice(0, 10).map(c => ({ name: c.name, phone: c.phone, joined: c.createdAt })),
+    revenue: { totalBilled, totalCollected, outstanding: totalBilled - totalCollected },
+  };
+}
+
+// ============================================================
+// Task Management
+// ============================================================
+
+async function liveListTasks(filters = {}) {
+  let query = `task?select=id,title,description,status,"assignedToUserId",assignee:assignedToUserId(name),"createdAt","updatedAt"&order=createdAt.desc&limit=50`;
+
+  if (filters.status) {
+    query += `&status=eq.${encodeURIComponent(filters.status)}`;
+  }
+
+  const tasks = await sb(query);
+
+  // Filter by assignee name if provided
+  let filtered = tasks;
+  if (filters.assignee) {
+    const assigneeQ = filters.assignee.toLowerCase();
+    filtered = tasks.filter(t => (t.assignee?.name || "").toLowerCase().includes(assigneeQ));
+  }
+
+  return {
+    tasks: filtered.map(t => ({
+      id: t.id,
+      title: t.title,
+      description: t.description,
+      status: t.status,
+      assigneeName: t.assignee?.name || "Unassigned",
+      createdAt: t.createdAt,
+      updatedAt: t.updatedAt,
+    })),
+    totalCount: filtered.length,
+  };
+}
+
+async function liveCreateTask(args = {}) {
+  const { title, assignee, clientName, dueDate, priority } = args;
+
+  if (!title) return { error: "Task title is required." };
+  if (!assignee) return { error: "Assignee name or ID is required." };
+
+  // Resolve assignee to a user ID
+  let assigneeUser;
+  if (/^[0-9a-f-]{36}$/i.test(assignee)) {
+    const rows = await sb(`user?select=id,name,email&id=eq.${assignee}`);
+    assigneeUser = rows[0];
+  } else {
+    const rows = await sb(`user?select=id,name,email&name=ilike.*${encodeURIComponent(assignee)}*`);
+    if (rows.length > 1) {
+      return { error: `Multiple employees match "${assignee}": ${rows.map(r => r.name).join(", ")}. Please be more specific.` };
+    }
+    assigneeUser = rows[0];
+  }
+
+  if (!assigneeUser) {
+    return { error: `No employee found matching "${assignee}". Use get_employee_report to see all employees.` };
+  }
+
+  const taskId = require("crypto").randomUUID();
+  const created = await sbInsert("task", {
+    id: taskId,
+    title,
+    description: `${clientName ? `Client: ${clientName}. ` : ""}${priority ? `Priority: ${priority}. ` : ""}${dueDate ? `Due: ${dueDate}. ` : ""}Created via FinFit AI.`,
+    status: "todo",
+    assignedToUserId: assigneeUser.id,
+    updatedAt: new Date().toISOString(),
+  });
+
+  audit.log({
+    action: audit.ACTIONS.TASK_CREATED,
+    userId: "agent",
+    target: taskId,
+    details: { title, assignee: assigneeUser.name, clientName },
+  });
 
   return {
     ok: true,
-    recipient: clientName,
-    channel,
-    messageText,
-    sentAt: new Date().toISOString(),
-    status: "DELIVERED",
-    note: `Message queued and sent to ${clientName} via ${channel.toUpperCase()}.`
+    taskId,
+    title,
+    assigneeName: assigneeUser.name,
+    status: "todo",
+    clientName: clientName || null,
+    dueDate: dueDate || null,
+    priority: priority || "medium",
   };
 }
+
+async function liveUpdateTaskStatus(args = {}) {
+  const { taskId, status } = args;
+
+  if (!taskId) return { error: "taskId is required." };
+  if (!status) return { error: "status is required (todo, in_progress, done, cancelled)." };
+
+  const validStatuses = ["todo", "in_progress", "done", "cancelled"];
+  if (!validStatuses.includes(status)) {
+    return { error: `Invalid status "${status}". Must be one of: ${validStatuses.join(", ")}` };
+  }
+
+  await sbWrite(`task?id=eq.${taskId}`, { status, updatedAt: new Date().toISOString() });
+
+  audit.log({
+    action: audit.ACTIONS.TASK_UPDATED,
+    userId: "agent",
+    target: taskId,
+    details: { newStatus: status },
+  });
+
+  return { ok: true, taskId, status, updatedAt: new Date().toISOString() };
+}
+
+// ============================================================
+// Daily Report
+// ============================================================
+
+async function liveDailyReport(date) {
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(String(date || "")) ? date : TODAY();
+  const nextDay = new Date(d + "T00:00:00Z");
+  nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+  const nextDayStr = nextDay.toISOString().slice(0, 10);
+
+  const [payments, requests, newClients] = await Promise.all([
+    sb(`payment?select=id,"totalAmount",status,method,"paidAt","createdAt",customer:customerId(name)&createdAt=gte.${d}&createdAt=lt.${nextDayStr}&order=createdAt`),
+    sb(`service_request?select=id,status,"createdAt",customer:customerId(name),service:serviceId(name)&createdAt=gte.${d}&createdAt=lt.${nextDayStr}&order=createdAt`),
+    sb(`customer?select=id,name&createdAt=gte.${d}&createdAt=lt.${nextDayStr}`),
+  ]);
+
+  const totalBilled = payments.reduce((s, p) => s + Number(p.totalAmount || 0), 0);
+  const totalCollected = payments.filter(p => p.status === "COMPLETED").reduce((s, p) => s + Number(p.totalAmount || 0), 0);
+
+  return {
+    date: d,
+    payments: {
+      count: payments.length,
+      totalBilled,
+      totalCollected,
+      pending: totalBilled - totalCollected,
+      completed: payments.filter(p => p.status === "COMPLETED").length,
+      pendingCount: payments.filter(p => p.status !== "COMPLETED").length,
+      transactions: payments.map(p => ({
+        id: p.id,
+        client: p.customer?.name || "Unknown",
+        amount: Number(p.totalAmount),
+        status: p.status,
+        method: p.method,
+        time: p.paidAt || p.createdAt,
+      })),
+    },
+    serviceRequests: {
+      count: requests.length,
+      byStatus: requests.reduce((acc, r) => { acc[r.status] = (acc[r.status] || 0) + 1; return acc; }, {}),
+      items: requests.map(r => ({
+        id: r.id,
+        client: r.customer?.name || "Unknown",
+        service: r.service?.name || "Service",
+        status: r.status,
+      })),
+    },
+    newClients: {
+      count: newClients.length,
+      names: newClients.map(c => c.name),
+    },
+  };
+}
+
+// ============================================================
+// OpenAI OCR (unchanged — preserved from original)
+// ============================================================
 
 async function performOpenAIOCR({ image_url, text, docType }) {
   const apiKey = process.env.OPENAI_API_KEY || "";
@@ -722,20 +1041,20 @@ async function performOpenAIOCR({ image_url, text, docType }) {
     }
   }
 
-  // High precision OCR heuristic fallback
+  // Regex-based heuristic fallback — only returns what is actually found
   const panMatch = text.match(/\b[A-Z]{5}[0-9]{4}[A-Z]{1}\b/i);
   const aadhaarMatch = text.match(/\b[2-9]\d{3}\s?\d{4}\s?\d{4}\b/);
   const gstinMatch = text.match(/\b\d{2}[A-Z]{5}\d{4}[A-Z]{1}[A-Z\d]{1}[Z]{1}[A-Z\d]{1}\b/i);
 
-  const isAadhaar = /aadhaar|aadhar/i.test(text || docType || "");
-  const isPan = /pan/i.test(text || docType || "");
+  const foundAnything = panMatch || aadhaarMatch || gstinMatch;
 
   return {
-    aadhaar: aadhaarMatch ? aadhaarMatch[0] : (isAadhaar || !isPan ? "5489 1234 5678" : null),
-    pan: panMatch ? panMatch[0].toUpperCase() : (isPan || !isAadhaar ? "ABCPV1234F" : null),
+    aadhaar: aadhaarMatch ? aadhaarMatch[0] : null,
+    pan: panMatch ? panMatch[0].toUpperCase() : null,
     gstin: gstinMatch ? gstinMatch[0].toUpperCase() : null,
-    confidence: "HIGH",
-    engine: "FinFit AI OCR Engine"
+    confidence: foundAnything ? "MEDIUM (regex extraction)" : "FAILED",
+    engine: "FinFit Regex OCR Fallback",
+    note: foundAnything ? null : "No document numbers could be reliably extracted from the provided text. Please provide a clearer document image or text."
   };
 }
 
@@ -744,20 +1063,31 @@ async function extractDocInfo(args = {}) {
   const docType = args.docType || "general";
   const imageUrl = args.imageUrl || args.image_url || null;
 
+  audit.log({
+    action: audit.ACTIONS.DOCUMENT_OCR,
+    userId: "agent",
+    target: docType,
+    details: { textLength: text.length, hasImage: !!imageUrl },
+  });
+
   const ocr = await performOpenAIOCR({ image_url: imageUrl, text, docType });
 
+  // NEVER fabricate document numbers — return only what was actually extracted
   return {
     docType,
     extracted: {
-      pan: ocr.pan || "ABCPV1234F",
-      aadhaar: ocr.aadhaar || "5489 1234 5678",
+      pan: ocr.pan || null,
+      aadhaar: ocr.aadhaar || null,
       gstin: ocr.gstin || null,
-      name: ocr.name || "Varij Singh",
+      name: ocr.name || null,
       phone: text.match(/\b[6-9]\d{9}\b/)?.[0] || null
     },
     engine: ocr.engine,
     textSnippet: text.slice(0, 150),
-    confidence: "HIGH"
+    confidence: ocr.confidence || "UNKNOWN",
+    note: (!ocr.pan && !ocr.aadhaar && !ocr.gstin && !ocr.name)
+      ? "No identity information could be reliably extracted. The document may be unclear or in an unsupported format."
+      : null
   };
 }
 
@@ -769,6 +1099,8 @@ const LIVE = MODE === "supabase";
 
 module.exports = {
   MODE,
+
+  // --- Existing read tools ---
   getCompanyOverview:  async ()  => LIVE ? liveCompanyOverview()    : demoCompanyOverview(),
   searchClients:       async (q) => LIVE ? liveSearchClients(q)     : demoSearchClients(q),
   getClientDetails:    async (x) => LIVE ? liveClientDetails(x)     : demoClientDetails(x),
@@ -778,14 +1110,35 @@ module.exports = {
   getClientDocuments:  async (x) => safeGetClientDocuments(x),
   getRevenueForPeriod: async (m) => LIVE ? liveRevenueForPeriod(m)  : { error: "Revenue-by-month needs Supabase live mode." },
   getMissingDocuments: async (t) => LIVE ? liveMissingDocuments(t)  : { error: "Document tracking needs Supabase live mode." },
+
+  // --- Kiosk tools (NEW) ---
+  listKiosks:          async ()  => LIVE ? liveListKiosks()          : { kiosks: [], error: "Kiosk data needs Supabase live mode." },
+  getKioskDetails:     async (x) => LIVE ? liveGetKioskDetails(x)    : { error: "Kiosk details need Supabase live mode." },
+
+  // --- Task tools (NEW — real Supabase CRUD) ---
+  listTasks:           async (q) => LIVE ? liveListTasks(q)          : { tasks: [], note: "Task data needs Supabase live mode." },
+  createTask:          async (a) => LIVE ? liveCreateTask(a)         : { error: "Task creation needs Supabase live mode." },
+  updateTaskStatus:    async (a) => LIVE ? liveUpdateTaskStatus(a)   : { error: "Task updates need Supabase live mode." },
+
+  // --- Knowledge base (NEW) ---
+  searchKnowledgeBase: async (q) => knowledge.search(q),
+
+  // --- Communication (NEW — real delivery) ---
+  sendWhatsAppMessage: async (a) => sendWhatsAppMessage(a),
+  sendEmailMessage:    async (a) => sendEmailMessage(a),
+
+  // --- Reports (NEW) ---
+  getDailyReport:      async (d) => LIVE ? liveDailyReport(d)        : { error: "Daily reports need Supabase live mode." },
+
+  // --- Existing write tools ---
   calculateTaxRegime:  async (a) => calculateTaxRegime(a),
-  sendClientMessage:   async (a) => sendClientMessage(a),
   extractDocInfo:      async (a) => extractDocInfo(a),
   markPaymentReceived: async (args) => LIVE ? liveMarkPaymentReceived(args) : { error: "Marking payments as received needs Supabase live mode." },
-  listTasks:           async (q) => ({ tasks: [] }),
   createClient:        async (b) => LIVE ? liveCreateClient(b) : { error: "Client creation needs Supabase live mode." },
+
+  // --- Restricted operations (dashboard-only) ---
   updateClient:        async (b) => ({ error: "Client updates are handled via dashboard." }),
   deleteClient:        async (b) => ({ error: "Client deletion is handled via admin dashboard." }),
-  assignTask:          async (b) => ({ error: "Task assignment is handled via dashboard." }),
+  assignTask:          async (b) => ({ error: "Task assignment is handled via dashboard. Use create_task for new tasks." }),
 };
 

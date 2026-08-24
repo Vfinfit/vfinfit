@@ -5,6 +5,7 @@
   "description": "Your company in your pocket. Ask FinBot about clients, filings, revenue & dues — on any tab.",
   "permissions": ["sidePanel", "storage", "tabs"],
   "host_permissions": [
+    "<all_urls>",
     "http://localhost:3000/*",
     "https://*.vercel.app/*",
     "https://*.trycloudflare.com/*",

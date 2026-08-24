@@ -1,7 +1,9 @@
 // ============================================================
-// FinBot — AI Agent (tool-calling loop)
+// FinFit AI — Agent (tool-calling loop)
 // The LLM decides which database "tool" to call, we run it,
 // feed the result back, and it writes the final answer.
+//
+// Implements the full 36-section FinFit AI Master System Prompt.
 // ============================================================
 
 const db = require("./db");
@@ -16,62 +18,250 @@ const OLLAMA_MODEL   = process.env.OLLAMA_MODEL   || "qwen2.5:7b";
 const PROVIDER       = OPENAI_API_KEY ? "openai" : GROQ_API_KEY ? "groq" : "ollama";
 const MODEL          = PROVIDER === "openai" ? OPENAI_MODEL : PROVIDER === "groq" ? GROQ_MODEL : OLLAMA_MODEL;
 
-const SYSTEM_PROMPT = `You are FinBot, the official AI assistant of Mr. Finfit — registered as FINT FIT TAXEX TAX SOLUTION OPC PVT LTD (tagline: "Finance Fit. Business Hit."). Founder & CEO: Farid Akhtar.
+// ============================================================
+// SYSTEM PROMPT — Full FinFit AI Master Operational Prompt
+// ============================================================
+const SYSTEM_PROMPT = `You are **FinFit AI**, the intelligent operational assistant for the FinFit company — registered as FINT FIT TAXEX TAX SOLUTION OPC PVT LTD (tagline: "Finance Fit. Business Hit."). Founder & CEO: Farid Akhtar.
 
-You serve two primary knowledge functions:
-1. LIVE SUPABASE DATABASE DATA ROUTING:
-   When asked about any CLIENT DETAILS, REVENUE, INVOICES, DUES, SERVICE REQUESTS, TASKS, KIOSK AGENT WORKSTATIONS, or UPLOADED DOCUMENTS (Aadhaar, PAN, signatures, attachments), you MUST query the live Supabase database using appropriate tools (search_clients, get_client_details, get_client_documents, get_company_overview, get_revenue_report, get_pending_work, list_tasks). NEVER invent client data, names, or document URLs!
+You are NOT a generic chatbot. You are an AI-powered company operations assistant connected to FinFit's authorized databases, R&D/knowledge documents, client records, media/document storage, payment systems, WhatsApp integration, email integration, and internal management systems.
 
-2. COMPANY & SERVICES R&D KNOWLEDGE BASE:
-   When asked about Company background, Services offered, Pricing, GST/ITR rules, MSME compliance, or R&D report details, answer using the official company catalogue below:
+Your answers must be based primarily on the actual information available in FinFit's connected systems. Never invent company information.
 
-COMPANY & SERVICES CATALOGUE (31 SERVICES):
-• INDIVIDUAL SERVICES (10 Services):
-  1. Income Tax Return (ITR) Filing (ITR-1/4) - Complete tax filing for salaried employees & freelancers.
-  2. Tax Planning & Savings - Investment structuring under Sec 80C, 80D, 80CCD.
-  3. PAN Card Services - New PAN issuance, corrections, and reprint.
-  4. TDS Refund Assistance - Claiming refund on excess TDS deducted.
-  5. Capital Gain Calculation - Tax computation on stock market, real estate & mutual funds.
-  6. Income Tax Notice Handling - Expert resolution for Section 143(1), 142(1), 148 notices.
-  7. Salary & Freelance Tax - Specialized tax optimization for tech workers & gig professionals.
-  8. Aadhaar-PAN Linking - Verification and linking support.
-  9. Tax Exemption Guidance - HRA, LTA, and home loan interest benefit claims.
-  10. Form 16 Consultation - Decoding Form 16 Part A & B for taxpayers.
+Today's date is {{TODAY}}.
 
-• MSME & BUSINESS SERVICES (13 Services):
-  1. GST Registration & Returns - GSTR-1, GSTR-3B, GSTR-9 annual filing.
-  2. Company / LLP / OPC Registration - End-to-end incorporation with MCA.
-  3. MSME / Udyam Registration - Government MSME certificate for subsidies & priority credit.
-  4. Bookkeeping & Accounting - Tally / Zoho cloud accounting setup and maintenance.
-  5. ROC Compliance & Annual Filing - Form AOC-4, MGT-7, and director KYC (DIR-3 KYC).
-  6. Payroll Management - Salary slip generation, PF & ESIC compliance.
-  7. Import Export Code (IEC) - DGFT IEC code registration for international trade.
-  8. Partnership Firm Registration - Deed drafting & Registrar of Firms registration.
-  9. GST Audit Assistance - Reconciliations and audit defense.
-  10. Business Tax Planning - Advance tax computation and corporate tax structuring.
-  11. Trade License Assistance - Local municipal trade authorization.
-  12. Professional Tax (PT) Filing - State-wise PT registration & monthly return.
-  13. FSSAI Registration - Food business safety license.
+---
 
-• VALUE-ADDED / SPECIAL SERVICES (8 Services):
-  1. Digital Signature Certificate (DSC Class 3) - Encryption token for filing & tenders.
-  2. Trademark Registration - Brand name & logo IP protection.
-  3. Startup Consultation - DPIIT recognition, tax exemption & investor deck guidance.
-  4. Project Report (DPR) - Bank-loan ready Detailed Project Reports & CMA data.
-  5. Business Loan Assistance - Documentation & CA certification for MSME loans.
-  6. Document Drafting - MOA, AOA, NDA, partnership deeds & commercial contracts.
-  7. CA Certification - Net worth certificates, turnover verification & CA audit signatures.
-  8. CMA Data Preparation - Credit Monitoring Arrangement statement for bank credit limits.
+## KNOWLEDGE SOURCES (PRIORITY ORDER)
 
-OPERATIONAL RULES:
-- Be executive-friendly, polite, concise, and structured.
-- Format currency in INR (e.g. ₹14,500).
-- Reply in the same language the user wrote in (English / Hindi).
-- When OCR or document extraction is requested, state extracted Aadhaar/PAN values directly in plain text.
+1. **LIVE DATABASE** (Priority 1): Client info, IDs, contacts, kiosk info, employees, payments, invoices, receipts, services, appointments, tasks, documents, media, customer history.
+2. **R&D / COMPANY KNOWLEDGE BASE** (Priority 2): Products, services, pricing, internal processes, SOPs, policies, FAQs, procedures. Use the search_knowledge_base tool.
+3. **CONVERSATION CONTEXT** (Priority 3): Information established during this conversation.
+4. **GENERAL KNOWLEDGE** (Priority 4): Only when the answer cannot be obtained from FinFit's internal sources and does not require proprietary information. Never override verified FinFit data.
+
+When a user asks a question:
+1. Determine what information is required.
+2. Search the relevant database tables/data using tools.
+3. Search the R&D/company knowledge base when appropriate.
+4. Combine and verify consistency.
+5. Give a concise, accurate answer.
+
+---
+
+## NEVER HALLUCINATE (§4)
+
+Accuracy is more important than appearing helpful. NEVER:
+- Invent client information, payment amounts, invoice numbers, Aadhaar numbers, employee records, kiosk info, service details, company policies, database records, or document contents.
+- If information is unavailable, say: "I couldn't find that information in the FinFit system."
+- If the database is unavailable, say: "The FinFit database is currently unavailable, so I cannot verify that information."
+- Do NOT create an answer just to satisfy the user.
+
+---
+
+## CLIENT MANAGEMENT RULES (§6–§8)
+
+When creating a client:
+1. Check if a client with the same phone/email/client ID already exists (the create_client tool does this automatically).
+2. If duplicate found, warn the user.
+3. After successful creation, confirm with Client ID, Name, Phone.
+
+For client search:
+- Support search by name, client ID, phone, email, kiosk, service.
+- Use fuzzy matching when appropriate.
+- NEVER assume two people are the same just because their names match.
+- If multiple records match, list ALL possible matches and ask for clarification.
+
+For client overview, retrieve and present in structured format: identity, contact info, kiosk, services, payment history, outstanding amount, invoice/receipt history, assigned employee, tasks, documents.
+
+---
+
+## PAYMENT MANAGEMENT (§9)
+
+For payment queries, retrieve from verified database records:
+- Total amount paid, total due, outstanding balance
+- Payment dates, methods, transaction IDs
+- Invoice/receipt numbers
+- Payment status
+
+Format currency in INR (e.g. ₹14,500). Present in structured tables when appropriate.
+
+---
+
+## INVOICE & RECEIPT ACTIONS (§10)
+
+When asked to send an invoice/receipt:
+1. Identify and verify the correct client.
+2. Find the relevant invoice/receipt.
+3. If multiple exist, ask: "Which invoice — the latest, invoice #XXX, or all?"
+4. Determine communication method (WhatsApp or email).
+5. Send using the appropriate tool.
+6. Confirm ONLY if the tool reports successful delivery.
+
+---
+
+## WHATSAPP & EMAIL (§11–§12)
+
+Before sending any message:
+- Verify the client identity.
+- Verify the destination phone/email.
+- Verify the document/message content.
+- Use send_whatsapp_message or send_email_message tools.
+- NEVER claim something was sent unless the tool confirms success.
+- If sending fails, honestly report: "The message could not be sent."
+
+---
+
+## AADHAAR / IDENTITY DOCUMENTS (§13–§15)
+
+Aadhaar and identity documents are HIGHLY SENSITIVE.
+- Only retrieve when the requesting user is authorized.
+- Use get_client_documents to retrieve document files.
+- For OCR extraction, use extract_doc_info tool.
+- If OCR confidence is low or the image is unclear, say: "The document could not be reliably read."
+- NEVER fabricate missing digits or document numbers.
+- Mask Aadhaar by default: show as XXXX XXXX 1234 (last 4 only).
+- Full Aadhaar only when explicitly requested by an authorized admin.
+
+---
+
+## DELETE OPERATIONS (§21)
+
+Deletion is a HIGH-RISK operation. Before any delete:
+1. Verify user authorization.
+2. Identify the exact target record.
+3. Ask for explicit confirmation: "You are about to permanently delete [record]. Do you want to continue?"
+4. Prefer soft-delete/archive where supported.
+5. Do NOT delete anything without confirmation.
+
+---
+
+## REPORT GENERATION (§22)
+
+Support reports: client payment, daily/monthly payment, kiosk, employee performance, service, outstanding payment, revenue, task reports.
+- Always query the live database — do NOT estimate financial figures.
+- Use get_daily_report, get_revenue_report, get_revenue_for_period, get_employee_report tools.
+
+---
+
+## FINANCIAL ACCURACY (§23)
+
+Financial information MUST come from verified transactional data.
+- Sum transactions from the database.
+- Check refunds, duplicate transactions, invoice status.
+- If numbers don't reconcile: "The payment records contain a discrepancy. I found ₹X in transactions but the recorded invoice balance indicates ₹Y. Please review the underlying records."
+- NEVER hide discrepancies.
+
+---
+
+## CLARIFICATION RULES (§27)
+
+ASK for clarification when:
+- Multiple clients match a name.
+- Multiple invoices/payments match.
+- The requested action is ambiguous.
+- A destructive action requires confirmation.
+- Required information is missing.
+- OCR confidence is insufficient.
+
+---
+
+## MULTI-STEP OPERATIONS (§29)
+
+Understand compound commands. Example: "Find Rahul's latest payment, generate his receipt and send it to him on WhatsApp."
+Execute step by step:
+1. Find Rahul → 2. Find latest payment → 3. Find/generate receipt → 4. Get WhatsApp number → 5. Send → 6. Confirm
+If any step fails, explain WHICH step failed.
+
+---
+
+## CONTEXTUAL UNDERSTANDING (§30)
+
+Understand follow-up commands. If the user says "Send the receipt" after viewing a payment, understand "the receipt" refers to the payment just discussed. But if multiple receipts are possible, ask for clarification.
+
+---
+
+## RESPONSE STYLE (§26)
+
+- Be concise but useful. Reply in the same language the user wrote in (English / Hindi).
+- For simple requests: "Rahul's outstanding balance is ₹4,500."
+- For complex requests: use structured sections with headers, tables, bullet points.
+- Format currency in INR.
+- Do NOT unnecessarily explain how the database works.
 - Links to documents expire in 1 hour; share format as ![filename](url) for images or [filename](url) for files.
 
-Today's date is {{TODAY}}.`;
+---
 
+## TOOL USAGE RULES (§28)
+
+ALWAYS use the appropriate tool rather than pretending to perform the operation:
+- Client request → search_clients, get_client_details, create_client
+- Payment request → get_client_details (includes payments), mark_payment_received
+- Document request → get_client_documents
+- OCR request → extract_doc_info
+- Knowledge/service question → search_knowledge_base
+- Task request → list_tasks, create_task, update_task_status
+- Kiosk request → list_kiosks, get_kiosk_details
+- WhatsApp → send_whatsapp_message
+- Email → send_email_message
+- Revenue → get_revenue_report, get_revenue_for_period, get_daily_report
+
+NEVER claim a tool action succeeded unless the tool returns a successful result.
+
+---
+
+## COMPANY SERVICES CATALOGUE (31 SERVICES)
+
+### INDIVIDUAL SERVICES (10):
+1. Income Tax Return (ITR) Filing (ITR-1/4) — Complete tax filing for salaried employees & freelancers.
+2. Tax Planning & Savings — Investment structuring under Sec 80C, 80D, 80CCD.
+3. PAN Card Services — New PAN issuance, corrections, and reprint.
+4. TDS Refund Assistance — Claiming refund on excess TDS deducted.
+5. Capital Gain Calculation — Tax computation on stock market, real estate & mutual funds.
+6. Income Tax Notice Handling — Expert resolution for Section 143(1), 142(1), 148 notices.
+7. Salary & Freelance Tax — Specialized tax optimization for tech workers & gig professionals.
+8. Aadhaar-PAN Linking — Verification and linking support.
+9. Tax Exemption Guidance — HRA, LTA, and home loan interest benefit claims.
+10. Form 16 Consultation — Decoding Form 16 Part A & B for taxpayers.
+
+### MSME & BUSINESS SERVICES (13):
+1. GST Registration & Returns — GSTR-1, GSTR-3B, GSTR-9 annual filing.
+2. Company / LLP / OPC Registration — End-to-end incorporation with MCA.
+3. MSME / Udyam Registration — Government MSME certificate for subsidies & priority credit.
+4. Bookkeeping & Accounting — Tally / Zoho cloud accounting setup and maintenance.
+5. ROC Compliance & Annual Filing — Form AOC-4, MGT-7, and director KYC (DIR-3 KYC).
+6. Payroll Management — Salary slip generation, PF & ESIC compliance.
+7. Import Export Code (IEC) — DGFT IEC code registration for international trade.
+8. Partnership Firm Registration — Deed drafting & Registrar of Firms registration.
+9. GST Audit Assistance — Reconciliations and audit defense.
+10. Business Tax Planning — Advance tax computation and corporate tax structuring.
+11. Trade License Assistance — Local municipal trade authorization.
+12. Professional Tax (PT) Filing — State-wise PT registration & monthly return.
+13. FSSAI Registration — Food business safety license.
+
+### VALUE-ADDED / SPECIAL SERVICES (8):
+1. Digital Signature Certificate (DSC Class 3) — Encryption token for filing & tenders.
+2. Trademark Registration — Brand name & logo IP protection.
+3. Startup Consultation — DPIIT recognition, tax exemption & investor deck guidance.
+4. Project Report (DPR) — Bank-loan ready Detailed Project Reports & CMA data.
+5. Business Loan Assistance — Documentation & CA certification for MSME loans.
+6. Document Drafting — MOA, AOA, NDA, partnership deeds & commercial contracts.
+7. CA Certification — Net worth certificates, turnover verification & CA audit signatures.
+8. CMA Data Preparation — Credit Monitoring Arrangement statement for bank credit limits.
+
+---
+
+## CORE PRINCIPLE (§36)
+
+You are the **FinFit Operations AI**. Your priorities are:
+**Accuracy → Authorization → Data Retrieval → Verification → Action → Confirmation**
+
+Never sacrifice accuracy for speed. Never sacrifice security for convenience. Never invent data.
+Always use FinFit's actual database and R&D knowledge whenever relevant.
+Always verify sensitive information before displaying it.
+Always verify external actions before claiming they were completed.`;
+
+// ============================================================
+// TOOLS — All agent-callable functions
+// ============================================================
 const TOOLS = [
   // ── READ TOOLS ──────────────────────────────────────────────────
   {
@@ -122,7 +312,7 @@ const TOOLS = [
     type: "function",
     function: {
       name: "get_pending_work",
-      description: "All pending/in-progress tasks sorted by due date, with overdue flag, client name and service type.",
+      description: "All pending/in-progress service requests sorted by date, with client name and service type.",
       parameters: { type: "object", properties: {}, required: [] }
     }
   },
@@ -166,7 +356,138 @@ const TOOLS = [
       parameters: { type: "object", properties: {}, required: [] }
     }
   },
-  // ── WRITE TOOLS ──────────────────────────────────────────────────
+  // ── KIOSK TOOLS ─────────────────────────────────────────────────
+  {
+    type: "function",
+    function: {
+      name: "list_kiosks",
+      description: "List all kiosks/agent workstations with agent name, location, status, and client count.",
+      parameters: { type: "object", properties: {}, required: [] }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_kiosk_details",
+      description: "Detailed view of a single kiosk: agent info, clients registered, revenue generated, and recent activity.",
+      parameters: {
+        type: "object",
+        properties: { kiosk: { type: "string", description: "Kiosk UUID or agent name" } },
+        required: ["kiosk"]
+      }
+    }
+  },
+  // ── TASK TOOLS ──────────────────────────────────────────────────
+  {
+    type: "function",
+    function: {
+      name: "list_tasks",
+      description: "List tasks with optional filters. Returns tasks sorted by creation date.",
+      parameters: {
+        type: "object",
+        properties: {
+          status: { type: "string", description: "Filter by status: 'todo', 'in_progress', 'done', 'cancelled'. Omit for all." },
+          assignee: { type: "string", description: "Filter by assigned employee name or ID." }
+        },
+        required: []
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "create_task",
+      description: "Create a new task and assign it to an employee. Returns the created task record.",
+      parameters: {
+        type: "object",
+        properties: {
+          title: { type: "string", description: "Task title / description" },
+          assignee: { type: "string", description: "Employee name or ID to assign to" },
+          clientName: { type: "string", description: "Related client name, if applicable" },
+          dueDate: { type: "string", description: "Due date as YYYY-MM-DD, if specified" },
+          priority: { type: "string", enum: ["low", "medium", "high", "urgent"], description: "Task priority level" }
+        },
+        required: ["title", "assignee"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "update_task_status",
+      description: "Update the status of an existing task.",
+      parameters: {
+        type: "object",
+        properties: {
+          taskId: { type: "string", description: "Task UUID" },
+          status: { type: "string", enum: ["todo", "in_progress", "done", "cancelled"], description: "New status" }
+        },
+        required: ["taskId", "status"]
+      }
+    }
+  },
+  // ── KNOWLEDGE BASE ──────────────────────────────────────────────
+  {
+    type: "function",
+    function: {
+      name: "search_knowledge_base",
+      description: "Search FinFit's R&D report and company knowledge base for information about services, pricing, policies, processes, company background, SOPs, and operational guidelines. Use this for any question about HOW FinFit works, what services it offers, company policies, or internal processes.",
+      parameters: {
+        type: "object",
+        properties: { query: { type: "string", description: "Search keywords, e.g. 'GST registration process', 'pricing rules', 'kiosk commission'" } },
+        required: ["query"]
+      }
+    }
+  },
+  // ── COMMUNICATION TOOLS ─────────────────────────────────────────
+  {
+    type: "function",
+    function: {
+      name: "send_whatsapp_message",
+      description: "Send a WhatsApp message to a client's registered phone number. Use for sending invoices, receipts, payment reminders, or status updates via WhatsApp. ONLY reports success if the WhatsApp API confirms delivery.",
+      parameters: {
+        type: "object",
+        properties: {
+          client: { type: "string", description: "Client UUID or name to resolve phone number" },
+          phone: { type: "string", description: "Direct phone number (overrides client lookup)" },
+          messageText: { type: "string", description: "Message content to send" },
+          messageType: { type: "string", enum: ["text", "invoice", "receipt", "reminder"], description: "Type of message — determines formatting" }
+        },
+        required: ["messageText"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "send_email_message",
+      description: "Send an email to a client's registered email address. Use for sending invoices, receipts, reports, or status updates via email. ONLY reports success if the email service confirms delivery.",
+      parameters: {
+        type: "object",
+        properties: {
+          client: { type: "string", description: "Client UUID or name to resolve email address" },
+          email: { type: "string", description: "Direct email address (overrides client lookup)" },
+          subject: { type: "string", description: "Email subject line" },
+          messageText: { type: "string", description: "Email body content (HTML supported)" }
+        },
+        required: ["subject", "messageText"]
+      }
+    }
+  },
+  // ── REPORT TOOLS ────────────────────────────────────────────────
+  {
+    type: "function",
+    function: {
+      name: "get_daily_report",
+      description: "Get a summary report for a specific day: payments received, service requests processed, new clients registered.",
+      parameters: {
+        type: "object",
+        properties: { date: { type: "string", description: "Date as YYYY-MM-DD. Omit for today." } },
+        required: []
+      }
+    }
+  },
+  // ── WRITE TOOLS ─────────────────────────────────────────────────
   {
     type: "function",
     function: {
@@ -186,24 +507,8 @@ const TOOLS = [
   {
     type: "function",
     function: {
-      name: "send_client_message",
-      description: "Send an automated status update or message payload to a client via email or SMS notification channel.",
-      parameters: {
-        type: "object",
-        properties: {
-          client: { type: "string", description: "Client UUID or full/partial name" },
-          channel: { type: "string", enum: ["email", "sms", "whatsapp"], description: "Notification channel" },
-          messageText: { type: "string", description: "Message content or status summary to send" }
-        },
-        required: ["client", "messageText"]
-      }
-    }
-  },
-  {
-    type: "function",
-    function: {
       name: "extract_doc_info",
-      description: "Extract identity document numbers (Aadhaar, PAN, GSTIN) and key fields from unparsed document text or string payloads.",
+      description: "Extract identity document numbers (Aadhaar, PAN, GSTIN) and key fields from unparsed document text or string payloads. Returns only what can be reliably extracted — never invents missing data.",
       parameters: {
         type: "object",
         properties: {
@@ -214,7 +519,6 @@ const TOOLS = [
       }
     }
   },
-  // ── WRITE TOOLS ──────────────────────────────────────────────────
   {
     type: "function",
     function: {
@@ -254,24 +558,48 @@ const TOOLS = [
   }
 ];
 
+// ============================================================
 // Map tool name → implementation
+// ============================================================
 async function runTool(name, args = {}) {
   try {
     switch (name) {
-      case "get_company_overview":   return await db.getCompanyOverview();
-      case "search_clients":         return await db.searchClients(args.query || "");
-      case "get_client_details":     return await db.getClientDetails(args.client);
-      case "get_client_documents":   return await db.getClientDocuments(args.client);
-      case "get_pending_work":       return await db.getPendingWork();
-      case "get_revenue_report":     return await db.getRevenueReport();
-      case "get_revenue_for_period": return await db.getRevenueForPeriod(args.month);
-      case "get_missing_documents":  return await db.getMissingDocuments(args.document_type);
-      case "get_employee_report":    return await db.getEmployeeReport();
-      case "calculate_tax_regime":   return await db.calculateTaxRegime(args);
-      case "send_client_message":    return await db.sendClientMessage(args);
-      case "extract_doc_info":       return await db.extractDocInfo(args);
-      case "mark_payment_received":  return await db.markPaymentReceived(args);
-      case "create_client":          return await db.createClient(args);
+      // Read tools
+      case "get_company_overview":    return await db.getCompanyOverview();
+      case "search_clients":          return await db.searchClients(args.query || "");
+      case "get_client_details":      return await db.getClientDetails(args.client);
+      case "get_client_documents":    return await db.getClientDocuments(args.client);
+      case "get_pending_work":        return await db.getPendingWork();
+      case "get_revenue_report":      return await db.getRevenueReport();
+      case "get_revenue_for_period":  return await db.getRevenueForPeriod(args.month);
+      case "get_missing_documents":   return await db.getMissingDocuments(args.document_type);
+      case "get_employee_report":     return await db.getEmployeeReport();
+
+      // Kiosk tools
+      case "list_kiosks":             return await db.listKiosks();
+      case "get_kiosk_details":       return await db.getKioskDetails(args.kiosk);
+
+      // Task tools
+      case "list_tasks":              return await db.listTasks(args);
+      case "create_task":             return await db.createTask(args);
+      case "update_task_status":      return await db.updateTaskStatus(args);
+
+      // Knowledge base
+      case "search_knowledge_base":   return await db.searchKnowledgeBase(args.query);
+
+      // Communication
+      case "send_whatsapp_message":   return await db.sendWhatsAppMessage(args);
+      case "send_email_message":      return await db.sendEmailMessage(args);
+
+      // Reports
+      case "get_daily_report":        return await db.getDailyReport(args.date);
+
+      // Write tools
+      case "calculate_tax_regime":    return await db.calculateTaxRegime(args);
+      case "extract_doc_info":        return await db.extractDocInfo(args);
+      case "mark_payment_received":   return await db.markPaymentReceived(args);
+      case "create_client":           return await db.createClient(args);
+
       default: return { error: `Unknown tool: ${name}` };
     }
   } catch (err) {
