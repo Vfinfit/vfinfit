@@ -136,10 +136,12 @@
       from { opacity: 0; transform: translateY(6px); }
       to { opacity: 1; transform: translateY(0); }
     }
-    .badge-pill {
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      color: #38bdf8;
+    @keyframes orbGlowPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 50px rgba(56, 189, 248, 0.6), inset 0 0 25px rgba(255, 255, 255, 0.4); }
+      50% { transform: scale(1.08); box-shadow: 0 0 85px rgba(56, 189, 248, 0.95), inset 0 0 35px rgba(255, 255, 255, 0.7); }
+    }
+    .animate-orb-glow {
+      animation: orbGlowPulse 2.5s infinite ease-in-out;
     }
   </style>
 </head>
@@ -167,12 +169,10 @@
       </div>
 
       <div class="flex items-center gap-2">
-        <button onclick="toggleNotificationsModal()" class="relative w-9 h-9 rounded-full bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-slate-300 hover:text-white transition">
-          <i class="fa-solid fa-bell text-sm"></i>
-          <span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
-          <span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-cyan-400"></span>
+        <button onclick="startVoiceCall('Namaste Variz! I see your ITR-1 filing is verified, a refund of ₹14,500 is on its way...')" class="w-9 h-9 rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 flex items-center justify-center text-white shadow-lg hover:scale-105 transition animate-pulse" title="Start AI Voice Call">
+          <i class="fa-solid fa-phone text-sm"></i>
         </button>
-        <button onclick="openScreen('ai')" class="w-9 h-9 rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 flex items-center justify-center text-white shadow-md hover:scale-105 transition">
+        <button onclick="openScreen('ai')" class="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-cyan-400 shadow-md hover:scale-105 transition" title="FinBot Text Chat">
           <i class="fa-solid fa-sparkles text-sm"></i>
         </button>
       </div>
@@ -327,11 +327,11 @@
             <span class="text-[11px] font-semibold text-slate-200">Trademark</span>
           </button>
 
-          <button onclick="openScreen('ai')" class="quick-action-btn p-3 rounded-2xl flex flex-col items-center justify-center text-center border-cyan-500/40 bg-cyan-950/40">
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-cyan-400 text-white flex items-center justify-center text-base mb-1.5 shadow-md">
-              <i class="fa-solid fa-sparkles"></i>
+          <button onclick="startVoiceCall('Namaste Variz! I am listening. How can I help you with your tax return or refund?')" class="quick-action-btn p-3 rounded-2xl flex flex-col items-center justify-center text-center border-cyan-500/40 bg-cyan-950/40">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-cyan-400 text-white flex items-center justify-center text-base mb-1.5 shadow-md animate-pulse">
+              <i class="fa-solid fa-phone"></i>
             </div>
-            <span class="text-[11px] font-bold text-cyan-300">FinBot AI</span>
+            <span class="text-[11px] font-bold text-cyan-300">AI Voice Call</span>
           </button>
         </div>
       </div>
@@ -374,7 +374,9 @@
 
             <div class="flex items-center justify-between text-[10.5px] text-slate-400 pt-1 border-t border-slate-800/60">
               <span>Assigned CA: <b>Rajesh Sharma (FinFit Patna)</b></span>
-              <button onclick="FinBotWidget.openWithQuery('What is the status of my ITR-1 filing REQ-2026-089?')" class="text-blue-400 hover:underline font-medium">Ask FinBot &rarr;</button>
+              <button onclick="startVoiceCall('I see your ITR-1 filing REQ-2026-089 is at 75% verification stage with CA Rajesh Sharma...')" class="text-blue-400 hover:underline font-medium flex items-center gap-1">
+                <i class="fa-solid fa-phone text-[10px]"></i> AI Voice Status
+              </button>
             </div>
           </div>
 
@@ -523,9 +525,15 @@
               </p>
             </div>
           </div>
-          <button onclick="window.FinBotWidget && window.FinBotWidget.reset && window.FinBotWidget.reset()" class="text-slate-400 hover:text-white text-xs px-2 py-1 rounded bg-slate-800 border border-slate-700">
-            <i class="fa-solid fa-rotate-left mr-1"></i> Clear
-          </button>
+          
+          <div class="flex items-center gap-2">
+            <button onclick="startVoiceCall('Namaste Variz! I am listening. How can I assist you with your tax returns or refunds?')" class="text-cyan-400 text-xs px-2.5 py-1 rounded-lg bg-cyan-950/80 border border-cyan-500/40 flex items-center gap-1 hover:bg-cyan-900 transition">
+              <i class="fa-solid fa-phone"></i> Voice Call
+            </button>
+            <button onclick="window.FinBotWidget && window.FinBotWidget.reset && window.FinBotWidget.reset()" class="text-slate-400 hover:text-white text-xs px-2 py-1 rounded bg-slate-800 border border-slate-700">
+              <i class="fa-solid fa-rotate-left"></i>
+            </button>
+          </div>
         </div>
 
         <!-- Chat Container -->
@@ -548,8 +556,8 @@
           <button onclick="alert('Scan document / photo functionality active')" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 flex items-center justify-center hover:text-white" title="Attach Document">
             <i class="fa-solid fa-paperclip text-xs"></i>
           </button>
-          <button onclick="alert('Voice recognition listening... Speak now')" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 flex items-center justify-center hover:text-white" title="Voice Input">
-            <i class="fa-solid fa-microphone text-xs"></i>
+          <button onclick="startVoiceCall('Namaste Variz! Listening to your voice...')" class="w-8 h-8 rounded-lg bg-cyan-950 border border-cyan-500/40 text-cyan-400 flex items-center justify-center hover:bg-cyan-900 transition" title="Start AI Voice Call">
+            <i class="fa-solid fa-microphone text-xs animate-pulse"></i>
           </button>
           <input id="mobile-finbot-input" type="text" placeholder="Ask FinBot about taxes, filings, refunds..." class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
           <button onclick="handleMobileFinbotSend()" class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center hover:bg-blue-500">
@@ -656,15 +664,15 @@
 
       <!-- Support & Helpline Buttons -->
       <div class="grid grid-cols-2 gap-3">
-        <a href="tel:18002663456" class="bg-slate-900 border border-slate-800 hover:border-emerald-500/50 p-3.5 rounded-2xl flex items-center gap-3 transition">
-          <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-lg">
+        <button onclick="startVoiceCall('FinFit Toll-Free AI Helpline active. How can I assist you?')" class="bg-slate-900 border border-slate-800 hover:border-cyan-500/50 p-3.5 rounded-2xl flex items-center gap-3 transition text-left">
+          <div class="w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center text-lg">
             <i class="fa-solid fa-headset"></i>
           </div>
           <div>
-            <span class="text-xs font-bold text-white block">Toll-Free Help</span>
+            <span class="text-xs font-bold text-white block">AI Voice Help</span>
             <span class="text-[10.5px] text-slate-400">1800-266-3456</span>
           </div>
-        </a>
+        </button>
 
         <a href="https://wa.me/919905358035?text=Hello%20FinFit%20Support" target="_blank" class="bg-slate-900 border border-slate-800 hover:border-emerald-500/50 p-3.5 rounded-2xl flex items-center gap-3 transition">
           <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-lg">
@@ -724,11 +732,11 @@
       <i class="fa-solid fa-grid-2 text-base mb-0.5"></i>
       <span>Services</span>
     </div>
-    <div onclick="openScreen('ai')" id="nav-ai" class="mobile-nav-item relative">
-      <div class="w-9 h-9 rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 flex items-center justify-center text-white -mt-5 shadow-lg border-2 border-slate-900">
-        <i class="fa-solid fa-sparkles text-sm"></i>
+    <div onclick="startVoiceCall('Namaste Variz! I am listening...')" id="nav-ai" class="mobile-nav-item relative">
+      <div class="w-10 h-10 rounded-full bg-gradient-to-r from-blue-600 to-cyan-400 flex items-center justify-center text-white -mt-5 shadow-xl border-2 border-slate-900 animate-pulse">
+        <i class="fa-solid fa-sparkles text-base"></i>
       </div>
-      <span class="mt-0.5 font-bold text-cyan-400">FinBot</span>
+      <span class="mt-0.5 font-bold text-cyan-400">FinBot AI</span>
     </div>
     <div onclick="openScreen('vault')" id="nav-vault" class="mobile-nav-item">
       <i class="fa-solid fa-folder-closed text-base mb-0.5"></i>
@@ -739,6 +747,66 @@
       <span>Account</span>
     </div>
   </nav>
+
+  <!-- FUTURISTIC FINBOT AI VOICE CALL SCREEN OVERLAY (EXACT MATCH TO REFERENCE IMAGE) -->
+  <div id="ai-voice-call-overlay" class="fixed inset-0 z-50 bg-gradient-to-b from-slate-950 via-blue-950/95 to-slate-950 backdrop-blur-3xl flex flex-col justify-between p-6 text-white text-center hidden">
+    
+    <!-- Call Header -->
+    <div class="pt-6 space-y-1">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-semibold">
+        <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span> Customer Care · Live Voice AI
+      </div>
+      <h2 class="text-xl font-bold font-sora text-white pt-2 tracking-tight">FinBot AI Care</h2>
+      <p id="voice-call-timer" class="text-xs text-slate-400 font-mono tracking-widest">00:00</p>
+    </div>
+
+    <!-- Center Area: 3D Glowing AI Orb & Dynamic Transcript -->
+    <div class="my-auto space-y-8 flex flex-col items-center justify-center">
+      
+      <!-- Dynamic Transcript Quotes (Exact typography match) -->
+      <div class="max-w-xs mx-auto px-2">
+        <p id="voice-transcript-quote" class="text-lg font-medium text-blue-100 font-sora leading-snug transition-all duration-300 drop-shadow-md">
+          "I see the duplicate, a refund is on its way..."
+        </p>
+      </div>
+
+      <!-- Glowing 3D AI Voice Orb Container -->
+      <div class="relative w-48 h-48 flex items-center justify-center">
+        <!-- Outer Sound Wave Rings -->
+        <div class="absolute inset-0 rounded-full border border-cyan-400/25 animate-ping duration-1000"></div>
+        <div class="absolute -inset-4 rounded-full border border-blue-500/20 animate-pulse"></div>
+        
+        <!-- Glowing Radial 3D Sphere Orb -->
+        <div id="ai-voice-orb" class="w-36 h-36 rounded-full bg-gradient-to-tr from-blue-700 via-cyan-400 to-indigo-500 shadow-[0_0_70px_rgba(56,189,248,0.85)] border-2 border-cyan-100/50 animate-orb-glow flex items-center justify-center transition-transform duration-200">
+          <div class="w-24 h-24 rounded-full bg-cyan-300/30 backdrop-blur-md border border-white/40 flex items-center justify-center">
+            <i class="fa-solid fa-sparkles text-2xl text-white drop-shadow-lg"></i>
+          </div>
+        </div>
+      </div>
+
+      <p class="text-[11px] text-cyan-300/80 font-medium tracking-wide uppercase">● Tap microphone or speak to FinBot</p>
+    </div>
+
+    <!-- Bottom Call Control Dock (Exact Match to Reference Screenshot) -->
+    <div class="pb-6">
+      <div class="max-w-xs mx-auto bg-slate-900/90 border border-slate-800 backdrop-blur-xl rounded-full p-2.5 px-6 flex items-center justify-between shadow-2xl">
+        <!-- Mute Mic Toggle -->
+        <button onclick="toggleVoiceMute()" id="btn-voice-mute" class="w-12 h-12 rounded-full bg-slate-800/90 text-slate-200 border border-slate-700 hover:text-white flex items-center justify-center text-lg transition active:scale-95" title="Mute Microphone">
+          <i id="icon-voice-mute" class="fa-solid fa-microphone"></i>
+        </button>
+
+        <!-- Red End Call Button -->
+        <button onclick="endVoiceCall()" class="w-16 h-16 rounded-full bg-gradient-to-tr from-red-600 via-rose-500 to-red-700 text-white shadow-[0_0_35px_rgba(225,29,72,0.7)] hover:scale-105 active:scale-95 flex items-center justify-center text-2xl transition" title="End Call">
+          <i class="fa-solid fa-phone-slash"></i>
+        </button>
+
+        <!-- Keypad / Text Switcher -->
+        <button onclick="switchToTextChat()" class="w-12 h-12 rounded-full bg-slate-800/90 text-slate-200 border border-slate-700 hover:text-white flex items-center justify-center text-lg transition active:scale-95" title="Switch to Keypad / Text Chat">
+          <i class="fa-solid fa-grip font-bold"></i>
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- APPLICATION BOOKING MODAL -->
   <div id="apply-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-3 hidden">
@@ -862,6 +930,118 @@
       });
       event.target.classList.remove('bg-slate-800/80', 'text-slate-300');
       event.target.classList.add('bg-blue-600', 'text-white');
+    }
+
+    // ================= FUTURISTIC AI VOICE CALL LOGIC =================
+    let voiceTimerInterval = null;
+    let voiceSeconds = 0;
+    let isVoiceMuted = false;
+    let recognition = null;
+
+    function startVoiceCall(initialPrompt) {
+      const overlay = document.getElementById('ai-voice-call-overlay');
+      if (overlay) overlay.classList.remove('hidden');
+
+      voiceSeconds = 0;
+      clearInterval(voiceTimerInterval);
+      voiceTimerInterval = setInterval(() => {
+        voiceSeconds++;
+        const m = String(Math.floor(voiceSeconds / 60)).padStart(2, '0');
+        const s = String(voiceSeconds % 60).padStart(2, '0');
+        const timerEl = document.getElementById('voice-call-timer');
+        if (timerEl) timerEl.innerText = `${m}:${s}`;
+      }, 1000);
+
+      const quoteEl = document.getElementById('voice-transcript-quote');
+      const greeting = initialPrompt || "I see the duplicate, a refund is on its way...";
+      if (quoteEl) quoteEl.innerText = `"${greeting}"`;
+
+      // Voice Readout (TTS)
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(greeting.replace(/"/g, ''));
+        utterance.lang = 'en-IN';
+        window.speechSynthesis.speak(utterance);
+      }
+
+      startSpeechRecognition();
+    }
+
+    function startSpeechRecognition() {
+      if (isVoiceMuted) return;
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SpeechRecognition) {
+        try {
+          recognition = new SpeechRecognition();
+          recognition.lang = 'en-IN';
+          recognition.interimResults = true;
+
+          recognition.onresult = (event) => {
+            const transcript = Array.from(event.results)
+              .map(result => result[0].transcript)
+              .join('');
+            
+            const quoteEl = document.getElementById('voice-transcript-quote');
+            if (quoteEl) quoteEl.innerText = `"${transcript}"`;
+
+            if (event.results[0].isFinal) {
+              handleVoiceInputQuery(transcript);
+            }
+          };
+
+          recognition.onerror = (e) => console.log('STT Error:', e);
+          recognition.start();
+        } catch(e) {}
+      }
+    }
+
+    function handleVoiceInputQuery(userQuery) {
+      if (!userQuery) return;
+      
+      let answer = `I have received your request "${userQuery}". Processing details against your FinFit client account...`;
+      if (userQuery.toLowerCase().includes('pan')) {
+        answer = "Here is your PAN card for Variz Singh. Your identity details are verified and active.";
+      } else if (userQuery.toLowerCase().includes('itr') || userQuery.toLowerCase().includes('refund')) {
+        answer = "I see your ITR-1 filing for AY 2026-27 is verified, an estimated refund of ₹14,500 is on its way to your account.";
+      }
+
+      const quoteEl = document.getElementById('voice-transcript-quote');
+      if (quoteEl) quoteEl.innerText = `"${answer}"`;
+
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(answer);
+        utterance.lang = 'en-IN';
+        window.speechSynthesis.speak(utterance);
+      }
+    }
+
+    function toggleVoiceMute() {
+      isVoiceMuted = !isVoiceMuted;
+      const btn = document.getElementById('btn-voice-mute');
+      const icon = document.getElementById('icon-voice-mute');
+      if (isVoiceMuted) {
+        btn.classList.add('bg-rose-900/60', 'text-rose-400');
+        icon.className = 'fa-solid fa-microphone-slash';
+        if (recognition) recognition.stop();
+      } else {
+        btn.classList.remove('bg-rose-900/60', 'text-rose-400');
+        icon.className = 'fa-solid fa-microphone';
+        startSpeechRecognition();
+      }
+    }
+
+    function endVoiceCall() {
+      const overlay = document.getElementById('ai-voice-call-overlay');
+      if (overlay) overlay.classList.add('hidden');
+      clearInterval(voiceTimerInterval);
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      if (recognition) recognition.stop();
+    }
+
+    function switchToTextChat() {
+      endVoiceCall();
+      openScreen('ai');
     }
 
     window.addEventListener('DOMContentLoaded', () => {
