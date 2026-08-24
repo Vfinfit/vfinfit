@@ -508,14 +508,17 @@ const TOOLS = [
     type: "function",
     function: {
       name: "extract_doc_info",
-      description: "Extract identity document numbers (Aadhaar, PAN, GSTIN) and key fields from unparsed document text or string payloads. Returns only what can be reliably extracted — never invents missing data.",
+      description: "Extract identity document numbers (Aadhaar, PAN, GSTIN) and key fields from document images or uploaded files using OpenAI Vision OCR. Provide client name, file name, or direct imageUrl (download_url from get_client_documents) for full AI image analysis.",
       parameters: {
         type: "object",
         properties: {
-          text: { type: "string", description: "Raw text or document string content to analyze" },
+          client: { type: "string", description: "Client name or UUID to fetch uploaded document files for OCR scanning" },
+          file: { type: "string", description: "Specific filename or partial filename to scan (e.g. '1787560930351-pan.jpg' or 'pan.jpg')" },
+          imageUrl: { type: "string", description: "Direct HTTP/HTTPS signed download URL or base64 data URL of the image" },
+          text: { type: "string", description: "Raw text, payload or document filename to analyze" },
           docType: { type: "string", description: "Expected document type (aadhaar, pan, gstin, general)" }
         },
-        required: ["text"]
+        required: []
       }
     }
   },

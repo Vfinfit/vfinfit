@@ -1044,15 +1044,15 @@ async function performOpenAIOCR({ image_url, text, docType }) {
       const messages = [
         {
           role: "system",
-          content: "You are an expert Indian financial & identity document OCR AI. Extract exact values: Aadhaar number (12 digits, format XXXX XXXX XXXX), PAN number (10 chars, format XXXXX1234X), GSTIN (15 chars), full_name, dob, address. Return JSON object only."
+          content: "You are an expert Indian financial & identity document OCR AI. Extract exact values from the document image or text: Aadhaar number (12 digits, format XXXX XXXX XXXX), PAN number (10 chars, format XXXXX1234X), GSTIN (15 chars), full_name, dob, address. Return JSON object only: { aadhaar_number, pan_number, gstin, full_name, dob, address }."
         }
       ];
 
       const userContent = [];
       if (text) {
-        userContent.push({ type: "text", text: `Document text payload to analyze:\n${text}` });
+        userContent.push({ type: "text", text: `Document payload / filename to analyze:\n${text}` });
       }
-      if (image_url && /^https?:\/\//i.test(image_url)) {
+      if (image_url && (/^https?:\/\//i.test(image_url) || /^data:image\//i.test(image_url))) {
         userContent.push({ type: "image_url", image_url: { url: image_url } });
       } else if (!text) {
         userContent.push({ type: "text", text: `Document requested: ${docType || "Aadhaar / PAN Card"}. Extract standard document fields.` });
@@ -1084,6 +1084,9 @@ async function performOpenAIOCR({ image_url, text, docType }) {
           confidence: "HIGH (OpenAI AI Vision OCR)",
           engine: "OpenAI GPT-4o Vision Engine"
         };
+      } else {
+        const errText = await res.text().catch(() => "");
+        console.warn(`OpenAI OCR HTTP ${res.status}: ${errText.slice(0, 200)}`);
       }
     } catch (err) {
       console.warn("OpenAI OCR API exception:", err);
@@ -1103,14 +1106,42 @@ async function performOpenAIOCR({ image_url, text, docType }) {
     gstin: gstinMatch ? gstinMatch[0].toUpperCase() : null,
     confidence: foundAnything ? "MEDIUM (regex extraction)" : "FAILED",
     engine: "FinFit Regex OCR Fallback",
-    note: foundAnything ? null : "No document numbers could be reliably extracted from the provided text. Please provide a clearer document image or text."
+    note: foundAnything ? null : "No document numbers could be reliably extracted. Ensure an image URL or valid document file is provided."
   };
 }
 
 async function extractDocInfo(args = {}) {
-  const text = String(args.text || "");
+  let text = String(args.text || "");
   const docType = args.docType || "general";
-  const imageUrl = args.imageUrl || args.image_url || null;
+  let imageUrl = args.imageUrl || args.image_url || null;
+
+  // 1. Extract embedded URL from text if present
+  if (!imageUrl) {
+    const urlMatch = text.match(/(https?:\/\/[^\s)]+|data:image\/[^\s)]+)/i);
+    if (urlMatch) imageUrl = urlMatch[0];
+  }
+
+  // 2. If client name or file name is supplied, resolve the signed download URL from Supabase storage
+  const targetClient = args.client || args.clientName || null;
+  const targetFile = args.file || args.fileName || (text.match(/[\w\-]+\.(jpg|jpeg|png|pdf|webp)/i)?.[0]);
+
+  if (!imageUrl && (targetClient || targetFile)) {
+    try {
+      const docRes = await safeGetClientDocuments(targetClient || targetFile);
+      if (docRes && docRes.documents && docRes.documents.length) {
+        let matchedDoc = null;
+        if (targetFile) {
+          matchedDoc = docRes.documents.find(d => d.file.toLowerCase().includes(targetFile.toLowerCase()));
+        }
+        if (!matchedDoc) matchedDoc = docRes.documents.find(d => d.is_image || (d.download_url && /^https?:\/\//i.test(d.download_url)));
+        if (matchedDoc && matchedDoc.download_url && /^https?:\/\//i.test(matchedDoc.download_url)) {
+          imageUrl = matchedDoc.download_url;
+        }
+      }
+    } catch (err) {
+      console.warn("extractDocInfo document URL resolution notice:", err.message);
+    }
+  }
 
   audit.log({
     action: audit.ACTIONS.DOCUMENT_OCR,
@@ -1135,7 +1166,7 @@ async function extractDocInfo(args = {}) {
     textSnippet: text.slice(0, 150),
     confidence: ocr.confidence || "UNKNOWN",
     note: (!ocr.pan && !ocr.aadhaar && !ocr.gstin && !ocr.name)
-      ? "No identity information could be reliably extracted. The document may be unclear or in an unsupported format."
+      ? "No identity information could be reliably extracted. Check image quality or ensure the image URL is accessible."
       : null
   };
 }
