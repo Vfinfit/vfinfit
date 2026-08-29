@@ -3,6 +3,7 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { cn } from "@/lib/utils";
 import { ShieldCheck, PhoneCall, Mail, MapPin, ArrowUp } from "lucide-react";
+import logoImg from "../assets/logo.jpg";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger);
@@ -280,7 +281,7 @@ export function CinematicFooter() {
           <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 mt-28 mb-12 w-full max-w-5xl mx-auto">
             
             <div className="flex items-center gap-3 mb-6">
-              <img src="/logo.jpg" alt="Vfinfit Logo" className="h-12 w-12 object-cover rounded-full shadow-xl shadow-blue-500/20" />
+              <img src={logoImg} alt="Vfinfit Logo" className="h-12 w-12 object-cover rounded-full shadow-xl shadow-blue-500/20" />
               <span className="text-2xl font-extrabold text-white tracking-tight font-heading">
                 Vfinfit <span className="text-blue-500">.</span>
               </span>

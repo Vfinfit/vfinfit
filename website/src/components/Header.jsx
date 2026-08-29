@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Menu, X, PhoneCall, ArrowRight } from 'lucide-react';
+import logoImg from '../assets/logo.jpg';
 
 export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -19,7 +20,7 @@ export default function Header() {
         
         {/* Brand Logo */}
         <Link to="/" className="flex items-center gap-3 group">
-          <img src="/logo.jpg" alt="Vfinfit Logo" className="h-10 w-10 object-cover rounded-full shadow-lg shadow-blue-500/20 group-hover:scale-105 transition-transform" />
+          <img src={logoImg} alt="Vfinfit Logo" className="h-10 w-10 object-cover rounded-full shadow-lg shadow-blue-500/20 group-hover:scale-105 transition-transform" />
           <div className="flex flex-col">
             <span className="font-heading font-extrabold text-xl tracking-tight text-white flex items-center gap-1">
               Vfinfit <span className="h-2 w-2 rounded-full bg-blue-500"></span>

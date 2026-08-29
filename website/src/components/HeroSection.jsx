@@ -7,14 +7,14 @@ export default function HeroSection() {
     <section className="relative pt-12 pb-20 lg:pt-20 lg:pb-32 overflow-hidden bg-slate-950 border-b border-slate-800/60">
       
       {/* 3D WebGL Shader Background Mesh */}
-      <ShaderBackground className="absolute inset-0 opacity-30 pointer-events-none z-0" />
+      <ShaderBackground className="absolute inset-0 opacity-60 pointer-events-none z-0" />
       
       {/* Background Decorator Grids & Glows */}
       <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none" />
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-blue-600/15 blur-[140px] rounded-full pointer-events-none" />
-      <div className="absolute top-1/3 right-10 w-[400px] h-[400px] bg-indigo-600/10 blur-[120px] rounded-full pointer-events-none" />
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-blue-600/20 blur-[140px] rounded-full pointer-events-none" />
+      <div className="absolute top-1/3 right-10 w-[400px] h-[400px] bg-indigo-600/15 blur-[120px] rounded-full pointer-events-none" />
 
-      <div className="container relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="container relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           
           {/* Left Column Text Content */}
@@ -26,35 +26,35 @@ export default function HeroSection() {
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
               </span>
-              <span>Trusted by 10,000+ Clients Across India</span>
+              <span>Clear process. Professional guidance. Transparent pricing.</span>
             </div>
 
-            {/* Main Headline */}
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold font-heading tracking-tight text-white leading-[1.15]">
-              Complete Financial & <br />
-              <span className="text-gradient-accent">Tax Solutions</span>
+            {/* Main Headline (Vfinfit Master Prompt Specification) */}
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold font-serif tracking-tight text-white leading-[1.15]">
+              Tax and compliance, <br />
+              <span className="bg-gradient-to-r from-blue-400 via-indigo-300 to-white bg-clip-text text-transparent italic">handled with care.</span>
             </h1>
 
             {/* Subtitle */}
-            <p className="max-w-2xl text-base sm:text-lg lg:text-xl text-slate-300 leading-relaxed">
-              Fast. Reliable. Affordable. Instant document e-filing, ITR return preparation, GST compliance, and end-to-end business registration under one roof.
+            <p className="max-w-2xl text-base sm:text-lg lg:text-xl text-slate-300 leading-relaxed font-light">
+              Expert assistance for individuals and businesses across taxation, filings, and financial compliance under one roof.
             </p>
 
             {/* CTA Buttons */}
             <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto pt-2">
               <a 
                 href="#services" 
-                className="inline-flex items-center justify-center gap-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-8 py-4 text-base font-bold text-white shadow-lg shadow-blue-600/30 transition-all hover:scale-105 hover:from-blue-500 hover:to-indigo-500 active:scale-95"
+                className="inline-flex items-center justify-center gap-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-8 py-4 text-base font-bold text-white shadow-lg shadow-blue-600/30 transition-all hover:scale-105 hover:from-blue-500 hover:to-indigo-500 active:scale-95 border border-blue-400/30"
               >
-                <span>Talk to CA Experts</span>
+                <span>Start a Consultation</span>
                 <ArrowRight className="w-5 h-5" />
               </a>
 
               <a 
-                href="#kiosk" 
+                href="#services" 
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900/80 px-8 py-4 text-base font-semibold text-slate-200 transition-all hover:bg-slate-800 hover:text-white backdrop-blur-sm"
               >
-                <span>Find Nearest Kiosk</span>
+                <span>View Services</span>
               </a>
             </div>
 
