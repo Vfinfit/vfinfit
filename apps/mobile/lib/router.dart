@@ -17,7 +17,6 @@ import 'screens/admin/tasks_screen.dart';
 import 'screens/shared/chat_tab_screen.dart';
 import 'screens/shared/customer_detail_screen.dart';
 import 'screens/shared/invoice_preview_screen.dart';
-import 'data/invoice_service.dart';
 import 'screens/kiosk/kiosk_shell.dart';
 import 'screens/kiosk/overview_screen.dart';
 import 'screens/kiosk/tasks_screen.dart';
@@ -25,19 +24,34 @@ import 'screens/kiosk/customers_screen.dart';
 import 'screens/customer/customer_shell.dart';
 import 'screens/customer/overview_screen.dart';
 import 'screens/customer/requests_screen.dart';
+import 'screens/customer/vault_screen.dart';
+import 'screens/customer/feeds_screen.dart';
+import 'data/profile.dart';
 import 'theme/tokens.dart';
 
-/// Ports app/_layout.tsx + app/(admin|kiosk|customer)/_layout.tsx routing.
-/// StatefulShellRoute gives each role its own persistent floating tab bar
-/// (mirrors expo-router's nested Tabs navigator); CRUD utility screens that
-/// were hidden tab-bar entries (`href: null`) in the original become plain
-/// pushed full-screen routes here instead, each with its own back header.
 GoRouter buildRouter(AuthProvider auth) {
   return GoRouter(
-    initialLocation: '/admin/overview',
+    initialLocation: '/login',
     refreshListenable: auth,
     redirect: (context, state) {
-      // Login bypass: always allow access to admin routes
+      if (auth.loading) return null;
+      final isLoggingIn = state.uri.path == '/login' || state.uri.path == '/';
+
+      if (auth.profile == null || auth.session == null) {
+        return isLoggingIn ? null : '/login';
+      }
+
+      if (isLoggingIn) {
+        switch (auth.profile!.role) {
+          case Role.admin:
+            return '/admin/overview';
+          case Role.agent:
+            return '/kiosk/overview';
+          case Role.customer:
+            return '/customer/overview';
+        }
+      }
+
       return null;
     },
     routes: [
@@ -126,6 +140,8 @@ GoRouter buildRouter(AuthProvider auth) {
         branches: [
           StatefulShellBranch(routes: [GoRoute(path: '/customer/overview', builder: (c, s) => const CustomerOverviewScreen())]),
           StatefulShellBranch(routes: [GoRoute(path: '/customer/requests', builder: (c, s) => const CustomerRequestsScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: '/customer/vault', builder: (c, s) => const CustomerVaultScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: '/customer/feeds', builder: (c, s) => const CustomerFeedsScreen())]),
         ],
       ),
     ],

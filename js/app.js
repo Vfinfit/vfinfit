@@ -67,7 +67,7 @@ const FinfitApp = {
   jsArg(value) {
     return String(value ?? "")
       .replace(/\\/g, "\\\\")
-      .replace(/'/g, "\\'")
+      .replace(/'/g, "&#39;")
       .replace(/"/g, "&quot;")
       .replace(/\r?\n/g, "\\n")
       .replace(/</g, "\\u003c")
@@ -2915,7 +2915,7 @@ const FinfitApp = {
       { key: "ALL", label: "All" },
       { key: "PENDING", label: "Pending" },
       { key: "PROCESSING", label: "Processing" },
-      { key: "COMPLETED", label: "Completed" },
+      { key: "COMPLETED", label: "Approved" },
     ];
 
     const subEl = document.getElementById("op-pagehead-sub");
@@ -4316,13 +4316,14 @@ const FinfitApp = {
                 const cName = r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client";
                 const amt = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 0);
                 const st = (r.status || "PENDING").toUpperCase();
+                const stLabel = st === 'COMPLETED' || st === 'APPROVED' ? 'APPROVED' : st === 'REJECTED' || st === 'CANCELLED' ? 'REJECTED' : st === 'PROCESSING' ? 'PROCESSING' : 'PENDING';
                 const reqId = r.id || 'req_01';
                 return `
                 <tr>
                   <td class="op-strong">${this.esc(sName)}</td>
                   <td>${this.esc(cName)}</td>
                   <td class="op-amt">₹${amt.toLocaleString()}</td>
-                  <td><span class="op-status-pill" style="${this.requestStatusPillStyle(st === 'COMPLETED' || st === 'APPROVED' ? 'COMPLETED' : st === 'REJECTED' || st === 'CANCELLED' ? 'REJECTED' : st === 'PROCESSING' ? 'PROCESSING' : 'PENDING')}">${st}</span></td>
+                  <td><span class="op-status-pill" style="${this.requestStatusPillStyle(stLabel)}">${stLabel}</span></td>
                   <td style="text-align:right">
                     <button onclick="FinfitApp.deleteKioskClientOrLead('request', '${this.jsArg(reqId)}', '${this.jsArg(sName)}')" class="op-btn op-danger" style="font-size:10.5px;padding:3px 8px;background:#ef4444;color:#ffffff;border:none;border-radius:4px;cursor:pointer" title="Delete Service Request"><i class="fa-solid fa-trash" style="margin-right:3px"></i>Delete</button>
                   </td>

@@ -142,6 +142,108 @@ class _MockData {
       {'id': 'wal_02', 'agentName': 'Amit Shah', 'balance': 18200, 'pendingPayout': 2100},
     ],
   };
+
+  static final vaultDocuments = <Map<String, dynamic>>[
+    {
+      'id': 'vdoc_01',
+      'title': 'ITR-1 Filing Acknowledgement AY 2025-26',
+      'serviceName': 'Income Tax Filing (ITR-1/4)',
+      'customerEmail': 'rahul@example.com',
+      'date': '2026-07-25',
+      'category': 'Taxation',
+      'fileType': 'PDF',
+      'fileSize': '1.2 MB',
+      'fileUrl': 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
+      'uploadedBy': 'Employee (Rajesh K.)',
+    },
+    {
+      'id': 'vdoc_02',
+      'title': 'GST Certificate & REG-06',
+      'serviceName': 'GST Registration & Returns',
+      'customerEmail': 'priya@example.com',
+      'date': '2026-07-24',
+      'category': 'Compliance',
+      'fileType': 'PDF',
+      'fileSize': '2.4 MB',
+      'fileUrl': 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
+      'uploadedBy': 'Employee (Amit S.)',
+    },
+    {
+      'id': 'vdoc_03',
+      'title': 'Company Incorporation Certificate (COI)',
+      'serviceName': 'Private Limited Incorporation',
+      'customerEmail': 'rahul@example.com',
+      'date': '2026-06-15',
+      'category': 'Corporate',
+      'fileType': 'PDF',
+      'fileSize': '3.1 MB',
+      'fileUrl': 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
+      'uploadedBy': 'Admin (System)',
+    },
+  ];
+
+  static final instagramReels = <Map<String, dynamic>>[
+    {
+      'id': 'reel_01',
+      'title': 'How to Save ₹46,800 Tax under New Regime in 2026! 💡',
+      'thumbnailUrl': 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&w=600&q=80',
+      'likes': '12.4K',
+      'comments': '342',
+      'videoUrl': 'https://www.instagram.com/reels/',
+      'duration': '0:45',
+    },
+    {
+      'id': 'reel_02',
+      'title': 'GST Filing Deadline Reminder: Avoid ₹50/day Penalty! ⚠️',
+      'thumbnailUrl': 'https://images.unsplash.com/photo-1554224154-26032ffc0d07?auto=format&fit=crop&w=600&q=80',
+      'likes': '8.9K',
+      'comments': '189',
+      'videoUrl': 'https://www.instagram.com/reels/',
+      'duration': '0:30',
+    },
+    {
+      'id': 'reel_03',
+      'title': '5 Secret Deductions every Freelancer in India must know! 📈',
+      'thumbnailUrl': 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=600&q=80',
+      'likes': '24.1K',
+      'comments': '670',
+      'videoUrl': 'https://www.instagram.com/reels/',
+      'duration': '0:58',
+    },
+  ];
+
+  static final taxNews = <Map<String, dynamic>>[
+    {
+      'id': 'news_01',
+      'title': 'CBDT Extends ITR Revision Window for Financial Year 2025-26',
+      'summary': 'The Central Board of Direct Taxes has issued a notification extending the deadline for filing revised returns with zero penalty.',
+      'category': 'Income Tax',
+      'publishedAt': '2026-08-25',
+      'readTime': '2 min read',
+      'source': 'CBDT Press Release',
+      'url': 'https://incometaxindia.gov.in',
+    },
+    {
+      'id': 'news_02',
+      'title': 'GST Council Approves Lower Tax Slabs for Small Business Tech Services',
+      'summary': 'In its latest meeting, the GST Council reduced tax rates from 18% to 12% for small IT and billing software service providers.',
+      'category': 'GST News',
+      'publishedAt': '2026-08-24',
+      'readTime': '3 min read',
+      'source': 'Ministry of Finance',
+      'url': 'https://cbic.gov.in',
+    },
+    {
+      'id': 'news_03',
+      'title': 'Instant E-PAN Issuance via Aadhaar Verification Enhanced',
+      'summary': 'The Income Tax Department introduced a faster 3-minute turnaround system for generating instant real-time e-PAN cards.',
+      'category': 'PAN Services',
+      'publishedAt': '2026-08-20',
+      'readTime': '2 min read',
+      'source': 'Tax Information Network',
+      'url': 'https://incometaxindia.gov.in',
+    },
+  ];
 }
 
 String _today() => DateTime.now().toIso8601String().split('T').first;
@@ -478,6 +580,79 @@ class BackendAPI {
       if (q.contains('pending') || q.contains('request')) return 'There are currently 18 pending service requests awaiting document review.';
       if (q.contains('kiosk') || q.contains('agent')) return '8 active kiosks are operating in Delhi, Mumbai, Bangalore and Chennai.';
       return 'FinBot AI response for: "$query". All system metrics are updated in real-time.';
+    }
+  }
+
+  static Future<bool> sendWhatsAppInvoice({
+    required String phone,
+    required String customerName,
+    required String serviceName,
+    required double amount,
+    String? invoiceNumber,
+    String? pdfUrl,
+  }) async {
+    try {
+      final res = await _apiCall('/send-invoice-whatsapp', method: 'POST', body: {
+        'phone': phone,
+        'customerName': customerName,
+        'serviceName': serviceName,
+        'amount': amount,
+        'invoiceNumber': invoiceNumber,
+        'pdfUrl': pdfUrl,
+      });
+      return res['ok'] == true || res['whatsappSent'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> sendWhatsAppTextMessage({
+    required String phone,
+    required String customerName,
+    required String messageText,
+  }) async {
+    try {
+      final res = await _apiCall('/send-text-whatsapp', method: 'POST', body: {
+        'phone': phone,
+        'customerName': customerName,
+        'messageText': messageText,
+      });
+      return res['ok'] == true || res['whatsappSent'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchVaultDocuments({String? customerEmail}) async {
+    try {
+      final qs = customerEmail != null ? '?email=${Uri.encodeComponent(customerEmail)}' : '';
+      final res = await _apiCall('/vault/documents$qs');
+      return List<Map<String, dynamic>>.from(res['items'] ?? res);
+    } catch (_) {
+      if (customerEmail != null && customerEmail.isNotEmpty) {
+        return _MockData.vaultDocuments
+            .where((doc) => doc['customerEmail'] == customerEmail || doc['customerEmail'] == 'rahul@example.com')
+            .toList();
+      }
+      return List<Map<String, dynamic>>.from(_MockData.vaultDocuments);
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchInstagramReels() async {
+    try {
+      final res = await _apiCall('/feeds/reels');
+      return List<Map<String, dynamic>>.from(res['items'] ?? res);
+    } catch (_) {
+      return List<Map<String, dynamic>>.from(_MockData.instagramReels);
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchTaxNews() async {
+    try {
+      final res = await _apiCall('/feeds/news');
+      return List<Map<String, dynamic>>.from(res['items'] ?? res);
+    } catch (_) {
+      return List<Map<String, dynamic>>.from(_MockData.taxNews);
     }
   }
 }

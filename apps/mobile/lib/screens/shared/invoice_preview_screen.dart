@@ -2,8 +2,10 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
+import '../../data/api_client.dart';
 import '../../data/invoice_service.dart';
 import '../../theme/theme_provider.dart';
 import '../../widgets/detail_header.dart';
@@ -78,6 +80,39 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
     setState(() => _busy = false);
   }
 
+  Future<void> _whatsapp() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final cleanPhone = widget.customerPhone.replaceAll(RegExp(r'[^0-9]'), '');
+    final phone = cleanPhone.length == 10 ? '91$cleanPhone' : cleanPhone;
+    final total = widget.items.fold(0.0, (sum, item) => sum + item.amount);
+    final service = widget.items.isNotEmpty ? widget.items.first.description : 'Tax & Compliance Filing';
+
+    final ok = await BackendAPI.sendWhatsAppInvoice(
+      phone: phone,
+      customerName: widget.customerName,
+      serviceName: service,
+      amount: total,
+      invoiceNumber: widget.invoiceNo,
+    );
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(ok ? 'WhatsApp invoice sent to +$phone' : 'Opening WhatsApp chat...'),
+        backgroundColor: ok ? const Color(0xFF25D366) : Colors.amber.shade800,
+      ),
+    );
+
+    if (!ok) {
+      final waUrl = Uri.parse('https://wa.me/$phone?text=${Uri.encodeComponent("Namaste ${widget.customerName}, your FinFit Invoice ${widget.invoiceNo} for $service (Amount: ₹$total) is ready.")}');
+      if (await canLaunchUrl(waUrl)) {
+        await launchUrl(waUrl, mode: LaunchMode.externalApplication);
+      }
+    }
+    setState(() => _busy = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -99,24 +134,39 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                     ),
             ),
             Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: _share,
-                      icon: const Icon(Icons.share),
-                      label: const Text('Share PDF'),
-                      style: ElevatedButton.styleFrom(backgroundColor: colors.accent, foregroundColor: Colors.white),
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: _share,
+                          icon: const Icon(Icons.share, size: 18),
+                          label: const Text('Share PDF', style: TextStyle(fontSize: 12)),
+                          style: ElevatedButton.styleFrom(backgroundColor: colors.accent, foregroundColor: Colors.white),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: _busy ? null : _email,
+                          icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.email_outlined, size: 18),
+                          label: const Text('Email', style: TextStyle(fontSize: 12)),
+                          style: ElevatedButton.styleFrom(backgroundColor: colors.success, foregroundColor: Colors.white),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
                     child: ElevatedButton.icon(
-                      onPressed: _busy ? null : _email,
-                      icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.email_outlined),
-                      label: const Text('Email Customer'),
-                      style: ElevatedButton.styleFrom(backgroundColor: colors.success, foregroundColor: Colors.white),
+                      onPressed: _busy ? null : _whatsapp,
+                      icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                      label: const Text('Send via WhatsApp (Meta / MSG91)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white),
                     ),
                   ),
                 ],

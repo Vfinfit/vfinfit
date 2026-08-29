@@ -3,8 +3,6 @@ import 'package:go_router/go_router.dart';
 import '../../theme/theme_provider.dart';
 import '../../widgets/floating_tab_bar.dart';
 
-/// Ports app/(customer)/_layout.tsx — Services / My Requests, no chat tab,
-/// no raised center FAB.
 class CustomerShell extends StatelessWidget {
   final StatefulNavigationShell shell;
   const CustomerShell({super.key, required this.shell});
@@ -23,6 +21,8 @@ class CustomerShell extends StatelessWidget {
         tabs: const [
           TabSpec(icon: Icons.storefront_outlined, label: 'Services'),
           TabSpec(icon: Icons.description_outlined, label: 'My Requests'),
+          TabSpec(icon: Icons.folder_special_outlined, label: 'Vault'),
+          TabSpec(icon: Icons.dynamic_feed_outlined, label: 'Feeds'),
         ],
       ),
     );

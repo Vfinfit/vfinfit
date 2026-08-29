@@ -189,58 +189,71 @@ class _ChatScreenState extends State<ChatScreen> {
             itemCount: _messages.length,
             itemBuilder: (context, i) {
               final m = _messages[i];
-              return Align(
-                alignment: m.isUser ? Alignment.centerRight : Alignment.centerLeft,
-                child: Container(
-                  constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
-                  margin: const EdgeInsets.symmetric(vertical: 4),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: m.isUser ? accent : colors.surface,
-                    border: m.isUser ? null : Border.all(color: colors.border),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: MarkdownBody(
-                    data: m.content,
-                    selectable: true,
-                    imageBuilder: (uri, title, alt) {
-                      return GestureDetector(
-                        onTap: () => _showMediaPreview(context, uri.toString()),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Image.network(
-                            uri.toString(),
-                            fit: BoxFit.cover,
-                            errorBuilder: (ctx, err, stack) => Container(
-                              padding: const EdgeInsets.all(12),
-                              color: colors.surface2,
-                              child: Row(
-                                children: [
-                                  Icon(Icons.broken_image_outlined, color: colors.muted, size: 16),
-                                  const SizedBox(width: 8),
-                                  Text('Image unavailable', style: TextStyle(color: colors.muted, fontSize: 11)),
-                                ],
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  mainAxisAlignment: m.isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (!m.isUser) ...[
+                      CircleAvatar(
+                        radius: 14,
+                        backgroundColor: accent.withValues(alpha: 0.2),
+                        child: Icon(Icons.smart_toy_rounded, size: 16, color: accent),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Container(
+                      constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: m.isUser ? accent : colors.surface,
+                        border: m.isUser ? null : Border.all(color: colors.border),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: MarkdownBody(
+                        data: m.content,
+                        selectable: true,
+                        imageBuilder: (uri, title, alt) {
+                          return GestureDetector(
+                            onTap: () => _showMediaPreview(context, uri.toString()),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.network(
+                                uri.toString(),
+                                fit: BoxFit.cover,
+                                errorBuilder: (ctx, err, stack) => Container(
+                                  padding: const EdgeInsets.all(12),
+                                  color: colors.surface2,
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.broken_image_outlined, color: colors.muted, size: 16),
+                                      const SizedBox(width: 8),
+                                      Text('Image unavailable', style: TextStyle(color: colors.muted, fontSize: 11)),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
+                          );
+                        },
+                        onTapLink: (text, href, title) {
+                          if (href != null) {
+                            if (href.endsWith('.pdf') || href.contains('storage')) {
+                              _showMediaPreview(context, href);
+                            } else {
+                              launchUrl(Uri.parse(href), mode: LaunchMode.externalApplication);
+                            }
+                          }
+                        },
+                        styleSheet: MarkdownStyleSheet(
+                          p: TextStyle(color: m.isUser ? Colors.white : colors.text, fontSize: 13),
+                          a: TextStyle(color: m.isUser ? Colors.white : accent, decoration: TextDecoration.underline),
+                          img: const TextStyle(fontSize: 10),
                         ),
-                      );
-                    },
-                    onTapLink: (text, href, title) {
-                      if (href != null) {
-                        if (href.endsWith('.pdf') || href.contains('storage')) {
-                          _showMediaPreview(context, href);
-                        } else {
-                          launchUrl(Uri.parse(href), mode: LaunchMode.externalApplication);
-                        }
-                      }
-                    },
-                    styleSheet: MarkdownStyleSheet(
-                      p: TextStyle(color: m.isUser ? colors.onAccent : colors.text, fontSize: 13),
-                      a: TextStyle(color: m.isUser ? colors.onAccent : colors.accent, decoration: TextDecoration.underline),
-                      img: const TextStyle(fontSize: 10),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               );
             },

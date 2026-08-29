@@ -1,0 +1,213 @@
+import React, { useState, useEffect } from 'react';
+import Navbar from './components/Navbar';
+import Footer from './components/Footer';
+import VerificationModal from './components/VerificationModal';
+import TrustBotModal from './components/TrustBotModal';
+import OnboardingModal from './components/OnboardingModal';
+import FloatingTrustActions from './components/FloatingTrustActions';
+import FloatingReel from './components/FloatingReel';
+import GlobalGradientBackground from './components/GlobalGradientBackground';
+import { Agentation } from 'agentation';
+
+// Pages
+import OverviewPage from './pages/OverviewPage';
+import DepositProtectionPage from './pages/DepositProtectionPage';
+import LicensingPage from './pages/LicensingPage';
+import FeesPage from './pages/FeesPage';
+import SecurityPage from './pages/SecurityPage';
+import RiskDisclosuresPage from './pages/RiskDisclosuresPage';
+import ProductsPage from './pages/ProductsPage';
+import TrustCenterPage from './pages/TrustCenterPage';
+import AboutPage from './pages/AboutPage';
+import ContactPage from './pages/ContactPage';
+import AuthPage from './pages/AuthPage';
+import OTPPage from './pages/OTPPage';
+import FAQPage from './pages/FAQPage';
+import DownloadPage from './pages/DownloadPage';
+import BlogPage from './pages/BlogPage';
+import NotFoundPage from './pages/NotFoundPage';
+
+export default function App() {
+  const [activePage, setActivePage] = useState('overview');
+  const [isVerifierOpen, setIsVerifierOpen] = useState(false);
+  const [isTrustBotOpen, setIsTrustBotOpen] = useState(false);
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState('Personal Tax & Vault');
+
+  // Handle opening onboarding modal with specific pre-selected product
+  const handleOpenOnboarding = (prodName) => {
+    if (prodName && typeof prodName === 'string') setSelectedProduct(prodName);
+    setIsOnboardingOpen(true);
+  };
+
+  // Scroll to top on page switch
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [activePage]);
+
+  return (
+    <div className="min-h-screen bg-transparent text-slate-900 flex flex-col justify-between selection:bg-blue-600 selection:text-white font-sans relative">
+      
+      {/* Site-wide Ambient Flowing Gradient Waves Canvas */}
+      <GlobalGradientBackground />
+
+      {/* Header & Global Navbar */}
+      <Navbar
+        activePage={activePage}
+        setActivePage={setActivePage}
+        onOpenVerifier={() => setIsVerifierOpen(true)}
+        onOpenOnboarding={handleOpenOnboarding}
+      />
+
+      {/* Main Content Area */}
+      <main className="flex-1 relative z-10">
+        {activePage === 'overview' && (
+          <OverviewPage
+            setActivePage={setActivePage}
+            onOpenVerifier={() => setIsVerifierOpen(true)}
+            onOpenTrustBot={() => setIsTrustBotOpen(true)}
+            onOpenOnboarding={handleOpenOnboarding}
+          />
+        )}
+
+        {activePage === 'deposit-protection' && (
+          <DepositProtectionPage
+            setActivePage={setActivePage}
+            onOpenVerifier={() => setIsVerifierOpen(true)}
+            onOpenOnboarding={handleOpenOnboarding}
+          />
+        )}
+
+        {activePage === 'licensing' && (
+          <LicensingPage
+            setActivePage={setActivePage}
+            onOpenVerifier={() => setIsVerifierOpen(true)}
+          />
+        )}
+
+        {activePage === 'fees' && (
+          <FeesPage
+            setActivePage={setActivePage}
+            onOpenOnboarding={handleOpenOnboarding}
+          />
+        )}
+
+        {activePage === 'security' && (
+          <SecurityPage
+            setActivePage={setActivePage}
+            onOpenVerifier={() => setIsVerifierOpen(true)}
+            onOpenOnboarding={handleOpenOnboarding}
+          />
+        )}
+
+        {activePage === 'risk-disclosures' && (
+          <RiskDisclosuresPage
+            setActivePage={setActivePage}
+            onOpenOnboarding={handleOpenOnboarding}
+            onOpenTrustBot={() => setIsTrustBotOpen(true)}
+          />
+        )}
+
+        {activePage === 'products' && (
+          <ProductsPage
+            setActivePage={setActivePage}
+            onOpenOnboarding={handleOpenOnboarding}
+          />
+        )}
+
+        {activePage === 'trust-center' && (
+          <TrustCenterPage
+            setActivePage={setActivePage}
+            onOpenVerifier={() => setIsVerifierOpen(true)}
+            onOpenOnboarding={handleOpenOnboarding}
+          />
+        )}
+
+        {activePage === 'about' && (
+          <AboutPage
+            setActivePage={setActivePage}
+          />
+        )}
+
+        {activePage === 'contact' && (
+          <ContactPage
+            setActivePage={setActivePage}
+          />
+        )}
+
+        {activePage === 'auth' && (
+          <AuthPage
+            setActivePage={setActivePage}
+          />
+        )}
+
+        {activePage === 'otp' && (
+          <OTPPage
+            setActivePage={setActivePage}
+          />
+        )}
+
+        {activePage === 'faq' && (
+          <FAQPage
+            setActivePage={setActivePage}
+          />
+        )}
+
+        {activePage === 'download' && (
+          <DownloadPage
+            setActivePage={setActivePage}
+          />
+        )}
+
+        {activePage === 'blog' && (
+          <BlogPage
+            setActivePage={setActivePage}
+          />
+        )}
+
+        {activePage === '404' && (
+          <NotFoundPage
+            setActivePage={setActivePage}
+          />
+        )}
+      </main>
+
+      {/* Draggable Floating Video Reel */}
+      <FloatingReel />
+
+      {/* Floating Trust Action Circular Buttons */}
+      <FloatingTrustActions
+        onOpenVerifier={() => setIsVerifierOpen(true)}
+        onOpenTrustBot={() => setIsTrustBotOpen(true)}
+      />
+
+      {/* Footer */}
+      <Footer
+        setActivePage={setActivePage}
+        onOpenVerifier={() => setIsVerifierOpen(true)}
+        onOpenTrustBot={() => setIsTrustBotOpen(true)}
+      />
+
+      {/* Interactive Modals */}
+      <VerificationModal
+        isOpen={isVerifierOpen}
+        onClose={() => setIsVerifierOpen(false)}
+      />
+
+      <TrustBotModal
+        isOpen={isTrustBotOpen}
+        onClose={() => setIsTrustBotOpen(false)}
+      />
+
+      <OnboardingModal
+        isOpen={isOnboardingOpen}
+        onClose={() => setIsOnboardingOpen(false)}
+        selectedProduct={selectedProduct}
+      />
+
+      {/* Visual Element Annotation Toolbar for AI Feedback */}
+      <Agentation />
+
+    </div>
+  );
+}
