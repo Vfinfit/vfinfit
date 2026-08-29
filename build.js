@@ -7,8 +7,8 @@ execSync('npm --prefix website install && npm --prefix website run build', { std
 
 const distDir = path.join(__dirname, 'website', 'dist');
 
-// Copy dashboard.html, mobile.html, manifest.json to dist
-const filesToCopy = ['dashboard.html', 'mobile.html', 'manifest.json', 'logo.jpg', 'logo.png'];
+// Copy dashboard.html, mobile.html, try.html, manifest.json to dist
+const filesToCopy = ['dashboard.html', 'mobile.html', 'try.html', 'manifest.json', 'logo.jpg', 'logo.png'];
 filesToCopy.forEach(file => {
   if (fs.existsSync(file)) {
     fs.copyFileSync(file, path.join(distDir, file));
