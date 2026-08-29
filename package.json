@@ -1,11 +1,10 @@
 {
-  "name": "finfit-crm-e2e",
+  "name": "vfinfit-platform",
   "version": "1.0.0",
-  "description": "Playwright E2E security and correctness test suite for FinFit CRM",
+  "description": "Vfinfit Financial & Tax Solutions Platform",
   "scripts": {
-    "test:e2e": "npx playwright test",
-    "test:e2e:ui": "npx playwright test --ui",
-    "test:e2e:report": "npx playwright show-report"
+    "build": "node build.js",
+    "test:e2e": "npx playwright test"
   },
   "devDependencies": {
     "@playwright/test": "^1.42.0",
