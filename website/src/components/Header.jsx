@@ -19,9 +19,7 @@ export default function Header() {
         
         {/* Brand Logo */}
         <Link to="/" className="flex items-center gap-3 group">
-          <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white font-bold font-heading text-lg shadow-lg shadow-blue-500/20 group-hover:scale-105 transition-transform">
-            VF
-          </div>
+          <img src="/logo.jpg" alt="Vfinfit Logo" className="h-10 w-10 object-cover rounded-full shadow-lg shadow-blue-500/20 group-hover:scale-105 transition-transform" />
           <div className="flex flex-col">
             <span className="font-heading font-extrabold text-xl tracking-tight text-white flex items-center gap-1">
               Vfinfit <span className="h-2 w-2 rounded-full bg-blue-500"></span>

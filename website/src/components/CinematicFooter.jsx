@@ -280,9 +280,7 @@ export function CinematicFooter() {
           <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 mt-28 mb-12 w-full max-w-5xl mx-auto">
             
             <div className="flex items-center gap-3 mb-6">
-              <div className="h-12 w-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white font-bold text-2xl shadow-xl shadow-blue-500/20">
-                VF
-              </div>
+              <img src="/logo.jpg" alt="Vfinfit Logo" className="h-12 w-12 object-cover rounded-full shadow-xl shadow-blue-500/20" />
               <span className="text-2xl font-extrabold text-white tracking-tight font-heading">
                 Vfinfit <span className="text-blue-500">.</span>
               </span>
