@@ -28,6 +28,12 @@ filesToCopy.forEach(file => {
   }
 });
 
+// Copy try.html to index.html as the primary website homepage
+if (fs.existsSync('try.html')) {
+  fs.copyFileSync('try.html', path.join(distDir, 'index.html'));
+  console.log('Copied try.html -> website/dist/index.html');
+}
+
 // Copy styles.css to root dist and css/dist
 if (fs.existsSync(path.join('css', 'styles.css'))) {
   fs.copyFileSync(path.join('css', 'styles.css'), path.join(distDir, 'styles.css'));
