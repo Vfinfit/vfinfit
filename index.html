@@ -200,10 +200,12 @@
     <div class="max-w-7xl mx-auto flex items-center justify-between">
       <!-- Logo Branding -->
       <a href="/" class="flex items-center gap-3">
-        <img src="logo (2).png" alt="FinFit Logo" class="h-10 w-auto object-contain rounded-lg" />
+        <div class="h-10 w-10 rounded-xl bg-gradient-to-tr from-[#6DA4F8] to-indigo-600 flex items-center justify-center text-white font-extrabold font-display text-lg shadow-lg shadow-blue-500/20">
+          VF
+        </div>
         <div>
-          <span class="text-lg font-bold text-white font-display tracking-tight">FinFit</span>
-          <span class="text-[10px] text-[#6B6B70] block leading-none">TAX & COMPLIANCE SOLUTIONS</span>
+          <span class="text-lg font-bold text-white font-display tracking-tight">Vfinfit</span>
+          <span class="text-[10px] text-[#6B6B70] block leading-none">TAX &amp; COMPLIANCE SOLUTIONS</span>
         </div>
       </a>
 
@@ -909,16 +911,31 @@
   <!-- Toast Notification Container -->
   <div id="toast-container" class="fixed bottom-6 right-6 z-[9999] flex flex-col gap-2"></div>
 
-  <!-- FOOTER -->
-  <footer class="bg-[#080808] border-t border-[rgba(255,255,255,0.06)] py-12 px-6 mt-16">
-    <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8">
+  <!-- CINEMATIC FOOTER -->
+  <footer class="relative bg-[#080808] border-t border-[rgba(255,255,255,0.06)] py-16 px-6 mt-16 overflow-hidden">
+    
+    <!-- Floating Marquee Banner -->
+    <div class="w-full overflow-hidden border-y border-white/10 bg-white/[0.02] backdrop-blur-md py-3 mb-12 -rotate-1 shadow-2xl">
+      <div class="flex w-max animate-pulse text-xs font-bold tracking-[0.25em] text-[#6DA4F8] uppercase gap-12">
+        <span>ITR Filing in 24 Hours ✦ 100% Tax Accuracy Guarantee ✦ Form 26AS &amp; AIS Auto-Import ✦ Bank-Grade ISO 27001 Security ✦ 365-Day CA Support</span>
+      </div>
+    </div>
+
+    <!-- Giant Background Watermark Text -->
+    <div class="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap opacity-5 font-extrabold text-[18vw] text-white font-mono pointer-events-none select-none">
+      VFINFIT
+    </div>
+
+    <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8 relative z-10">
       <div class="space-y-3 md:col-span-2">
         <div class="flex items-center gap-3">
-          <img src="logo (2).png" alt="FinFit Logo" class="h-9 w-auto object-contain rounded-lg" />
-          <span class="text-lg font-bold text-white font-display">FinFit</span>
+          <div class="h-9 w-9 rounded-xl bg-gradient-to-tr from-[#6DA4F8] to-indigo-600 flex items-center justify-center text-white font-bold font-display text-base shadow-lg shadow-blue-500/20">
+            VF
+          </div>
+          <span class="text-xl font-extrabold text-white font-display">Vfinfit</span>
         </div>
         <p class="text-xs text-[#6B6B70] max-w-sm leading-relaxed">
-          FINT FIT TAXEX TAX SOLUTION OPC PVT LTD. Registered Tax & Compliance Consultancy.
+          VFINFIT TAXEX TAX SOLUTION OPC PVT LTD. Registered Tax &amp; Compliance Consultancy.
           54/Bhub 5th Floor Maurya Lok Complex, Patna, Bihar — 800001.
         </p>
       </div>
@@ -927,28 +944,32 @@
         <h4 class="text-xs font-bold text-white uppercase tracking-wider mb-3">Quick Navigation</h4>
         <div class="flex flex-col gap-2 text-xs text-[#6B6B70]">
           <a href="/dashboard" class="hover:text-white transition">Dashboard Workspace</a>
-          <a href="#services" class="hover:text-white transition">Tax & GST Services</a>
+          <a href="#services" class="hover:text-white transition">Tax &amp; GST Services</a>
           <a href="#calculator" class="hover:text-white transition">ITR Refund Calculator</a>
           <a href="#kiosks" class="hover:text-white transition">Franchise Centers</a>
         </div>
       </div>
 
       <div>
-        <h4 class="text-xs font-bold text-white uppercase tracking-wider mb-3">Contact & Gateways</h4>
+        <h4 class="text-xs font-bold text-white uppercase tracking-wider mb-3">Contact &amp; Support</h4>
         <div class="flex flex-col gap-2 text-xs text-[#6B6B70]">
           <div>Email: <a href="mailto:finfitinv@gmail.com" class="text-white">finfitinv@gmail.com</a></div>
           <div>Mobile: <span class="text-white">+91 91557 90032</span></div>
-          <!-- "Configure MSG91 & Resend Keys" removed. It called FinfitOTP,
-               which this page never loaded (only js/supabase-auth.js is
-               included here), so it threw ReferenceError on click. It also
-               stored provider API keys in localStorage and shipped them to the
-               browser; those keys now live server-side on finfit-agent and are
-               configured through environment variables, not this footer. -->
+          <div class="pt-2 text-[11px] text-[#00B774] font-semibold">ISO 27001 Certified &amp; VAPT Audited</div>
         </div>
       </div>
     </div>
-    <div class="max-w-7xl mx-auto pt-8 mt-8 border-t border-[rgba(255,255,255,0.04)] text-center text-xs text-[#6B6B70]">
-      © 2026 FINT FIT TAXEX TAX SOLUTION OPC PVT LTD. All rights reserved. Built with Neo-Dark Fintech System.
+
+    <div class="max-w-7xl mx-auto pt-8 mt-8 border-t border-[rgba(255,255,255,0.04)] flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-[#6B6B70] relative z-10">
+      <div>
+        © 2026 VFINFIT TAXEX TAX SOLUTION OPC PVT LTD. All rights reserved.
+      </div>
+      <div class="flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.06]">
+        <span>Crafted with</span>
+        <span class="text-red-500 animate-pulse">❤</span>
+        <span>by</span>
+        <span class="text-white font-bold">Vfinfit</span>
+      </div>
     </div>
   </footer>
 
