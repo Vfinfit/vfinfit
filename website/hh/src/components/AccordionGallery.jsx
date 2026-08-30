@@ -37,12 +37,17 @@ export default function AccordionGallery({
             onClick={trigger === 'click' ? () => handleInteraction(index) : undefined}
             onMouseEnter={trigger === 'hover' ? () => handleInteraction(index) : undefined}
           >
-            {/* Background Image — object-contain so full image is always visible */}
+            {/* Background Image — cover when collapsed, contain (full image) when active */}
             <img
               src={item.image}
               alt={item.label}
-              className="absolute inset-0 w-full h-full object-contain transition-transform duration-700 group-hover:scale-105"
-              style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)' }}
+              className={`absolute inset-0 w-full h-full transition-all duration-700 group-hover:scale-105 ${
+                isActive ? 'object-contain' : 'object-cover'
+              }`}
+              style={isActive
+                ? { background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)' }
+                : {}
+              }
             />
 
             {/* Dark overlay */}
