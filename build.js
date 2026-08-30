@@ -17,7 +17,7 @@ const distDir = path.join(__dirname, 'website', 'hh', 'dist');
 
 // Copy dashboard.html and its dependencies into dist
 // so /dashboard is served from the same deployment
-const filesToCopy = ['dashboard.html', 'mobile.html', 'invoice-generator.html', 'manifest.json', 'logo.jpg', 'logo.png', 'logo_mark.png', 'logo_cropped.png'];
+const filesToCopy = ['dashboard.html', 'mobile.html', 'mobile-preview.html', 'vfinfit-release.apk', 'invoice-generator.html', 'manifest.json', 'logo.jpg', 'logo.png', 'logo_mark.png', 'logo_cropped.png'];
 filesToCopy.forEach(file => {
   if (fs.existsSync(file)) {
     fs.copyFileSync(file, path.join(distDir, file));

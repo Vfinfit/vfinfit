@@ -24,6 +24,22 @@
       "dest": "/invoice-generator.html"
     },
     {
+      "src": "/app-preview",
+      "dest": "/mobile-preview.html"
+    },
+    {
+      "src": "/mobile-preview",
+      "dest": "/mobile-preview.html"
+    },
+    {
+      "src": "/mobile-preview.html",
+      "dest": "/mobile-preview.html"
+    },
+    {
+      "src": "/vfinfit-release.apk",
+      "dest": "/vfinfit-release.apk"
+    },
+    {
       "src": "/mobile",
       "dest": "/mobile.html"
     },
