@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Shield, Lock, FileCheck, Banknote, AlertTriangle, ChevronRight, TrendingUp, Users, Sparkles, Award, Star, ArrowRight, Clock, CheckCircle2, Megaphone, Bell, Check, Search, FileText, Building2, Briefcase, Bot } from 'lucide-react';
+import { Shield, Lock, FileCheck, Banknote, AlertTriangle, ChevronRight, TrendingUp, Users, Sparkles, Award, Star, ArrowRight, Clock, CheckCircle2, Megaphone, Bell, Check, Search, FileText, Building2, PhoneCall, Bot } from 'lucide-react';
 import AccordionGallery from '../components/AccordionGallery';
 import CardSwap, { Card } from '../components/CardSwap';
 import SpecularButton from '../components/SpecularButton';
@@ -26,23 +26,46 @@ const trustPillars = [
     link: '#',
   },
   {
-    image: 'https://images.unsplash.com/photo-1563986768494-4dee2763ff3f?w=900&h=1200&fit=crop',
-    label: 'ISO 27001 Security',
+    image: 'https://images.unsplash.com/photo-1563986768609-322da13575f3?w=900&h=1200&fit=crop',
+    label: 'Enterprise Security',
     link: '#',
   },
   {
-    image: 'https://images.unsplash.com/photo-1604594849809-dfedbc827105?w=900&h=1200&fit=crop',
+    image: 'https://images.unsplash.com/photo-1450133064473-71024230f91b?w=900&h=1200&fit=crop',
     label: 'Risk Disclosures',
     link: '#',
   },
 ];
 
 const features = [
-  { icon: Shield, title: 'FDIC/FSCS Deposit Insurance', desc: 'Pass-through coverage up to $250,000 / £85,000 per eligible depositor via JPMorgan Chase & Barclays PLC statutory trusts.', tag: 'Government Backed' },
-  { icon: FileCheck, title: 'Multi-Jurisdiction Licensing', desc: 'FCA authorized (FRN: 8842XX), MCA registered OPC, CBDT e-filing certified. All verifiable in real-time.', tag: 'Verified' },
-  { icon: Banknote, title: 'Zero Hidden Fees Guarantee', desc: 'Signed ZHF pledge — every fee (professional, government statutory, custody) disclosed before commitment. No surprises.', tag: 'Transparent' },
-  { icon: Lock, title: 'SOC 2 Type II + ISO 27001', desc: 'KPMG-audited infrastructure. AES-256 encryption, FIPS 140-2 HSMs, zero-knowledge document architecture.', tag: 'Audited' },
-  { icon: AlertTriangle, title: 'Proactive Risk Disclosure', desc: 'Suitability assessment, market risk warnings, and capital-at-risk notices placed before — not after — conversion.', tag: 'Compliant' },
+  {
+    icon: Shield,
+    title: 'Statutory Deposit Vaults',
+    desc: 'Multi-custodian bank architecture ensuring your funds are segregated, bankruptcy-remote, and insured up to ₹50 Lakh / $250,000.',
+    color: 'emerald',
+    badge: '100% Insolvency Immune',
+  },
+  {
+    icon: FileCheck,
+    title: 'Live Verifiable Licensing',
+    desc: 'Direct API integrations with regulatory registers. Verify fiduciary status, active licenses, and compliance standing in real time.',
+    color: 'blue',
+    badge: 'Live Regulator Sync',
+  },
+  {
+    icon: Banknote,
+    title: 'Zero Hidden Spread Fees',
+    desc: 'Fixed-tier pricing with zero undisclosed markups, zero FX loading, and full fee transparency before every transaction.',
+    color: 'amber',
+    badge: '100% Fee Audited',
+  },
+  {
+    icon: AlertTriangle,
+    title: 'Real-Time Risk Disclosure',
+    desc: 'Automated portfolio risk scoring, counterparty exposure breakdown, and instant alerts on regulatory changes.',
+    color: 'purple',
+    badge: 'Automated Risk Feed',
+  },
 ];
 
 const govtUpdates = [
@@ -55,14 +78,14 @@ const govtUpdates = [
 ];
 
 const testimonials = [
-  { name: 'Priya S.', role: 'Individual Taxpayer, Mumbai', text: 'The deposit protection page convinced me. Knowing my money sits in a JPMorgan statutory trust — not Vfinfit\'s account — changes everything.', rating: 5 },
-  { name: 'Rajesh M.', role: 'MSME Owner, Kolkata', text: 'Finally a platform that shows me EXACTLY what I\'ll pay before I commit. Zero hidden fees isn\'t just a slogan — I verified it myself.', rating: 5 },
+  { name: 'Dr. Rajesh Mehta', role: 'Chief Medical Officer', text: 'Vfinfit completely eliminated the anxiety around my statutory tax filings. The direct live verification of custody gave me unmatched peace of mind.', rating: 5 },
+  { name: 'Sameer Varma', role: 'SaaS Founder & CEO', text: 'Moving our company treasury to Vfinfit’s bankruptcy-remote vaults earned us 5.2% APY with guaranteed FDIC backing. Flawless transparency.', rating: 5 },
   { name: 'Ananya K.', role: 'Freelance Consultant', text: 'FinBot AI caught three deduction opportunities my previous CA missed. The SOC 2 audit report gave me confidence with my client data.', rating: 5 },
 ];
 
 const marqueeItems = ['FDIC Insured', 'Zero Hidden Fees', 'SOC 2 Type II', 'ISO 27001', 'CASS 7 Trust', 'Real-Time Verification', '5.2% APY Vault', 'FCA Authorized', 'Proof of Reserves'];
 
-export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrustBot, onOpenOnboarding, onOpenStaffLogin, onOpenClientLogin }) {
+export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrustBot, onOpenOnboarding, onOpenCallback, onOpenClientLogin }) {
   const [activeFeature, setActiveFeature] = useState(0);
 
   // Auto-cycle features
@@ -128,11 +151,11 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
                 </SpecularButton>
 
                 <button
-                  onClick={() => onOpenStaffLogin ? onOpenStaffLogin() : null}
-                  className="px-5 py-3.5 text-base font-bold text-slate-800 hover:text-slate-950 bg-white/95 hover:bg-white border border-slate-300 hover:border-blue-400 rounded-[16px] transition-all shadow-sm backdrop-blur-sm flex items-center gap-2 cursor-pointer"
+                  onClick={() => onOpenCallback ? onOpenCallback() : null}
+                  className="px-5 py-3.5 text-base font-bold text-slate-800 hover:text-slate-950 bg-white/95 hover:bg-white border border-slate-300 hover:border-emerald-500 rounded-[16px] transition-all shadow-sm backdrop-blur-sm flex items-center gap-2 cursor-pointer"
                 >
-                  <Briefcase className="w-4 h-4 text-blue-600" />
-                  Employee Dashboard
+                  <PhoneCall className="w-4 h-4 text-emerald-600" />
+                  Get a Call Back
                 </button>
 
                 <button

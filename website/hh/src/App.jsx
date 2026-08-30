@@ -6,6 +6,7 @@ import TrustBotModal from './components/TrustBotModal';
 import OnboardingModal from './components/OnboardingModal';
 import StaffLoginModal from './components/StaffLoginModal';
 import ClientPortalModal from './components/ClientPortalModal';
+import CallbackModal from './components/CallbackModal';
 import FloatingTrustActions from './components/FloatingTrustActions';
 import FloatingReel from './components/FloatingReel';
 import GlobalGradientBackground from './components/GlobalGradientBackground';
@@ -37,6 +38,7 @@ export default function App() {
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [isStaffLoginOpen, setIsStaffLoginOpen] = useState(false);
   const [isClientLoginOpen, setIsClientLoginOpen] = useState(false);
+  const [isCallbackOpen, setIsCallbackOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState('Personal Tax & Vault');
 
   // Handle opening onboarding modal with specific pre-selected product
@@ -64,7 +66,7 @@ export default function App() {
         activePage={activePage}
         setActivePage={setActivePage}
         onOpenVerifier={() => setIsVerifierOpen(true)}
-        onOpenStaffLogin={() => setIsStaffLoginOpen(true)}
+        onOpenCallback={() => setIsCallbackOpen(true)}
         onOpenClientLogin={() => setIsClientLoginOpen(true)}
       />
 
@@ -76,7 +78,7 @@ export default function App() {
             onOpenVerifier={() => setIsVerifierOpen(true)}
             onOpenTrustBot={() => setIsTrustBotOpen(true)}
             onOpenOnboarding={handleOpenOnboarding}
-            onOpenStaffLogin={() => setIsStaffLoginOpen(true)}
+            onOpenCallback={() => setIsCallbackOpen(true)}
             onOpenClientLogin={() => setIsClientLoginOpen(true)}
           />
         )}
@@ -190,6 +192,7 @@ export default function App() {
       <FloatingTrustActions
         onOpenVerifier={() => setIsVerifierOpen(true)}
         onOpenTrustBot={() => setIsTrustBotOpen(true)}
+        isTrustBotOpen={isTrustBotOpen}
       />
 
       {/* Footer */}
@@ -234,6 +237,12 @@ export default function App() {
           setIsClientLoginOpen(false);
           setIsStaffLoginOpen(true);
         }}
+      />
+
+      {/* Request a Call Back Modal */}
+      <CallbackModal
+        isOpen={isCallbackOpen}
+        onClose={() => setIsCallbackOpen(false)}
       />
 
       {/* Visual Element Annotation Toolbar for AI Feedback */}

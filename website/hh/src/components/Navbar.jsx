@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronRight, Briefcase } from 'lucide-react';
+import { ChevronRight, PhoneCall } from 'lucide-react';
 import StaggeredMenu from './StaggeredMenu';
 import SpecularButton from './SpecularButton';
 
@@ -19,7 +19,7 @@ const allPages = [
   { id: 'download', label: 'App' },
 ];
 
-export default function Navbar({ activePage, setActivePage, onOpenVerifier, onOpenStaffLogin, onOpenClientLogin }) {
+export default function Navbar({ activePage, setActivePage, onOpenVerifier, onOpenCallback, onOpenClientLogin }) {
   const [scrolled, setScrolled] = useState(false);
   const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0 });
   const navRef = useRef(null);
@@ -59,8 +59,8 @@ export default function Navbar({ activePage, setActivePage, onOpenVerifier, onOp
       link: '#',
     })),
     {
-      label: 'Employee Dashboard',
-      ariaLabel: 'Open Staff Login',
+      label: 'Get a Call Back',
+      ariaLabel: 'Request a Call Back',
       link: '#',
     }
   ];
@@ -129,14 +129,14 @@ export default function Navbar({ activePage, setActivePage, onOpenVerifier, onOp
               />
             </nav>
 
-            {/* Right actions: Employee Dashboard & Open Vault */}
+            {/* Right actions: Get a Call Back & Open Vault only */}
             <div className="hidden sm:flex items-center gap-2.5">
               <button
-                onClick={onOpenStaffLogin}
+                onClick={onOpenCallback}
                 className="px-3.5 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
               >
-                <Briefcase className="w-3.5 h-3.5 text-blue-600" />
-                <span>Employee Dashboard</span>
+                <PhoneCall className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Get a Call Back</span>
               </button>
 
               <SpecularButton

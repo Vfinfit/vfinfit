@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { ShieldCheck, Bot, Sparkles, CheckCircle } from 'lucide-react';
 
-export default function FloatingTrustActions({ onOpenVerifier, onOpenTrustBot }) {
+export default function FloatingTrustActions({ onOpenVerifier, onOpenTrustBot, isTrustBotOpen }) {
   const [hovered, setHovered] = useState(null);
+
+  if (isTrustBotOpen) return null;
 
   return (
     <aside aria-label="Quick Trust Tools" className="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3.5 pointer-events-auto">
