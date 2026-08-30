@@ -4,6 +4,8 @@ import Footer from './components/Footer';
 import VerificationModal from './components/VerificationModal';
 import TrustBotModal from './components/TrustBotModal';
 import OnboardingModal from './components/OnboardingModal';
+import StaffLoginModal from './components/StaffLoginModal';
+import ClientPortalModal from './components/ClientPortalModal';
 import FloatingTrustActions from './components/FloatingTrustActions';
 import FloatingReel from './components/FloatingReel';
 import GlobalGradientBackground from './components/GlobalGradientBackground';
@@ -33,6 +35,8 @@ export default function App() {
   const [isVerifierOpen, setIsVerifierOpen] = useState(false);
   const [isTrustBotOpen, setIsTrustBotOpen] = useState(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
+  const [isStaffLoginOpen, setIsStaffLoginOpen] = useState(false);
+  const [isClientLoginOpen, setIsClientLoginOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState('Personal Tax & Vault');
 
   // Handle opening onboarding modal with specific pre-selected product
@@ -60,7 +64,8 @@ export default function App() {
         activePage={activePage}
         setActivePage={setActivePage}
         onOpenVerifier={() => setIsVerifierOpen(true)}
-        onOpenOnboarding={handleOpenOnboarding}
+        onOpenStaffLogin={() => setIsStaffLoginOpen(true)}
+        onOpenClientLogin={() => setIsClientLoginOpen(true)}
       />
 
       {/* Main Content Area */}
@@ -71,6 +76,8 @@ export default function App() {
             onOpenVerifier={() => setIsVerifierOpen(true)}
             onOpenTrustBot={() => setIsTrustBotOpen(true)}
             onOpenOnboarding={handleOpenOnboarding}
+            onOpenStaffLogin={() => setIsStaffLoginOpen(true)}
+            onOpenClientLogin={() => setIsClientLoginOpen(true)}
           />
         )}
 
@@ -207,6 +214,26 @@ export default function App() {
         isOpen={isOnboardingOpen}
         onClose={() => setIsOnboardingOpen(false)}
         selectedProduct={selectedProduct}
+      />
+
+      {/* Staff / Employee Dashboard Portal Modal */}
+      <StaffLoginModal
+        isOpen={isStaffLoginOpen}
+        onClose={() => setIsStaffLoginOpen(false)}
+        onSwitchToClient={() => {
+          setIsStaffLoginOpen(false);
+          setIsClientLoginOpen(true);
+        }}
+      />
+
+      {/* Client Portal / Open Vault Modal */}
+      <ClientPortalModal
+        isOpen={isClientLoginOpen}
+        onClose={() => setIsClientLoginOpen(false)}
+        onSwitchToStaff={() => {
+          setIsClientLoginOpen(false);
+          setIsStaffLoginOpen(true);
+        }}
       />
 
       {/* Visual Element Annotation Toolbar for AI Feedback */}

@@ -62,7 +62,7 @@ const testimonials = [
 
 const marqueeItems = ['FDIC Insured', 'Zero Hidden Fees', 'SOC 2 Type II', 'ISO 27001', 'CASS 7 Trust', 'Real-Time Verification', '5.2% APY Vault', 'FCA Authorized', 'Proof of Reserves'];
 
-export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrustBot, onOpenOnboarding }) {
+export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrustBot, onOpenOnboarding, onOpenStaffLogin, onOpenClientLogin }) {
   const [activeFeature, setActiveFeature] = useState(0);
 
   // Auto-cycle features
@@ -109,7 +109,7 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
                 Vfinfit builds financial trust through verifiable infrastructure — deposit protection, regulatory licensing, fee transparency, and proactive risk disclosure. Every claim, independently auditable.
               </p>
 
-              <div className="flex flex-wrap items-center gap-4 pt-2">
+              <div className="flex flex-wrap items-center gap-3.5 pt-2">
                 <SpecularButton
                   size="lg"
                   radius={16}
@@ -121,15 +121,23 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
                   shineFade={40}
                   thickness={1}
                   speed={0.35}
-                  onClick={() => onOpenOnboarding ? onOpenOnboarding() : setActivePage('products')}
+                  onClick={() => onOpenClientLogin ? onOpenClientLogin() : (onOpenOnboarding ? onOpenOnboarding() : setActivePage('products'))}
                 >
                   Open Insured Vault
                   <ChevronRight className="w-4 h-4" />
                 </SpecularButton>
 
                 <button
+                  onClick={() => onOpenStaffLogin ? onOpenStaffLogin() : null}
+                  className="px-5 py-3.5 text-base font-bold text-slate-800 hover:text-slate-950 bg-white/95 hover:bg-white border border-slate-300 hover:border-blue-400 rounded-[16px] transition-all shadow-sm backdrop-blur-sm flex items-center gap-2 cursor-pointer"
+                >
+                  <Briefcase className="w-4 h-4 text-blue-600" />
+                  Employee Dashboard
+                </button>
+
+                <button
                   onClick={() => setActivePage('trust-center')}
-                  className="px-6 py-3.5 text-base font-bold text-slate-700 hover:text-slate-950 bg-white/90 hover:bg-white border border-slate-300 rounded-[16px] transition-all shadow-sm backdrop-blur-sm"
+                  className="px-5 py-3.5 text-base font-bold text-slate-700 hover:text-slate-950 bg-white/80 hover:bg-white border border-slate-300 rounded-[16px] transition-all shadow-sm backdrop-blur-sm cursor-pointer"
                 >
                   Verify Our Claims
                 </button>
