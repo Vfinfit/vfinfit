@@ -57,11 +57,19 @@ export default function Navbar({ activePage, setActivePage, onOpenVerifier, onOp
       label: p.label,
       ariaLabel: `Go to ${p.label}`,
       link: '#',
+      onClick: () => handleNav(p.id)
     })),
     {
       label: 'Get a Call Back',
       ariaLabel: 'Request a Call Back',
       link: '#',
+      onClick: onOpenCallback
+    },
+    {
+      label: 'Client Portal',
+      ariaLabel: 'Open Client Portal',
+      link: '#',
+      onClick: onOpenClientLogin
     }
   ];
 

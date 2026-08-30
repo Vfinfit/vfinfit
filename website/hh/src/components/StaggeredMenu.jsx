@@ -90,11 +90,15 @@ export default function StaggeredMenu({
         {/* Nav Items */}
         <nav className="flex flex-col items-center gap-3 md:gap-5">
           {items.map((item, index) => (
-            <a
+            <button
               key={index}
-              href={item.link}
+              onClick={(e) => {
+                e.preventDefault();
+                setIsOpen(false);
+                if (item.onClick) item.onClick();
+              }}
               aria-label={item.ariaLabel || item.label}
-              className="group flex items-center gap-4 transition-all"
+              className="group flex items-center gap-4 transition-all bg-transparent border-0 text-left cursor-pointer"
               style={{
                 opacity: isOpen ? 1 : 0,
                 transform: isOpen ? 'translateY(0)' : 'translateY(30px)',
@@ -108,10 +112,10 @@ export default function StaggeredMenu({
                   {String(index + 1).padStart(2, '0')}
                 </span>
               )}
-              <span className="text-4xl md:text-6xl font-extrabold text-white hover:text-white/80 transition-colors cursor-pointer tracking-tight">
+              <span className="text-2xl sm:text-4xl md:text-5xl font-extrabold text-white hover:text-white/80 transition-colors cursor-pointer tracking-tight">
                 {item.label}
               </span>
-            </a>
+            </button>
           ))}
         </nav>
 

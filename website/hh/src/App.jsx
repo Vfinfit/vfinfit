@@ -7,6 +7,7 @@ import OnboardingModal from './components/OnboardingModal';
 import StaffLoginModal from './components/StaffLoginModal';
 import ClientPortalModal from './components/ClientPortalModal';
 import CallbackModal from './components/CallbackModal';
+import MobileBottomNav from './components/MobileBottomNav';
 import FloatingTrustActions from './components/FloatingTrustActions';
 import FloatingReel from './components/FloatingReel';
 import GlobalGradientBackground from './components/GlobalGradientBackground';
@@ -256,6 +257,14 @@ export default function App() {
       <CallbackModal
         isOpen={isCallbackOpen}
         onClose={() => setIsCallbackOpen(false)}
+      />
+
+      {/* Fixed Mobile Bottom Navigation Bar (Home, Services, +, Documents, Profile) */}
+      <MobileBottomNav
+        activePage={activePage}
+        setActivePage={setActivePage}
+        onOpenCallback={() => setIsCallbackOpen(true)}
+        onOpenClientLogin={() => setIsClientLoginOpen(true)}
       />
 
       {/* Visual Element Annotation Toolbar for AI Feedback */}
