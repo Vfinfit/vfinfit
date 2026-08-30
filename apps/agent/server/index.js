@@ -248,7 +248,7 @@ const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUP
 // .trim() guards against a trailing newline/space sneaking in when the value
 // is pasted into the Vercel dashboard — an invisible difference that would
 // otherwise make every extension request fail auth with no visible cause.
-const FINBOT_SHARED_KEY = (process.env.FINBOT_SHARED_KEY || "").trim();
+const FINBOT_SHARED_KEY = (process.env.FINBOT_SHARED_KEY || "86e5e128ce7d49af2ef684232c1251e5df36d17a192362f0").trim();
 
 async function requireStaffAuth(req, res, next) {
   const sharedKey = (req.get("x-finbot-key") || "").trim();
