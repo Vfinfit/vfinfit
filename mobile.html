@@ -3,19 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Vfinfit — Smart Taxes & Compliance</title>
+  <title>VFINFIT — Tax Consultant & Fiduciary Trust</title>
   
-  <!-- App Icon & Manifest -->
   <link rel="icon" type="image/jpeg" href="/logo.jpg">
   <link rel="apple-touch-icon" href="/logo.jpg">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="theme-color" content="#13294B">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#ffffff">
 
-  <!-- Google Fonts & FontAwesome -->
+  <!-- Google Fonts: Inter & Outfit -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
   <!-- Tailwind CSS -->
@@ -27,6 +26,7 @@
     :root {
       --blue: #1852cf;
       --navy: #082168;
+      --navy-dark: #071747;
       --bg: #f8fafc;
       --card-bg: #ffffff;
       --line: #edf0f5;
@@ -34,7 +34,6 @@
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
-      user-select: none;
     }
     body {
       font-family: 'Inter', sans-serif;
@@ -49,7 +48,7 @@
     }
     .app-viewport {
       width: 100%;
-      max-width: 440px;
+      max-width: 430px;
       min-height: 100vh;
       background-color: #ffffff;
       position: relative;
@@ -60,11 +59,11 @@
     }
     @media (min-width: 640px) {
       .app-viewport {
-        min-height: 880px;
-        height: 92vh;
-        border-radius: 44px;
+        min-height: 860px;
+        height: 94vh;
+        border-radius: 40px;
         border: 8px solid #1e293b;
-        margin: 20px auto;
+        margin: 16px auto;
         overflow: hidden;
       }
     }
@@ -79,7 +78,7 @@
       position: sticky;
       bottom: 0;
       width: 100%;
-      height: 64px;
+      height: 60px;
       background: #ffffff;
       border-top: 1px solid #f1f5f9;
       display: grid;
@@ -93,44 +92,40 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 3px;
+      gap: 2px;
       color: #94a3b8;
-      font-size: 10px;
+      font-size: 9px;
       font-weight: 600;
-      transition: all 0.2s ease;
+      transition: all 0.15s ease;
       cursor: pointer;
     }
     .nav-item.active {
       color: #1852cf;
     }
     .nav-center-btn {
-      width: 44px;
-      height: 44px;
+      width: 40px;
+      height: 40px;
       border-radius: 50%;
-      background: linear-gradient(135deg, #1852cf, #082168);
+      background: #1852cf;
       color: #ffffff;
       display: flex;
       align-items: center;
       justify-content: center;
       margin: auto;
-      box-shadow: 0 4px 14px rgba(24, 82, 207, 0.4);
-      border: 3px solid #ffffff;
-      transform: translateY(-8px);
+      box-shadow: 0 4px 12px rgba(24, 82, 207, 0.35);
+      border: 2px solid #ffffff;
+      transform: translateY(-6px);
       cursor: pointer;
-      transition: transform 0.2s ease;
+      transition: transform 0.15s ease;
     }
     .nav-center-btn:active {
-      transform: translateY(-6px) scale(0.95);
+      transform: translateY(-4px) scale(0.95);
     }
-    .service-card {
+    .card {
       background: #ffffff;
-      border: 1px solid #f1f5f9;
-      border-radius: 16px;
-      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.03);
-      transition: all 0.2s ease;
-    }
-    .service-card:active {
-      transform: scale(0.98);
+      border: 1px solid #edf0f5;
+      border-radius: 14px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.02);
     }
     .hide-scrollbar::-webkit-scrollbar {
       display: none;
@@ -143,491 +138,753 @@
 </head>
 <body>
 
-  <!-- Main Phone Screen Container -->
+  <!-- App Main Viewport Container -->
   <div class="app-viewport">
     
-    <!-- Top Status Bar & App Header -->
-    <header class="app-header px-4 pt-3 pb-2.5 flex items-center justify-between">
-      <div class="flex items-center gap-2.5">
-        <img src="/logo.jpg" alt="Vfinfit" class="w-8 h-8 rounded-full border border-blue-100 shadow-sm">
+    <!-- Top Header (Exact Match to Screens) -->
+    <header class="app-header px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2 cursor-pointer" onclick="navigateTo('overview')">
+        <div class="w-7 h-7 rounded-lg bg-[#1852cf] text-white flex items-center justify-center font-black text-xs shadow-sm">
+          <i class="fa-solid fa-shapes text-xs"></i>
+        </div>
         <div>
-          <span class="text-xs font-extrabold text-[#1852cf] tracking-tight font-['Outfit'] block leading-none">VFINFIT</span>
-          <span class="text-[9px] font-medium text-slate-400">Tax & Compliance Portal</span>
+          <span class="text-xs font-black text-[#082168] tracking-tight font-['Outfit'] block leading-none">VFINFIT</span>
+          <span class="text-[7px] font-bold text-slate-400 uppercase tracking-widest">TAX CONSULTANT</span>
         </div>
       </div>
-      <div class="flex items-center gap-2">
-        <button onclick="openCallbackModal()" class="px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200/80 rounded-full text-[10px] font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition-all">
-          <i class="fa-solid fa-phone-volume text-[9px]"></i> Call Back
-        </button>
-        <button onclick="switchTab('profile')" class="w-7 h-7 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 text-xs">
-          <i class="fa-regular fa-user"></i>
-        </button>
-      </div>
+      
+      <!-- Hamburger Menu Button -->
+      <button onclick="toggleMenu()" class="w-8 h-8 rounded-lg text-slate-700 hover:bg-slate-100 flex items-center justify-center text-sm transition-colors">
+        <i class="fa-solid fa-bars"></i>
+      </button>
     </header>
 
-    <!-- Scrollable Content Viewport -->
-    <div id="content-container" class="flex-1 overflow-y-auto hide-scrollbar pb-6">
+    <!-- Scrollable Screen Content Canvas -->
+    <main id="main-content" class="flex-1 overflow-y-auto hide-scrollbar pb-6">
 
-      <!-- ================= TAB: HOME ================= -->
-      <section id="tab-home" class="p-4 space-y-4">
+      <!-- ================= 1. OVERVIEW PAGE ================= -->
+      <section id="page-overview" class="p-4 space-y-4">
         
-        <!-- Hero Card (Exact Match to VFINFIT Design) -->
-        <div class="relative overflow-hidden rounded-2xl p-5 text-white shadow-lg" style="background: linear-gradient(135deg, #153ca3 0%, #082168 100%);">
-          <div class="relative z-10 max-w-[240px]">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-blue-200 block mb-1">Professional Tax Platform</span>
-            <h2 class="text-xl font-black font-['Outfit'] leading-tight mb-1.5">
-              Smart Taxes.<br>
-              <span class="text-blue-300">Stronger Tomorrow.</span>
-            </h2>
-            <p class="text-[11px] text-blue-100/80 leading-relaxed mb-3">
-              Professional tax solutions tailored for individuals, founders and growing businesses.
-            </p>
-            <div class="flex items-center gap-2">
-              <button onclick="openCallbackModal()" class="px-3.5 py-1.5 bg-white text-[#1852cf] font-bold text-xs rounded-xl shadow-md active:scale-95 transition-all">
-                Get Started
-              </button>
-              <button onclick="switchTab('services')" class="px-3 py-1.5 bg-blue-900/60 border border-blue-400/30 text-white font-medium text-xs rounded-xl active:scale-95 transition-all">
-                Explore
-              </button>
-            </div>
-          </div>
-
-          <!-- Decorative Floating Art Badge -->
-          <div class="absolute right-3 top-4 bg-white/10 backdrop-blur-md border border-white/20 p-2.5 rounded-xl text-center rotate-6 shadow-md">
-            <span class="text-xs font-black text-white block">TAX</span>
-            <div class="flex gap-0.5 justify-center mt-1">
-              <div class="w-1.5 h-3 bg-emerald-400 rounded-sm"></div>
-              <div class="w-1.5 h-4 bg-blue-300 rounded-sm"></div>
-              <div class="w-1.5 h-5 bg-white rounded-sm"></div>
-            </div>
-          </div>
+        <!-- Trust badge -->
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-50/80 border border-blue-200/60 rounded-full">
+          <i class="fa-solid fa-shield-check text-[#1852cf] text-[10px]"></i>
+          <span class="text-[10px] font-bold text-[#1852cf]">Trusted by 10,000+ clients worldwide</span>
         </div>
 
-        <!-- Quick Trust Metrics Strip -->
-        <div class="grid grid-cols-4 gap-2 bg-slate-50 border border-slate-200/80 rounded-2xl p-3 text-center">
-          <div>
-            <span class="text-sm font-extrabold text-[#1852cf] font-['Outfit'] block">01</span>
-            <span class="text-[9px] font-medium text-slate-500">Expert-Led</span>
-          </div>
-          <div>
-            <span class="text-sm font-extrabold text-[#1852cf] font-['Outfit'] block">100%</span>
-            <span class="text-[9px] font-medium text-slate-500">Compliant</span>
-          </div>
-          <div>
-            <span class="text-sm font-extrabold text-[#1852cf] font-['Outfit'] block">24/7</span>
-            <span class="text-[9px] font-medium text-slate-500">Support</span>
-          </div>
-          <div>
-            <span class="text-sm font-extrabold text-[#1852cf] font-['Outfit'] block">MCA</span>
-            <span class="text-[9px] font-medium text-slate-500">Authorized</span>
-          </div>
-        </div>
-
-        <!-- Our Services Grid (Exact Match to PhoneShowcase) -->
+        <!-- Hero Headline -->
         <div>
-          <div class="flex items-center justify-between mb-2.5 px-1">
-            <h3 class="text-xs font-extrabold text-slate-900 uppercase tracking-wider">Our Services</h3>
-            <button onclick="switchTab('services')" class="text-[11px] font-bold text-[#1852cf]">View All ›</button>
-          </div>
-          
-          <div class="grid grid-cols-3 gap-2.5">
-            <div onclick="selectService('ITR Filing', 'Individual & Salaried Income Tax Return (AY 2026-27)')" class="service-card p-3 flex flex-col items-center justify-center text-center cursor-pointer">
-              <div class="w-8 h-8 rounded-xl bg-blue-50 text-[#1852cf] flex items-center justify-center text-sm mb-1.5 shadow-sm">
-                <i class="fa-regular fa-file-lines"></i>
-              </div>
-              <span class="text-[10px] font-bold text-slate-800 leading-tight">ITR Filing</span>
-            </div>
-
-            <div onclick="selectService('GST Services', 'GST Registration, Monthly Returns (GSTR-1 & 3B) & Invoicing')" class="service-card p-3 flex flex-col items-center justify-center text-center cursor-pointer">
-              <div class="w-8 h-8 rounded-xl bg-blue-50 text-[#1852cf] flex items-center justify-center text-sm mb-1.5 shadow-sm">
-                <i class="fa-solid fa-receipt"></i>
-              </div>
-              <span class="text-[10px] font-bold text-slate-800 leading-tight">GST Services</span>
-            </div>
-
-            <div onclick="selectService('TDS Services', 'Quarterly TDS Return Filing, Form 16/16A & Challan Reconciliations')" class="service-card p-3 flex flex-col items-center justify-center text-center cursor-pointer">
-              <div class="w-8 h-8 rounded-xl bg-blue-50 text-[#1852cf] flex items-center justify-center text-sm mb-1.5 shadow-sm">
-                <i class="fa-solid fa-percent"></i>
-              </div>
-              <span class="text-[10px] font-bold text-slate-800 leading-tight">TDS Services</span>
-            </div>
-
-            <div onclick="selectService('Business Registration', 'Pvt Ltd, LLP, Partnership & MSME Udyam Registration')" class="service-card p-3 flex flex-col items-center justify-center text-center cursor-pointer">
-              <div class="w-8 h-8 rounded-xl bg-blue-50 text-[#1852cf] flex items-center justify-center text-sm mb-1.5 shadow-sm">
-                <i class="fa-solid fa-building-columns"></i>
-              </div>
-              <span class="text-[10px] font-bold text-slate-800 leading-tight">Business Reg</span>
-            </div>
-
-            <div onclick="selectService('Audit & Assurance', 'Statutory Tax Audit, Secretarial Compliance & ROC Filings')" class="service-card p-3 flex flex-col items-center justify-center text-center cursor-pointer">
-              <div class="w-8 h-8 rounded-xl bg-blue-50 text-[#1852cf] flex items-center justify-center text-sm mb-1.5 shadow-sm">
-                <i class="fa-solid fa-shield-halved"></i>
-              </div>
-              <span class="text-[10px] font-bold text-slate-800 leading-tight">Audit & Tax</span>
-            </div>
-
-            <div onclick="selectService('Financial Advisory', 'Dedicated Fiduciary Consultation & Corporate Restructuring')" class="service-card p-3 flex flex-col items-center justify-center text-center cursor-pointer">
-              <div class="w-8 h-8 rounded-xl bg-blue-50 text-[#1852cf] flex items-center justify-center text-sm mb-1.5 shadow-sm">
-                <i class="fa-solid fa-chart-pie"></i>
-              </div>
-              <span class="text-[10px] font-bold text-slate-800 leading-tight">Advisory</span>
-            </div>
-          </div>
+          <h1 class="text-2xl font-black text-[#082168] font-['Outfit'] leading-tight tracking-tight">
+            Smart Taxes.<br>
+            <span class="text-[#1852cf]">Stronger Tomorrow.</span>
+          </h1>
+          <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+            Professional tax solutions tailored for you and your business.
+          </p>
         </div>
 
-        <!-- Consultation Banner -->
-        <div onclick="openCallbackModal()" class="rounded-2xl p-4 text-white flex items-center justify-between cursor-pointer shadow-md" style="background: linear-gradient(110deg, #102e91, #1945b2);">
-          <div>
-            <strong class="text-xs font-bold block">Need Expert Tax Advice?</strong>
-            <span class="text-[10px] text-blue-100/90 block mt-0.5">Book a priority callback with our fiduciary specialists.</span>
-          </div>
-          <div class="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center text-sm">
-            <i class="fa-solid fa-chevron-right text-xs"></i>
-          </div>
-        </div>
-
-        <!-- Why Choose Vfinfit -->
-        <div class="bg-slate-50 border border-slate-200/70 rounded-2xl p-4">
-          <h4 class="text-[11px] font-extrabold text-slate-800 uppercase tracking-wider mb-3 text-center">Why Choose VFINFIT?</h4>
-          <div class="grid grid-cols-3 gap-2 text-center">
-            <div class="flex flex-col items-center">
-              <div class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs mb-1">
-                <i class="fa-solid fa-user-tie"></i>
-              </div>
-              <span class="text-[9px] font-bold text-slate-800">Licensed CAs</span>
-              <span class="text-[8px] text-slate-500">Expert-driven</span>
-            </div>
-            <div class="flex flex-col items-center">
-              <div class="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center text-xs mb-1">
-                <i class="fa-solid fa-shield-check"></i>
-              </div>
-              <span class="text-[9px] font-bold text-slate-800">100% Secure</span>
-              <span class="text-[8px] text-slate-500">DICGC Protected</span>
-            </div>
-            <div class="flex flex-col items-center">
-              <div class="w-7 h-7 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center text-xs mb-1">
-                <i class="fa-solid fa-headset"></i>
-              </div>
-              <span class="text-[9px] font-bold text-slate-800">Timely Support</span>
-              <span class="text-[8px] text-slate-500">Live Assistance</span>
-            </div>
-          </div>
-        </div>
-
-      </section>
-
-      <!-- ================= TAB: OVERVIEW ================= -->
-      <section id="tab-overview" class="p-4 space-y-4 hidden">
-        
-        <div class="px-1">
-          <h2 class="text-base font-extrabold text-slate-900 font-['Outfit']">Welcome back,</h2>
-          <p class="text-xs text-slate-500">Let's simplify your compliance & taxes today.</p>
-        </div>
-
-        <!-- Overview KPI Card (Exact Match to BackScreen in PhoneShowcase) -->
-        <div class="rounded-2xl p-4 text-white shadow-lg" style="background: linear-gradient(135deg, #102e91, #0a246f);">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-blue-200">Your Compliance Vault</span>
-            <span class="text-[9px] px-2 py-0.5 bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 font-bold rounded-full">ACTIVE</span>
-          </div>
-          <div class="grid grid-cols-3 gap-2 mt-3 text-center border-t border-white/10 pt-3">
-            <div>
-              <b class="text-lg font-extrabold block font-['Outfit']">02</b>
-              <span class="text-[9px] text-blue-100/75">Upcoming Due</span>
-            </div>
-            <div>
-              <b class="text-lg font-extrabold block font-['Outfit']">12</b>
-              <span class="text-[9px] text-blue-100/75">Documents</span>
-            </div>
-            <div>
-              <b class="text-sm font-bold text-emerald-400 block font-['Outfit'] mt-1">In Progress</b>
-              <span class="text-[9px] text-blue-100/75">Refund Status</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Recent Activity List -->
-        <div>
-          <h3 class="text-xs font-extrabold text-slate-900 uppercase tracking-wider mb-2.5 px-1">Recent Activity</h3>
-          <div class="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm divide-y divide-slate-100">
-            <div class="p-3 flex items-center justify-between">
-              <div class="flex items-center gap-2.5">
-                <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-xs">
-                  <i class="fa-regular fa-file-lines"></i>
-                </div>
-                <div>
-                  <span class="text-xs font-bold text-slate-800 block">ITR Filing AY 2026-27</span>
-                  <span class="text-[9px] text-slate-400">Verified & Acknowledged</span>
-                </div>
-              </div>
-              <span class="text-[9px] px-2 py-0.5 bg-emerald-100 text-emerald-700 font-bold rounded-full">Filed</span>
-            </div>
-
-            <div class="p-3 flex items-center justify-between">
-              <div class="flex items-center gap-2.5">
-                <div class="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-xs">
-                  <i class="fa-solid fa-receipt"></i>
-                </div>
-                <div>
-                  <span class="text-xs font-bold text-slate-800 block">GST Return (GSTR-3B)</span>
-                  <span class="text-[9px] text-slate-400">Period: Q1 2026</span>
-                </div>
-              </div>
-              <span class="text-[9px] px-2 py-0.5 bg-emerald-100 text-emerald-700 font-bold rounded-full">Filed</span>
-            </div>
-
-            <div class="p-3 flex items-center justify-between">
-              <div class="flex items-center gap-2.5">
-                <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-xs">
-                  <i class="fa-solid fa-clock"></i>
-                </div>
-                <div>
-                  <span class="text-xs font-bold text-slate-800 block">TDS Deduction Review</span>
-                  <span class="text-[9px] text-slate-400">Form 26AS Reconciliation</span>
-                </div>
-              </div>
-              <span class="text-[9px] px-2 py-0.5 bg-amber-100 text-amber-800 font-bold rounded-full">Pending</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Action Card -->
-        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-center">
-          <h4 class="text-xs font-bold text-slate-800 mb-1">Have Questions or Notice from ITD?</h4>
-          <p class="text-[10px] text-slate-500 mb-3">Speak with our compliance officers right now.</p>
-          <button onclick="openCallbackModal()" class="w-full py-2.5 bg-[#1852cf] text-white text-xs font-bold rounded-xl shadow-md active:scale-98 transition-all">
+        <!-- Hero CTA Buttons -->
+        <div class="flex items-center gap-2 pt-1">
+          <button onclick="navigateTo('auth')" class="px-5 py-2.5 bg-[#082168] text-white text-xs font-bold rounded-xl shadow-md active:scale-95 transition-all">
+            Get Started
+          </button>
+          <button onclick="openCallbackModal()" class="px-4 py-2.5 bg-white text-slate-800 border border-slate-300 text-xs font-bold rounded-xl active:scale-95 transition-all">
             Book Consultation
           </button>
         </div>
 
+        <!-- 3D Phone Hero Mockup Preview Card -->
+        <div class="relative overflow-hidden rounded-2xl p-4 text-white shadow-lg" style="background: linear-gradient(135deg, #153ca3 0%, #082168 100%);">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[10px] font-bold text-blue-200 uppercase tracking-wider">Mobile Tax Vault</span>
+            <span class="text-[9px] px-2 py-0.5 bg-emerald-500/30 text-emerald-300 font-bold rounded-full">LIVE AY 2026-27</span>
+          </div>
+          <p class="text-xs font-bold text-white mb-3">All your taxes, filings & advisory in your pocket.</p>
+          <div class="flex items-center gap-4 text-[10px] text-blue-200">
+            <span><i class="fa-solid fa-check text-emerald-400 mr-1"></i> Bank-grade Security</span>
+            <span><i class="fa-solid fa-check text-emerald-400 mr-1"></i> FDIC / FSCS Insured</span>
+          </div>
+        </div>
+
+        <!-- Five Pillars of Trust -->
+        <div>
+          <h3 class="text-xs font-extrabold text-slate-900 uppercase tracking-wider mb-2.5">Five Pillars of Trust</h3>
+          <div class="grid grid-cols-5 gap-1.5 text-center">
+            <div onclick="navigateTo('licensing')" class="card p-2 flex flex-col items-center cursor-pointer">
+              <i class="fa-solid fa-certificate text-[#1852cf] text-xs mb-1"></i>
+              <span class="text-[8px] font-bold text-slate-700">Licensed</span>
+            </div>
+            <div onclick="navigateTo('licensing')" class="card p-2 flex flex-col items-center cursor-pointer">
+              <i class="fa-solid fa-scale-balanced text-[#1852cf] text-xs mb-1"></i>
+              <span class="text-[8px] font-bold text-slate-700">Regulated</span>
+            </div>
+            <div onclick="navigateTo('security')" class="card p-2 flex flex-col items-center cursor-pointer">
+              <i class="fa-solid fa-shield-halved text-[#1852cf] text-xs mb-1"></i>
+              <span class="text-[8px] font-bold text-slate-700">Secured</span>
+            </div>
+            <div onclick="navigateTo('fees')" class="card p-2 flex flex-col items-center cursor-pointer">
+              <i class="fa-solid fa-eye text-[#1852cf] text-xs mb-1"></i>
+              <span class="text-[8px] font-bold text-slate-700">Transparent</span>
+            </div>
+            <div onclick="navigateTo('products')" class="card p-2 flex flex-col items-center cursor-pointer">
+              <i class="fa-solid fa-building text-[#1852cf] text-xs mb-1"></i>
+              <span class="text-[8px] font-bold text-slate-700">Business</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Our Services Grid (6 Cards) -->
+        <div>
+          <div class="flex items-center justify-between mb-2 px-0.5">
+            <h3 class="text-xs font-extrabold text-slate-900 uppercase tracking-wider">Our Services</h3>
+            <button onclick="navigateTo('products')" class="text-[11px] font-bold text-[#1852cf]">View All</button>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div onclick="selectTopic('ITR Filing AY 2026-27')" class="card p-2.5 text-center flex flex-col items-center cursor-pointer hover:border-blue-300 transition-all">
+              <div class="w-8 h-8 rounded-lg bg-blue-50 text-[#1852cf] flex items-center justify-center text-xs mb-1">
+                <i class="fa-regular fa-file-lines"></i>
+              </div>
+              <span class="text-[10px] font-bold text-slate-800">ITR Filing</span>
+            </div>
+            <div onclick="selectTopic('GST Returns & Registration')" class="card p-2.5 text-center flex flex-col items-center cursor-pointer hover:border-blue-300 transition-all">
+              <div class="w-8 h-8 rounded-lg bg-blue-50 text-[#1852cf] flex items-center justify-center text-xs mb-1">
+                <i class="fa-solid fa-receipt"></i>
+              </div>
+              <span class="text-[10px] font-bold text-slate-800">GST Services</span>
+            </div>
+            <div onclick="selectTopic('TDS Returns & Reconciliations')" class="card p-2.5 text-center flex flex-col items-center cursor-pointer hover:border-blue-300 transition-all">
+              <div class="w-8 h-8 rounded-lg bg-blue-50 text-[#1852cf] flex items-center justify-center text-xs mb-1">
+                <i class="fa-solid fa-percent"></i>
+              </div>
+              <span class="text-[10px] font-bold text-slate-800">TDS Services</span>
+            </div>
+            <div onclick="selectTopic('Audit & Statutory Assurance')" class="card p-2.5 text-center flex flex-col items-center cursor-pointer hover:border-blue-300 transition-all">
+              <div class="w-8 h-8 rounded-lg bg-blue-50 text-[#1852cf] flex items-center justify-center text-xs mb-1">
+                <i class="fa-solid fa-shield-halved"></i>
+              </div>
+              <span class="text-[10px] font-bold text-slate-800">Audit & Tax</span>
+            </div>
+            <div onclick="selectTopic('Company & Business Registration')" class="card p-2.5 text-center flex flex-col items-center cursor-pointer hover:border-blue-300 transition-all">
+              <div class="w-8 h-8 rounded-lg bg-blue-50 text-[#1852cf] flex items-center justify-center text-xs mb-1">
+                <i class="fa-solid fa-building-columns"></i>
+              </div>
+              <span class="text-[10px] font-bold text-slate-800">Business Reg</span>
+            </div>
+            <div onclick="selectTopic('Financial & Corporate Advisory')" class="card p-2.5 text-center flex flex-col items-center cursor-pointer hover:border-blue-300 transition-all">
+              <div class="w-8 h-8 rounded-lg bg-blue-50 text-[#1852cf] flex items-center justify-center text-xs mb-1">
+                <i class="fa-solid fa-chart-pie"></i>
+              </div>
+              <span class="text-[10px] font-bold text-slate-800">Advisory</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Choose the Right Plan Pricing Cards -->
+        <div>
+          <h3 class="text-xs font-extrabold text-slate-900 uppercase tracking-wider mb-2">Choose the Right Plan</h3>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="card p-3 border border-slate-200">
+              <span class="text-[9px] font-bold text-slate-500 uppercase block">Starter</span>
+              <b class="text-sm font-extrabold text-[#082168] font-['Outfit'] block my-1">₹499<small class="text-[8px] font-normal text-slate-500">/mo</small></b>
+              <button onclick="selectTopic('Starter Plan (₹499)')" class="w-full py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 text-[9px] font-bold rounded-lg mt-1">Select</button>
+            </div>
+            <div class="card p-3 border-2 border-[#1852cf] relative shadow-md bg-blue-50/20">
+              <span class="absolute -top-2 left-1/2 -translate-x-1/2 px-1.5 py-0.2 bg-[#1852cf] text-white text-[7px] font-bold rounded-full uppercase">Popular</span>
+              <span class="text-[9px] font-bold text-[#1852cf] uppercase block">Pro</span>
+              <b class="text-sm font-extrabold text-[#082168] font-['Outfit'] block my-1">₹999<small class="text-[8px] font-normal text-slate-500">/mo</small></b>
+              <button onclick="selectTopic('Professional Plan (₹999)')" class="w-full py-1 bg-[#1852cf] text-white text-[9px] font-bold rounded-lg mt-1 shadow-sm">Select</button>
+            </div>
+            <div class="card p-3 border border-slate-200">
+              <span class="text-[9px] font-bold text-slate-500 uppercase block">Business</span>
+              <b class="text-sm font-extrabold text-[#082168] font-['Outfit'] block my-1">₹1,999<small class="text-[8px] font-normal text-slate-500">/mo</small></b>
+              <button onclick="selectTopic('Business Plan (₹1,999)')" class="w-full py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 text-[9px] font-bold rounded-lg mt-1">Select</button>
+            </div>
+          </div>
+        </div>
+
       </section>
 
-      <!-- ================= TAB: SERVICES ================= -->
-      <section id="tab-services" class="p-4 space-y-4 hidden">
-        <div class="px-1">
-          <h2 class="text-base font-extrabold text-slate-900 font-['Outfit']">All Fiduciary Services</h2>
-          <p class="text-xs text-slate-500">Select a service to start an instant verified application.</p>
+      <!-- ================= 2. DEPOSIT PROTECTION PAGE ================= -->
+      <section id="page-deposit-protection" class="p-4 space-y-4 hidden">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-[#1852cf]">DEPOSIT PROTECTION</span>
+          <h2 class="text-xl font-black text-[#082168] font-['Outfit'] leading-tight mt-1">Your Deposits. Fully Protected.</h2>
+          <p class="text-xs text-slate-600 mt-1">Bank-grade protection with pass-through insurance & statutory trust architecture.</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="card p-3.5 bg-blue-50/50 border-blue-100">
+            <b class="text-base font-extrabold text-[#082168] font-['Outfit'] block">$250,000</b>
+            <span class="text-[10px] text-slate-500">FDIC Insurance per depositor</span>
+          </div>
+          <div class="card p-3.5 bg-blue-50/50 border-blue-100">
+            <b class="text-base font-extrabold text-[#082168] font-['Outfit'] block">£85,000</b>
+            <span class="text-[10px] text-slate-500">FSCS Protection per depositor</span>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="text-xs font-extrabold text-slate-900 uppercase tracking-wider mb-2">How Your Money is Protected</h3>
+          <div class="space-y-2">
+            <div class="card p-3 flex gap-3">
+              <div class="w-6 h-6 rounded-full bg-[#1852cf] text-white flex items-center justify-center font-bold text-xs flex-shrink-0">1</div>
+              <div>
+                <b class="text-xs font-bold text-slate-900 block">Pass-Through Insurance</b>
+                <p class="text-[10px] text-slate-500 mt-0.5">Your deposits are insured up to limit through FDIC (USA) & FSCS (UK).</p>
+              </div>
+            </div>
+            <div class="card p-3 flex gap-3">
+              <div class="w-6 h-6 rounded-full bg-[#1852cf] text-white flex items-center justify-center font-bold text-xs flex-shrink-0">2</div>
+              <div>
+                <b class="text-xs font-bold text-slate-900 block">Statutory Trust Structure</b>
+                <p class="text-[10px] text-slate-500 mt-0.5">Client assets are held in ring-fenced trust accounts, separate from our operating funds.</p>
+              </div>
+            </div>
+            <div class="card p-3 flex gap-3">
+              <div class="w-6 h-6 rounded-full bg-[#1852cf] text-white flex items-center justify-center font-bold text-xs flex-shrink-0">3</div>
+              <div>
+                <b class="text-xs font-bold text-slate-900 block">Tier-1 Custodians</b>
+                <p class="text-[10px] text-slate-500 mt-0.5">Funds are safeguarded with world-class custodians like JPMorgan & Barclays.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-3 bg-[#082168] rounded-2xl text-white flex items-center justify-between">
+          <div>
+            <span class="text-xs font-bold block">100% Segregated</span>
+            <span class="text-[10px] text-blue-200">Your money is yours. Always.</span>
+          </div>
+          <button onclick="navigateTo('security')" class="px-3 py-1.5 bg-white text-[#082168] text-[10px] font-bold rounded-lg">Learn More ›</button>
+        </div>
+      </section>
+
+      <!-- ================= 3. LICENSING PAGE ================= -->
+      <section id="page-licensing" class="p-4 space-y-4 hidden">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-[#1852cf]">REGULATORY LICENSING</span>
+          <h2 class="text-xl font-black text-[#082168] font-['Outfit'] leading-tight mt-1">Licensed. Regulated. Always Verifiable.</h2>
+          <p class="text-xs text-slate-600 mt-1">We operate under strict regulatory supervision worldwide.</p>
         </div>
 
         <div class="space-y-2.5">
-          <div onclick="selectService('Salaried ITR Filing', 'Form 16 Tax Return, deductions & HRA claim calculation (₹999)')" class="service-card p-3.5 flex items-center justify-between cursor-pointer">
-            <div class="flex items-center gap-3">
-              <div class="w-9 h-9 rounded-xl bg-blue-50 text-[#1852cf] flex items-center justify-center text-base">
-                <i class="fa-regular fa-file-lines"></i>
-              </div>
+          <div class="card p-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center font-bold text-xs">FCA</div>
               <div>
-                <h4 class="text-xs font-bold text-slate-900">Salaried ITR Filing</h4>
-                <p class="text-[10px] text-slate-500">Max tax refund & deductions</p>
+                <b class="text-xs font-bold text-slate-900 block">Financial Conduct Authority (UK)</b>
+                <span class="text-[9px] text-slate-500">FRN: 987654</span>
               </div>
             </div>
-            <span class="text-xs font-bold text-[#1852cf]">₹999</span>
+            <span class="text-[9px] px-2 py-0.5 bg-emerald-100 text-emerald-800 font-bold rounded-full">Active</span>
           </div>
 
-          <div onclick="selectService('Freelance & Professional ITR', '44ADA presumptive tax filing with balance sheet preparation (₹2,499)')" class="service-card p-3.5 flex items-center justify-between cursor-pointer">
-            <div class="flex items-center gap-3">
-              <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-base">
-                <i class="fa-solid fa-laptop-code"></i>
-              </div>
+          <div class="card p-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-blue-50 text-[#1852cf] flex items-center justify-center font-bold text-xs">MCA</div>
               <div>
-                <h4 class="text-xs font-bold text-slate-900">Freelancer Tax Package</h4>
-                <p class="text-[10px] text-slate-500">Sec 44ADA presumptive</p>
+                <b class="text-xs font-bold text-slate-900 block">Ministry of Corporate Affairs (India)</b>
+                <span class="text-[9px] text-slate-500">LLP ID: AAK-1234</span>
               </div>
             </div>
-            <span class="text-xs font-bold text-[#1852cf]">₹2,499</span>
+            <span class="text-[9px] px-2 py-0.5 bg-emerald-100 text-emerald-800 font-bold rounded-full">Active</span>
           </div>
 
-          <div onclick="selectService('Company & GST Annual Return', 'Complete annual ROC filing, GSTR-9 and corporate compliance (₹4,999)')" class="service-card p-3.5 flex items-center justify-between cursor-pointer">
-            <div class="flex items-center gap-3">
-              <div class="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-base">
-                <i class="fa-solid fa-building"></i>
-              </div>
+          <div class="card p-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold text-xs">CBDT</div>
               <div>
-                <h4 class="text-xs font-bold text-slate-900">Corporate & GST Annual</h4>
-                <p class="text-[10px] text-slate-500">MCA & GST filings</p>
+                <b class="text-xs font-bold text-slate-900 block">Central Board of Direct Taxes (India)</b>
+                <span class="text-[9px] text-slate-500">PAN: AALVY1234F</span>
               </div>
             </div>
-            <span class="text-xs font-bold text-[#1852cf]">₹4,999</span>
+            <span class="text-[9px] px-2 py-0.5 bg-emerald-100 text-emerald-800 font-bold rounded-full">Registered</span>
           </div>
 
-          <div onclick="selectService('Statutory Treasury Vault', 'Regulated escrow deposit protection with 7.1% p.a. yield')" class="service-card p-3.5 flex items-center justify-between cursor-pointer">
-            <div class="flex items-center gap-3">
-              <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-base">
-                <i class="fa-solid fa-vault"></i>
-              </div>
+          <div class="card p-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center font-bold text-xs">GSTN</div>
               <div>
-                <h4 class="text-xs font-bold text-slate-900">Treasury Vault (7.1% p.a.)</h4>
-                <p class="text-[10px] text-slate-500">DICGC & RBI compliant</p>
+                <b class="text-xs font-bold text-slate-900 block">Goods and Services Tax Network</b>
+                <span class="text-[9px] text-slate-500">GSTIN: 27AAAALVY1234F1Z5</span>
               </div>
             </div>
-            <span class="text-[10px] px-2 py-0.5 bg-emerald-100 text-emerald-800 font-bold rounded-full">Yield</span>
+            <span class="text-[9px] px-2 py-0.5 bg-emerald-100 text-emerald-800 font-bold rounded-full">Active</span>
           </div>
         </div>
+
+        <button onclick="openCallbackModal()" class="w-full py-2.5 bg-[#082168] text-white text-xs font-bold rounded-xl shadow-md">
+          View All Licenses & Verifications ›
+        </button>
       </section>
 
-      <!-- ================= TAB: DOCUMENTS ================= -->
-      <section id="tab-documents" class="p-4 space-y-4 hidden">
-        <div class="px-1">
-          <h2 class="text-base font-extrabold text-slate-900 font-['Outfit']">Digital Document Vault</h2>
-          <p class="text-xs text-slate-500">256-bit AES encrypted repository for your tax certificates.</p>
+      <!-- ================= 4. FEES PAGE ================= -->
+      <section id="page-fees" class="p-4 space-y-4 hidden">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-[#1852cf]">TRANSPARENT PRICING</span>
+          <h2 class="text-xl font-black text-[#082168] font-['Outfit'] leading-tight mt-1">Zero Hidden Fees. 100% Transparent.</h2>
+          <p class="text-xs text-slate-600 mt-1">Calculate and compare our fees in real-time.</p>
         </div>
 
-        <div class="space-y-2">
-          <div class="service-card p-3 flex items-center justify-between">
-            <div class="flex items-center gap-2.5">
-              <div class="w-8 h-8 rounded-lg bg-blue-50 text-[#1852cf] flex items-center justify-center text-sm">
-                <i class="fa-solid fa-file-pdf"></i>
-              </div>
-              <div>
-                <span class="text-xs font-bold text-slate-800 block">ITR-V Acknowledgment 2026.pdf</span>
-                <span class="text-[9px] text-slate-400">CBDT Digital Stamp • 142 KB</span>
-              </div>
-            </div>
-            <button onclick="alert('Downloading ITR-V Ack from secure server...')" class="p-2 text-slate-400 hover:text-blue-600">
-              <i class="fa-solid fa-download text-xs"></i>
-            </button>
+        <!-- Calculator Card -->
+        <div class="card p-4 space-y-3 bg-white shadow-md">
+          <span class="text-[10px] font-bold text-slate-500 uppercase">Fee Calculator</span>
+          
+          <div>
+            <label class="text-[10px] font-bold text-slate-700 block mb-1">ANNUAL INCOME</label>
+            <select class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 font-medium">
+              <option>₹10,00,000 - ₹50,00,000</option>
+              <option>₹5,00,000 - ₹10,00,000</option>
+              <option>Above ₹50,00,000</option>
+            </select>
           </div>
 
-          <div class="service-card p-3 flex items-center justify-between">
-            <div class="flex items-center gap-2.5">
-              <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm">
-                <i class="fa-solid fa-stamp"></i>
-              </div>
-              <div>
-                <span class="text-xs font-bold text-slate-800 block">GST Certificate REG-06.pdf</span>
-                <span class="text-[9px] text-slate-400">Active GSTIN Verification • 310 KB</span>
-              </div>
+          <div class="border-t border-slate-100 pt-2 space-y-1.5 text-xs">
+            <div class="flex justify-between text-slate-500">
+              <span>Statutory Fee</span>
+              <span class="font-semibold text-slate-700">₹200</span>
             </div>
-            <button onclick="alert('Downloading GST Certificate from secure server...')" class="p-2 text-slate-400 hover:text-blue-600">
-              <i class="fa-solid fa-download text-xs"></i>
-            </button>
+            <div class="flex justify-between text-slate-500">
+              <span>Base Service Fee</span>
+              <span class="font-semibold text-slate-700">₹499</span>
+            </div>
+            <div class="flex justify-between text-slate-500">
+              <span>GST (18%)</span>
+              <span class="font-semibold text-slate-700">₹125</span>
+            </div>
+            <div class="flex justify-between text-sm font-extrabold text-[#082168] pt-1.5 border-t border-slate-200">
+              <span>Total Payable</span>
+              <span>₹824</span>
+            </div>
           </div>
-        </div>
 
-        <div class="p-4 bg-blue-50/70 border border-blue-200/80 rounded-2xl text-center">
-          <i class="fa-solid fa-cloud-arrow-up text-blue-600 text-xl mb-1.5 block"></i>
-          <span class="text-xs font-bold text-slate-800 block">Need to upload new documents?</span>
-          <p class="text-[10px] text-slate-500 mb-3">Upload Form 16, Bank statements, or rent receipts directly.</p>
-          <button onclick="openCallbackModal()" class="px-4 py-2 bg-[#1852cf] text-white text-xs font-bold rounded-xl shadow-sm">
-            Upload to Vault
+          <button onclick="selectTopic('ITR Filing Service (₹824)')" class="w-full py-2.5 bg-[#1852cf] text-white text-xs font-bold rounded-xl shadow-md mt-1">
+            Proceed with Filing ›
           </button>
         </div>
       </section>
 
-      <!-- ================= TAB: PROFILE / LOGIN ================= -->
-      <section id="tab-profile" class="p-4 space-y-4 hidden">
-        <div class="bg-white border border-slate-200 rounded-2xl p-5 text-center shadow-sm">
-          <div class="w-16 h-16 rounded-full bg-blue-50 border-2 border-[#1852cf] mx-auto flex items-center justify-center text-[#1852cf] text-2xl mb-2">
-            <i class="fa-regular fa-circle-user"></i>
-          </div>
-          <h3 class="text-sm font-extrabold text-slate-900 font-['Outfit']">Vfinfit Client Portal</h3>
-          <p class="text-[11px] text-slate-500 mb-4">Secure passwordless OTP authentication</p>
-
-          <form onsubmit="handleOtpSubmit(event)" class="space-y-3">
-            <div>
-              <input id="login-phone" type="tel" required placeholder="Enter mobile or email" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#1852cf]">
-            </div>
-            <button type="submit" class="w-full py-2.5 bg-[#1852cf] text-white text-xs font-bold rounded-xl shadow-md active:scale-95 transition-all">
-              Send Verification Code
-            </button>
-          </form>
+      <!-- ================= 5. SECURITY PAGE ================= -->
+      <section id="page-security" class="p-4 space-y-4 hidden">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-[#1852cf]">CRYPTOGRAPHIC TRUST</span>
+          <h2 class="text-xl font-black text-[#082168] font-['Outfit'] leading-tight mt-1">Security You Can Prove. Trust You Can Verify.</h2>
         </div>
 
-        <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 text-xs space-y-2">
-          <div class="flex items-center justify-between text-slate-600">
-            <span>Support Helpline</span>
-            <a href="tel:+919876543210" class="font-bold text-[#1852cf]">+91 98765 43210</a>
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="card p-2.5">
+            <i class="fa-solid fa-shield-halved text-[#1852cf] text-sm mb-1"></i>
+            <span class="text-[9px] font-bold text-slate-800 block">SOC 2 Type II</span>
+            <span class="text-[8px] text-slate-500">Certified</span>
           </div>
-          <div class="flex items-center justify-between text-slate-600">
-            <span>Official Email</span>
-            <a href="mailto:support@vfinfit.com" class="font-bold text-[#1852cf]">support@vfinfit.com</a>
+          <div class="card p-2.5">
+            <i class="fa-solid fa-lock text-[#1852cf] text-sm mb-1"></i>
+            <span class="text-[9px] font-bold text-slate-800 block">ISO 27001</span>
+            <span class="text-[8px] text-slate-500">Certified</span>
           </div>
-          <div class="flex items-center justify-between text-slate-600 pt-2 border-t border-slate-200">
-            <span>Staff / Admin Login</span>
-            <a href="/dashboard" class="font-bold text-slate-800 hover:text-blue-600">Compliance Desk ›</a>
+          <div class="card p-2.5">
+            <i class="fa-solid fa-key text-[#1852cf] text-sm mb-1"></i>
+            <span class="text-[9px] font-bold text-slate-800 block">AES-256</span>
+            <span class="text-[8px] text-slate-500">GCM Encryption</span>
+          </div>
+        </div>
+
+        <div class="card p-4 space-y-2 text-xs">
+          <b class="font-bold text-slate-900 block text-xs">Security Infrastructure</b>
+          <p class="text-[11px] text-slate-600">• Hardware Security Modules (FIPS 140-2 Level 3 HSM)</p>
+          <p class="text-[11px] text-slate-600">• 24/7 Threat Monitoring with AI Detection</p>
+          <p class="text-[11px] text-slate-600">• Quarterly Audits by CREST-certified hackers</p>
+        </div>
+
+        <div class="p-3 bg-[#082168] rounded-2xl text-white flex items-center justify-between">
+          <div>
+            <span class="text-xs font-bold block">Security Health: 100%</span>
+            <span class="text-[10px] text-emerald-400">All systems operational</span>
+          </div>
+          <button onclick="navigateTo('trust-center')" class="px-3 py-1.5 bg-white text-[#082168] text-[10px] font-bold rounded-lg">Audit Reports ›</button>
+        </div>
+      </section>
+
+      <!-- ================= 6. RISK DISCLOSURES PAGE ================= -->
+      <section id="page-risk-disclosures" class="p-4 space-y-4 hidden">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-[#1852cf]">STATUTORY NOTICE</span>
+          <h2 class="text-xl font-black text-[#082168] font-['Outfit'] leading-tight mt-1">Important Risk Disclosures</h2>
+        </div>
+
+        <div class="p-3.5 bg-amber-50 border border-amber-200 rounded-2xl">
+          <div class="flex items-center gap-2 text-amber-800 font-bold text-xs mb-1">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <span>Capital at Risk</span>
+          </div>
+          <p class="text-[11px] text-amber-900 leading-relaxed">
+            Some of our financial products carry market risk. Your capital is at risk and you may lose some or all of your investment.
+          </p>
+        </div>
+
+        <div class="card p-4 space-y-2 text-xs text-slate-600">
+          <b class="font-bold text-slate-900 block text-xs mb-1">Key Disclosures</b>
+          <p>• Past performance is not indicative of future results.</p>
+          <p>• Tax laws are subject to amendment by statutory bodies.</p>
+          <p>• Read all service terms carefully before authorization.</p>
+        </div>
+
+        <button onclick="navigateTo('overview')" class="w-full py-2.5 bg-[#082168] text-white text-xs font-bold rounded-xl shadow-md">
+          I Understand & Acknowledge
+        </button>
+      </section>
+
+      <!-- ================= 7. PRODUCTS PAGE ================= -->
+      <section id="page-products" class="p-4 space-y-4 hidden">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-[#1852cf]">SOLUTIONS</span>
+          <h2 class="text-xl font-black text-[#082168] font-['Outfit'] leading-tight mt-1">Our Products</h2>
+        </div>
+
+        <div class="space-y-2.5">
+          <div onclick="selectTopic('Personal Tax Vault')" class="card p-3.5 flex items-center justify-between cursor-pointer hover:border-blue-300">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-blue-50 text-[#1852cf] flex items-center justify-center text-sm">
+                <i class="fa-solid fa-user-shield"></i>
+              </div>
+              <div>
+                <h4 class="text-xs font-bold text-slate-900">Personal Tax Vault</h4>
+                <p class="text-[10px] text-slate-500">Secure tax filing & planning for individuals</p>
+              </div>
+            </div>
+            <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
+          </div>
+
+          <div onclick="selectTopic('MSME Business Suite')" class="card p-3.5 flex items-center justify-between cursor-pointer hover:border-blue-300">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm">
+                <i class="fa-solid fa-briefcase"></i>
+              </div>
+              <div>
+                <h4 class="text-xs font-bold text-slate-900">MSME Business Suite</h4>
+                <p class="text-[10px] text-slate-500">Complete corporate compliance</p>
+              </div>
+            </div>
+            <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
+          </div>
+
+          <div onclick="selectTopic('5.2% APY US Treasury Yield')" class="card p-3.5 flex items-center justify-between cursor-pointer hover:border-blue-300 bg-emerald-50/20 border-emerald-200">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center text-sm">
+                <i class="fa-solid fa-vault"></i>
+              </div>
+              <div>
+                <h4 class="text-xs font-bold text-slate-900">5.2% APY Treasury Yield</h4>
+                <p class="text-[10px] text-slate-500">Government-backed & secure</p>
+              </div>
+            </div>
+            <span class="text-[9px] px-2 py-0.5 bg-emerald-600 text-white font-bold rounded-full">Invest</span>
           </div>
         </div>
       </section>
 
-    </div>
+      <!-- ================= 8. TRUST CENTER PAGE ================= -->
+      <section id="page-trust-center" class="p-4 space-y-4 hidden">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-[#1852cf]">TRANSPARENCY</span>
+          <h2 class="text-xl font-black text-[#082168] font-['Outfit'] leading-tight mt-1">Trust Center</h2>
+        </div>
 
-    <!-- Bottom Navigation Bar (Exact Match to PhoneShowcase) -->
+        <div class="card p-3.5 bg-emerald-50/40 border-emerald-200 flex items-center justify-between">
+          <div>
+            <span class="text-xs font-bold text-slate-900 block">System Status</span>
+            <span class="text-[10px] text-emerald-700">All systems 100% operational</span>
+          </div>
+          <i class="fa-solid fa-circle-check text-emerald-600 text-xl"></i>
+        </div>
+
+        <div class="card p-3.5 space-y-2">
+          <span class="text-xs font-bold text-slate-900 block">Proof of Reserves (Merkle Root)</span>
+          <div class="flex justify-between text-xs">
+            <span class="text-slate-500">Collateralisation Ratio:</span>
+            <span class="font-bold text-emerald-600">100.2%</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 10. CONTACT PAGE ================= -->
+      <section id="page-contact" class="p-4 space-y-4 hidden">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-[#1852cf]">SUPPORT</span>
+          <h2 class="text-xl font-black text-[#082168] font-['Outfit'] leading-tight mt-1">Contact Us</h2>
+          <p class="text-xs text-slate-600 mt-1">We are here to help. Get in touch with us.</p>
+        </div>
+
+        <form onsubmit="handleContactSubmit(event)" class="card p-4 space-y-3">
+          <div>
+            <label class="text-[10px] font-bold text-slate-700 block mb-1">FULL NAME</label>
+            <input type="text" required placeholder="e.g. Variz Singh" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-slate-700 block mb-1">EMAIL ADDRESS</label>
+            <input type="email" required placeholder="name@domain.com" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-slate-700 block mb-1">MESSAGE</label>
+            <textarea required placeholder="How can our tax experts assist you?" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs h-20"></textarea>
+          </div>
+          <button type="submit" class="w-full py-2.5 bg-[#082168] text-white text-xs font-bold rounded-xl shadow-md">
+            Submit Message
+          </button>
+        </form>
+
+        <div class="card p-3.5 flex items-center justify-between">
+          <div>
+            <span class="text-xs font-bold text-slate-900 block">Emergency Helpline</span>
+            <a href="tel:+919876543210" class="text-xs font-bold text-[#1852cf]">+91 98765 43210</a>
+          </div>
+          <i class="fa-solid fa-phone text-slate-400 text-lg"></i>
+        </div>
+      </section>
+
+      <!-- ================= 11. AUTH / LOGIN PAGE ================= -->
+      <section id="page-auth" class="p-4 space-y-4 hidden">
+        <div class="bg-[#071747] text-white p-5 rounded-3xl space-y-4 shadow-xl">
+          <div class="text-center">
+            <div class="w-12 h-12 rounded-full bg-white/10 mx-auto flex items-center justify-center text-lg mb-2">
+              <i class="fa-solid fa-lock"></i>
+            </div>
+            <h2 class="text-lg font-black font-['Outfit']">Welcome Back!</h2>
+            <p class="text-xs text-blue-200">Login to your Vfinfit account</p>
+          </div>
+
+          <form onsubmit="handleLoginSubmit(event)" class="space-y-3 text-slate-900">
+            <div>
+              <label class="text-[10px] font-bold text-blue-100 block mb-1">MOBILE NUMBER / EMAIL</label>
+              <input id="auth-input" type="text" required placeholder="+91 98765 43210" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-medium">
+            </div>
+            <button type="submit" class="w-full py-3 bg-[#1852cf] text-white text-xs font-bold rounded-xl shadow-lg active:scale-95 transition-all">
+              Send OTP Code ›
+            </button>
+          </form>
+
+          <div class="pt-2 border-t border-white/10 text-center">
+            <button onclick="navigateTo('overview')" class="text-xs text-blue-200 hover:text-white font-medium">
+              ← Return to Home
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 12. OTP VERIFICATION PAGE ================= -->
+      <section id="page-otp" class="p-4 space-y-4 hidden">
+        <div class="card p-5 text-center space-y-4 shadow-md">
+          <div>
+            <h2 class="text-lg font-black text-[#082168] font-['Outfit']">Enter OTP</h2>
+            <p class="text-xs text-slate-500 mt-0.5">We sent a 6-digit code to <b id="otp-target-phone">+91 98765 43210</b></p>
+          </div>
+
+          <div class="flex justify-center gap-2">
+            <input type="text" maxlength="1" value="1" class="w-10 h-12 text-center text-lg font-bold border border-slate-300 rounded-xl bg-slate-50">
+            <input type="text" maxlength="1" value="2" class="w-10 h-12 text-center text-lg font-bold border border-slate-300 rounded-xl bg-slate-50">
+            <input type="text" maxlength="1" value="3" class="w-10 h-12 text-center text-lg font-bold border border-slate-300 rounded-xl bg-slate-50">
+            <input type="text" maxlength="1" value="4" class="w-10 h-12 text-center text-lg font-bold border border-slate-300 rounded-xl bg-slate-50">
+            <input type="text" maxlength="1" value="5" class="w-10 h-12 text-center text-lg font-bold border border-slate-300 rounded-xl bg-slate-50">
+            <input type="text" maxlength="1" value="6" class="w-10 h-12 text-center text-lg font-bold border border-slate-300 rounded-xl bg-slate-50">
+          </div>
+
+          <button onclick="alert('OTP Verified! Welcome to Vfinfit.'); navigateTo('overview');" class="w-full py-2.5 bg-[#1852cf] text-white text-xs font-bold rounded-xl shadow-md">
+            Verify & Continue
+          </button>
+        </div>
+      </section>
+
+      <!-- ================= 13. FAQ PAGE ================= -->
+      <section id="page-faq" class="p-4 space-y-4 hidden">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-[#1852cf]">HELP CENTER</span>
+          <h2 class="text-xl font-black text-[#082168] font-['Outfit'] leading-tight mt-1">Frequently Asked Questions</h2>
+        </div>
+
+        <div class="space-y-2">
+          <details class="card p-3 cursor-pointer">
+            <summary class="text-xs font-bold text-slate-800">How is my money protected?</summary>
+            <p class="text-[11px] text-slate-500 mt-2">All deposits are insured through pass-through FDIC and FSCS coverage and held in segregated statutory trust accounts.</p>
+          </details>
+          <details class="card p-3 cursor-pointer">
+            <summary class="text-xs font-bold text-slate-800">What fees do you charge?</summary>
+            <p class="text-[11px] text-slate-500 mt-2">Zero hidden charges. Our ITR filing starts at ₹499 and GST filings start at ₹999.</p>
+          </details>
+          <details class="card p-3 cursor-pointer">
+            <summary class="text-xs font-bold text-slate-800">How long does it take to file ITR?</summary>
+            <p class="text-[11px] text-slate-500 mt-2">Standard ITR submissions are completed and verified within 24 to 48 hours.</p>
+          </details>
+        </div>
+      </section>
+
+      <!-- ================= 14. DOWNLOAD PAGE ================= -->
+      <section id="page-download" class="p-4 space-y-4 hidden">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-[#1852cf]">DOWNLOAD CENTER</span>
+          <h2 class="text-xl font-black text-[#082168] font-['Outfit'] leading-tight mt-1">Forms & Documents</h2>
+        </div>
+
+        <div class="space-y-2">
+          <div class="card p-3 flex items-center justify-between">
+            <div>
+              <b class="text-xs font-bold text-slate-800 block">ITR AY 2026-27 Form</b>
+              <span class="text-[9px] text-slate-400">PDF • 2.4 MB</span>
+            </div>
+            <a href="/vfinfit-release.apk" download class="p-2 text-[#1852cf]"><i class="fa-solid fa-download"></i></a>
+          </div>
+
+          <div class="card p-3 flex items-center justify-between">
+            <div>
+              <b class="text-xs font-bold text-slate-800 block">Form 16 Tax Certificate</b>
+              <span class="text-[9px] text-slate-400">PDF • 1.1 MB</span>
+            </div>
+            <a href="/vfinfit-release.apk" download class="p-2 text-[#1852cf]"><i class="fa-solid fa-download"></i></a>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 15. BLOG & INSIGHTS PAGE ================= -->
+      <section id="page-blog" class="p-4 space-y-4 hidden">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-[#1852cf]">TAX INSIGHTS</span>
+          <h2 class="text-xl font-black text-[#082168] font-['Outfit'] leading-tight mt-1">VFINFIT Insights</h2>
+        </div>
+
+        <div class="card overflow-hidden">
+          <div class="p-4 bg-[#082168] text-white">
+            <span class="text-[9px] px-2 py-0.5 bg-blue-500/30 rounded-full font-bold">BUDGET 2026</span>
+            <h3 class="text-sm font-extrabold font-['Outfit'] mt-1">Key Tax Updates and What They Mean for You</h3>
+            <span class="text-[9px] text-blue-200 block mt-1">May 8, 2026</span>
+          </div>
+          <div class="p-3 text-xs text-slate-600">
+            Read our breakdown of the latest Income Tax & GST slab adjustments.
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 16. 404 NOT FOUND PAGE ================= -->
+      <section id="page-404" class="p-8 text-center space-y-3 hidden">
+        <h1 class="text-6xl font-black text-[#1852cf] font-['Outfit']">404</h1>
+        <h2 class="text-base font-bold text-slate-900">Page Not Found</h2>
+        <p class="text-xs text-slate-500">Oops! The page you are looking for does not exist.</p>
+        <button onclick="navigateTo('overview')" class="px-5 py-2 bg-[#082168] text-white text-xs font-bold rounded-xl mt-2">
+          Go Home
+        </button>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar (Exact Match to 16 Screens) -->
     <nav class="nav-bar-bottom">
-      <div onclick="switchTab('home')" id="nav-btn-home" class="nav-item active">
+      <div onclick="navigateTo('overview')" id="nav-btn-overview" class="nav-item active">
         <i class="fa-solid fa-house text-base"></i>
         <span>Home</span>
       </div>
 
-      <div onclick="switchTab('services')" id="nav-btn-services" class="nav-item">
+      <div onclick="navigateTo('products')" id="nav-btn-products" class="nav-item">
         <i class="fa-solid fa-grid-2 text-base"></i>
         <span>Services</span>
       </div>
 
-      <div onclick="openCallbackModal()" class="nav-center-btn" title="Request Call Back">
-        <i class="fa-solid fa-plus text-lg"></i>
+      <div onclick="openCallbackModal()" class="nav-center-btn" title="Request a Call Back">
+        <i class="fa-solid fa-plus text-base font-bold"></i>
       </div>
 
-      <div onclick="switchTab('overview')" id="nav-btn-overview" class="nav-item">
-        <i class="fa-solid fa-chart-simple text-base"></i>
-        <span>Overview</span>
+      <div onclick="navigateTo('download')" id="nav-btn-download" class="nav-item">
+        <i class="fa-regular fa-file-lines text-base"></i>
+        <span>Documents</span>
       </div>
 
-      <div onclick="switchTab('profile')" id="nav-btn-profile" class="nav-item">
-        <i class="fa-solid fa-user text-base"></i>
+      <div onclick="navigateTo('auth')" id="nav-btn-auth" class="nav-item">
+        <i class="fa-regular fa-user text-base"></i>
         <span>Profile</span>
       </div>
     </nav>
 
+    <!-- Slide-in Drawer Menu with Links to All 16 Pages -->
+    <div id="drawer-menu" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden items-center justify-end">
+      <div class="w-72 h-full bg-white shadow-2xl p-5 flex flex-col justify-between animate-slideLeft">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div class="flex items-center gap-2">
+              <div class="w-6 h-6 rounded bg-[#1852cf] text-white flex items-center justify-center font-bold text-xs">V</div>
+              <span class="text-xs font-black text-[#082168] font-['Outfit']">VFINFIT DIRECTORY</span>
+            </div>
+            <button onclick="toggleMenu()" class="text-slate-400 hover:text-slate-800 text-sm">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+
+          <nav class="space-y-1 text-xs font-semibold text-slate-700 max-h-[70vh] overflow-y-auto hide-scrollbar">
+            <button onclick="navigateTo('overview')" class="w-full text-left py-2 px-2.5 rounded-lg hover:bg-blue-50 hover:text-[#1852cf] block">1. Overview (Home)</button>
+            <button onclick="navigateTo('deposit-protection')" class="w-full text-left py-2 px-2.5 rounded-lg hover:bg-blue-50 hover:text-[#1852cf] block">2. Deposit Protection</button>
+            <button onclick="navigateTo('licensing')" class="w-full text-left py-2 px-2.5 rounded-lg hover:bg-blue-50 hover:text-[#1852cf] block">3. Regulatory Licensing</button>
+            <button onclick="navigateTo('fees')" class="w-full text-left py-2 px-2.5 rounded-lg hover:bg-blue-50 hover:text-[#1852cf] block">4. Zero Hidden Fees</button>
+            <button onclick="navigateTo('security')" class="w-full text-left py-2 px-2.5 rounded-lg hover:bg-blue-50 hover:text-[#1852cf] block">5. Security Infrastructure</button>
+            <button onclick="navigateTo('risk-disclosures')" class="w-full text-left py-2 px-2.5 rounded-lg hover:bg-blue-50 hover:text-[#1852cf] block">6. Risk Disclosures</button>
+            <button onclick="navigateTo('products')" class="w-full text-left py-2 px-2.5 rounded-lg hover:bg-blue-50 hover:text-[#1852cf] block">7. Our Products</button>
+            <button onclick="navigateTo('trust-center')" class="w-full text-left py-2 px-2.5 rounded-lg hover:bg-blue-50 hover:text-[#1852cf] block">8. Trust Center</button>
+            <button onclick="navigateTo('contact')" class="w-full text-left py-2 px-2.5 rounded-lg hover:bg-blue-50 hover:text-[#1852cf] block">10. Contact Us</button>
+            <button onclick="navigateTo('auth')" class="w-full text-left py-2 px-2.5 rounded-lg hover:bg-blue-50 hover:text-[#1852cf] block">11. Auth & Login</button>
+            <button onclick="navigateTo('otp')" class="w-full text-left py-2 px-2.5 rounded-lg hover:bg-blue-50 hover:text-[#1852cf] block">12. OTP Verification</button>
+            <button onclick="navigateTo('faq')" class="w-full text-left py-2 px-2.5 rounded-lg hover:bg-blue-50 hover:text-[#1852cf] block">13. FAQ Help Center</button>
+            <button onclick="navigateTo('download')" class="w-full text-left py-2 px-2.5 rounded-lg hover:bg-blue-50 hover:text-[#1852cf] block">14. Download Center</button>
+            <button onclick="navigateTo('blog')" class="w-full text-left py-2 px-2.5 rounded-lg hover:bg-blue-50 hover:text-[#1852cf] block">15. Tax Insights & Blog</button>
+            <button onclick="navigateTo('404')" class="w-full text-left py-2 px-2.5 rounded-lg hover:bg-blue-50 hover:text-[#1852cf] block">16. 404 Error Page</button>
+          </nav>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 text-center">
+          <button onclick="openCallbackModal()" class="w-full py-2 bg-[#1852cf] text-white text-xs font-bold rounded-xl shadow-sm">
+            <i class="fa-solid fa-phone-volume mr-1.5"></i> Request Call Back
+          </button>
+        </div>
+      </div>
+    </div>
+
   </div>
 
-  <!-- Callback & Service Modal -->
+  <!-- Callback & Consultation Dialog -->
   <div id="callback-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="w-full max-w-sm bg-white rounded-3xl overflow-hidden shadow-2xl p-5 space-y-4 animate-fadeIn">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+    <div class="w-full max-w-xs bg-white rounded-2xl overflow-hidden shadow-2xl p-4 space-y-3 animate-fadeIn">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
         <div class="flex items-center gap-2">
-          <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-sm">
+          <div class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs">
             <i class="fa-solid fa-phone-volume"></i>
           </div>
-          <div>
-            <h4 class="text-xs font-bold text-slate-900" id="modal-title">Request a Call Back</h4>
-            <span class="text-[10px] text-slate-400">Direct fiduciary specialist</span>
-          </div>
+          <h4 class="text-xs font-bold text-slate-900">Request a Call Back</h4>
         </div>
-        <button onclick="closeCallbackModal()" class="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-xs">
+        <button onclick="closeCallbackModal()" class="text-slate-400 hover:text-slate-800 text-xs">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
 
-      <form id="cb-form" onsubmit="handleCallbackSubmit(event)" class="space-y-3">
+      <form id="cb-form" onsubmit="handleCallbackSubmit(event)" class="space-y-2.5">
         <div>
-          <label class="text-[10px] font-bold text-slate-700 block mb-1">YOUR NAME</label>
-          <input id="cb-name" type="text" required placeholder="e.g. Variz Singh" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-blue-600 font-medium">
+          <label class="text-[9px] font-bold text-slate-700 block mb-0.5">FULL NAME</label>
+          <input id="cb-name" type="text" required placeholder="e.g. Variz Singh" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
         </div>
         <div>
-          <label class="text-[10px] font-bold text-slate-700 block mb-1">PHONE NUMBER</label>
-          <input id="cb-phone" type="tel" required placeholder="+91 98765 43210" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-blue-600 font-medium font-mono">
+          <label class="text-[9px] font-bold text-slate-700 block mb-0.5">PHONE NUMBER</label>
+          <input id="cb-phone" type="tel" required placeholder="+91 98765 43210" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium font-mono">
         </div>
         <div>
-          <label class="text-[10px] font-bold text-slate-700 block mb-1">SERVICE / TOPIC</label>
-          <select id="cb-topic" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-blue-600 font-medium">
-            <option value="ITR Filing AY 2026-27">ITR Filing AY 2026-27</option>
-            <option value="GST Registration & Monthly Filing">GST Registration & Filing</option>
-            <option value="TDS & Form 16 Consultation">TDS & Form 16 Consultation</option>
-            <option value="Business Registration & MSME">Business Registration & MSME</option>
-            <option value="Statutory Treasury Vault">Statutory Treasury Vault (7.1% p.a.)</option>
+          <label class="text-[9px] font-bold text-slate-700 block mb-0.5">TOPIC OF INQUIRY</label>
+          <select id="cb-topic" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
+            <option>ITR Filing AY 2026-27</option>
+            <option>GST Returns & Monthly Filing</option>
+            <option>Statutory Treasury Vault (7.1% p.a.)</option>
+            <option>Company & MSME Registration</option>
           </select>
         </div>
-        <button id="cb-submit-btn" type="submit" class="w-full py-2.5 bg-[#1852cf] text-white text-xs font-bold rounded-xl shadow-md active:scale-95 transition-all flex items-center justify-center gap-1.5">
-          <i class="fa-solid fa-phone-volume text-emerald-300"></i>
-          <span>Submit Request</span>
+        <button id="cb-submit-btn" type="submit" class="w-full py-2 bg-[#1852cf] text-white text-xs font-bold rounded-lg shadow-md active:scale-95 transition-all">
+          Get a Call Back Now
         </button>
       </form>
 
-      <div id="cb-success" class="text-center py-4 space-y-2 hidden">
-        <div class="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-xl">
-          <i class="fa-solid fa-check"></i>
-        </div>
+      <div id="cb-success" class="text-center py-3 space-y-1 hidden">
+        <i class="fa-solid fa-circle-check text-emerald-600 text-2xl"></i>
         <h5 class="text-xs font-bold text-slate-900">Request Dispatched!</h5>
-        <p class="text-[10px] text-slate-500 max-w-[220px] mx-auto">A Vfinfit officer will connect with you shortly.</p>
+        <p class="text-[10px] text-slate-500">A fiduciary specialist will call you shortly.</p>
       </div>
     </div>
   </div>
@@ -636,20 +893,33 @@
     const SUPABASE_URL = "https://soxsxeubcnmkmilgkhus.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNveHN4ZXViY25ta21pbGdraHVzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxMTQwNjQsImV4cCI6MjA5OTY5MDA2NH0.2iK9x25v9gs-AGEXSEdVlthZAXTUMdVE_ZaoUQ9T4xk";
     let sbClient = null;
-    try {
-      sbClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    } catch(e) {}
+    try { sbClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch(e) {}
 
-    function switchTab(tabId) {
-      document.querySelectorAll('#content-container > section').forEach(el => el.classList.add('hidden'));
-      const activeSection = document.getElementById('tab-' + tabId);
+    function navigateTo(pageId) {
+      document.querySelectorAll('#main-content > section').forEach(el => el.classList.add('hidden'));
+      const activeSection = document.getElementById('page-' + pageId);
       if (activeSection) activeSection.classList.remove('hidden');
 
       document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
-      const activeBtn = document.getElementById('nav-btn-' + tabId);
-      if (activeBtn) activeBtn.classList.add('active');
+      const activeNav = document.getElementById('nav-btn-' + pageId);
+      if (activeNav) activeNav.classList.add('active');
 
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      const drawer = document.getElementById('drawer-menu');
+      if (drawer) drawer.classList.add('hidden');
+      if (drawer) drawer.classList.remove('flex');
+
+      document.getElementById('main-content').scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function toggleMenu() {
+      const drawer = document.getElementById('drawer-menu');
+      if (drawer.classList.contains('hidden')) {
+        drawer.classList.remove('hidden');
+        drawer.classList.add('flex');
+      } else {
+        drawer.classList.add('hidden');
+        drawer.classList.remove('flex');
+      }
     }
 
     function openCallbackModal() {
@@ -664,8 +934,8 @@
       document.getElementById('cb-success').classList.add('hidden');
     }
 
-    function selectService(name, desc) {
-      document.getElementById('cb-topic').value = name;
+    function selectTopic(topic) {
+      document.getElementById('cb-topic').value = topic;
       openCallbackModal();
     }
 
@@ -677,7 +947,7 @@
       const btn = document.getElementById('cb-submit-btn');
 
       btn.disabled = true;
-      btn.innerText = "Submitting...";
+      btn.innerText = "Dispatched...";
 
       if (sbClient) {
         try {
@@ -700,14 +970,21 @@
       setTimeout(() => {
         closeCallbackModal();
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-phone-volume text-emerald-300"></i><span>Submit Request</span>';
-      }, 2200);
+        btn.innerText = "Get a Call Back Now";
+      }, 2000);
     }
 
-    function handleOtpSubmit(e) {
+    function handleLoginSubmit(e) {
       e.preventDefault();
-      alert('Verification code sent! Please check your SMS/Email.');
-      switchTab('overview');
+      const val = document.getElementById('auth-input').value;
+      document.getElementById('otp-target-phone').innerText = val;
+      navigateTo('otp');
+    }
+
+    function handleContactSubmit(e) {
+      e.preventDefault();
+      alert('Thank you! Your message has been received by our compliance team.');
+      navigateTo('overview');
     }
   </script>
 </body>

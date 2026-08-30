@@ -51,7 +51,7 @@ class _VfinfitWebViewScreenState extends State<VfinfitWebViewScreen> {
   String _errorMessage = '';
   double _progress = 0.0;
 
-  static const String _initialUrl = 'https://www.vfinfit.com';
+  static const String _initialUrl = 'https://www.vfinfit.com/mobile';
 
   @override
   void initState() {
