@@ -16,6 +16,14 @@
       "dest": "/dashboard.html"
     },
     {
+      "src": "/invoice-generator",
+      "dest": "/invoice-generator.html"
+    },
+    {
+      "src": "/invoice-generator.html",
+      "dest": "/invoice-generator.html"
+    },
+    {
       "src": "/mobile",
       "dest": "/mobile.html"
     },

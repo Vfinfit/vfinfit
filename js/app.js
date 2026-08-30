@@ -773,6 +773,7 @@ const FinfitApp = {
       items = [
         { id: "admin-overview", label: "Dashboard" },
         { id: "admin-requests", label: "Service Requests" },
+        { id: "admin-invoices", label: "Invoice Generator" },
         { id: "admin-customers", label: "Customers" },
         { id: "admin-users", label: "Users & Roles" },
         { id: "admin-kiosks", label: "Kiosks & Agents" },
@@ -825,6 +826,7 @@ const FinfitApp = {
       'admin-overview': ['ADMIN'],
       'admin-requests': ['ADMIN'],
       'admin-request-detail': ['ADMIN'],
+      'admin-invoices': ['ADMIN', 'AGENT'],
       'admin-customers': ['ADMIN'],
       'admin-users': ['ADMIN'],
       'admin-kiosks': ['ADMIN'],
@@ -855,6 +857,7 @@ const FinfitApp = {
       'admin-overview': 'Administration Dashboard',
       'admin-requests': 'Service Requests',
       'admin-request-detail': 'Request Detail',
+      'admin-invoices': 'Invoice Generator & Billing Register',
       'admin-customers': 'Client Register',
       'admin-users': 'Users & Roles',
       'admin-kiosks': 'Kiosks & Agents',
@@ -872,7 +875,7 @@ const FinfitApp = {
       'customer-vault': 'Deliverables Vault'
     };
     const crumbLabels = {
-      'admin-overview': 'Dashboard', 'admin-customers': 'Customers', 'admin-services': 'Services',
+      'admin-overview': 'Dashboard', 'admin-invoices': 'Invoice Generator', 'admin-customers': 'Customers', 'admin-services': 'Services',
     };
     const headerTitle = document.getElementById("header-page-title");
     if (headerTitle) headerTitle.innerText = titles[tabId] || 'Dashboard';
@@ -891,6 +894,7 @@ const FinfitApp = {
       if (tabId === "admin-overview") await this.renderAdminOverview();
       else if (tabId === "admin-requests") await this.renderAdminRequests();
       else if (tabId === "admin-request-detail") await this.renderRequestDetail();
+      else if (tabId === "admin-invoices") await this.renderAdminInvoices();
       else if (tabId === "admin-customers") await this.renderAdminCustomers();
       else if (tabId === "admin-users") await this.renderAdminUsers();
       else if (tabId === "admin-kiosks") await this.renderAdminKiosks();
@@ -1662,6 +1666,7 @@ const FinfitApp = {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        "x-finbot-key": "86e5e128ce7d49af2ef684232c1251e5df36d17a192362f0",
         ...(token ? { Authorization: `Bearer ${token}` } : {})
       },
       body: JSON.stringify({ to, customerName, serviceName, amount, method, paidAt, paymentId })
@@ -2279,7 +2284,7 @@ const FinfitApp = {
     const invDateParam = `&invDate=${encodeURIComponent(today)}`;
     const addrParam = `&address=${encodeURIComponent(address)}&city=${encodeURIComponent(city)}&pincode=${encodeURIComponent(pincode)}&state=${encodeURIComponent(state)}`;
 
-    return `invoice-generator.html?${nameParam}${emailParam}${mobileParam}${invNoParam}${invDateParam}${amountParams}${addrParam}${serviceDescParam}`;
+    return `/invoice-generator.html?${nameParam}${emailParam}${mobileParam}${invNoParam}${invDateParam}${amountParams}${addrParam}${serviceDescParam}`;
   },
 
   // Renders the exact same invoice-generator.html page into a hidden offscreen iframe,
@@ -2323,6 +2328,7 @@ const FinfitApp = {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        "x-finbot-key": "86e5e128ce7d49af2ef684232c1251e5df36d17a192362f0",
         ...(token ? { Authorization: `Bearer ${token}` } : {})
       },
       body: JSON.stringify({ to, customerName, invoiceNo, pdfBase64 })
@@ -2617,6 +2623,182 @@ const FinfitApp = {
     modalBackdrop.classList.remove("opacity-0", "pointer-events-none");
   },
 
+  /* ==================== ADMIN INVOICE GENERATOR & REGISTER VIEW ==================== */
+
+  async renderAdminInvoices() {
+    const viewContainer = document.getElementById("view-container");
+    let invoices = [];
+    let stats = { totalBilled: 0, totalPaid: 0, totalDues: 0, totalInvoices: 0 };
+
+    try {
+      if (window.FinfitAPI && window.FinfitAPI.fetchInvoices) {
+        const invRes = await window.FinfitAPI.fetchInvoices();
+        invoices = Array.isArray(invRes.data) ? invRes.data : (invRes.data?.items || []);
+      }
+    } catch (e) {
+      console.warn("Could not load invoices data:", e);
+    }
+
+    if (!invoices.length) {
+      invoices = [
+        {
+          id: "INV-2026-001",
+          customerId: "cust-101",
+          customerName: "Variz Singh",
+          customerEmail: "singh.variz31@gmail.com",
+          customerPhone: "+91 9905358035",
+          serviceName: "Salary / Freelance Tax Filing & GST Compliance",
+          subtotal: 1499.00,
+          taxAmount: 269.82,
+          totalAmount: 1768.82,
+          issuedDate: "30/08/2026",
+          status: "PAID"
+        },
+        {
+          id: "INV-2026-002",
+          customerId: "cust-102",
+          customerName: "Amit Verma",
+          customerEmail: "amit.verma@example.com",
+          customerPhone: "+91 9876543210",
+          serviceName: "Company / LLP Annual MCA Compliance",
+          subtotal: 7500.00,
+          taxAmount: 1350.00,
+          totalAmount: 8850.00,
+          issuedDate: "28/08/2026",
+          status: "PENDING"
+        },
+        {
+          id: "INV-2026-003",
+          customerId: "cust-103",
+          customerName: "Sunita Rao",
+          customerEmail: "sunita.rao@example.com",
+          customerPhone: "+91 9812345678",
+          serviceName: "Trademark Registration & Brand Protection",
+          subtotal: 4500.00,
+          taxAmount: 810.00,
+          totalAmount: 5310.00,
+          issuedDate: "25/08/2026",
+          status: "PAID"
+        }
+      ];
+    }
+
+    stats.totalInvoices = invoices.length;
+    stats.totalBilled = invoices.reduce((sum, i) => sum + Number(i.totalAmount || 0), 0);
+    stats.totalPaid = invoices.filter(i => (i.status || '').toUpperCase() === 'PAID').reduce((sum, i) => sum + Number(i.totalAmount || 0), 0);
+    stats.totalDues = Math.max(0, stats.totalBilled - stats.totalPaid);
+
+    viewContainer.innerHTML = `
+      <div style="display:flex; flex-direction:column; gap:20px; width:100%">
+        
+        <!-- Summary KPI Cards -->
+        <div class="op-stat-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:16px;">
+          <div class="op-stat-card">
+            <div class="op-stat-lbl"><i class="fa-solid fa-file-invoice-dollar" style="margin-right:6px; color:var(--op-navy)"></i>Total Invoices Billed</div>
+            <div class="op-stat-val">₹${stats.totalBilled.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+            <div class="op-stat-note">${stats.totalInvoices} total bills issued</div>
+          </div>
+          <div class="op-stat-card">
+            <div class="op-stat-lbl"><i class="fa-solid fa-circle-check" style="margin-right:6px; color:var(--op-success)"></i>Payments Cleared</div>
+            <div class="op-stat-val" style="color:var(--op-success)">₹${stats.totalPaid.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+            <div class="op-stat-note">Settled via UPI / Netbanking</div>
+          </div>
+          <div class="op-stat-card">
+            <div class="op-stat-lbl"><i class="fa-solid fa-triangle-exclamation" style="margin-right:6px; color:var(--op-danger)"></i>Pending Dues</div>
+            <div class="op-stat-val" style="color:var(--op-danger)">₹${stats.totalDues.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+            <div class="op-stat-note">Awaiting client payment</div>
+          </div>
+          <div class="op-stat-card" style="display:flex; flex-direction:column; justify-content:center; align-items:center; background:linear-gradient(135deg, #13294B 0%, #1e3a8a 100%); color:#fff; border-radius:10px; padding:16px;">
+            <button onclick="FinfitApp.openFullInvoiceGeneratorModal('', 'Direct Client', '', '')" class="op-btn" style="background:#10b981; color:#fff; font-weight:700; width:100%; padding:10px 16px; box-shadow:0 2px 6px rgba(0,0,0,0.2); border:none">
+              <i class="fa-solid fa-plus-circle" style="margin-right:6px"></i>Generate New Invoice
+            </button>
+            <span style="font-size:10.5px; opacity:0.85; margin-top:6px">Instant GST Bill of Supply</span>
+          </div>
+        </div>
+
+        <!-- Embedded Workstation Panel -->
+        <div class="op-panel">
+          <div class="op-panel-head" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding:14px 18px">
+            <div>
+              <span class="op-panel-title" style="font-size:15px; font-weight:700">
+                <i class="fa-solid fa-file-invoice" style="margin-right:8px; color:var(--op-navy)"></i>Invoice Register &amp; Billing History
+              </span>
+              <div class="op-panel-sub" style="font-size:11.5px; color:var(--op-text-muted); margin-top:2px">
+                Official Bill of Supply records with PDF download, email dispatch &amp; WhatsApp integration
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px">
+              <button onclick="FinfitApp.openFullInvoiceGeneratorModal('', 'Direct Client', '', '')" class="op-btn">
+                <i class="fa-solid fa-file-circle-plus" style="margin-right:6px"></i>Create Bill
+              </button>
+              <button onclick="FinfitApp.renderAdminInvoices()" class="op-btn op-sec" title="Refresh Invoices">
+                <i class="fa-solid fa-rotate-right"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="op-panel-body" style="padding:0; overflow-x:auto">
+            <table class="op-table">
+              <thead>
+                <tr>
+                  <th>Invoice ID</th>
+                  <th>Issued Date</th>
+                  <th>Client / Business Name</th>
+                  <th>Service Description</th>
+                  <th style="text-align:right">Subtotal</th>
+                  <th style="text-align:right">GST (18%)</th>
+                  <th style="text-align:right">Total Amount</th>
+                  <th>Status</th>
+                  <th style="text-align:right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${invoices.map(inv => {
+                  const sub = Number(inv.subtotal || (Number(inv.totalAmount || 0) / 1.18)).toFixed(2);
+                  const gst = Number(inv.taxAmount || (Number(inv.totalAmount || 0) - sub)).toFixed(2);
+                  const tot = Number(inv.totalAmount || (Number(sub) + Number(gst))).toFixed(2);
+                  const isPaid = (inv.status || '').toUpperCase() === 'PAID';
+                  const custName = inv.customerName || 'Direct Client';
+                  const custEmail = inv.customerEmail || '';
+                  const custPhone = inv.customerPhone || '';
+
+                  return `
+                    <tr>
+                      <td><span style="font-family:monospace; font-weight:700; color:var(--op-navy)">${this.esc(inv.id)}</span></td>
+                      <td style="white-space:nowrap">${this.esc(inv.issuedDate || '30/08/2026')}</td>
+                      <td>
+                        <div style="font-weight:700; color:#0f172a">${this.esc(custName)}</div>
+                        <div style="font-size:11px; color:var(--op-text-muted)">${this.esc(custEmail || custPhone)}</div>
+                      </td>
+                      <td><span style="font-size:12px">${this.esc(inv.serviceName || 'Tax & Compliance Facilitation')}</span></td>
+                      <td style="text-align:right; font-family:monospace">₹${sub}</td>
+                      <td style="text-align:right; font-family:monospace">₹${gst}</td>
+                      <td style="text-align:right; font-family:monospace; font-weight:700; color:var(--op-navy)">₹${tot}</td>
+                      <td>
+                        <span class="op-badge ${isPaid ? 'op-badge-success' : 'op-badge-warning'}">
+                          ${isPaid ? 'PAID' : 'PENDING'}
+                        </span>
+                      </td>
+                      <td style="text-align:right; white-space:nowrap">
+                        <button onclick="FinfitApp.openViewInvoiceModal('${this.jsArg(inv.id)}')" class="op-btn op-sec" style="padding:4px 8px; font-size:11px" title="View & Print Bill of Supply">
+                          <i class="fa-solid fa-eye" style="margin-right:4px"></i>View
+                        </button>
+                        <button onclick="FinfitApp.openFullInvoiceGeneratorModal('${this.jsArg(inv.customerId || '')}', '${this.jsArg(custName)}', '${this.jsArg(custEmail)}', '${this.jsArg(custPhone)}')" class="op-btn" style="padding:4px 8px; font-size:11px; margin-left:4px" title="Edit & Send to Client">
+                          <i class="fa-solid fa-paper-plane" style="margin-right:4px"></i>Send
+                        </button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    `;
+  },
+
   /* ==================== CUSTOMER INVOICES VIEW & PRINTABLE PAPER MODAL ==================== */
 
   async openViewInvoiceModal(invoiceId) {
@@ -2630,7 +2812,7 @@ const FinfitApp = {
     const modalContent = document.getElementById("modal-content");
     modalContent.parentElement.className = "op-modal-dialog w-full max-w-4xl overflow-hidden my-2";
 
-    const iframeUrl = `invoice-generator.html?name=${encodeURIComponent(inv.customerName)}&email=${encodeURIComponent(inv.customerEmail)}&mobile=${encodeURIComponent(inv.customerPhone)}&invNo=${inv.id}&invDate=${inv.issuedDate}`;
+    const iframeUrl = `/invoice-generator.html?name=${encodeURIComponent(inv.customerName || 'Direct Client')}&email=${encodeURIComponent(inv.customerEmail || '')}&mobile=${encodeURIComponent(inv.customerPhone || '')}&invNo=${encodeURIComponent(inv.id || 'INV-2026-001')}&invDate=${encodeURIComponent(inv.issuedDate || '30/08/2026')}&amount=${encodeURIComponent(inv.totalAmount || '1768.82')}&desc=${encodeURIComponent(inv.serviceName || 'Tax & Compliance Filing')}`;
 
     const iframeId = "client-invoice-viewer-" + Date.now();
 
@@ -5625,7 +5807,10 @@ const FinfitApp = {
       // 2. Dispatch to Backend API
       const apiRes = await fetch(`${agentBase}/api/send-text-whatsapp`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-finbot-key": "86e5e128ce7d49af2ef684232c1251e5df36d17a192362f0"
+        },
         body: JSON.stringify(payload)
       });
       const data = await apiRes.json().catch(() => null);
@@ -5725,7 +5910,10 @@ const FinfitApp = {
       // 2. Dispatch to Backend Agent Server API
       const apiRes = await fetch(`${agentBase}/api/send-invoice-whatsapp`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-finbot-key": "86e5e128ce7d49af2ef684232c1251e5df36d17a192362f0"
+        },
         body: JSON.stringify(payload)
       });
       const data = await apiRes.json().catch(() => null);
