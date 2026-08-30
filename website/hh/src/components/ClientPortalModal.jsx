@@ -35,7 +35,7 @@ export default function ClientPortalModal({ isOpen, onClose, onSwitchToStaff }) 
 
       setTimeout(() => {
         onClose();
-        window.location.href = '/dashboard.html';
+        window.location.href = '/dashboard';
       }, 900);
     }, 600);
   };

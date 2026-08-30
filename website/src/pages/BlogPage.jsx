@@ -8,7 +8,7 @@ export default function BlogPage() {
       excerpt: "Everything you need to know about ITR filing due dates, late fees under Section 234F, and choosing between New vs Old Tax Regimes.",
       category: "Income Tax",
       date: "Aug 20, 2026",
-      author: "CA Team Mr Finfit",
+      author: "CA Team Vfinfit",
       readTime: "5 min read",
       image: "/images/itr-filing.jpg"
     },
@@ -52,7 +52,7 @@ export default function BlogPage() {
             <span>KNOWLEDGE &amp; TAX INSIGHTS</span>
           </div>
           <h1 className="text-4xl sm:text-5xl font-extrabold font-heading text-white tracking-tight">
-            Mr Finfit <span className="text-gradient-accent">Blog &amp; Updates</span>
+            Vfinfit <span className="text-gradient-accent">Blog &amp; Updates</span>
           </h1>
           <p className="max-w-2xl mx-auto text-base text-slate-300">
             Stay updated with the latest Indian tax laws, GST guidelines, business compliance tips, and financial news.

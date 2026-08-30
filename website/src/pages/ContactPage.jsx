@@ -27,7 +27,7 @@ export default function ContactPage() {
             <span>24/7 CLIENT SUPPORT</span>
           </div>
           <h1 className="text-4xl sm:text-5xl font-extrabold font-heading text-white tracking-tight">
-            Get in Touch with <span className="text-gradient-accent">Mr Finfit</span>
+            Get in Touch with <span className="text-gradient-accent">Vfinfit</span>
           </h1>
           <p className="max-w-2xl mx-auto text-base text-slate-300">
             Have questions about tax filing, GST registration, or kiosk franchise options? Reach out to our CA desk.

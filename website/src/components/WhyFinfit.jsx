@@ -19,15 +19,15 @@ export default function WhyFinfit() {
           <div className="space-y-6">
             <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-4 py-1 text-xs font-semibold text-blue-300">
               <HeartHandshake className="w-3.5 h-3.5" />
-              <span>THE MR FINFIT DIFFERENCE</span>
+              <span>THE VFINFIT DIFFERENCE</span>
             </div>
 
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold font-heading text-white tracking-tight leading-tight">
-              Why Choose Mr Finfit?
+              Why Choose Vfinfit?
             </h2>
 
             <p className="text-base text-slate-300 leading-relaxed">
-              We believe financial and tax services shouldn't be complicated or stressful. Mr Finfit brings all your tax, registration, and business compliance needs together — in plain language, at fair prices, with people who actually care.
+              We believe financial and tax services shouldn't be complicated or stressful. Vfinfit brings all your tax, registration, and business compliance needs together — in plain language, at fair prices, with people who actually care.
             </p>
 
             <div className="space-y-3 pt-2">

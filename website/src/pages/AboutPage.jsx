@@ -13,7 +13,7 @@ export default function AboutPage() {
             <span>Finance Fit. Business Hit.</span>
           </div>
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold font-heading text-white tracking-tight">
-            About <span className="text-gradient-accent">Mr Finfit</span>
+            About <span className="text-gradient-accent">Vfinfit</span>
           </h1>
           <p className="max-w-3xl mx-auto text-base sm:text-lg text-slate-300 leading-relaxed font-light">
             We are a dedicated team of finance and tax professionals on a mission to make ITR filing, GST compliance, business registration, and financial management simple, affordable, and accessible for everyone across India.
@@ -83,7 +83,7 @@ export default function AboutPage() {
                   "When I started my journey in the financial sector, I noticed a glaring problem: expert financial advice and essential services were largely inaccessible to everyday people and small business owners. The paperwork was too complex, and fees were opaque."
                 </p>
                 <p>
-                  With a deep understanding of taxation, GST, and business laws, I founded <strong>Mr Finfit</strong> with one core philosophy: <span className="text-white font-bold">Financial compliance should never be a burden.</span>
+                  With a deep understanding of taxation, GST, and business laws, I founded <strong>Vfinfit</strong> with one core philosophy: <span className="text-white font-bold">Financial compliance should never be a burden.</span>
                 </p>
                 <p>
                   Today, through our innovative physical Kiosk network and a dedicated team of CAs &amp; CS legal experts, we are bridging the gap. We bring premium, trustworthy, and affordable financial services right to your neighborhood.

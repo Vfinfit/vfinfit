@@ -35,7 +35,7 @@ export default function StaffLoginModal({ isOpen, onClose, onSwitchToClient }) {
 
       setTimeout(() => {
         onClose();
-        window.location.href = '/dashboard.html';
+        window.location.href = '/dashboard';
       }, 900);
     }, 600);
   };
