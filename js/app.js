@@ -168,7 +168,6 @@ const FinfitApp = {
       });
     }
   },
-  },
 
   // Shown when authentication succeeded but the account's role could not be
   // resolved. Renders an explicit dead end rather than leaving a blank
@@ -2006,6 +2005,8 @@ const FinfitApp = {
     const res = await FinfitAPI.uploadDocumentForCustomer(customerId, requestId, docName, fileObj);
     if (!res.success) {
       this.showToast(`Upload failed: ${res.error}`, "danger");
+      return;
+    }
     this.showToast(`"${docName}" uploaded for ${this.currentDocModalCustomerName}`, "success");
     this.openCustomerDocumentsModal(customerId, this.currentDocModalCustomerName);
   },
