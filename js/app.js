@@ -1103,10 +1103,10 @@ const FinfitApp = {
           <!-- FinBot AI Chatbot Panel -->
           <div class="op-panel" style="flex:1; min-height:460px; display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--op-panel-border)">
             <div class="op-panel-head" style="padding:10px 14px;flex-shrink:0;background:var(--op-th-bg);border-bottom:1px solid var(--op-panel-border)">
-              <div style="display:flex;align-items:center;gap:8px">
-                <img src="logo.png" alt="FinFit" style="height:26px;width:auto;border-radius:6px;border:1px solid var(--op-panel-border);display:block;background:#fff" />
+              <div style="display:flex;align-items:center;gap:10px">
+                <img src="/logo.jpg" alt="Vfinfit" style="height:32px;width:32px;border-radius:50%;object-fit:cover;border:1.5px solid rgba(19,41,75,0.25);display:block;box-shadow:0 1px 4px rgba(0,0,0,0.1)" />
                 <div>
-                  <span class="op-panel-title" style="font-size:12px;font-weight:700">FinBot AI Assistant</span>
+                  <span class="op-panel-title" style="font-size:12.5px;font-weight:700">FinBot AI Assistant</span>
                   <div style="font-size:9.5px;color:var(--op-text-muted);margin-top:-1px">
                     <span id="finbot-status"><span class="finbot-dot off"></span> Offline</span>
                   </div>
@@ -4978,8 +4978,8 @@ const FinfitApp = {
           <table class="frame">
             <tr>
               <td rowspan="4" style="width:48%;">
-                <div class="co-header">
-                  <div class="co-logo-box">FinFit<br><span style="font-size:8px;">Mr Finfit</span></div>
+                <div class="co-header" style="display:flex;align-items:center;gap:12px">
+                  <img src="/logo.jpg" alt="Vfinfit" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid #0f6b5c;box-shadow:0 2px 6px rgba(0,0,0,0.1);flex-shrink:0" />
                   <div class="co-text">
                     <div class="co-name">FINT FIT TAXEX TAX SOLUTION OPC PVT LTD</div>
                     <div class="co-block">
