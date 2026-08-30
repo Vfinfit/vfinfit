@@ -18,10 +18,12 @@ export default function LineSidebar({
   fontSize = 1.0,
   smoothing = 100,
   defaultActive = 0,
+  activeIndex: propActiveIndex,
   onItemClick,
   className = '',
 }) {
-  const [activeIndex, setActiveIndex] = useState(defaultActive);
+  const [internalActiveIndex, setInternalActiveIndex] = useState(defaultActive);
+  const activeIndex = propActiveIndex !== undefined ? propActiveIndex : internalActiveIndex;
   const [mouseY, setMouseY] = useState(-1);
   const containerRef = useRef(null);
   const itemRefs = useRef([]);
@@ -37,7 +39,7 @@ export default function LineSidebar({
   }, []);
 
   const handleClick = (index) => {
-    setActiveIndex(index);
+    setInternalActiveIndex(index);
     if (onItemClick) onItemClick(index, items[index]);
   };
 
