@@ -50,18 +50,12 @@
     window.SUPABASE_URL = "https://soxsxeubcnmkmilgkhus.supabase.co";
     window.SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNveHN4ZXViY25ta21pbGdraHVzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxMTQwNjQsImV4cCI6MjA5OTY5MDA2NH0.2iK9x25v9gs-AGEXSEdVlthZAXTUMdVE_ZaoUQ9T4xk";
   </script>
-  <script src="js/supabase-auth.js"></script>
+  <script src="/js/supabase-auth.js"></script>
 
   <!-- Official Portal Design System CSS -->
-  <link rel="stylesheet" href="css/styles.css">
-  <style>
-    /* Hide the shell until checkAuthGuard() confirms a real Supabase session,
-       so an unauthenticated visitor never sees the dashboard chassis flash
-       before the redirect to index.html fires. */
-    body.auth-pending .op-frame { visibility: hidden; }
-  </style>
+  <link rel="stylesheet" href="/css/styles.css">
 </head>
-<body class="m-0 p-0 official-portal auth-pending">
+<body class="m-0 p-0 official-portal">
 
   <!-- Official Portal shell — government-portal treatment (Design System (4)
        "finfit_portal_handoff"): flat white/navy, square corners, no glass or
@@ -165,11 +159,11 @@
        Service Requests tab calls on approve/reject. It was never loaded here,
        so `window.FinfitOTP` was undefined and the status emails were skipped
        by the `if (window.FinfitOTP && ...)` guard without any error. -->
-  <script src="js/otp-service.js"></script>
-  <script src="js/api.js"></script>
-  <script src="js/animations.js"></script>
-  <script src="js/finbot.js"></script>
-  <script src="js/app.js?v=2"></script>
+  <script src="/js/otp-service.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/animations.js"></script>
+  <script src="/js/finbot.js"></script>
+  <script src="/js/app.js?v=3"></script>
   <!-- glass.js temporarily disabled — its MutationObserver-driven nav-pill
        animation is the prime suspect for a "Page Unresponsive" main-thread
        hang reported in production. CSS-only fallback below still applies
