@@ -90,11 +90,11 @@ export default function FloatingReel({
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.8 }}
-        className="fixed bottom-24 left-4 sm:left-10 z-50 cursor-grab select-none touch-none"
-        style={{ width: isFullscreen ? 'min(90vw, 360px)' : '155px' }}
+        className="fixed bottom-20 sm:bottom-24 left-3 sm:left-8 z-50 cursor-grab select-none touch-none"
+        style={{ width: isFullscreen ? 'min(90vw, 340px)' : '118px' }}
       >
         <div
-          className="relative w-full rounded-2xl overflow-hidden shadow-[0_12px_45px_rgba(0,0,0,0.6)] border border-white/25 bg-black aspect-[9/16] group"
+          className="relative w-full rounded-xl overflow-hidden shadow-[0_8px_30px_rgba(0,0,0,0.5)] border border-white/20 bg-black aspect-[9/16] group"
           onClick={togglePlay}
         >
           {/* Pure Clean Video Layer */}

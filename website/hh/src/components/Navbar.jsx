@@ -99,7 +99,7 @@ export default function Navbar({ activePage, setActivePage, onOpenVerifier, onOp
             <button onClick={() => handleNav('overview')} className="flex items-center gap-2.5 group cursor-pointer">
               <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-blue-600/30 shadow-md group-hover:scale-105 transition-transform flex-shrink-0">
                 <img
-                  src="/logo.jpg"
+                  src="/logo_cropped.png"
                   alt="Vfinfit Logo"
                   className="w-full h-full object-cover"
                 />
