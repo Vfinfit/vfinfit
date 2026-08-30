@@ -146,3 +146,30 @@
 .tab-active-glow {
   box-shadow: 0 0 15px rgba(59, 120, 255, 0.3);
 }
+
+/* Watermark Background Animations */
+@keyframes watermarkSlowSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-watermarkSlowSpin {
+  animation: watermarkSlowSpin 140s linear infinite;
+}
+
+@keyframes watermarkFloat {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-10px) scale(1.015);
+  }
+}
+
+.animate-watermarkFloat {
+  animation: watermarkFloat 16s ease-in-out infinite;
+}

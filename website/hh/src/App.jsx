@@ -7,6 +7,7 @@ import OnboardingModal from './components/OnboardingModal';
 import FloatingTrustActions from './components/FloatingTrustActions';
 import FloatingReel from './components/FloatingReel';
 import GlobalGradientBackground from './components/GlobalGradientBackground';
+import BackgroundWatermark from './components/BackgroundWatermark';
 import { Agentation } from 'agentation';
 
 // Pages
@@ -50,6 +51,9 @@ export default function App() {
       
       {/* Site-wide Ambient Flowing Gradient Waves Canvas */}
       <GlobalGradientBackground />
+
+      {/* Site-wide Vfinfit Security Watermark Layer */}
+      <BackgroundWatermark />
 
       {/* Header & Global Navbar */}
       <Navbar
