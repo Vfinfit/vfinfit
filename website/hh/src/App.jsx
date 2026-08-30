@@ -47,6 +47,19 @@ export default function App() {
     setIsOnboardingOpen(true);
   };
 
+  // Handle query parameter for direct login modals (?login=1, ?login=staff, ?login=client)
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const loginParam = params.get('login') || params.get('auth');
+      if (loginParam === 'staff' || loginParam === 'admin' || loginParam === 'agent') {
+        setIsStaffLoginOpen(true);
+      } else if (loginParam === '1' || loginParam === 'client' || loginParam === 'customer' || loginParam === 'vault') {
+        setIsClientLoginOpen(true);
+      }
+    } catch (e) {}
+  }, []);
+
   // Scroll to top on page switch
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });

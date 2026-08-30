@@ -1,7 +1,7 @@
 // ============================================================
 // FinBot side panel — talks to the FinFit backend
 // ============================================================
-let API = "https://finfit-agent.vercel.app"; // overridable in settings (supports tunnels)
+let API = "https://www.vfinfit.com"; // overridable in settings (supports tunnels or custom domains)
 // Shared secret so /api/chat isn't wide open to the internet. Not a real
 // secret (visible to anyone who unpacks this extension) — it just keeps
 // random strangers off the endpoint. The mobile app's real per-user login

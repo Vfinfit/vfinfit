@@ -138,7 +138,7 @@ export default function OTPPage({ setActivePage }) {
               textColor="#ffffff"
               lineColor="#34d399"
               intensity={0.8}
-              onClick={() => setActivePage('overview')}
+              onClick={() => { window.location.href = '/dashboard'; }}
             >
               Enter Dashboard
             </SpecularButton>

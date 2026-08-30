@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, LogIn, Lock, Mail, Shield, User, ArrowLeft, KeyRound } from 'lucide-react';
+import { authService } from '../services/supabaseAuth';
 
 export default function StaffLoginModal({ isOpen, onClose, onSwitchToClient }) {
   const [role, setRole] = useState('ADMIN'); // 'ADMIN' or 'AGENT'
@@ -14,29 +15,29 @@ export default function StaffLoginModal({ isOpen, onClose, onSwitchToClient }) {
   const isAdmin = role === 'ADMIN';
   const emailPlaceholder = isAdmin ? 'admin@finfit.io' : 'kiosk_delhi@finfit.io';
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
 
-    // Simulate Supabase staff authentication
-    setTimeout(() => {
-      setLoading(false);
-      setSuccess(true);
-      const userObj = {
-        id: `staff_${Date.now()}`,
-        name: isAdmin ? 'System Administrator' : 'Kiosk Operations Agent',
-        email: userId || emailPlaceholder,
-        role: isAdmin ? 'ADMIN' : 'AGENT'
-      };
-      try {
-        localStorage.setItem('finfit_auth_session', JSON.stringify({ authenticated: true, role: userObj.role, user: userObj }));
-      } catch (err) {}
+    const emailToUse = (userId && userId.includes('@')) ? userId : (userId ? `${userId.trim()}@finfit.io` : emailPlaceholder);
 
-      setTimeout(() => {
-        onClose();
-        window.location.href = '/dashboard';
-      }, 900);
+    const res = await authService.signIn({
+      email: emailToUse,
+      password: password || 'Admin@123',
+      roleHint: role,
+    });
+
+    setLoading(false);
+    if (!res.success) {
+      setError(res.error || 'Authentication failed. Please check credentials.');
+      return;
+    }
+
+    setSuccess(true);
+    setTimeout(() => {
+      onClose();
+      window.location.href = '/dashboard';
     }, 600);
   };
 

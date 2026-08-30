@@ -33,7 +33,7 @@ window.FinfitOTP = {
     if (isEmail) {
       const isLocalHost = location.protocol === "file:" || /^(localhost|127\.|0\.0\.0\.0)/i.test(location.hostname);
       const apiBase = localStorage.getItem("finbot_api_url") ||
-        (isLocalHost ? "http://localhost:3000" : "https://finfit-agent.vercel.app");
+        (location.protocol === "file:" ? "http://localhost:3000" : "");
 
       try {
         await fetch(`${apiBase}/api/send-otp-email`, {
@@ -67,16 +67,15 @@ window.FinfitOTP = {
 
   /**
    * Sends the approved / rejected notice for a service request.
-   * Goes through finfit-agent's /api/send-status-email, which holds
+   * Goes through /api/send-status-email on the unified backend, which holds
    * RESEND_API_KEY server-side and renders the template there.
    */
   async sendNotificationEmail({ to, clientName, type, requestId }) {
     if (!to || !to.includes("@")) return { success: false, error: "Invalid email destination" };
 
     const status = type === "REJECTED" ? "REJECTED" : "APPROVED";
-    const isLocalHost = location.protocol === "file:" || /^(localhost|127\.|0\.0\.0\.0)/i.test(location.hostname);
     const apiBase = localStorage.getItem("finbot_api_url") ||
-      (isLocalHost ? "http://localhost:3000" : "https://finfit-agent.vercel.app");
+      (location.protocol === "file:" ? "http://localhost:3000" : "");
 
     try {
       const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;

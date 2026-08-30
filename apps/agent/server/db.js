@@ -24,7 +24,7 @@ const audit = require("./audit");
 const docEngine = require("./doc_engine");
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY || "";
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY || "";
 const MODE = SUPABASE_URL && SUPABASE_KEY ? "supabase" : "demo";
 const DOCS_BUCKET = "documents";
 

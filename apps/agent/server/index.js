@@ -93,7 +93,7 @@ app.patch("/api/invoices/:id",     wrap(async (req, res) => res.json(await db.up
 // ---------- file upload (jpg/png/pdf → Supabase Storage 'client-docs') ----------
 // body: { filename, mime, data (base64, no data: prefix), client (optional name/id), doc_type (optional) }
 const SB_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-const SB_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY || "";
+const SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY || "";
 const ALLOWED_MIME = { "image/jpeg": ".jpg", "image/png": ".png", "application/pdf": ".pdf", "image/heic": ".heic", "image/heif": ".heif", "image/heic-sequence": ".heic" };
 const DOC_TYPES = ["id_proof", "aadhar", "pan", "income_slip", "address_proof", "other"];
 const MAX_FILE_BYTES = 3 * 1024 * 1024; // 3MB — base64 inflates ~33% and Vercel caps request bodies at 4.5MB
@@ -244,7 +244,7 @@ Return a valid JSON object with:
 //     be wide open to the entire internet with zero auth — anyone who found
 //     the URL could pull any client's documents, PAN, Aadhaar, revenue.
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY || "";
+const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 // .trim() guards against a trailing newline/space sneaking in when the value
 // is pasted into the Vercel dashboard — an invisible difference that would
 // otherwise make every extension request fail auth with no visible cause.

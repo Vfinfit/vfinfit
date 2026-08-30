@@ -1707,7 +1707,7 @@ const FinfitApp = {
   // the frontend ever called it, so paying customers never got a receipt.
   async sendReceiptEmail({ to, customerName, serviceName, amount, method, paidAt, paymentId }) {
     const apiBase = localStorage.getItem("finbot_api_url") ||
-      ((location.protocol === "file:" || /^(localhost|127\.|0\.0\.0\.0)/i.test(location.hostname)) ? "http://localhost:3000" : "https://finfit-agent.vercel.app");
+      (location.protocol === "file:" ? "http://localhost:3000" : "");
     const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
 
     const res = await fetch(`${apiBase}/api/send-receipt-email`, {
@@ -2366,7 +2366,7 @@ const FinfitApp = {
   // (never exposed to the browser) and attaches it to an email sent to the client.
   async emailInvoicePdf({ to, customerName, invoiceNo, pdfBase64 }) {
     const apiBase = localStorage.getItem("finbot_api_url") ||
-      ((location.protocol === "file:" || /^(localhost|127\.|0\.0\.0\.0)/i.test(location.hostname)) ? "http://localhost:3000" : "https://finfit-agent.vercel.app");
+      (location.protocol === "file:" ? "http://localhost:3000" : "");
     const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
 
     const res = await fetch(`${apiBase}/api/send-invoice-email`, {
@@ -2563,8 +2563,8 @@ const FinfitApp = {
     }
 
     if (pdfBase64) {
-      const isLocalHost = Boolean(location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.protocol === "file:");
-      const agentBase = isLocalHost ? "http://localhost:3000" : "https://finfit-agent.vercel.app";
+      const agentBase = localStorage.getItem("finbot_api_url") ||
+        (location.protocol === "file:" ? "http://localhost:3000" : "");
       try {
         const upRes = await fetch(`${agentBase}/api/upload`, {
           method: "POST",
@@ -5276,8 +5276,7 @@ const FinfitApp = {
       let extractedPhone = "";
 
       try {
-        const isLocalHost = location.protocol === "file:" || /^(localhost|127\.|0\.0\.0\.0)/i.test(location.hostname);
-        const apiBase = localStorage.getItem("finbot_api_url") || (isLocalHost ? "http://localhost:3000" : "https://finfit-agent.vercel.app");
+        const apiBase = localStorage.getItem("finbot_api_url") || (location.protocol === "file:" ? "http://localhost:3000" : "");
         const reader = new FileReader();
         const base64Promise = new Promise((resolve) => {
           reader.onload = () => resolve((reader.result || "").split(",")[1]);
@@ -5653,8 +5652,8 @@ const FinfitApp = {
       return;
     }
     const phoneWithCode = cleanPhone.length === 10 ? "91" + cleanPhone : cleanPhone;
-    const isLocalHost = Boolean(location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.protocol === "file:");
-    const agentBase = isLocalHost ? "http://localhost:3000" : "https://finfit-agent.vercel.app";
+    const agentBase = localStorage.getItem("finbot_api_url") ||
+      (location.protocol === "file:" ? "http://localhost:3000" : "");
 
     const payload = {
       phone: phoneWithCode,
@@ -5751,8 +5750,8 @@ const FinfitApp = {
       return;
     }
     const phoneWithCode = cleanPhone.length === 10 ? "91" + cleanPhone : cleanPhone;
-    const isLocalHost = Boolean(location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.protocol === "file:");
-    const agentBase = isLocalHost ? "http://localhost:3000" : "https://finfit-agent.vercel.app";
+    const agentBase = localStorage.getItem("finbot_api_url") ||
+      (location.protocol === "file:" ? "http://localhost:3000" : "");
 
     const payload = {
       phone: phoneWithCode,

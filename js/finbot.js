@@ -21,7 +21,7 @@ window.FinBotWidget = (() => {
   };
 
   const isLocalHost = location.protocol === "file:" || /^(localhost|127\.|0\.0\.0\.0)/i.test(location.hostname);
-  const DEFAULT_API = isLocalHost ? "http://localhost:3000" : "https://finfit-agent.vercel.app";
+  const DEFAULT_API = location.protocol === "file:" ? "http://localhost:3000" : "";
 
   let API = localStorage.getItem(API_KEY) || DEFAULT_API;
   let history = [];

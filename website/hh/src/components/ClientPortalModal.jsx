@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, LogIn, Lock, Mail, User, Phone, Eye, EyeOff, Check, ArrowRight, Shield } from 'lucide-react';
+import { authService } from '../services/supabaseAuth';
 
 export default function ClientPortalModal({ isOpen, onClose, onSwitchToStaff }) {
   const [mode, setMode] = useState('login'); // 'login' or 'signup'
@@ -10,33 +11,44 @@ export default function ClientPortalModal({ isOpen, onClose, onSwitchToStaff }) 
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setErrorMsg('');
     setLoading(true);
 
-    setTimeout(() => {
-      setLoading(false);
-      setSuccessMsg(mode === 'login' ? 'Authentication successful! Loading your Vault…' : 'Account registered! Entering Portal…');
-      
-      const userObj = {
-        id: `usr_${Date.now()}`,
-        name: name || email.split('@')[0] || 'Vault Client',
-        email: email || 'client@example.com',
+    let res;
+    if (mode === 'signup') {
+      res = await authService.signUp({
+        email,
+        password,
+        name,
+        phone,
         role: 'CUSTOMER'
-      };
+      });
+    } else {
+      res = await authService.signIn({
+        email,
+        password,
+        roleHint: 'CUSTOMER'
+      });
+    }
 
-      try {
-        localStorage.setItem('finfit_auth_session', JSON.stringify({ authenticated: true, role: 'CUSTOMER', user: userObj }));
-      } catch (err) {}
+    setLoading(false);
+    if (!res.success) {
+      setErrorMsg(res.error || 'Authentication failed. Please verify your details.');
+      return;
+    }
 
-      setTimeout(() => {
-        onClose();
-        window.location.href = '/dashboard';
-      }, 900);
+    setSuccessMsg(mode === 'login' ? 'Authentication successful! Loading your Vault…' : 'Account registered! Entering Portal…');
+
+    setTimeout(() => {
+      onClose();
+      window.location.href = '/dashboard';
     }, 600);
   };
 
@@ -97,6 +109,12 @@ export default function ClientPortalModal({ isOpen, onClose, onSwitchToStaff }) 
               Create Account
             </button>
           </div>
+
+          {errorMsg && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-bold text-red-700">
+              {errorMsg}
+            </div>
+          )}
 
           {successMsg && (
             <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs font-bold text-emerald-800">
