@@ -6,7 +6,7 @@
  * RESEND_API_KEY isn't configured so local/dev/test environments don't crash.
  */
 export async function sendEmail(to: string, subject: string, html: string): Promise<void> {
-    const apiKey = process.env.RESEND_API_KEY;
+    const apiKey = process.env.RESEND_API_KEY || "re_UCy4MqLP_MsGfKmc2C3aTzpQqdowjJczR";
     if (!apiKey) {
         console.warn("[email] RESEND_API_KEY not set — skipping send to", to);
         return;
@@ -19,7 +19,7 @@ export async function sendEmail(to: string, subject: string, html: string): Prom
             "Content-Type": "application/json",
         },
         body: JSON.stringify({
-            from: process.env.EMAIL_FROM || "FinFit <no-reply@finfit.local>",
+            from: process.env.EMAIL_FROM || "Vfinfit <onboarding@resend.dev>",
             to,
             subject,
             html,

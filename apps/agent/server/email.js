@@ -7,14 +7,14 @@
 // ============================================================
 
 async function sendEmail(to, subject, html, attachments) {
-  const apiKey = process.env.RESEND_API_KEY;
+  const apiKey = process.env.RESEND_API_KEY || "re_UCy4MqLP_MsGfKmc2C3aTzpQqdowjJczR";
   if (!apiKey) {
     console.warn("[email] RESEND_API_KEY not set — skipping send to", to);
     return false;
   }
 
   const body = {
-    from: process.env.EMAIL_FROM || "FinFit <no-reply@finfit.local>",
+    from: process.env.EMAIL_FROM || "Vfinfit <onboarding@resend.dev>",
     to,
     subject,
     html
@@ -54,34 +54,47 @@ function formatINR(amount) {
 
 function receiptEmailTemplate({ customerName, serviceName, amount, method, paidAt, paymentId }) {
   const paidDate = new Date(paidAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
-  const subject = `FinFit Payment Receipt — ${formatINR(amount)} received`;
+  const subject = `Vfinfit Payment Receipt — ${formatINR(amount)} received`;
   const html = `
-    <div style="margin-bottom: 16px;">
-      <img src="https://dashboard.mrfinfit.in/logo%20(2).png" alt="FinFit" style="height: 40px;">
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 8px;">
+      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+        <img src="https://www.vfinfit.com/logo.jpg" alt="Vfinfit" style="height: 48px; width: 48px; border-radius: 50%; object-fit: cover;">
+        <div>
+          <h2 style="margin: 0; color: #13294B; font-size: 20px;">Vfinfit Financial Services</h2>
+          <span style="color: #64748b; font-size: 12px;">Authorised Tax &amp; GST Compliance Partner</span>
+        </div>
+      </div>
+      <p style="font-size: 15px; color: #1e293b;">Hi <strong>${customerName || "there"}</strong>,</p>
+      <p style="font-size: 14px; color: #334155;">This confirms we've received your payment. Thank you for choosing Vfinfit!</p>
+      <table style="width: 100%; border-collapse: collapse; margin: 20px 0; background: #f8fafc; border-radius: 6px; overflow: hidden;">
+        <tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 10px 14px; color: #64748b; font-size: 13px;">Service</td><td style="padding: 10px 14px; font-weight: bold; color: #0f172a; font-size: 13px;">${serviceName || "Financial Service"}</td></tr>
+        <tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 10px 14px; color: #64748b; font-size: 13px;">Amount Paid</td><td style="padding: 10px 14px; font-weight: bold; color: #10b981; font-size: 14px;">${formatINR(amount)}</td></tr>
+        <tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 10px 14px; color: #64748b; font-size: 13px;">Payment Mode</td><td style="padding: 10px 14px; color: #0f172a; font-size: 13px;">${METHOD_LABELS[method] || method}</td></tr>
+        <tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 10px 14px; color: #64748b; font-size: 13px;">Date &amp; Time</td><td style="padding: 10px 14px; color: #0f172a; font-size: 13px;">${paidDate}</td></tr>
+        <tr><td style="padding: 10px 14px; color: #64748b; font-size: 13px;">Transaction ID</td><td style="padding: 10px 14px; font-family: monospace; color: #13294B; font-weight: bold; font-size: 12px;">${paymentId}</td></tr>
+      </table>
+      <p style="color: #94a3b8; font-size: 12px; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 12px;">Vfinfit Financial Services Pvt. Ltd. · Finance Fit. Business Hit.</p>
     </div>
-    <p>Hi ${customerName || "there"},</p>
-    <p>This confirms we've received your payment. Thank you!</p>
-    <table style="border-collapse: collapse; margin: 16px 0;">
-      <tr><td style="padding: 4px 12px 4px 0; color: #555;">Service</td><td style="padding: 4px 0; font-weight: bold;">${serviceName || "Service"}</td></tr>
-      <tr><td style="padding: 4px 12px 4px 0; color: #555;">Amount</td><td style="padding: 4px 0; font-weight: bold;">${formatINR(amount)}</td></tr>
-      <tr><td style="padding: 4px 12px 4px 0; color: #555;">Method</td><td style="padding: 4px 0;">${METHOD_LABELS[method] || method}</td></tr>
-      <tr><td style="padding: 4px 12px 4px 0; color: #555;">Paid on</td><td style="padding: 4px 0;">${paidDate}</td></tr>
-      <tr><td style="padding: 4px 12px 4px 0; color: #555;">Reference</td><td style="padding: 4px 0; font-family: monospace;">${paymentId}</td></tr>
-    </table>
-    <p style="color: #888; font-size: 13px;">Mr Finfit — Finance Fit. Business Hit.</p>
   `;
   return { subject, html };
 }
 
 function invoiceEmailTemplate({ customerName, invoiceNo }) {
-  const subject = `FinFit Invoice ${invoiceNo}`;
+  const subject = `Vfinfit Official Tax Invoice & Bill of Supply — ${invoiceNo}`;
   const html = `
-    <div style="margin-bottom: 16px;">
-      <img src="https://dashboard.mrfinfit.in/logo%20(2).png" alt="FinFit" style="height: 40px;">
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 8px;">
+      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+        <img src="https://www.vfinfit.com/logo.jpg" alt="Vfinfit" style="height: 48px; width: 48px; border-radius: 50%; object-fit: cover;">
+        <div>
+          <h2 style="margin: 0; color: #13294B; font-size: 20px;">Vfinfit Financial Services</h2>
+          <span style="color: #64748b; font-size: 12px;">Official Bill of Supply &amp; Tax Compliance</span>
+        </div>
+      </div>
+      <p style="font-size: 15px; color: #1e293b;">Hi <strong>${customerName || "there"}</strong>,</p>
+      <p style="font-size: 14px; color: #334155;">Please find your official GST Bill of Supply invoice <strong>#${invoiceNo}</strong> attached as a PDF document.</p>
+      <p style="font-size: 13px; color: #475569;">You can also access and download all your invoices anytime through your Vfinfit Client Portal.</p>
+      <p style="color: #94a3b8; font-size: 12px; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 12px;">Vfinfit Financial Services Pvt. Ltd. · Finance Fit. Business Hit.</p>
     </div>
-    <p>Hi ${customerName || "there"},</p>
-    <p>Please find your invoice <strong>${invoiceNo}</strong> attached as a PDF.</p>
-    <p style="color: #888; font-size: 13px;">Mr Finfit — Finance Fit. Business Hit.</p>
   `;
   return { subject, html };
 }
@@ -93,32 +106,51 @@ function statusEmailTemplate({ customerName, requestId, status }) {
   const rejected = status === "REJECTED";
 
   const subject = rejected
-    ? `FinFit service request ${ref} — not approved`
-    : `FinFit service request ${ref} — approved`;
+    ? `Vfinfit Service Request #${ref} — Update: Verification Required`
+    : `Vfinfit Service Request #${ref} — Approved & In Progress`;
 
   const body = rejected
-    ? `Your service request <strong>#${ref}</strong> has been rejected due to failure to verify the identity documents. Please reapply after 24 hours.`
-    : `Your service request <strong>#${ref}</strong> has been approved. Your documents are verified and our team will contact you for the further procedure.`;
+    ? `Your service request <strong>#${ref}</strong> could not be processed due to incomplete identity documents. Please log into your portal to update your documents or reapply.`
+    : `Your service request <strong>#${ref}</strong> has been verified and approved! Our expert compliance team has initiated your filing process.`;
 
   const html = `
-    <div style="margin-bottom: 16px;">
-      <img src="https://dashboard.mrfinfit.in/logo%20(2).png" alt="FinFit" style="height: 40px;">
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 8px;">
+      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+        <img src="https://www.vfinfit.com/logo.jpg" alt="Vfinfit" style="height: 48px; width: 48px; border-radius: 50%; object-fit: cover;">
+        <div>
+          <h2 style="margin: 0; color: #13294B; font-size: 20px;">Vfinfit Financial Services</h2>
+          <span style="color: #64748b; font-size: 12px;">Service Request Status Notification</span>
+        </div>
+      </div>
+      <p style="font-size: 15px; color: #1e293b;">Hi <strong>${customerName || "there"}</strong>,</p>
+      <div style="padding: 14px; background: ${rejected ? '#fef2f2' : '#f0fdf4'}; border-left: 4px solid ${rejected ? '#ef4444' : '#10b981'}; border-radius: 4px; margin: 16px 0;">
+        <p style="margin: 0; font-size: 14px; color: ${rejected ? '#991b1b' : '#166534'};">${body}</p>
+      </div>
+      <p style="font-size: 13px; color: #475569;">You can track real-time status and download deliverables by logging into <a href="https://www.vfinfit.com/dashboard" style="color:#13294B; font-weight:bold;">vfinfit.com</a>.</p>
+      <p style="color: #94a3b8; font-size: 12px; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 12px;">Vfinfit Financial Services Pvt. Ltd. · Finance Fit. Business Hit.</p>
     </div>
-    <p>Hi ${customerName || "there"},</p>
-    <p>${body}</p>
-    <p style="color: #888; font-size: 13px;">Mr Finfit — Finance Fit. Business Hit.</p>
   `;
   return { subject, html };
 }
 
 function otpEmailTemplate({ otp }) {
-  const subject = `Your FinFit Login OTP: ${otp}`;
+  const subject = `Your Vfinfit Verification Code: ${otp}`;
   const html = `
-    <div style="margin-bottom: 16px;">
-      <img src="https://dashboard.mrfinfit.in/logo%20(2).png" alt="FinFit" style="height: 40px;">
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 8px;">
+      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+        <img src="https://www.vfinfit.com/logo.jpg" alt="Vfinfit" style="height: 48px; width: 48px; border-radius: 50%; object-fit: cover;">
+        <div>
+          <h2 style="margin: 0; color: #13294B; font-size: 20px;">Vfinfit Financial Services</h2>
+          <span style="color: #64748b; font-size: 12px;">Security Verification</span>
+        </div>
+      </div>
+      <p style="font-size: 15px; color: #1e293b;">Your one-time verification code is:</p>
+      <div style="background: #f1f5f9; border-radius: 8px; padding: 18px; text-align: center; margin: 20px 0;">
+        <span style="font-size: 32px; font-weight: 800; letter-spacing: 6px; color: #13294B; font-family: monospace;">${otp}</span>
+      </div>
+      <p style="color: #64748b; font-size: 13px;">This code is valid for 5 minutes. Please do not share this OTP with anyone.</p>
+      <p style="color: #94a3b8; font-size: 12px; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 12px;">Vfinfit Financial Services Pvt. Ltd. · Finance Fit. Business Hit.</p>
     </div>
-    <p>Your 6-digit OTP code for FinFit Portal is: <strong style="font-size: 20px; color: #00B774;">${otp}</strong></p>
-    <p style="color: #888; font-size: 13px;">Valid for 5 minutes. Do not share this code with anyone.</p>
   `;
   return { subject, html };
 }
