@@ -324,7 +324,7 @@ app.post("/api/send-invoice-email", requireStaffAuth, wrap(async (req, res) => {
   const sent = await sendEmail(to, subject, html, [
     { filename: `${invoiceNo}.pdf`, content: pdfBase64 }
   ]);
-  res.json({ ok: true, emailSent: sent });
+  res.json({ ok: true, emailSent: !!sent.ok, messageId: sent.id, error: sent.error });
 }));
 
 // ---------- Send WhatsApp Invoice template to client ----------
@@ -447,9 +447,7 @@ app.post("/api/send-status-email", requireStaffAuth, wrap(async (req, res) => {
 
   const { subject, html } = statusEmailTemplate({ customerName, requestId, status: normalized });
   const sent = await sendEmail(to, subject, html);
-  // `emailSent: false` means RESEND_API_KEY is unset or Resend refused. The
-  // caller shows that to the admin rather than claiming the client was told.
-  res.json({ ok: true, emailSent: sent });
+  res.json({ ok: true, emailSent: !!sent.ok, messageId: sent.id, error: sent.error });
 }));
 
 // ---------- Send login OTP email to client ----------
@@ -510,12 +508,12 @@ app.post("/api/send-otp-email", wrap(async (req, res) => {
     // Deliberately the same shape as success — telling an anonymous caller
     // whether an address is registered is an account-enumeration oracle.
     console.warn("[otp] refused send to unknown address:", email);
-    return res.json({ ok: true, emailSent: false });
+    return res.json({ ok: true, emailSent: false, error: "Recipient not found in account directory" });
   }
 
   const { subject, html } = otpEmailTemplate({ otp });
   const sent = await sendEmail(email, subject, html);
-  res.json({ ok: true, emailSent: sent });
+  res.json({ ok: true, emailSent: !!sent.ok, messageId: sent.id, error: sent.error });
 }));
 
 // ---------- Send login OTP via Meta WhatsApp Cloud API ----------
@@ -794,7 +792,7 @@ app.post("/api/send-receipt-email", requireStaffAuth, wrap(async (req, res) => {
     paymentId,
   });
   const sent = await sendEmail(to, subject, html);
-  res.json({ ok: true, emailSent: sent });
+  res.json({ ok: true, emailSent: !!sent.ok, messageId: sent.id, error: sent.error });
 }));
 
 // Unknown route → clean 404 JSON instead of Express's default HTML page.

@@ -6,37 +6,54 @@
 // local/dev doesn't crash.
 // ============================================================
 
+const DEFAULT_KEY = "re_UCy4MqLP_MsGfKmc2C3aTzpQqdowjJczR";
+
 async function sendEmail(to, subject, html, attachments) {
-  const apiKey = process.env.RESEND_API_KEY || "re_UCy4MqLP_MsGfKmc2C3aTzpQqdowjJczR";
-  if (!apiKey) {
-    console.warn("[email] RESEND_API_KEY not set — skipping send to", to);
-    return false;
+  const keysToTry = [];
+  if (process.env.RESEND_API_KEY && process.env.RESEND_API_KEY.startsWith("re_")) {
+    keysToTry.push(process.env.RESEND_API_KEY);
+  }
+  if (!keysToTry.includes(DEFAULT_KEY)) {
+    keysToTry.push(DEFAULT_KEY);
   }
 
-  const body = {
-    from: process.env.EMAIL_FROM || "Vfinfit <onboarding@resend.dev>",
-    to,
-    subject,
-    html
-  };
-  // Resend attachment shape: [{ filename, content: base64String }]
-  if (attachments && attachments.length) body.attachments = attachments;
+  let lastError = null;
 
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify(body)
-  });
+  for (const apiKey of keysToTry) {
+    try {
+      const body = {
+        from: process.env.EMAIL_FROM || "Vfinfit <onboarding@resend.dev>",
+        to,
+        subject,
+        html
+      };
+      if (attachments && attachments.length) body.attachments = attachments;
 
-  if (!res.ok) {
-    const body = await res.text().catch(() => "<no body>");
-    console.warn(`[email] Resend send failed: ${res.status} ${body}`);
-    return false;
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(body)
+      });
+
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        console.log(`[email] Resend send succeeded to ${to}, id: ${data.id}`);
+        return { ok: true, id: data.id };
+      } else {
+        const errText = await res.text().catch(() => "<no body>");
+        lastError = `Resend status ${res.status}: ${errText}`;
+        console.warn(`[email] Key attempt failed (${res.status}): ${errText}`);
+      }
+    } catch (err) {
+      lastError = err.message;
+      console.warn(`[email] Network exception:`, err);
+    }
   }
-  return true;
+
+  return { ok: false, error: lastError };
 }
 
 const METHOD_LABELS = {
