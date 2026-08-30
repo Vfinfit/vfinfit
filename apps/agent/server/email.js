@@ -8,6 +8,8 @@
 
 const DEFAULT_KEY = "re_UCy4MqLP_MsGfKmc2C3aTzpQqdowjJczR";
 const SENDER_PRIMARY = process.env.EMAIL_FROM || "Vfinfit <support@vfinfit.in>";
+const SENDER_ALT = "Vfinfit <support@vfinfit.com>";
+const SENDER_LEGACY = "Vfinfit <support@mrfinfit.in>";
 const SENDER_FALLBACK = "Vfinfit <onboarding@resend.dev>";
 
 async function sendEmail(to, subject, html, attachments) {
@@ -22,10 +24,8 @@ async function sendEmail(to, subject, html, attachments) {
   let lastError = null;
 
   for (const apiKey of keysToTry) {
-    const fromAddresses = [SENDER_PRIMARY];
-    if (SENDER_PRIMARY !== SENDER_FALLBACK) {
-      fromAddresses.push(SENDER_FALLBACK);
-    }
+    // Generate unique list of senders to try in order of brand preference
+    const fromAddresses = [...new Set([SENDER_PRIMARY, SENDER_ALT, SENDER_LEGACY, SENDER_FALLBACK])];
 
     for (const fromAddr of fromAddresses) {
       try {

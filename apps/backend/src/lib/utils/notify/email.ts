@@ -12,24 +12,45 @@ export async function sendEmail(to: string, subject: string, html: string): Prom
         return;
     }
 
-    const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-            Authorization: `Bearer ${apiKey}`,
-            "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-            from: process.env.EMAIL_FROM || "Vfinfit <support@vfinfit.in>",
-            to,
-            subject,
-            html,
-        }),
-    });
+    const senders = [
+        process.env.EMAIL_FROM || "Vfinfit <support@vfinfit.in>",
+        "Vfinfit <support@vfinfit.com>",
+        "Vfinfit <support@mrfinfit.in>",
+        "Vfinfit <onboarding@resend.dev>"
+    ];
 
-    if (!res.ok) {
-        const body = await res.text().catch(() => "<no body>");
-        throw new Error(`Resend send failed: ${res.status} ${body}`);
+    let lastError: any = null;
+
+    for (const fromAddr of senders) {
+        try {
+            const res = await fetch("https://api.resend.com/emails", {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${apiKey}`,
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    from: fromAddr,
+                    to,
+                    subject,
+                    html,
+                }),
+            });
+
+            if (res.ok) {
+                console.log(`[email] Resend send succeeded from ${fromAddr} to ${to}`);
+                return;
+            } else {
+                const body = await res.text().catch(() => "<no body>");
+                lastError = new Error(`Resend status ${res.status} from ${fromAddr}: ${body}`);
+                console.warn(`[email] Resend attempt failed from ${fromAddr}:`, lastError.message);
+            }
+        } catch (err: any) {
+            lastError = err;
+        }
     }
+
+    throw lastError || new Error("Failed to send email via any configured Resend sender address");
 }
 
 /**
