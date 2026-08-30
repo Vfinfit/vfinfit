@@ -1,30 +1,47 @@
 import React, { useState } from 'react';
 import { X, PhoneCall, CheckCircle2, Clock, User, Phone, HelpCircle, Shield } from 'lucide-react';
+import { supabase } from '../services/supabaseAuth';
 
 export default function CallbackModal({ isOpen, onClose }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [topic, setTopic] = useState('Treasury Vault & 5.2% APY');
+  const [topic, setTopic] = useState('Statutory Treasury Vault (7.1% p.a.)');
   const [preferredTime, setPreferredTime] = useState('Immediate (Within 15 mins)');
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
 
+    try {
+      const notifId = crypto.randomUUID();
+      const { error } = await supabase.from("notification").insert({
+        id: notifId,
+        title: "New Call Back Request",
+        message: `${name} (${phone}) requested a call back regarding "${topic}". Preference: ${preferredTime}.`,
+        type: "CALLBACK_REQUEST",
+        is_read: false,
+        updated_at: new Date().toISOString()
+      });
+
+      if (error) {
+        console.error("Callback notification insert failed:", error);
+      }
+    } catch (err) {
+      console.error("Callback notification insert exception:", err);
+    }
+
+    setLoading(false);
+    setSubmitted(true);
     setTimeout(() => {
-      setLoading(false);
-      setSubmitted(true);
-      setTimeout(() => {
-        setSubmitted(false);
-        setName('');
-        setPhone('');
-        onClose();
-      }, 2500);
-    }, 600);
+      setSubmitted(false);
+      setName('');
+      setPhone('');
+      onClose();
+    }, 2500);
   };
 
   return (

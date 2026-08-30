@@ -672,9 +672,9 @@ const FinfitApp = {
             desc: n.message,
             time: timeAgo(n.created_at),
             rawTime: new Date(n.created_at || Date.now()).getTime(),
-            icon: n.type === "TASK_ASSIGNED" ? "fa-list-check" : "fa-bell",
-            color: n.type === "TASK_ASSIGNED" ? "var(--op-warning)" : "var(--op-navy)",
-            target: n.type === "TASK_ASSIGNED" ? taskTarget : null
+            icon: n.type === "CALLBACK_REQUEST" ? "fa-phone-volume" : n.type === "TASK_ASSIGNED" ? "fa-list-check" : "fa-bell",
+            color: n.type === "CALLBACK_REQUEST" ? "var(--op-success)" : n.type === "TASK_ASSIGNED" ? "var(--op-warning)" : "var(--op-navy)",
+            target: n.type === "CALLBACK_REQUEST" ? (this.activeRole === "ADMIN" ? "admin-overview" : "agent-workstation") : n.type === "TASK_ASSIGNED" ? taskTarget : null
           }));
         }
       } catch (e) {

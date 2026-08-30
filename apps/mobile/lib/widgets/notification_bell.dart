@@ -35,10 +35,9 @@ class _NotificationBellState extends State<NotificationBell> {
     setState(() => _loading = true);
     try {
       final res = await supabase
-          .from('service_request')
-          .select('id,createdAt,customer:customerId(name),service:serviceId(name)')
-          .eq('status', 'PENDING')
-          .order('createdAt', ascending: false)
+          .from('notification')
+          .select('id,title,message,type,is_read,updated_at')
+          .order('updated_at', ascending: false)
           .limit(20);
       _items = List<Map<String, dynamic>>.from(res);
     } catch (_) {
@@ -70,23 +69,32 @@ class _NotificationBellState extends State<NotificationBell> {
                       : _items.isEmpty
                           ? Padding(
                               padding: const EdgeInsets.symmetric(vertical: 24),
-                              child: Text('No pending applications.', style: TextStyle(color: colors.muted)))
+                              child: Text('No new notifications.', style: TextStyle(color: colors.muted)))
                           : ListView.builder(
                               shrinkWrap: true,
                               itemCount: _items.length,
                               itemBuilder: (context, i) {
                                 final item = _items[i];
-                                final customerName = item['customer']?['name'] ?? 'Someone';
-                                final serviceName = item['service']?['name'] ?? 'a service';
+                                final title = item['title'] ?? 'Notification';
+                                final desc = item['message'] ?? '';
+                                final type = item['type'] ?? '';
                                 DateTime? created;
                                 try {
-                                  created = DateTime.parse(item['createdAt']);
+                                  created = DateTime.parse(item['updated_at']);
                                 } catch (_) {}
+                                
+                                IconData iconData = Icons.notifications_none;
+                                if (type == 'CALLBACK_REQUEST') {
+                                  iconData = Icons.phone_callback;
+                                } else if (type == 'TASK_ASSIGNED') {
+                                  iconData = Icons.assignment;
+                                }
+                                
                                 return ListRow(
-                                  icon: Icons.notifications_none,
-                                  iconColor: widget.accentColor ?? colors.accent,
-                                  title: '$customerName applied for $serviceName',
-                                  subtitle: created != null ? _relativeTime(created) : '',
+                                  icon: iconData,
+                                  iconColor: type == 'CALLBACK_REQUEST' ? Colors.green : (widget.accentColor ?? colors.accent),
+                                  title: title,
+                                  subtitle: '$desc\n${created != null ? _relativeTime(created) : ""}',
                                   chevron: false,
                                 );
                               },
