@@ -58,7 +58,7 @@ export default function ClientPortalModal({ isOpen, onClose, onSwitchToStaff }) 
             <span className="text-[11px] font-medium text-[#6B7686] block mt-0.5">
               {mode === 'login' 
                 ? 'Sign in to access your financial compliance portal' 
-                : 'Open your FDIC/FSCS protected statutory account'}
+                : 'Open your DICGC protected statutory account (India)'}
             </span>
           </div>
           <button 

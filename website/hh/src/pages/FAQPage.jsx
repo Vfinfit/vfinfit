@@ -5,15 +5,15 @@ const faqCategories = [
   {
     title: 'Deposit Protection & Safety',
     items: [
-      { q: 'How is my deposit protected up to $250,000 / £85,000?', a: 'Your funds are held in ring-fenced statutory trust accounts at Tier-1 banks (JPMorgan Chase for USD, Barclays PLC for GBP). FDIC and FSCS government insurance applies per eligible individual depositor, not per account.' },
-      { q: 'What happens to my money if Vfinfit goes bankrupt?', a: 'Zero corporate contagion. Client funds are legally off-balance-sheet under CASS 7 statutory trust rules. An independent insolvency practitioner would return 100% of client balances directly to your personal account.' },
-      { q: 'Are my deposits actually insured or is this just marketing?', a: 'Fully insured via pass-through FDIC/FSCS structuring. You can verify the custody key and insurance status using our live Regulatory Verifier tool in the navbar.' },
+      { q: 'How is my deposit protected under statutory safeguards in India?', a: 'Your funds are held in ring-fenced statutory trust accounts at premier Indian Scheduled Commercial Banks (HDFC Bank, ICICI Bank, SBI). DICGC statutory deposit insurance applies per eligible individual depositor up to statutory limits under the RBI regulatory framework.' },
+      { q: 'What happens to my money if Vfinfit goes bankrupt?', a: 'Zero corporate contagion. Client funds are legally off-balance-sheet under the Indian Trusts Act (1882). An independent insolvency fiduciary would return 100% of client balances directly to your personal bank account.' },
+      { q: 'Are my deposits actually protected or is this just marketing?', a: 'Fully protected via statutory escrow ring-fencing and DICGC framework. You can verify our active corporate credentials and bank escrow status using our live Regulatory Verifier tool.' },
     ],
   },
   {
     title: 'Fees & Pricing',
     items: [
-      { q: 'Are there any hidden fees on my account?', a: 'Zero. Vfinfit operates under a signed Zero Hidden Fees Guarantee. Every fee (professional, custody, government statutory) is shown upfront before you commit. No account maintenance surcharges, no transaction markups, no exit penalties.' },
+      { q: 'Are there any hidden fees on my account?', a: 'Zero. Vfinfit operates under a signed Zero Hidden Fees Guarantee. Every fee (professional, statutory government, GST) is shown upfront in Indian Rupees (₹) before you commit. No maintenance surcharges, no transaction markups, no exit penalties.' },
       { q: 'How does the fee calculator work?', a: 'Select your service type (ITR, GST, Treasury Vault), adjust the amount slider, and see the exact breakdown including government GST. The Vfinfit platform markup line will always read ₹0.00.' },
       { q: 'Why are your fees lower than traditional CA firms?', a: 'Technology-driven efficiency. FinBot AI automates reconciliation and error-checking that manual CAs spend hours on. We pass those savings to you as flat-rate pricing.' },
     ],
@@ -21,7 +21,7 @@ const faqCategories = [
   {
     title: 'Security & Compliance',
     items: [
-      { q: 'What security certifications does Vfinfit hold?', a: 'SOC 2 Type II (independently audited by KPMG), ISO/IEC 27001:2022 (Information Security Management), GDPR & DPDP Act 2023 compliant. Zero critical vulnerabilities in latest penetration test.' },
+      { q: 'What security certifications does Vfinfit hold?', a: 'SOC 2 Type II (independently audited by KPMG), ISO/IEC 27001:2022 (Information Security Management), and India DPDP Act 2023 compliant. Zero critical vulnerabilities in latest penetration test.' },
       { q: 'How is my personal tax data encrypted?', a: 'AES-256 GCM encryption at rest and in transit via TLS 1.3. Documents stored in private cloud buckets with time-limited signed URLs. Cryptographic keys managed in FIPS 140-2 Level 3 Hardware Security Modules (HSMs).' },
       { q: 'Is my PAN / Aadhaar data safe?', a: 'Yes. Stored using zero-knowledge architecture — only authorized staff handling your specific case can access raw documents via short-lived signed URLs. No persistent access.' },
     ],

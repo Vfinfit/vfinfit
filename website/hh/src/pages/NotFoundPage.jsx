@@ -23,7 +23,7 @@ export default function NotFoundPage({ setActivePage }) {
         <div className="text-6xl font-black text-slate-900">404</div>
         <h1 className="text-2xl font-black text-slate-900">Page not found</h1>
         <p className="text-sm text-slate-600 leading-relaxed font-medium">
-          This page doesn't exist or has been moved. Don't worry — your deposits are still FDIC/FSCS insured and fully protected.
+          This page doesn't exist or has been moved. Don't worry — your deposits are still DICGC protected and fully safeguarded.
         </p>
 
         <div className="flex items-center justify-center gap-3 pt-2">

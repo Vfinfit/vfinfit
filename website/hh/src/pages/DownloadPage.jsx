@@ -12,7 +12,7 @@ const mobileFeatures = [
   {
     icon: ShieldCheck,
     title: "Pass-Through Insured Vaults",
-    desc: "Deposit protection up to $250k FDIC / £85k FSCS with quarterly Merkle root cryptographic audits."
+    desc: "Deposit protection up to ₹50 Lakh under DICGC framework with quarterly Merkle root cryptographic audits."
   },
   {
     icon: Bot,
@@ -27,11 +27,11 @@ const mobileFeatures = [
 ];
 
 const mobileScreens = [
-  { id: 'home', label: 'Home Vault', tag: 'Live APY 5.2%' },
+  { id: 'home', label: 'Home Vault', tag: 'Live 7.1% p.a.' },
   { id: 'services', label: 'Services & ITR', tag: 'AY 2026-27' },
   { id: 'consult', label: 'FinBot AI', tag: 'Online' },
   { id: 'vault', label: 'Documents', tag: 'AES-256' },
-  { id: 'security', label: 'FDIC Custody', tag: 'Audited' },
+  { id: 'security', label: 'DICGC Custody', tag: 'Audited' },
 ];
 
 export default function DownloadPage({ onOpenOnboarding }) {
@@ -56,7 +56,7 @@ export default function DownloadPage({ onOpenOnboarding }) {
           </h1>
 
           <p className="text-base sm:text-lg text-slate-600 max-w-xl mx-auto leading-relaxed font-medium">
-            File taxes, manage GST returns, monitor your 5.2% APY treasury yield, and verify statutory deposit protection — all from the Vfinfit mobile app with biometric security.
+            File taxes, manage GST returns, monitor your 7.1% p.a. treasury yield, and verify statutory deposit protection — all from the Vfinfit mobile app with biometric security.
           </p>
 
           {/* Store badges */}

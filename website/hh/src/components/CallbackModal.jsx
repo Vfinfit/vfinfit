@@ -117,11 +117,11 @@ export default function CallbackModal({ isOpen, onClose }) {
                   onChange={(e) => setTopic(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-[#13294B] focus:bg-white transition-all font-medium cursor-pointer"
                 >
-                  <option value="Treasury Vault & 5.2% APY">Treasury Vault & 5.2% APY (FDIC/FSCS)</option>
+                  <option value="Statutory Treasury Vault (7.1% p.a.)">Statutory Treasury Vault (7.1% p.a.)</option>
                   <option value="Tax & ITR Filing Support">Tax & ITR Filing Support (AY 2026-27)</option>
-                  <option value="Deposit Protection & Custody">Deposit Protection & Tier-1 Custody</option>
-                  <option value="Regulatory Licensing & Verification">Regulatory Licensing & Verification</option>
-                  <option value="MSME & Corporate Compliance">MSME & Corporate Compliance</option>
+                  <option value="Deposit Protection & Bank Escrow">Deposit Protection & Bank Escrow (DICGC)</option>
+                  <option value="Regulatory Licensing & Verification">Regulatory Licensing & Verification (MCA/CBDT)</option>
+                  <option value="MSME & Corporate Compliance">MSME & Corporate Compliance (GST/ROC)</option>
                 </select>
               </div>
 

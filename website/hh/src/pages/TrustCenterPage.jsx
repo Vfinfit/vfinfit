@@ -4,7 +4,7 @@ import BorderGlow from '../components/BorderGlow';
 import SpecularButton from '../components/SpecularButton';
 
 const nodes = [
-  { icon: Server, title: 'Statutory Custody Gateway', status: 'Operational (100%)', latency: '18ms', custodian: 'JPMorgan / Barclays', color: ['#3b82f6', '#10b981'] },
+  { icon: Server, title: 'Statutory Escrow Gateway', status: 'Operational (100%)', latency: '12ms', custodian: 'HDFC / ICICI Bank', color: ['#3b82f6', '#10b981'] },
   { icon: Database, title: 'Income Tax & GST E-Filing', status: 'Operational (100%)', latency: 'CBDT & GSTN Sync', custodian: 'API Gateway v2.4', color: ['#10b981', '#06b6d4'] },
   { icon: Lock, title: 'AES-256 Vault Encryption', status: 'Operational (100%)', latency: 'HSM Active', custodian: 'FIPS 140-2 Level 3', color: ['#8b5cf6', '#3b82f6'] },
   { icon: Activity, title: 'Audit Ledger Sync', status: 'Operational (100%)', latency: 'Merkle Root Valid', custodian: 'Quarterly KPMG Attest', color: ['#f59e0b', '#10b981'] },
@@ -30,7 +30,7 @@ export default function TrustCenterPage({ onOpenVerifier, onOpenOnboarding, setA
                 className="w-12 h-12 rounded-full object-cover border border-slate-300 shadow-sm"
               />
               <div className="inline-flex items-center gap-2 px-3.5 py-1 bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-bold rounded-full">
-                <Activity className="w-4 h-4 animate-pulse text-emerald-600" /> Live Operational & Financial Transparency Hub
+                <Activity className="w-4 h-4 animate-pulse text-emerald-600" /> Live Operational & Financial Transparency Hub (India)
               </div>
             </div>
 
@@ -42,7 +42,7 @@ export default function TrustCenterPage({ onOpenVerifier, onOpenOnboarding, setA
             </h1>
 
             <p className="text-sm sm:text-base text-slate-600 max-w-3xl leading-relaxed font-medium">
-              Monitor real-time system status, inspect cryptographic audit ledger snapshots, and verify 100%+ pass-through deposit solvency across Tier-1 bank custodians.
+              Monitor real-time system status, inspect cryptographic audit ledger snapshots, and verify 100%+ statutory deposit solvency across Indian Scheduled Commercial Bank custodians.
             </p>
 
             <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl flex flex-wrap items-center justify-between gap-4 text-xs font-mono">
@@ -95,7 +95,7 @@ export default function TrustCenterPage({ onOpenVerifier, onOpenOnboarding, setA
               <div>
                 <span className="text-xs font-mono text-emerald-700 font-bold uppercase">PROOF OF RESERVES</span>
                 <h3 className="text-2xl font-bold text-slate-900">Live Asset Collateralization Ratio</h3>
-                <p className="text-xs text-slate-500 font-medium">Comparing total client liabilities against Tier-1 bank custody balances</p>
+                <p className="text-xs text-slate-500 font-medium">Comparing total client liabilities against Indian bank escrow balances</p>
               </div>
               <div className="px-4 py-2 bg-emerald-100 border border-emerald-300 rounded-2xl text-emerald-800 text-xs font-mono font-bold">
                 Ratio: 100.2% Solvent
@@ -105,20 +105,20 @@ export default function TrustCenterPage({ onOpenVerifier, onOpenOnboarding, setA
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="p-5 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
                 <span className="text-xs text-slate-500 font-medium block">Total Client Liabilities:</span>
-                <span className="text-2xl font-black text-slate-900 font-mono">$2,410,580,291</span>
+                <span className="text-2xl font-black text-slate-900 font-mono">₹241.05 Cr</span>
                 <span className="text-[10px] text-slate-500 block font-medium">Exact client deposits across all accounts</span>
               </div>
 
               <div className="p-5 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
-                <span className="text-xs text-slate-500 font-medium block">Custody Reserve Monies:</span>
-                <span className="text-2xl font-black text-emerald-700 font-mono">$2,415,402,100</span>
-                <span className="text-[10px] text-emerald-700 block font-bold">Held at JPMorgan & Barclays statutory vaults</span>
+                <span className="text-xs text-slate-500 font-medium block">Custody Escrow Monies:</span>
+                <span className="text-2xl font-black text-emerald-700 font-mono">₹241.54 Cr</span>
+                <span className="text-[10px] text-emerald-700 block font-bold">Held at HDFC Bank & ICICI Bank escrow vaults</span>
               </div>
 
               <div className="p-5 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
                 <span className="text-xs text-slate-500 font-medium block">Net Surplus Cushion:</span>
-                <span className="text-2xl font-black text-blue-700 font-mono">+$4,821,809</span>
-                <span className="text-[10px] text-blue-700 block font-bold">0.2% over-collateralization reserve</span>
+                <span className="text-2xl font-black text-blue-700 font-mono">+₹48.2 Lakh</span>
+                <span className="text-[10px] text-blue-700 block font-bold">0.2% statutory safety reserve</span>
               </div>
             </div>
 

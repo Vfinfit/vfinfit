@@ -58,11 +58,11 @@ const plans = [
     ],
     includes: [
       "Everything in Business, plus:",
-      "Pass-through FDIC ($250k) / FSCS (£85k)",
+      "DICGC statutory protection & Scheduled Bank escrow",
       "Multi-entity statutory management",
       "Quarterly Merkle Root Proof of Reserves",
-      "Dedicated Relationship Manager",
-      "Custom compliance reporting",
+      "Dedicated Chartered Accountant Manager",
+      "Custom corporate compliance reporting",
     ],
   },
 ];

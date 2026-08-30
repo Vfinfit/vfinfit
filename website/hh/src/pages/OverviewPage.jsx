@@ -11,27 +11,27 @@ import FloatingReel from '../components/FloatingReel';
 
 const trustPillars = [
   {
-    image: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6e?w=900&h=1200&fit=crop',
+    image: '/deposit-protection.png',
     label: 'Deposit Protection',
     link: '#',
   },
   {
-    image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=900&h=1200&fit=crop',
+    image: '/regulatory-licensing.png',
     label: 'Regulatory Licensing',
     link: '#',
   },
   {
-    image: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=900&h=1200&fit=crop',
+    image: '/fee-transparency.png',
     label: 'Fee Transparency',
     link: '#',
   },
   {
-    image: 'https://images.unsplash.com/photo-1563986768609-322da13575f3?w=900&h=1200&fit=crop',
+    image: '/enterprise-security.png',
     label: 'Enterprise Security',
     link: '#',
   },
   {
-    image: 'https://images.unsplash.com/photo-1450133064473-71024230f91b?w=900&h=1200&fit=crop',
+    image: '/risk-disclosure.png',
     label: 'Risk Disclosures',
     link: '#',
   },
@@ -41,21 +41,21 @@ const features = [
   {
     icon: Shield,
     title: 'Statutory Deposit Vaults',
-    desc: 'Multi-custodian bank architecture ensuring your funds are segregated, bankruptcy-remote, and insured up to ₹50 Lakh / $250,000.',
+    desc: 'Multi-custodian bank architecture ensuring your funds are segregated, bankruptcy-remote, and protected under DICGC framework up to ₹50 Lakh.',
     color: 'emerald',
     badge: '100% Insolvency Immune',
   },
   {
     icon: FileCheck,
     title: 'Live Verifiable Licensing',
-    desc: 'Direct API integrations with regulatory registers. Verify fiduciary status, active licenses, and compliance standing in real time.',
+    desc: 'Direct API integrations with regulatory registers. Verify MCA corporate status, active CBDT e-filing authorization, and compliance standing in real time.',
     color: 'blue',
     badge: 'Live Regulator Sync',
   },
   {
     icon: Banknote,
     title: 'Zero Hidden Spread Fees',
-    desc: 'Fixed-tier pricing with zero undisclosed markups, zero FX loading, and full fee transparency before every transaction.',
+    desc: 'Fixed-tier pricing in Indian Rupees (₹) with zero undisclosed markups, zero hidden loading, and full fee transparency before every transaction.',
     color: 'amber',
     badge: '100% Fee Audited',
   },
@@ -72,18 +72,18 @@ const govtUpdates = [
   { tag: 'CBDT Tax Alert', text: 'AY 2026-27 E-Filing Active: New Tax Regime Section 87A rebate applicable up to ₹7,00,000 taxable income with notice defense included.' },
   { tag: 'GSTN Mandate', text: 'Automated GSTR-2B Input Tax Credit (ITC) reconciliation enforced for all active GSTINs to prevent mismatch notices.' },
   { tag: 'MCA Compliance', text: 'Section 43B(h) MSME 45-day payment tracking rule active for FY 2025-26 annual financial statement filings.' },
-  { tag: 'Statutory Custody', text: 'Pass-through FDIC ($250k) & FSCS (£85k) insurance verified across JPMorgan Chase and Barclays statutory accounts.' },
+  { tag: 'Statutory Custody', text: 'Segregated escrow accounts active at HDFC Bank, ICICI Bank, and SBI under RBI statutory guidelines.' },
   { tag: 'TDS Refund Drive', text: 'Automated 26AS/AIS excess TDS detection claiming refunds with average turnaround under 14 days.' },
   { tag: 'Proof of Reserves', text: 'Quarterly cryptographic Merkle Root verified 100.2% collateralized by independent auditor.' },
 ];
 
 const testimonials = [
   { name: 'Dr. Rajesh Mehta', role: 'Chief Medical Officer', text: 'Vfinfit completely eliminated the anxiety around my statutory tax filings. The direct live verification of custody gave me unmatched peace of mind.', rating: 5 },
-  { name: 'Sameer Varma', role: 'SaaS Founder & CEO', text: 'Moving our company treasury to Vfinfit’s bankruptcy-remote vaults earned us 5.2% APY with guaranteed FDIC backing. Flawless transparency.', rating: 5 },
+  { name: 'Sameer Varma', role: 'SaaS Founder & CEO', text: 'Moving our company treasury to Vfinfit’s bankruptcy-remote vaults earned us 7.1% p.a. with guaranteed DICGC backing. Flawless transparency.', rating: 5 },
   { name: 'Ananya K.', role: 'Freelance Consultant', text: 'FinBot AI caught three deduction opportunities my previous CA missed. The SOC 2 audit report gave me confidence with my client data.', rating: 5 },
 ];
 
-const marqueeItems = ['FDIC Insured', 'Zero Hidden Fees', 'SOC 2 Type II', 'ISO 27001', 'CASS 7 Trust', 'Real-Time Verification', '5.2% APY Vault', 'FCA Authorized', 'Proof of Reserves'];
+const marqueeItems = ['DICGC Insured', 'Zero Hidden Fees', 'SOC 2 Type II', 'ISO 27001', 'Indian Trusts Act', 'Real-Time Verification', '7.1% p.a. Vault', 'MCA Registered', 'Proof of Reserves'];
 
 export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrustBot, onOpenOnboarding, onOpenCallback, onOpenClientLogin }) {
   const [activeFeature, setActiveFeature] = useState(0);
@@ -116,7 +116,7 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
               <div className="inline-flex items-center gap-2.5 px-4 py-1.5 bg-white/90 border border-slate-200/80 shadow-sm rounded-full text-xs font-bold text-slate-700 backdrop-blur-md">
                 <img src="/logo.jpg" alt="Vfinfit" className="w-5 h-5 rounded-full object-cover border border-slate-300" />
                 <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
-                FDIC/FSCS Insured • SOC 2 Audited • Zero Hidden Fees
+                DICGC Insured • SOC 2 Audited • Zero Hidden Fees
               </div>
 
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight leading-[1.1]">
@@ -129,7 +129,7 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
               </h1>
 
               <p className="text-base sm:text-lg text-slate-600 leading-relaxed font-medium">
-                Vfinfit builds financial trust through verifiable infrastructure — deposit protection, regulatory licensing, fee transparency, and proactive risk disclosure. Every claim, independently auditable.
+                Vfinfit builds financial trust through verifiable infrastructure across India — statutory deposit protection, MCA regulatory licensing, zero hidden fees, and proactive tax risk disclosure.
               </p>
 
               <div className="flex flex-wrap items-center gap-3.5 pt-2">
@@ -169,7 +169,7 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
               {/* Trust metrics */}
               <div className="flex flex-wrap items-center gap-6 pt-4 text-xs text-slate-600 font-semibold border-t border-slate-200/60">
                 <div className="flex items-center gap-1.5">
-                  <Shield className="w-4 h-4 text-emerald-600" /> $250K FDIC Coverage
+                  <Shield className="w-4 h-4 text-emerald-600" /> ₹50 Lakh DICGC Coverage
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Award className="w-4 h-4 text-blue-600" /> SOC 2 Type II Audited
@@ -416,7 +416,7 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
                 </span>
               </h2>
               <p className="text-sm text-slate-600 leading-relaxed max-w-md font-medium">
-                Open your FDIC-insured vault in under 5 minutes. Every claim on this page is independently auditable through our Trust Center.
+                Open your DICGC-protected statutory vault in under 5 minutes. Every claim on this page is independently auditable through our Trust Center.
               </p>
               <div className="flex items-center gap-3">
                 <SpecularButton
@@ -454,13 +454,13 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
                   <div className="text-3xl font-black text-slate-900 font-cursive">₹4,82,350.00</div>
                   <div className="flex items-center gap-2 text-xs">
                     <TrendingUp className="w-4 h-4 text-emerald-600" />
-                    <span className="text-emerald-700 font-bold font-cursive">+5.2% APY</span>
-                    <span className="text-slate-500 font-medium">• Sovereign bond-backed</span>
+                    <span className="text-emerald-700 font-bold font-cursive">+7.1% p.a.</span>
+                    <span className="text-slate-500 font-medium">• Sovereign T-bill backed</span>
                   </div>
                   <div className="grid grid-cols-3 gap-3 pt-3 border-t border-slate-100">
                     <div>
-                      <div className="text-[10px] text-slate-500 font-medium">Insurance</div>
-                      <div className="text-xs text-emerald-700 font-bold font-cursive">FDIC ✓</div>
+                      <div className="text-[10px] text-slate-500 font-medium">Protection</div>
+                      <div className="text-xs text-emerald-700 font-bold font-cursive">DICGC ✓</div>
                     </div>
                     <div>
                       <div className="text-[10px] text-slate-500 font-medium">Hidden Fees</div>
@@ -468,7 +468,7 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
                     </div>
                     <div>
                       <div className="text-[10px] text-slate-500 font-medium">Custody</div>
-                      <div className="text-xs text-blue-700 font-bold font-cursive">JPMorgan</div>
+                      <div className="text-xs text-blue-700 font-bold font-cursive">HDFC Bank</div>
                     </div>
                   </div>
                 </div>

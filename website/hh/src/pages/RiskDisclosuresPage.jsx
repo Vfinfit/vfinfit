@@ -3,39 +3,39 @@ import { AlertTriangle, ChevronDown, ChevronUp, Shield, TrendingDown, Scale, Fil
 
 const riskCategories = [
   {
-    title: 'Market & Investment Risks',
+    title: 'Market & Statutory Risks',
     icon: TrendingDown,
     items: [
-      { q: 'Can I lose money on the Treasury Vault?', a: 'The Treasury Vault targets 5.2% APY backed by sovereign bonds (Indian G-Secs, US Treasuries). While these are among the safest instruments globally, yields are NOT guaranteed and may fluctuate. Capital is not at risk for sovereign-bond allocations, but fund NAV may vary.' },
-      { q: 'Are past returns indicative of future performance?', a: 'No. Past performance does not guarantee future results. This is a regulatory requirement and a factual statement. The 5.2% APY is a historical/projected rate based on current sovereign bond yields and may change.' },
-      { q: 'What if interest rates change?', a: 'If central banks (RBI, Fed, BoE) adjust rates, the Treasury Vault APY will adjust accordingly. We communicate rate changes 30 days in advance via email and dashboard notification.' },
+      { q: 'Can I lose money on the Statutory Treasury Vault?', a: 'The Statutory Vault targets up to 7.1% p.a. backed by RBI sovereign securities (Indian G-Secs, T-Bills). While these are backed by the sovereign credit of India, yields may fluctuate based on RBI repo rate cycles. Capital is held in segregated Scheduled Bank accounts under DICGC framework.' },
+      { q: 'Are past returns indicative of future performance?', a: 'No. Past performance does not guarantee future results. This is a regulatory requirement and a factual statement. Vault yields are projected based on prevailing RBI sovereign instrument rates and may adjust with policy updates.' },
+      { q: 'What if interest rates change in India?', a: 'If the Reserve Bank of India (RBI) adjusts the repo rate, Treasury Vault rates adjust accordingly. We communicate rate updates 30 days in advance via SMS, email, and dashboard notification.' },
     ],
   },
   {
     title: 'Operational & Platform Risks',
     icon: AlertCircle,
     items: [
-      { q: 'What if Vfinfit experiences a data breach?', a: 'Despite SOC 2 Type II and ISO 27001 certifications, zero-risk is impossible in cybersecurity. In a breach scenario, our incident response plan activates within 15 minutes. Affected users are notified within 72 hours (GDPR/DPDP requirement). Financial data is encrypted at rest (AES-256) — stolen data would be computationally infeasible to decrypt.' },
-      { q: 'What if the platform has extended downtime?', a: 'Our SLA targets 99.9% uptime. In extended outage scenarios, tax filing deadlines are escalated to manual processing by our compliance team. Vault funds remain safely held at custodian banks regardless of platform status.' },
-      { q: 'Can Vfinfit change fees after I commit?', a: 'No. Our Price Lock Promise guarantees the quoted fee is locked at commitment. However, government statutory fees (which we pass through at cost) may change if the government updates them.' },
+      { q: 'What if Vfinfit experiences a data incident?', a: 'Despite SOC 2 Type II and ISO 27001 certifications, zero-risk is impossible in cybersecurity. In any incident scenario, our response plan activates within 15 minutes under DPDP Act 2023 protocols. Financial data is encrypted at rest (AES-256) and in transit via TLS 1.3.' },
+      { q: 'What if the platform has extended downtime?', a: 'Our SLA targets 99.9% uptime. In extended outage scenarios, tax filing deadlines are escalated to manual processing by our compliance team. Vault funds remain safely held at Indian Scheduled Commercial Banks regardless of platform status.' },
+      { q: 'Can Vfinfit change fees after I commit?', a: 'No. Our Price Lock Promise guarantees the quoted fee in INR (₹) is locked at commitment. However, government statutory fees (which we pass through at cost) may change if the government updates them.' },
     ],
   },
   {
-    title: 'Regulatory & Legal Risks',
+    title: 'Regulatory & Legal Framework',
     icon: Scale,
     items: [
-      { q: 'What if regulations change in India?', a: 'Regulatory change is an inherent risk. If new regulations restrict Vfinfit\'s services, we will (a) communicate changes immediately, (b) assist in transitioning your data/filings to alternative providers, and (c) return all prepaid fees for unfulfilled services.' },
-      { q: 'Is Vfinfit registered with SEBI?', a: 'Vfinfit does not provide investment advisory services under SEBI\'s definition. The Treasury Vault routes to bank-held sovereign bond instruments — not securities. We have filed for appropriate SEBI category exemption. If SEBI classification changes, we will update our registration accordingly.' },
-      { q: 'What about tax law changes?', a: 'Tax law changes regularly. Vfinfit\'s compliance team monitors Union Budget announcements, CBDT circulars, and GST Council decisions in real-time. Returns are always filed under the law applicable at filing date.' },
+      { q: 'What if regulations change in India?', a: 'Regulatory change is an inherent risk. If new regulations restrict Vfinfit\'s services, we will (a) communicate changes immediately, (b) assist in transitioning your data/filings, and (c) return all prepaid fees for unfulfilled services.' },
+      { q: 'Is Vfinfit registered with SEBI?', a: 'Vfinfit does not provide investment advisory services under SEBI\'s definition. The Treasury Vault routes to bank-held sovereign G-Sec instruments — not speculative securities. We comply with all statutory entity exemptions.' },
+      { q: 'What about tax law changes in India?', a: 'Tax law changes regularly with Union Budget and CBDT notifications. Vfinfit\'s compliance team monitors CBDT circulars and GST Council decisions in real-time. Returns are always filed under the law applicable at filing date.' },
     ],
   },
   {
     title: 'Suitability & Eligibility',
     icon: FileWarning,
     items: [
-      { q: 'Is the Treasury Vault suitable for everyone?', a: 'No. The Treasury Vault is designed for conservative savers seeking capital preservation with modest yield. It is NOT suitable for: (a) individuals who cannot afford to have funds locked for the committed term, (b) those seeking high-growth equity-like returns, or (c) those who require immediate liquidity without notice.' },
-      { q: 'Are Vfinfit services available outside India?', a: 'Currently, tax filing services are available only for Indian residents. The Treasury Vault and deposit protection features are available for Indian, UK, and US residents with appropriate KYC documentation. Service availability may change based on regulatory approvals.' },
-      { q: 'What is the minimum investment for the Treasury Vault?', a: '₹10,000 (or equivalent in USD/GBP). There is no maximum limit, though FDIC/FSCS insurance caps apply per depositor.' },
+      { q: 'Is the Statutory Vault suitable for everyone?', a: 'No. The Statutory Vault is designed for conservative savers seeking capital preservation with modest yield. It is NOT suitable for: (a) individuals seeking speculative equity returns, or (b) those requiring instant intraday trading liquidity.' },
+      { q: 'Where do Vfinfit services operate?', a: 'Vfinfit operates strictly and exclusively within India across all states and union territories. All tax filings and statutory vault services are for Indian residents and MSME entities with valid PAN and Aadhaar.' },
+      { q: 'What is the minimum amount for the Statutory Vault?', a: '₹10,000. Statutory DICGC deposit insurance safeguards apply per depositor in Scheduled Commercial Banks.' },
     ],
   },
 ];
@@ -100,15 +100,12 @@ export default function RiskDisclosuresPage({ setActivePage, onOpenTrustBot }) {
       </div>
 
       {/* Regulatory fine print */}
-      <div className="p-6 bg-white border border-slate-200 rounded-2xl space-y-3 shadow-sm">
-        <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-          <Info className="w-4 h-4 text-slate-500" />
-          Full Regulatory Disclosure
-        </h3>
-        <p className="text-xs text-slate-500 leading-relaxed font-medium">
-          Vfinfit (FINT FIT TAXEX TAX SOLUTION OPC PVT LTD) provides digital financial compliance, tax optimization, GST filing, and asset custody routing services. Vfinfit is NOT a bank, NBFC, or securities broker. Banking services are provided through FDIC-insured / FSCS-protected Tier-1 custodian banks. Pass-through deposit insurance up to $250,000 (FDIC) / £85,000 (FSCS) per eligible depositor. Treasury Vault yield rates are non-guaranteed unless backed by sovereign bonds; rates reflect prevailing government bond yields and may fluctuate. This page constitutes a general risk disclosure and does not replace personalized financial advice.
-        </p>
-      </div>
+        <div className="p-6 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Statutory Regulatory Disclosure</h3>
+          <p className="text-xs text-slate-600 leading-relaxed font-medium">
+            Vfinfit (FINT FIT TAXEX TAX SOLUTION OPC PVT LTD) provides digital tax compliance, ITR filing, GST automation, and statutory treasury escrow routing services across India. Banking services are provided through Scheduled Commercial Banks (HDFC Bank, ICICI Bank, SBI) with DICGC statutory deposit protection up to statutory limits. This page constitutes a general risk disclosure and does not replace personalized tax/legal advice.
+          </p>
+        </div>
     </div>
   );
 }

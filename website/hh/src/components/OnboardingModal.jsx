@@ -130,15 +130,15 @@ export default function OnboardingModal({ isOpen, onClose, selectedProduct = 'Pe
                   <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
                     <div className="flex items-center gap-3 text-xs text-slate-700 font-medium">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                      <span>Ring-Fenced Statutory Trust Account Setup</span>
+                      <span>Ring-Fenced Statutory Escrow Account Setup</span>
                     </div>
                     <div className="flex items-center gap-3 text-xs text-slate-700 font-medium">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                      <span>Pass-Through FDIC / FSCS Coverage Confirmation</span>
+                      <span>DICGC Statutory Deposit Protection Confirmation</span>
                     </div>
                     <div className="flex items-center gap-3 text-xs text-slate-700 font-medium">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                      <span>Zero-Knowledge Encryption for Document Storage</span>
+                      <span>Zero-Knowledge Encryption for Document Storage (DPDP Act)</span>
                     </div>
                   </div>
 
@@ -149,7 +149,7 @@ export default function OnboardingModal({ isOpen, onClose, selectedProduct = 'Pe
                       required
                       value={formData.phone}
                       onChange={(e) => setFormData({...formData, phone: e.target.value})}
-                      placeholder="+1 (555) 000-1234 or +91 98765 43210"
+                      placeholder="+91 98765 43210"
                       className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white font-medium"
                     />
                   </div>
@@ -163,9 +163,9 @@ export default function OnboardingModal({ isOpen, onClose, selectedProduct = 'Pe
                   <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl text-xs space-y-2 text-slate-700 leading-relaxed">
                     <p className="font-bold text-slate-900">Trust & Risk Transparency Confirmation:</p>
                     <ul className="list-disc pl-4 space-y-1 text-slate-600 text-[11px]">
-                      <li>Deposits are custodied with Tier-1 partners (JPMorgan Chase / Barclays PLC).</li>
+                      <li>Deposits are custodied with Scheduled Commercial Banks (HDFC Bank / ICICI Bank / SBI).</li>
                       <li>Vfinfit guarantees 0.00% hidden platform fees.</li>
-                      <li>Capital in yield products carries low risk; principal deposit protection rules apply up to regulatory limits.</li>
+                      <li>Capital in yield products carries sovereign backing; principal deposit protection rules apply up to regulatory limits.</li>
                     </ul>
                   </div>
 

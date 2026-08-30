@@ -106,7 +106,7 @@ export default function AboutPage() {
                   <div className="text-[10px] font-bold text-slate-500 uppercase">Accounts Served</div>
                 </div>
                 <div>
-                  <div className="text-2xl font-black text-blue-700 font-mono">$2.4B</div>
+                  <div className="text-2xl font-black text-blue-700 font-mono">₹240+ Cr</div>
                   <div className="text-[10px] font-bold text-slate-500 uppercase">Protected</div>
                 </div>
               </div>

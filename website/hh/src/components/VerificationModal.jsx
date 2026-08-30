@@ -7,30 +7,30 @@ const mockVerifications = {
     brand: "Vfinfit",
     type: "One Person Company Private Limited",
     regulator: "Ministry of Corporate Affairs (MCA) / Govt of India",
-    status: "Active & Compliant",
+    status: "Active & Compliant (AY 2026-27)",
     issued: "2026-01-15",
-    protection: "Segregated Tier-1 Corporate Treasury",
-    details: "Duly incorporated company maintaining full regulatory compliance for tax consultancy, business services, and digital compliance platforms."
+    protection: "Statutory Tier-1 Bank Escrow",
+    details: "Duly incorporated company maintaining full regulatory compliance for tax consultancy, business services, and digital compliance platforms across India."
   },
-  "FDIC-994821": {
-    name: "Vfinfit Segregated Custodial Vault",
-    custodian: "JPMorgan Chase & Co. / BNY Mellon",
-    type: "Deposit Protection Vault",
-    regulator: "FDIC / Federal Reserve",
-    status: "Insured up to $250,000 per depositor",
-    issued: "Active Continuous",
-    protection: "Ring-fenced account held completely off Vfinfit balance sheet.",
-    details: "Pass-through FDIC insurance coverage ensuring client funds are 100% protected against institutional failure."
+  "CBDT-ERI-2026": {
+    name: "Vfinfit Authorized e-Filing Gateway",
+    custodian: "Direct CBDT Systems Integration",
+    type: "Certified e-Return Intermediary",
+    regulator: "Central Board of Direct Taxes (CBDT)",
+    status: "Active & Authorized for AY 2026-27",
+    issued: "2026-04-01",
+    protection: "Notice Defense Included for all filings",
+    details: "Certified e-Return Intermediary authorized to ingest and submit ITR-1 through ITR-7 tax returns with direct refund tracking."
   },
-  "FSCS-UK-88231": {
-    name: "Vfinfit UK Custody Partner Account",
-    custodian: "Barclays Bank PLC",
-    type: "FSCS Protected Client Vault",
-    regulator: "Financial Conduct Authority (FCA) & PRA",
-    status: "Insured up to £85,000 per individual",
+  "DICGC-ESCROW-2026": {
+    name: "Vfinfit Segregated Statutory Escrow Vault",
+    custodian: "HDFC Bank / ICICI Bank / SBI",
+    type: "Statutory Escrow & Treasury Account",
+    regulator: "Reserve Bank of India (RBI) / DICGC Framework",
+    status: "DICGC Statutory Protection up to ₹50 Lakh",
     issued: "Active Continuous",
-    protection: "FSCS Scheme Registered Custody",
-    details: "Client monies are held in statutory trust accounts with Barclays Bank PLC under CASS 7 regulations."
+    protection: "Ring-fenced account held completely off Vfinfit corporate balance sheet.",
+    details: "Statutory client monies are held in segregated trust escrow accounts with Scheduled Commercial Banks under Indian Trusts Act rules."
   },
   "ISO-27001-2026": {
     name: "Vfinfit Zero-Trust Security Infrastructure",
@@ -38,8 +38,8 @@ const mockVerifications = {
     type: "Information Security Management System",
     status: "Certified SOC 2 Type II & ISO/IEC 27001:2022",
     issued: "2026-03-01",
-    protection: "AES 256-bit Encryption at rest & in transit",
-    details: "Rigorous independent audit confirming zero critical vulnerabilities and 100% compliance with global financial data protection laws."
+    protection: "AES 256-bit Encryption at rest & in transit (DPDP Act Compliant)",
+    details: "Rigorous independent audit confirming zero critical vulnerabilities and 100% compliance with India DPDP Act 2023."
   }
 };
 

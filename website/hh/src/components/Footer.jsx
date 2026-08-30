@@ -17,7 +17,7 @@ const linkColumns = [
     links: [
       { label: 'Individual ITR Filing', page: 'products' },
       { label: 'MSME GST Automation', page: 'products' },
-      { label: 'High-Yield Vault (5.2%)', page: 'products' },
+      { label: 'Statutory Vault (7.1% p.a.)', page: 'products' },
       { label: 'Corporate Compliance', page: 'products' },
       { label: 'Proof of Reserves', page: 'trust-center' },
     ],
@@ -78,8 +78,8 @@ export default function Footer({ setActivePage }) {
               />
               <span className="text-lg font-extrabold text-slate-900">Vfinfit</span>
             </div>
-            <p className="text-xs text-slate-500 leading-relaxed max-w-xs">
-              Next-gen financial platform built around verifiable regulatory trust, deposit protection, and 100% fee transparency.
+            <p className="text-xs text-slate-500 leading-relaxed max-w-xs font-medium">
+              India's premier digital compliance platform built around verifiable regulatory trust, statutory deposit protection, and 100% fee transparency.
             </p>
             <div className="space-y-1 text-[11px] text-slate-500 font-mono">
               <div>FINT FIT TAXEX TAX SOLUTION OPC PVT LTD</div>
@@ -97,7 +97,7 @@ export default function Footer({ setActivePage }) {
                   <li key={j}>
                     <button
                       onClick={() => handleNav(link.page)}
-                      className="text-[13px] text-slate-600 hover:text-blue-600 font-medium transition-colors"
+                      className="text-[13px] text-slate-600 hover:text-blue-600 font-medium transition-colors cursor-pointer"
                     >
                       {link.label}
                     </button>
@@ -110,8 +110,8 @@ export default function Footer({ setActivePage }) {
 
         {/* Regulatory disclosure bar */}
         <div className="p-5 bg-white border border-slate-200 rounded-2xl mb-8 shadow-sm">
-          <p className="text-[11px] text-slate-600 leading-relaxed">
-            <strong className="text-amber-700">Regulatory Disclosure:</strong> Vfinfit provides digital financial compliance, tax optimization, GST filing, and asset custody routing. Banking services backed by FDIC-insured / FSCS-protected Tier-1 custodians (JPMorgan Chase & Barclays PLC). Pass-through deposit insurance up to $250,000 / £85,000. Yield rates non-guaranteed unless sovereign-bond-backed. Past performance ≠ future results.
+          <p className="text-[11px] text-slate-600 leading-relaxed font-medium">
+            <strong className="text-amber-700">Regulatory Disclosure:</strong> Vfinfit provides digital tax compliance, ITR preparation, GST automation, and statutory treasury escrow routing across India. Client deposits are held with Scheduled Commercial Banks (HDFC Bank, ICICI Bank, SBI) under DICGC statutory protection and Indian Trusts Act rules.
           </p>
         </div>
 

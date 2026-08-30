@@ -59,14 +59,18 @@ export default function FloatingTrustActions({ onOpenVerifier, onOpenTrustBot, i
           onMouseEnter={() => setHovered('trustbot')}
           onMouseLeave={() => setHovered(null)}
           aria-label="Ask TrustBot AI Compliance Assistant"
-          className="w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-gradient-to-tr from-blue-600 via-indigo-600 to-blue-500 text-white shadow-xl shadow-blue-600/30 hover:shadow-blue-600/45 hover:scale-108 active:scale-95 transition-all duration-200 flex items-center justify-center group relative overflow-hidden"
+          className="w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-white border-2 border-blue-600 shadow-xl shadow-blue-600/30 hover:shadow-blue-600/45 hover:scale-108 active:scale-95 transition-all duration-200 flex items-center justify-center group relative overflow-hidden p-1 cursor-pointer"
         >
           {/* Online active dot indicator */}
-          <span className="absolute top-2 right-2 w-2.5 h-2.5 bg-emerald-400 border-2 border-white rounded-full z-20" />
+          <span className="absolute top-1.5 right-1.5 w-3 h-3 bg-emerald-500 border-2 border-white rounded-full z-20 animate-pulse" />
 
-          <div className="relative z-10 flex flex-col items-center justify-center">
-            <Bot className="w-6 h-6 sm:w-7 sm:h-7 group-hover:scale-110 transition-transform duration-200" />
-            <span className="text-[9px] font-black tracking-tight leading-none text-white/90 mt-0.5">
+          <div className="relative z-10 flex flex-col items-center justify-center w-full h-full">
+            <img
+              src="/logo.jpg"
+              alt="Vfinfit AI Bot"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover group-hover:scale-110 transition-transform duration-200"
+            />
+            <span className="text-[8px] font-black tracking-tight leading-none text-blue-700 mt-0.5">
               AI BOT
             </span>
           </div>

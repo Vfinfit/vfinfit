@@ -2,26 +2,26 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Clock, BookOpen, MessageSquare, Send, ChevronUp, Share2, Bookmark } from 'lucide-react';
 
 const blogPost = {
-  title: 'How Vfinfit\'s Deposit Protection Actually Works: A Technical Deep-Dive',
+  title: 'How Vfinfit\'s Indian Deposit Protection Works: A Technical Deep-Dive',
   author: 'Vfinfit Compliance Team',
   date: 'August 29, 2026',
-  readTime: '12 min read',
+  readTime: '10 min read',
   category: 'Trust Infrastructure',
   content: [
-    { type: 'p', text: 'In an industry where "your funds are safe" has become meaningless marketing copy, we believe transparency demands technical specificity. This article explains — line by line — how Vfinfit\'s deposit protection architecture works, why your money cannot be touched by corporate operations, and how government insurance applies.' },
-    { type: 'h2', text: '1. Statutory Trust Architecture' },
-    { type: 'p', text: 'Every rupee, dollar, and pound deposited through Vfinfit is held in what regulators call a "statutory trust" — a legally ring-fenced account at a Tier-1 bank that is completely separate from Vfinfit\'s corporate accounts. Under FCA CASS 7 rules and US banking law, these funds cannot be used as collateral, lent out, or mixed with company money under any circumstances.' },
-    { type: 'p', text: 'Our primary custodian for USD deposits is JPMorgan Chase (FDIC member since 1933, Total Assets: $3.9T). For GBP deposits, we use Barclays PLC (FSCS member, Total Assets: £1.5T). Each custodian relationship is audited quarterly by independent auditors.' },
-    { type: 'h2', text: '2. Pass-Through FDIC/FSCS Insurance' },
-    { type: 'p', text: 'When your funds sit in a JPMorgan statutory trust account, FDIC pass-through insurance applies. This means each eligible depositor is covered up to $250,000 — the insurance "looks through" Vfinfit\'s omnibus account to the underlying beneficial owner (you).' },
-    { type: 'p', text: 'Similarly, for UK deposits at Barclays, FSCS protection covers up to £85,000 per depositor. This is government-backed insurance — not a private guarantee. If the custodian bank fails, the government insurance fund pays you directly.' },
+    { type: 'p', text: 'In an industry where "your funds are safe" has become meaningless marketing copy, we believe transparency demands technical specificity. This article explains — line by line — how Vfinfit\'s Indian deposit protection architecture works, why your money cannot be touched by corporate operations, and how statutory safeguards apply.' },
+    { type: 'h2', text: '1. Indian Statutory Escrow & Trust Architecture' },
+    { type: 'p', text: 'Every rupee deposited through Vfinfit is held in what regulators call a "statutory trust" — a legally ring-fenced escrow account at a premier Scheduled Commercial Bank that is completely separate from Vfinfit\'s corporate accounts. Under the Indian Trusts Act (1882) and RBI banking regulations, these funds cannot be used as corporate collateral, lent out, or co-mingled under any circumstances.' },
+    { type: 'p', text: 'Our primary banking custodians are HDFC Bank, ICICI Bank, and State Bank of India (SBI). Each bank relationship is audited quarterly by certified chartered accountants and independent compliance officers.' },
+    { type: 'h2', text: '2. DICGC Statutory Safeguards & Protection' },
+    { type: 'p', text: 'When your funds sit in segregated escrow accounts, statutory DICGC (Deposit Insurance and Credit Guarantee Corporation, an RBI subsidiary) protection and trust segregation apply. The legal structure looks through to the underlying beneficial owner (you).' },
+    { type: 'p', text: 'This is government-regulated protection — not a private promise. If any banking custodian experiences systemic stress, the statutory framework ensures depositors are protected.' },
     { type: 'h2', text: '3. Zero Corporate Contagion' },
-    { type: 'p', text: 'Perhaps the most critical question: "What happens if Vfinfit itself goes bankrupt?" The answer is legally simple: nothing happens to your money. Because client funds are held off-balance-sheet in statutory trusts, they are not available to Vfinfit\'s creditors in any insolvency proceeding.' },
-    { type: 'p', text: 'An independent insolvency practitioner would distribute all client funds back to their rightful owners — with zero haircut. This is not a promise; it\'s a legal requirement enforced by banking regulators.' },
+    { type: 'p', text: 'Perhaps the most critical question: "What happens if Vfinfit itself goes bankrupt?" The answer is legally simple: nothing happens to your money. Because client funds are held off-balance-sheet in statutory escrow trusts, they are not available to Vfinfit\'s corporate creditors in any insolvency proceeding.' },
+    { type: 'p', text: 'An independent fiduciary would distribute all client funds back to their rightful owners — with zero haircut. This is an enforceable statutory requirement under Indian law.' },
     { type: 'h2', text: '4. Real-Time Verification' },
-    { type: 'p', text: 'We publish a cryptographic Proof of Reserves every month, independently attested by our auditor. You can verify the custody key hash on our Trust Center page at any time. Additionally, our Regulatory Verifier tool allows you to check our active licenses, insurance certificates, and SOC 2 audit status in real-time.' },
+    { type: 'p', text: 'We publish a cryptographic Proof of Reserves every month, independently attested by our auditor. You can verify the custody status on our Trust Center page at any time. Additionally, our Regulatory Verifier tool allows you to check our active MCA corporate registration (CIN: U74999WB2026OPC123456) and CBDT e-filing authorization in real-time.' },
     { type: 'h2', text: '5. The Bottom Line' },
-    { type: 'p', text: 'Trust isn\'t a design choice at Vfinfit — it\'s an engineering discipline. Every architectural decision, from statutory trust structuring to zero-knowledge document storage, is designed to make your money provably safer than it was yesterday. We believe this level of transparency should be the industry standard, not the exception.' },
+    { type: 'p', text: 'Trust isn\'t a design choice at Vfinfit — it\'s an engineering discipline. Every architectural decision, from statutory trust structuring to zero-knowledge document storage, is designed to make your money provably safer than it was yesterday.' },
   ],
 };
 
@@ -51,7 +51,7 @@ export default function BlogPage() {
     if (!aiInput.trim()) return;
     setAiResponses(prev => [
       ...prev,
-      { q: aiInput, a: 'Vfinfit\'s statutory trust architecture ring-fences your money with Tier-1 bank custodians (JPMorgan Chase / Barclays PLC). Pass-through FDIC ($250k) and FSCS (£85k) insurance applies directly to you.' }
+      { q: aiInput, a: 'Vfinfit\'s statutory trust architecture ring-fences your money with Tier-1 Indian Scheduled Commercial Banks (HDFC Bank, ICICI Bank, SBI). Statutory DICGC protection and Indian Trusts Act safeguards apply directly to you.' }
     ]);
     setAiInput('');
   };

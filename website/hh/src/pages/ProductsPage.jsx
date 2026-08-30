@@ -18,16 +18,16 @@ const products = {
     { title: 'Company Incorporation', price: 'From ₹9,999', desc: 'OPC, Private Limited, LLP incorporation with complete document preparation.', features: ['Name reservation', 'MOA/AOA drafting', 'PAN/TAN/GST', 'Bank account opening'] },
   ],
   'Treasury & Yield': [
-    { title: 'High-Yield Vault (5.2% APY)', price: 'From ₹10,000', desc: 'Sovereign bond-backed savings instrument. FDIC/FSCS insured through pass-through custody at JPMorgan Chase / Barclays PLC.', features: ['Sovereign bond-backed', 'FDIC/FSCS insured', 'Zero custody fees', 'Monthly interest credit'] },
-    { title: 'Proof of Reserves', price: 'Free', desc: 'Cryptographic attestation of fund custody. Verify that all client funds are fully backed at any time.', features: ['Monthly attestation', 'Custody key verification', 'Independent auditor', 'Public hash'] },
-    { title: 'Corporate Treasury', price: 'Custom', desc: 'Institutional-grade cash management with multi-custodian allocation and custom yield targeting.', features: ['Multi-custodian', 'Custom allocation', 'Dedicated RM', 'Enhanced reporting'] },
+    { title: 'High-Yield Statutory Vault (7.1% p.a.)', price: 'From ₹10,000', desc: 'RBI-regulated sovereign instrument savings. DICGC statutory protection and ring-fenced escrow custody at HDFC Bank & ICICI Bank.', features: ['Sovereign T-bill backed', 'DICGC statutory protection', 'Zero custody fees', 'Monthly interest credit'] },
+    { title: 'Proof of Reserves', price: 'Free', desc: 'Cryptographic attestation of fund custody. Verify that all client funds are fully backed in Indian banks at any time.', features: ['Monthly attestation', 'Custody key verification', 'Independent auditor', 'Public hash'] },
+    { title: 'Corporate Treasury', price: 'Custom', desc: 'Institutional-grade cash management with multi-custodian Indian bank allocation and custom yield targeting.', features: ['Multi-custodian', 'Custom allocation', 'Dedicated CA', 'Enhanced reporting'] },
   ],
 };
 
 const clientStories = [
   { name: 'Arjun P.', role: 'Freelancer, Bangalore', text: 'Saved ₹42,000 in TDS refunds I didn\'t know I could claim. FinBot caught deductions my CA missed.', rating: 5 },
   { name: 'Neha & Co.', role: 'MSME, Pune', text: 'GST reconciliation used to take 3 days. Vfinfit does it automatically. Plus zero platform fees — exactly as promised.', rating: 5 },
-  { name: 'Vikram S.', role: 'NRI, London', text: 'The 5.2% vault yield is real — verified via Proof of Reserves. FSCS insurance on the GBP side is the clincher.', rating: 5 },
+  { name: 'Vikram S.', role: 'Tech Lead, Hyderabad', text: 'The 7.1% p.a. statutory vault yield is real — verified via Proof of Reserves. Strict Indian bank escrow custody gives me complete confidence.', rating: 5 },
 ];
 
 export default function ProductsPage({ setActivePage, onOpenOnboarding }) {

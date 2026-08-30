@@ -190,24 +190,24 @@ export default function ServicesTimeline({ onOpenOnboarding, setActivePage }) {
       content: (
         <div className="space-y-6">
           <p className="text-slate-700 text-sm md:text-base font-medium leading-relaxed">
-            Statutory ring-fenced savings and sovereign yield instruments with pass-through FDIC ($250,000) and FSCS (£85,000) government deposit protection at Tier-1 custodians.
+            Statutory ring-fenced savings and sovereign yield instruments with statutory DICGC deposit protection up to ₹50 Lakh at Indian Scheduled Commercial Banks.
           </p>
 
           <div className="p-6 bg-white border-2 border-emerald-500/30 rounded-2xl shadow-sm space-y-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full">
-                5.2% APY Yield
+                7.1% p.a. Yield
               </span>
               <span className="text-sm font-bold text-slate-500">From ₹10,000</span>
             </div>
-            <h4 className="text-xl font-black text-slate-900">Sovereign Bond-Backed Cash Vault</h4>
+            <h4 className="text-xl font-black text-slate-900">Sovereign T-Bill Backed Cash Vault</h4>
             <p className="text-xs text-slate-600 font-medium">
-              Funds are held legally off-balance-sheet at JPMorgan Chase and Barclays PLC under CASS 7 rules. Zero corporate contagion risk.
+              Funds are held legally off-balance-sheet at HDFC Bank, ICICI Bank, and SBI under Indian Trusts Act rules. Zero corporate contagion risk.
             </p>
             <div className="grid grid-cols-3 gap-3 pt-3 border-t border-slate-100 text-center">
               <div className="p-2.5 bg-slate-50 rounded-xl">
-                <div className="text-[10px] text-slate-500 font-bold">FDIC COVERAGE</div>
-                <div className="text-sm font-black text-emerald-700 font-cursive">$250,000</div>
+                <div className="text-[10px] text-slate-500 font-bold">DICGC PROTECTION</div>
+                <div className="text-sm font-black text-emerald-700 font-cursive">₹50,00,000</div>
               </div>
               <div className="p-2.5 bg-slate-50 rounded-xl">
                 <div className="text-[10px] text-slate-500 font-bold">CUSTODY FEES</div>
