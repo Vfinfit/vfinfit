@@ -88,12 +88,14 @@ export default function Navbar({ activePage, setActivePage, onOpenVerifier, onOp
           <div className="flex items-center justify-between h-16">
             
             {/* Brand Logo with cropped image */}
-            <button onClick={() => handleNav('overview')} className="flex items-center gap-3 group">
-              <img
-                src="/logo.jpg"
-                alt="Vfinfit Logo"
-                className="w-9 h-9 rounded-full object-cover border border-slate-200 shadow-sm group-hover:scale-105 transition-transform"
-              />
+            <button onClick={() => handleNav('overview')} className="flex items-center gap-2.5 group cursor-pointer">
+              <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-blue-600/30 shadow-md group-hover:scale-105 transition-transform flex-shrink-0">
+                <img
+                  src="/logo.jpg"
+                  alt="Vfinfit Logo"
+                  className="w-full h-full object-cover"
+                />
+              </div>
               <div className="text-left">
                 <span className="text-xl font-black text-slate-900 tracking-tight block leading-tight">
                   Vfinfit
