@@ -987,5 +987,12 @@
       navigateTo('overview');
     }
   </script>
+  <!-- Agentation Visual Feedback & Element Annotation Tool -->
+  <script type="module">
+    import { Agentation } from 'https://esm.sh/agentation@3.0.2';
+    try {
+      new Agentation();
+    } catch(e) {}
+  </script>
 </body>
 </html>
