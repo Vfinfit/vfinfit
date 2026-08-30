@@ -7,6 +7,8 @@
 // ============================================================
 
 const DEFAULT_KEY = "re_UCy4MqLP_MsGfKmc2C3aTzpQqdowjJczR";
+const SENDER_PRIMARY = process.env.EMAIL_FROM || "Vfinfit <support@vfinfit.in>";
+const SENDER_FALLBACK = "Vfinfit <onboarding@resend.dev>";
 
 async function sendEmail(to, subject, html, attachments) {
   const keysToTry = [];
@@ -20,36 +22,43 @@ async function sendEmail(to, subject, html, attachments) {
   let lastError = null;
 
   for (const apiKey of keysToTry) {
-    try {
-      const body = {
-        from: process.env.EMAIL_FROM || "Vfinfit <onboarding@resend.dev>",
-        to,
-        subject,
-        html
-      };
-      if (attachments && attachments.length) body.attachments = attachments;
+    const fromAddresses = [SENDER_PRIMARY];
+    if (SENDER_PRIMARY !== SENDER_FALLBACK) {
+      fromAddresses.push(SENDER_FALLBACK);
+    }
 
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify(body)
-      });
+    for (const fromAddr of fromAddresses) {
+      try {
+        const body = {
+          from: fromAddr,
+          to,
+          subject,
+          html
+        };
+        if (attachments && attachments.length) body.attachments = attachments;
 
-      if (res.ok) {
-        const data = await res.json().catch(() => ({}));
-        console.log(`[email] Resend send succeeded to ${to}, id: ${data.id}`);
-        return { ok: true, id: data.id };
-      } else {
-        const errText = await res.text().catch(() => "<no body>");
-        lastError = `Resend status ${res.status}: ${errText}`;
-        console.warn(`[email] Key attempt failed (${res.status}): ${errText}`);
+        const res = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(body)
+        });
+
+        if (res.ok) {
+          const data = await res.json().catch(() => ({}));
+          console.log(`[email] Resend send succeeded from ${fromAddr} to ${to}, id: ${data.id}`);
+          return { ok: true, id: data.id, sender: fromAddr };
+        } else {
+          const errText = await res.text().catch(() => "<no body>");
+          lastError = `Resend status ${res.status} from ${fromAddr}: ${errText}`;
+          console.warn(`[email] Attempt failed (${res.status}) from ${fromAddr}: ${errText}`);
+        }
+      } catch (err) {
+        lastError = err.message;
+        console.warn(`[email] Network exception from ${fromAddr}:`, err);
       }
-    } catch (err) {
-      lastError = err.message;
-      console.warn(`[email] Network exception:`, err);
     }
   }
 

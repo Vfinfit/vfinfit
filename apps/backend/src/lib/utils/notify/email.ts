@@ -19,7 +19,7 @@ export async function sendEmail(to: string, subject: string, html: string): Prom
             "Content-Type": "application/json",
         },
         body: JSON.stringify({
-            from: process.env.EMAIL_FROM || "Vfinfit <onboarding@resend.dev>",
+            from: process.env.EMAIL_FROM || "Vfinfit <support@vfinfit.in>",
             to,
             subject,
             html,
