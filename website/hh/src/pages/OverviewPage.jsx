@@ -244,20 +244,34 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
         </div>
       </section>
 
-      {/* ─── AccordionGallery — Trust Pillars ─── */}
-      <section className="py-20 bg-transparent border-b border-slate-200/60">
+      {/* ─── Social Proof & Fiduciary Highlights — Circular Testimonials ─── */}
+      <section className="py-20 bg-transparent border-b border-slate-200/60 overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-          <div className="text-center space-y-2">
-            <span className="text-xs font-bold uppercase tracking-widest text-blue-600">Five Pillars of Trust</span>
-            <h2 className="text-3xl font-black text-slate-900">What Makes Vfinfit Different</h2>
-            <p className="text-sm text-slate-500 max-w-lg mx-auto">Hover over each pillar to explore our foundational trust architecture</p>
+          <div className="text-center space-y-3">
+            <span className="text-xs font-bold uppercase tracking-widest text-blue-600">Client Reviews & Social Proof</span>
+            <h2 className="text-3xl md:text-4xl font-black text-slate-900">185,000+ Accounts Trust Vfinfit</h2>
+            <p className="text-sm text-slate-600 max-w-lg mx-auto font-medium">
+              Real business owners, professionals, and corporations verify our fiduciary claims daily.
+            </p>
           </div>
-          <div className="h-[520px]">
-            <AccordionGallery
-              defaultIndex={0}
-              expandRatio={0.62}
-              trigger="hover"
-              setActivePage={setActivePage}
+
+          <div className="bg-[#f7f7fa] p-8 sm:p-12 md:p-16 rounded-3xl min-h-[350px] flex items-center justify-center relative shadow-sm border border-slate-200/80 max-w-5xl mx-auto">
+            <CircularTestimonials
+              testimonials={circularTestimonialsList}
+              autoplay={true}
+              colors={{
+                name: "#0a0a0a",
+                designation: "#454545",
+                testimony: "#171717",
+                arrowBackground: "#141414",
+                arrowForeground: "#f1f1f7",
+                arrowHoverBackground: "#00A6FB",
+              }}
+              fontSizes={{
+                name: "28px",
+                designation: "16px",
+                quote: "19px",
+              }}
             />
           </div>
         </div>
@@ -280,7 +294,7 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
       </section>
 
       {/* ─── Features 13 — Interactive accordion feature list ─── */}
-      <section className="py-20 bg-transparent">
+      <section className="py-20 bg-transparent border-b border-slate-200/60">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             
@@ -376,34 +390,20 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
         </div>
       </section>
 
-      {/* ─── Social Proof — Circular Testimonials ─── */}
-      <section className="py-20 bg-transparent border-y border-slate-200/60 overflow-hidden">
+      {/* ─── AccordionGallery — Five Pillars of Trust ─── */}
+      <section className="py-20 bg-transparent border-b border-slate-200/60">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-          <div className="text-center space-y-3">
-            <span className="text-xs font-bold uppercase tracking-widest text-blue-600">Client Reviews & Social Proof</span>
-            <h2 className="text-3xl md:text-4xl font-black text-slate-900">185,000+ Accounts Trust Vfinfit</h2>
-            <p className="text-sm text-slate-600 max-w-lg mx-auto font-medium">
-              Real business owners, professionals, and corporations verify our fiduciary claims daily.
-            </p>
+          <div className="text-center space-y-2">
+            <span className="text-xs font-bold uppercase tracking-widest text-blue-600">Five Pillars of Trust</span>
+            <h2 className="text-3xl font-black text-slate-900">What Makes Vfinfit Different</h2>
+            <p className="text-sm text-slate-500 max-w-lg mx-auto">Hover over each pillar to explore our foundational trust architecture</p>
           </div>
-
-          <div className="bg-[#f7f7fa] p-8 sm:p-12 md:p-16 rounded-3xl min-h-[350px] flex items-center justify-center relative shadow-sm border border-slate-200/80 max-w-5xl mx-auto">
-            <CircularTestimonials
-              testimonials={circularTestimonialsList}
-              autoplay={true}
-              colors={{
-                name: "#0a0a0a",
-                designation: "#454545",
-                testimony: "#171717",
-                arrowBackground: "#141414",
-                arrowForeground: "#f1f1f7",
-                arrowHoverBackground: "#00A6FB",
-              }}
-              fontSizes={{
-                name: "28px",
-                designation: "16px",
-                quote: "19px",
-              }}
+          <div className="h-[520px]">
+            <AccordionGallery
+              defaultIndex={0}
+              expandRatio={0.62}
+              trigger="hover"
+              setActivePage={setActivePage}
             />
           </div>
         </div>
