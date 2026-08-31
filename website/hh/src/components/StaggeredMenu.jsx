@@ -66,10 +66,10 @@ export default function StaggeredMenu({
           isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       >
-        <div className="w-full h-full max-w-lg mx-auto flex flex-col justify-start p-5 sm:p-7 pt-16 pb-8 overflow-y-auto hide-scrollbar">
+        <div className="w-full h-full max-w-lg mx-auto flex flex-col justify-start p-4 sm:p-6 pt-4 pb-8 overflow-y-auto hide-scrollbar">
           
-          {/* Top Bar: Logo on Left, Simple "Directory" in Middle */}
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4 mb-6 flex-shrink-0 pr-12">
+          {/* Top Bar: Logo on Left, Simple "Directory" in Middle, seamlessly aligned with the top-right button */}
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-5 flex-shrink-0 pr-12 min-h-[48px]">
             
             {/* Logo on Left */}
             <div className="flex items-center gap-2.5">
@@ -86,7 +86,7 @@ export default function StaggeredMenu({
               Directory
             </h2>
 
-            {/* Spacer for alignment */}
+            {/* Spacer for right toggle button alignment */}
             <div className="w-6" />
           </div>
 
