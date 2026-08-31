@@ -9,6 +9,7 @@ import ServicesTimeline from '../components/ServicesTimeline';
 import VfinfitPhones from '../components/VfinfitPhones';
 import FloatingReel from '../components/FloatingReel';
 import { CircularTestimonials } from '../components/ui/circular-testimonials';
+import GoogleReviewsBadge from '../components/GoogleReviewsBadge';
 
 const trustPillars = [
   {
@@ -143,13 +144,17 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
             </div>
 
             {/* Right Column: Hero Content & Value Proposition */}
-            <div className="lg:col-span-6 text-left space-y-6 order-1 lg:order-2">
+            <div className="lg:col-span-6 text-left space-y-5 sm:space-y-6 order-1 lg:order-2">
               
-              {/* Top trust badge with cropped logo */}
-              <div className="inline-flex items-center gap-2.5 px-4 py-1.5 bg-white/90 border border-slate-200/80 shadow-sm rounded-full text-xs font-bold text-slate-700 backdrop-blur-md">
-                <img src="/logo.jpg" alt="Vfinfit" className="w-5 h-5 rounded-full object-cover border border-slate-300" />
-                <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
-                DICGC Insured • SOC 2 Audited • Zero Hidden Fees
+              {/* Top Google Reviews & Trust Badges */}
+              <div className="flex flex-wrap items-center gap-3">
+                <GoogleReviewsBadge />
+
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-white/90 border border-slate-200/80 shadow-sm rounded-full text-xs font-bold text-slate-700 backdrop-blur-md">
+                  <img src="/logo.jpg" alt="Vfinfit" className="w-4 h-4 rounded-full object-cover border border-slate-300" />
+                  <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
+                  DICGC Insured • SOC 2 Audited
+                </div>
               </div>
 
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight leading-[1.1]">
