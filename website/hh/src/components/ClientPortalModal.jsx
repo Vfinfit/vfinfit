@@ -44,11 +44,19 @@ export default function ClientPortalModal({ isOpen, onClose, onSwitchToStaff }) 
       return;
     }
 
-    setSuccessMsg(mode === 'login' ? 'Authentication successful! Loading your Vault…' : 'Account registered! Entering Portal…');
+    const targetRole = (res.user?.role || 'client').toLowerCase();
+    let redirectUrl = '/dashboard';
+    if (targetRole === 'kiosk') {
+      redirectUrl = '/dashboard?role=kiosk';
+    } else if (targetRole === 'employee' || targetRole === 'admin') {
+      redirectUrl = '/dashboard?role=employee';
+    }
+
+    setSuccessMsg(mode === 'login' ? 'Authentication successful! Entering Portal…' : 'Account registered! Entering Portal…');
 
     setTimeout(() => {
       onClose();
-      window.location.href = '/dashboard';
+      window.location.href = redirectUrl;
     }, 600);
   };
 

@@ -12,14 +12,17 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 });
 
 export const authService = {
-  async signIn({ email, password, roleHint = 'CUSTOMER' }) {
+  async signIn({ email, password, roleHint = 'client' }) {
     try {
       const emailLower = (email || '').toLowerCase().trim();
-      const isAdmin = /admin|ceo|director|superadmin|heysamiksha|varij/i.test(emailLower) ||
+      const isAdmin = /admin|ceo|director|superadmin|employee|heysamiksha|varij/i.test(emailLower) ||
         ["singh.variz19@gmail.com", "heysamiksha2005@gmail.com", "admin@finfit.in", "support@finfit.in", "ceo@finfit.in", "admin@mrfinfit.in", "admin@finfit.io"].includes(emailLower) ||
-        roleHint === 'ADMIN';
+        roleHint === 'employee' || roleHint === 'ADMIN';
 
-      const userRole = isAdmin ? 'ADMIN' : (roleHint === 'AGENT' ? 'AGENT' : 'CUSTOMER');
+      const isKiosk = /kiosk|agent/i.test(emailLower) || roleHint === 'kiosk' || roleHint === 'AGENT';
+
+      // Roles defined in finfit-auth-workflow.md: 'client' | 'employee' | 'kiosk'
+      const normalizedRole = isAdmin ? 'employee' : (isKiosk ? 'kiosk' : 'client');
 
       let session = null;
       let user = null;
@@ -37,7 +40,7 @@ export const authService = {
             options: {
               data: {
                 name: email.split('@')[0],
-                role: userRole,
+                role: normalizedRole,
               },
             },
           });
@@ -50,17 +53,20 @@ export const authService = {
         console.warn("Supabase auth check:", err);
       }
 
+      // Check role from user_metadata or fallback to normalizedRole
+      const effectiveRole = user?.user_metadata?.role || normalizedRole;
+
       const userObj = {
-        id: user?.id || `usr_${userRole.toLowerCase()}_${Date.now()}`,
-        name: user?.user_metadata?.name || (isAdmin ? 'Alexander Vance (Admin)' : (userRole === 'AGENT' ? 'Rajesh Kumar (Kiosk Agent)' : (email.split('@')[0] || 'Vault Client'))),
+        id: user?.id || `usr_${effectiveRole}_${Date.now()}`,
+        name: user?.user_metadata?.name || (effectiveRole === 'employee' ? 'Alexander Vance (Admin)' : (effectiveRole === 'kiosk' ? 'Rajesh Kumar (Kiosk Agent)' : (email.split('@')[0] || 'Vault Client'))),
         email: email,
-        role: userRole,
+        role: effectiveRole,
       };
 
       try {
         localStorage.setItem('finfit_auth_session', JSON.stringify({
           authenticated: true,
-          role: userRole,
+          role: effectiveRole,
           user: userObj,
         }));
       } catch (e) {}
@@ -71,8 +77,10 @@ export const authService = {
     }
   },
 
-  async signUp({ email, password, name, phone, role = 'CUSTOMER' }) {
+  async signUp({ email, password, name, phone, role = 'client' }) {
     try {
+      const normalizedRole = (role === 'employee' || role === 'ADMIN') ? 'employee' : ((role === 'kiosk' || role === 'AGENT') ? 'kiosk' : 'client');
+
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -82,7 +90,7 @@ export const authService = {
             name: name || '',
             full_name: name || '',
             phone: phone || '',
-            role: role,
+            role: normalizedRole,
           },
         },
       });
@@ -94,13 +102,13 @@ export const authService = {
         name: name || email.split('@')[0],
         email: email,
         phone: phone || '',
-        role: role,
+        role: normalizedRole,
       };
 
       try {
         localStorage.setItem('finfit_auth_session', JSON.stringify({
           authenticated: true,
-          role: role,
+          role: normalizedRole,
           user: userObj,
         }));
       } catch (e) {}

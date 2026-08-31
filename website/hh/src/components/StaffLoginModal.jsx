@@ -34,10 +34,18 @@ export default function StaffLoginModal({ isOpen, onClose, onSwitchToClient }) {
       return;
     }
 
+    const targetRole = (res.user?.role || (role === 'ADMIN' ? 'employee' : 'kiosk')).toLowerCase();
+    let redirectUrl = '/dashboard';
+    if (targetRole === 'kiosk') {
+      redirectUrl = '/dashboard?role=kiosk';
+    } else if (targetRole === 'employee' || targetRole === 'admin') {
+      redirectUrl = '/dashboard?role=employee';
+    }
+
     setSuccess(true);
     setTimeout(() => {
       onClose();
-      window.location.href = '/dashboard';
+      window.location.href = redirectUrl;
     }, 600);
   };
 
