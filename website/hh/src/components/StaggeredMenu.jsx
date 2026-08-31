@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { PhoneCall, ShieldCheck, ChevronRight, X } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 
 export default function StaggeredMenu({
   position = 'right',
@@ -29,7 +29,7 @@ export default function StaggeredMenu({
 
   return (
     <>
-      {/* Fixed Menu Toggle Button */}
+      {/* Single Fixed Menu Toggle & Close Button */}
       <button
         onClick={toggleMenu}
         className="fixed z-[10000] flex flex-col items-center justify-center w-11 h-11 rounded-2xl bg-white/95 text-[#071747] shadow-lg border border-slate-200 backdrop-blur-md cursor-pointer transition-all duration-300 hover:scale-105 active:scale-95"
@@ -66,10 +66,10 @@ export default function StaggeredMenu({
           isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       >
-        <div className="w-full h-full max-w-lg mx-auto flex flex-col justify-between p-5 sm:p-7 pt-16 pb-8 overflow-y-auto hide-scrollbar">
+        <div className="w-full h-full max-w-lg mx-auto flex flex-col justify-start p-5 sm:p-7 pt-16 pb-8 overflow-y-auto hide-scrollbar">
           
-          {/* Top Bar: Logo on Left, Simple "Directory" in Middle, Close Button on Right */}
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4 mb-4 flex-shrink-0">
+          {/* Top Bar: Logo on Left, Simple "Directory" in Middle */}
+          <div className="flex items-center justify-between border-b border-slate-100 pb-4 mb-6 flex-shrink-0 pr-12">
             
             {/* Logo on Left */}
             <div className="flex items-center gap-2.5">
@@ -86,55 +86,12 @@ export default function StaggeredMenu({
               Directory
             </h2>
 
-            {/* Close Button on Right */}
-            <button
-              onClick={() => setIsOpen(false)}
-              className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#071747] flex items-center justify-center transition-colors shadow-sm cursor-pointer"
-              aria-label="Close directory"
-            >
-              <X className="w-5 h-5 text-[#071747]" />
-            </button>
+            {/* Spacer for alignment */}
+            <div className="w-6" />
           </div>
 
-          {/* Quick CTA Action Tiles (Clean White with Navy & Emerald Accents) */}
-          <div className="grid grid-cols-2 gap-3 mb-5 flex-shrink-0">
-            <button
-              onClick={() => {
-                setIsOpen(false);
-                const callItem = items.find(i => i.label?.toLowerCase().includes('call'));
-                if (callItem?.onClick) callItem.onClick();
-              }}
-              className="p-3.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 rounded-2xl flex items-center gap-3 text-left shadow-sm active:scale-95 transition-all cursor-pointer"
-            >
-              <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center flex-shrink-0 shadow-sm">
-                <PhoneCall className="w-4 h-4" />
-              </div>
-              <div>
-                <b className="text-xs font-black text-[#071747] block leading-tight">Get Call Back</b>
-                <span className="text-[10px] text-emerald-700 font-semibold">Free CA advice</span>
-              </div>
-            </button>
-
-            <button
-              onClick={() => {
-                setIsOpen(false);
-                const vaultItem = items.find(i => i.label?.toLowerCase().includes('client') || i.label?.toLowerCase().includes('vault'));
-                if (vaultItem?.onClick) vaultItem.onClick();
-              }}
-              className="p-3.5 bg-blue-50 hover:bg-blue-100 border border-blue-200/80 rounded-2xl flex items-center gap-3 text-left shadow-sm active:scale-95 transition-all cursor-pointer"
-            >
-              <div className="w-9 h-9 rounded-xl bg-[#071747] text-white flex items-center justify-center flex-shrink-0 shadow-sm">
-                <ShieldCheck className="w-4 h-4" />
-              </div>
-              <div>
-                <b className="text-xs font-black text-[#071747] block leading-tight">Client Vault</b>
-                <span className="text-[10px] text-blue-700 font-semibold">7.1% p.a. custody</span>
-              </div>
-            </button>
-          </div>
-
-          {/* Navigation Directory Grid (Clean Navy Blue text without numbers) */}
-          <div className="space-y-2.5 my-auto">
+          {/* Clean Directory Grid (Navy Blue text in clean white cards) */}
+          <div className="space-y-2.5 pb-6">
             <div className="grid grid-cols-2 gap-2.5">
               {items
                 .filter(item => !item.label?.toLowerCase().includes('call') && !item.label?.toLowerCase().includes('client portal'))
