@@ -27,17 +27,13 @@ export default function FloatingTrustActions({ onOpenCallback, onOpenTrustBot, i
           onMouseEnter={() => setHovered('callback')}
           onMouseLeave={() => setHovered(null)}
           aria-label="Get a Call Back"
-          className="w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-gradient-to-br from-emerald-500 to-teal-700 border-3 border-white text-white shadow-xl shadow-emerald-600/30 hover:shadow-emerald-600/50 hover:scale-108 active:scale-95 transition-all duration-200 flex items-center justify-center group relative overflow-hidden cursor-pointer"
+          className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 border-3 border-white text-white shadow-2xl shadow-emerald-600/40 hover:shadow-emerald-600/60 hover:scale-108 active:scale-95 transition-all duration-200 flex items-center justify-center group relative cursor-pointer"
         >
           {/* Subtle pulse ring */}
-          <span className="absolute inset-0 rounded-full bg-emerald-400/20 animate-ping" />
+          <span className="absolute inset-0 rounded-full bg-emerald-400/30 animate-ping" />
           
-          <div className="relative z-10 flex flex-col items-center justify-center">
-            <PhoneCall className="w-5 h-5 sm:w-6 sm:h-6 group-hover:scale-110 transition-transform duration-200 text-white" />
-            <span className="text-[8px] font-black tracking-tight leading-none text-emerald-100 mt-0.5 uppercase">
-              CALL
-            </span>
-          </div>
+          {/* Zoomed-out prominent phone icon */}
+          <PhoneCall className="w-7 h-7 sm:w-8 sm:h-8 text-white group-hover:scale-110 transition-transform duration-200 relative z-10" />
         </button>
       </div>
 
