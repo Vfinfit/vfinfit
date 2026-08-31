@@ -204,7 +204,7 @@ export default function App() {
 
       {/* Floating Trust Action Circular Buttons */}
       <FloatingTrustActions
-        onOpenVerifier={() => setIsVerifierOpen(true)}
+        onOpenCallback={() => setIsCallbackOpen(true)}
         onOpenTrustBot={() => setIsTrustBotOpen(true)}
         isTrustBotOpen={isTrustBotOpen}
       />
