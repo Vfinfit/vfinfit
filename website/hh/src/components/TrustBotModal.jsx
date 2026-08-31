@@ -173,21 +173,12 @@ export default function TrustBotModal({ isOpen, onClose }) {
                 </span>
               </div>
               <p className="text-[10px] font-medium text-[#6B7686] truncate max-w-[210px] sm:max-w-[240px]">
-                {currentKey ? 'OpenAI GPT-4o-mini Connected' : 'Grounded Compliance Intelligence'}
+                Grounded Compliance Intelligence
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1">
-            <button 
-              onClick={() => setShowSettings(!showSettings)}
-              title="OpenAI API Settings"
-              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                showSettings ? 'bg-blue-600 text-white' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/60'
-              }`}
-            >
-              <Key className="w-4 h-4" />
-            </button>
             <button 
               onClick={handleReset}
               title="Reset conversation"
@@ -204,53 +195,6 @@ export default function TrustBotModal({ isOpen, onClose }) {
             </button>
           </div>
         </div>
-
-        {/* API Key Configuration Flyout Panel */}
-        {showSettings && (
-          <div className="p-4 bg-slate-900 text-white border-b border-slate-700 animate-fadeIn space-y-2.5 flex-shrink-0">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-blue-400 flex items-center gap-1.5">
-                <Key className="w-3.5 h-3.5" /> OpenAI API Configuration
-              </span>
-              <span className="text-[10px] text-slate-400">Model: gpt-4o-mini</span>
-            </div>
-            <form onSubmit={handleSaveApiKey} className="space-y-2">
-              <input
-                type="password"
-                value={apiKeyInput}
-                onChange={(e) => setApiKeyInput(e.target.value)}
-                placeholder="sk-proj-..."
-                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 font-mono"
-              />
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[10px] text-slate-400">
-                  {currentKey ? '✓ Active API key configured.' : 'Key optional. Works with built-in compliance engine.'}
-                </p>
-                <div className="flex gap-2">
-                  {currentKey && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        saveOpenAIApiKey('');
-                        setCurrentKey('');
-                        setApiKeyInput('');
-                      }}
-                      className="px-2 py-1 text-[10.5px] font-bold text-red-400 hover:bg-red-950/40 rounded-lg"
-                    >
-                      Clear
-                    </button>
-                  )}
-                  <button
-                    type="submit"
-                    className="px-3 py-1 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-lg transition-colors cursor-pointer"
-                  >
-                    Save Key
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-        )}
 
         {/* Message Feed */}
         <div className="flex-1 p-3.5 sm:p-4 overflow-y-auto space-y-3 bg-slate-50/70">
