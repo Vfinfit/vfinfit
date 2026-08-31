@@ -390,24 +390,7 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
         </div>
       </section>
 
-      {/* ─── AccordionGallery — Five Pillars of Trust ─── */}
-      <section className="py-20 bg-transparent border-b border-slate-200/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-          <div className="text-center space-y-2">
-            <span className="text-xs font-bold uppercase tracking-widest text-blue-600">Five Pillars of Trust</span>
-            <h2 className="text-3xl font-black text-slate-900">What Makes Vfinfit Different</h2>
-            <p className="text-sm text-slate-500 max-w-lg mx-auto">Hover over each pillar to explore our foundational trust architecture</p>
-          </div>
-          <div className="h-[520px]">
-            <AccordionGallery
-              defaultIndex={0}
-              expandRatio={0.62}
-              trigger="hover"
-              setActivePage={setActivePage}
-            />
-          </div>
-        </div>
-      </section>
+
 
       {/* ─── CTA 14 — Light Split CTA with marquee ─── */}
       <section className="py-16 bg-transparent border-b border-slate-200/60">
