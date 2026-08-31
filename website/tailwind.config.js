@@ -7,33 +7,46 @@ export default {
   theme: {
     extend: {
       colors: {
-        primary: {
-          DEFAULT: '#0F172A',
-          foreground: '#F8FAFC',
-        },
-        accent: {
-          DEFAULT: '#2563EB',
-          hover: '#1D4ED8',
-        },
         brand: {
-          dark: '#0A0E17',
-          gold: '#F59E0B',
-          amber: '#78350F',
-        }
+          50: '#eef6ff',
+          100: '#e0edff',
+          200: '#c7dfff',
+          300: '#9ec7ff',
+          400: '#6ca3ff',
+          500: '#3b78ff',
+          600: '#1d54f7',
+          700: '#153ee3',
+          800: '#1733b8',
+          900: '#182e91',
+          950: '#0f1b58',
+        },
+        emeraldTrust: {
+          400: '#34d399',
+          500: '#10b981',
+          600: '#059669',
+          700: '#047857',
+        },
+        darkBg: '#090d16',
+        darkCard: '#111827',
+        darkBorder: 'rgba(255, 255, 255, 0.08)',
       },
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
-        heading: ['Sora', 'sans-serif'],
-        mono: ['IBM Plex Mono', 'monospace'],
+        sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+        mono: ['"Noto Serif"', 'serif'],
+        cursive: ['"Noto Serif"', 'serif'],
+        serif: ['"Noto Serif"', 'serif'],
+        notoSerif: ['"Noto Serif"', 'serif'],
+        heading: ['"Outfit"', '"Plus Jakarta Sans"', 'sans-serif'],
       },
-      keyframes: {
-        marquee: {
-          '0%': { transform: 'translateX(0%)' },
-          '100%': { transform: 'translateX(-50%)' },
-        }
+      boxShadow: {
+        'glow-blue': '0 0 25px -5px rgba(29, 84, 247, 0.4)',
+        'glow-emerald': '0 0 25px -5px rgba(16, 185, 129, 0.4)',
+        'card-hover': '0 20px 30px -10px rgba(0, 0, 0, 0.5)',
       },
-      animation: {
-        marquee: 'marquee 25s linear infinite',
+      backgroundImage: {
+        'hero-gradient': 'radial-gradient(ellipse 80% 50% at 50% -20%, rgba(29, 84, 247, 0.25), rgba(9, 13, 22, 0))',
+        'emerald-gradient': 'linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(5, 150, 105, 0.05) 100%)',
+        'glass-gradient': 'linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.01) 100%)',
       }
     },
   },

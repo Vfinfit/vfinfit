@@ -1,7 +1,7 @@
 {
   "version": 2,
   "buildCommand": "node build.js",
-  "outputDirectory": "website/hh/dist",
+  "outputDirectory": "website/dist",
   "routes": [
     {
       "src": "/api/(.*)",

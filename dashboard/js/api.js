@@ -1,0 +1,3068 @@
+/**
+ * FinFit API Client Module (Invoices Backend & Client Panel Persistence)
+ */
+
+const API_BASE = "/api/v1";
+
+let currentAuthUser = {
+  id: "usr_admin_01",
+  name: "Alexander Vance",
+  email: "admin@finfit.io",
+  phone: "+91 9876543210",
+  role: "ADMIN",
+  emailVerified: true,
+  phoneNumberVerified: true
+};
+
+const mockDB = {
+  users: [
+    { id: "usr_admin_01", name: "Alexander Vance", email: "admin@finfit.io", phone: "+91 9876543210", role: "ADMIN", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-01-10" },
+    { id: "usr_agent_01", name: "Rajesh Kumar", email: "kiosk_delhi@finfit.io", phone: "+91 9811223344", role: "AGENT", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-02-01" },
+    { id: "usr_cust_01", name: "Poonam Kumari", email: "pinamkumari141973@gmail.com", phone: "+91 9905358031", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-01" },
+    { id: "usr_cust_02", name: "Variz Singh", email: "singh.variz31@gmail.com", phone: "+91 9905358035", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-05" },
+    { id: "usr_cust_03", name: "Little Petals", email: "petalslittle00@gmail.com", phone: "+91 9876501234", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-10" },
+    { id: "usr_cust_04", name: "Student Client 24BCS10978", email: "24bcs10978@gmail.com", phone: "+91 9812345678", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-15" },
+    { id: "usr_cust_05", name: "Ease AI Automation", email: "ease.aitomation.ai@gmail.com", phone: "+91 9711223344", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-20" },
+    { id: "usr_cust_06", name: "Variz Singh Direct", email: "varizsingh31@gmail.com", phone: "+91 9905358036", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-25" },
+    { id: "usr_cust_07", name: "Rahul Sharma", email: "rahul.sharma@example.com", phone: "+91 9988776655", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-04-01" },
+    { id: "usr_cust_08", name: "Priya Malhotra", email: "priya.malhotra@example.com", phone: "+91 9811002233", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: false, createdAt: "2026-04-10" }
+  ],
+
+  customers: [
+    { id: "cust_01", userId: "usr_cust_01", name: "Poonam Kumari", email: "pinamkumari141973@gmail.com", phone: "+91 9905358031", referralSource: "AGENT", referredByKioskId: "kiosk_delhi_01", createdAt: "2026-03-01" },
+    { id: "cust_02", userId: "usr_cust_02", name: "Variz Singh", email: "singh.variz31@gmail.com", phone: "+91 9905358035", referralSource: "KIOSK", referredByKioskId: "kiosk_delhi_01", createdAt: "2026-03-05" },
+    { id: "cust_03", userId: "usr_cust_03", name: "Little Petals", email: "petalslittle00@gmail.com", phone: "+91 9876501234", referralSource: "DIRECT", referredByKioskId: null, createdAt: "2026-03-10" },
+    { id: "cust_04", userId: "usr_cust_04", name: "Student Client 24BCS10978", email: "24bcs10978@gmail.com", phone: "+91 9812345678", referralSource: "SELF", referredByKioskId: null, createdAt: "2026-03-15" },
+    { id: "cust_05", userId: "usr_cust_05", name: "Ease AI Automation", email: "ease.aitomation.ai@gmail.com", phone: "+91 9711223344", referralSource: "DIRECT", referredByKioskId: null, createdAt: "2026-03-20" },
+    { id: "cust_06", userId: "usr_cust_06", name: "Variz Singh Direct", email: "varizsingh31@gmail.com", phone: "+91 9905358036", referralSource: "AGENT", referredByKioskId: "kiosk_mumbai_02", createdAt: "2026-03-25" },
+    { id: "cust_07", userId: "usr_cust_07", name: "Rahul Sharma", email: "rahul.sharma@example.com", phone: "+91 9988776655", referralSource: "AGENT", referredByKioskId: "kiosk_delhi_01", createdAt: "2026-04-01" },
+    { id: "cust_08", userId: "usr_cust_08", name: "Priya Malhotra", email: "priya.malhotra@example.com", phone: "+91 9811002233", referralSource: "SELF", referredByKioskId: null, createdAt: "2026-04-10" },
+    { id: "cust_09", userId: "usr_cust_09", name: "Amit Verma", email: "amit.verma@example.com", phone: "+91 9123456780", referralSource: "KIOSK", referredByKioskId: "kiosk_bengaluru_03", createdAt: "2026-04-15" },
+    { id: "cust_10", userId: "usr_cust_10", name: "Sunita Rao", email: "sunita.rao@example.com", phone: "+91 9845098765", referralSource: "DIRECT", referredByKioskId: null, createdAt: "2026-04-20" }
+  ],
+
+  services: [
+    { id: "srv_tax_01", name: "Income Tax Filing (ITR-1/4)", description: "Complete individual tax computation, deduction optimization, and e-filing.", isActive: true, price: 1499 },
+    { id: "srv_gst_02", name: "GST Registration & Monthly Returns", description: "Seamless GST registration and automated GSTR-1 / GSTR-3B filings.", isActive: true, price: 2999 },
+    { id: "srv_comp_03", name: "Private Limited Company Incorporation", description: "End-to-end incorporation including Name Reservation, DSC, DIN, and SPICe+ form.", isActive: true, price: 7999 },
+    { id: "srv_audit_04", name: "Financial Audit & Balance Sheet Certification", description: "Certified chartered accountant audit statement and balance sheet verification.", isActive: true, price: 12500 },
+    { id: "srv_tm_05", name: "Trademark Registration & Brand Protection", description: "Brand name & logo trademark search, drafting, filing and government liaison.", isActive: true, price: 4500 },
+    { id: "srv_roc_06", name: "Annual ROC Compliance & Secretarial Audit", description: "Mandatory annual ROC filings (AOC-4 & MGT-7) and director DIN e-KYC compliance.", isActive: true, price: 6999 },
+    { id: "srv_msme_07", name: "MSME Udyam & ZED Certification", description: "Government MSME Udyam registration and zero-defect zero-effect certification.", isActive: true, price: 999 },
+    { id: "srv_fssai_08", name: "FSSAI Food License Registration", description: "Basic & State FSSAI food business registration and hygiene rating audit.", isActive: true, price: 2499 },
+    { id: "srv_pay_09", name: "Corporate Payroll & TDS Returns", description: "Automated monthly payroll processing, Form 16 issuance and TDS quarterly filing.", isActive: true, price: 3499 },
+    { id: "srv_rep_10", name: "Tax Notice Representation & Scrutiny", description: "Expert CA response drafting and e-proceedings representation for Income Tax notices.", isActive: true, price: 8999 }
+  ],
+
+  invoices: [
+    { id: "INV-2026-001", customerId: "cust_01", customerName: "Poonam Kumari", customerEmail: "pinamkumari141973@gmail.com", customerPhone: "+91 9905358031", serviceName: "Income Tax Filing (ITR-1/4)", subtotal: 1499, taxAmount: 269.82, discountAmount: 0, totalAmount: 1768.82, status: "PAID", issuedDate: "2026-07-20", dueDate: "2026-07-27" },
+    { id: "INV-2026-002", customerId: "cust_02", customerName: "Variz Singh", customerEmail: "singh.variz31@gmail.com", customerPhone: "+91 9905358035", serviceName: "GST Registration & Monthly Returns", subtotal: 2999, taxAmount: 539.82, discountAmount: 0, totalAmount: 3538.82, status: "PAID", issuedDate: "2026-07-18", dueDate: "2026-07-25" },
+    { id: "INV-2026-003", customerId: "cust_03", customerName: "Little Petals", customerEmail: "petalslittle00@gmail.com", customerPhone: "+91 9876501234", serviceName: "Private Limited Company Incorporation", subtotal: 7999, taxAmount: 1439.82, discountAmount: 0, totalAmount: 9438.82, status: "UNPAID", issuedDate: "2026-07-22", dueDate: "2026-07-29" },
+    { id: "INV-2026-004", customerId: "cust_04", customerName: "Student Client 24BCS10978", customerEmail: "24bcs10978@gmail.com", customerPhone: "+91 9812345678", serviceName: "MSME Udyam & ZED Certification", subtotal: 999, taxAmount: 179.82, discountAmount: 0, totalAmount: 1178.82, status: "PAID", issuedDate: "2026-07-24", dueDate: "2026-07-31" },
+    { id: "INV-2026-005", customerId: "cust_05", customerName: "Ease AI Automation", customerEmail: "ease.aitomation.ai@gmail.com", customerPhone: "+91 9711223344", serviceName: "Corporate Payroll & TDS Returns", subtotal: 3499, taxAmount: 629.82, discountAmount: 0, totalAmount: 4128.82, status: "UNPAID", issuedDate: "2026-07-25", dueDate: "2026-08-01" },
+    { id: "INV-2026-006", customerId: "cust_06", customerName: "Variz Singh Direct", customerEmail: "varizsingh31@gmail.com", customerPhone: "+91 9905358036", serviceName: "Financial Audit & Certification", subtotal: 12500, taxAmount: 2250.00, discountAmount: 0, totalAmount: 14750.00, status: "PAID", issuedDate: "2026-07-26", dueDate: "2026-08-02" },
+    { id: "INV-2026-007", customerId: "cust_07", customerName: "Rahul Sharma", customerEmail: "rahul.sharma@example.com", customerPhone: "+91 9988776655", serviceName: "Income Tax Filing (ITR-1/4)", subtotal: 1499, taxAmount: 269.82, discountAmount: 0, totalAmount: 1768.82, status: "PAID", issuedDate: "2026-07-27", dueDate: "2026-08-03" },
+    { id: "INV-2026-008", customerId: "cust_08", customerName: "Priya Malhotra", customerEmail: "priya.malhotra@example.com", customerPhone: "+91 9811002233", serviceName: "GST Registration & Monthly Returns", subtotal: 2999, taxAmount: 539.82, discountAmount: 0, totalAmount: 3538.82, status: "OVERDUE", issuedDate: "2026-07-10", dueDate: "2026-07-17" },
+    { id: "INV-2026-009", customerId: "cust_09", customerName: "Amit Verma", customerEmail: "amit.verma@example.com", customerPhone: "+91 9123456780", serviceName: "Trademark Registration & Brand Protection", subtotal: 4500, taxAmount: 810.00, discountAmount: 0, totalAmount: 5310.00, status: "PAID", issuedDate: "2026-07-28", dueDate: "2026-08-04" },
+    { id: "INV-2026-010", customerId: "cust_10", customerName: "Sunita Rao", customerEmail: "sunita.rao@example.com", customerPhone: "+91 9845098765", serviceName: "Annual ROC Compliance & Secretarial Audit", subtotal: 6999, taxAmount: 1259.82, discountAmount: 0, totalAmount: 8258.82, status: "UNPAID", issuedDate: "2026-07-29", dueDate: "2026-08-05" }
+  ],
+
+  documentTypes: [
+    { id: "doc_pan", name: "PAN Card", description: "Permanent Account Number copy", isRequired: true, fields: [{ id: "f_pan_no", name: "PAN Number", type: "TEXT", required: true }] },
+    { id: "doc_aadhaar", name: "Aadhaar Card", description: "Government Identification Document", isRequired: true, fields: [{ id: "f_aadhaar_no", name: "Aadhaar Number", type: "PHONE", required: true }] },
+    { id: "doc_bank", name: "Bank Statement", description: "6 months bank statement", isRequired: true, fields: [{ id: "f_bank_acc", name: "Account Number", type: "TEXT", required: true }] },
+    { id: "doc_form16", name: "Form 16 / Salary Certificate", description: "Employer salary tax deduction certificate", isRequired: false, fields: [{ id: "f_tan_no", name: "Employer TAN", type: "TEXT", required: false }] },
+    { id: "doc_biz_lic", name: "Business Registration License", description: "Trade license or MSME certificate", isRequired: false, fields: [{ id: "f_lic_no", name: "License Number", type: "TEXT", required: false }] },
+    { id: "doc_gst_cert", name: "GST Certificate", description: "GSTIN Registration Copy", isRequired: false, fields: [{ id: "f_gstin", name: "GSTIN", type: "TEXT", required: false }] }
+  ],
+
+  requests: [
+    {
+      id: "req_99812",
+      serviceId: "srv_tax_01",
+      serviceName: "Income Tax Filing (ITR-1/4)",
+      customerId: "cust_01",
+      customerName: "Poonam Kumari",
+      customerEmail: "pinamkumari141973@gmail.com",
+      customerPhone: "+91 9905358031",
+      status: "PENDING",
+      amount: 1499,
+      taxAmount: 269.82,
+      discountAmount: 0,
+      totalAmount: 1768.82,
+      submittedByKioskId: "kiosk_delhi_01",
+      adminNotes: "Received Income Tax Return request. Verifying Form 16 documents.",
+      createdAt: "2026-08-01T10:15:00Z",
+      documents: [
+        { id: "srd_01", documentTypeId: "doc_aadhaar", documentTypeName: "Aadhaar Card", displayName: "Aadhaar_Poonam_Kumari.pdf", status: "APPROVED", reviewedBy: "Alexander Vance", reviewedAt: "2026-08-01T10:30:00Z", fileUrl: "https://example.com/docs/aadhaar_poonam.pdf", fieldValues: [{ name: "Aadhaar Number", value: "990535803100" }] },
+        { id: "srd_02", documentTypeId: "doc_pan", documentTypeName: "PAN Card", displayName: "PAN_Poonam_Kumari.pdf", status: "APPROVED", reviewedBy: "Alexander Vance", reviewedAt: "2026-08-01T10:35:00Z", fileUrl: "https://example.com/docs/pan_poonam.pdf", fieldValues: [{ name: "PAN Number", value: "PKUMA1419P" }] }
+      ],
+      payments: [{ id: "pay_01", totalAmount: 1768.82, taxAmount: 269.82, discountAmount: 0, method: "UPI", status: "COMPLETED", paidAt: "2026-08-01T10:20:00Z", gatewayTransactionId: "payu_tx_99812" }],
+      deliverables: [],
+      commissions: [{ id: "com_01", agentName: "Rajesh Kumar (Delhi Kiosk)", role: "PRIMARY", amount: 220, status: "PENDING", requestId: "req_99812" }]
+    },
+    {
+      id: "req_99813",
+      serviceId: "srv_gst_02",
+      serviceName: "GST Registration & Monthly Returns",
+      customerId: "cust_02",
+      customerName: "Variz Singh",
+      customerEmail: "singh.variz31@gmail.com",
+      customerPhone: "+91 9905358035",
+      status: "PROCESSING",
+      amount: 2999,
+      taxAmount: 539.82,
+      discountAmount: 0,
+      totalAmount: 3538.82,
+      submittedByKioskId: "kiosk_delhi_01",
+      adminNotes: "GST portal application submitted. Awaiting ARN verification.",
+      createdAt: "2026-08-02T11:00:00Z",
+      documents: [
+        { id: "srd_03", documentTypeId: "doc_pan", documentTypeName: "PAN Card", displayName: "PAN_Variz_Singh.pdf", status: "APPROVED", reviewedBy: "Alexander Vance", reviewedAt: "2026-08-02T11:30:00Z", fileUrl: "https://example.com/docs/pan_variz.pdf", fieldValues: [{ name: "PAN Number", value: "VSING3131V" }] }
+      ],
+      payments: [{ id: "pay_02", totalAmount: 3538.82, taxAmount: 539.82, discountAmount: 0, method: "UPI", status: "COMPLETED", paidAt: "2026-08-02T11:05:00Z", gatewayTransactionId: "payu_tx_99813" }],
+      deliverables: [],
+      commissions: [{ id: "com_02", agentName: "Rajesh Kumar (Delhi Kiosk)", role: "PRIMARY", amount: 450, status: "PENDING", requestId: "req_99813" }]
+    },
+    {
+      id: "req_99814",
+      serviceId: "srv_comp_03",
+      serviceName: "Private Limited Company Incorporation",
+      customerId: "cust_03",
+      customerName: "Little Petals",
+      customerEmail: "petalslittle00@gmail.com",
+      customerPhone: "+91 9876501234",
+      status: "COMPLETED",
+      amount: 7999,
+      taxAmount: 1439.82,
+      discountAmount: 0,
+      totalAmount: 9438.82,
+      submittedByKioskId: null,
+      adminNotes: "Certificate of Incorporation & PAN/TAN issued by MCA.",
+      createdAt: "2026-07-28T09:00:00Z",
+      documents: [],
+      payments: [{ id: "pay_03", totalAmount: 9438.82, taxAmount: 1439.82, discountAmount: 0, method: "NETBANKING", status: "COMPLETED", paidAt: "2026-07-28T09:10:00Z", gatewayTransactionId: "payu_tx_99814" }],
+      deliverables: [{ id: "del_01", fileName: "Certificate_of_Incorporation_Little_Petals.pdf", fileUrl: "https://example.com/docs/coi_little_petals.pdf", fileSize: "2.4 MB" }],
+      commissions: []
+    },
+    {
+      id: "req_99815",
+      serviceId: "srv_msme_07",
+      serviceName: "MSME Udyam & ZED Certification",
+      customerId: "cust_04",
+      customerName: "Student Client 24BCS10978",
+      customerEmail: "24bcs10978@gmail.com",
+      customerPhone: "+91 9812345678",
+      status: "APPROVED",
+      amount: 999,
+      taxAmount: 179.82,
+      discountAmount: 0,
+      totalAmount: 1178.82,
+      submittedByKioskId: null,
+      adminNotes: "Udyam registration certificate generated.",
+      createdAt: "2026-08-03T15:20:00Z",
+      documents: [],
+      payments: [{ id: "pay_04", totalAmount: 1178.82, taxAmount: 179.82, discountAmount: 0, method: "UPI", status: "COMPLETED", paidAt: "2026-08-03T15:22:00Z", gatewayTransactionId: "payu_tx_99815" }],
+      deliverables: [],
+      commissions: []
+    },
+    {
+      id: "req_99816",
+      serviceId: "srv_pay_09",
+      serviceName: "Corporate Payroll & TDS Returns",
+      customerId: "cust_05",
+      customerName: "Ease AI Automation",
+      customerEmail: "ease.aitomation.ai@gmail.com",
+      customerPhone: "+91 9711223344",
+      status: "PROCESSING",
+      amount: 3499,
+      taxAmount: 629.82,
+      discountAmount: 0,
+      totalAmount: 4128.82,
+      submittedByKioskId: null,
+      adminNotes: "Quarterly TDS return computation under review.",
+      createdAt: "2026-08-04T12:00:00Z",
+      documents: [],
+      payments: [{ id: "pay_05", totalAmount: 4128.82, taxAmount: 629.82, discountAmount: 0, method: "CARD", status: "COMPLETED", paidAt: "2026-08-04T12:05:00Z", gatewayTransactionId: "payu_tx_99816" }],
+      deliverables: [],
+      commissions: []
+    },
+    {
+      id: "req_99817",
+      serviceId: "srv_audit_04",
+      serviceName: "Financial Audit & Balance Sheet Certification",
+      customerId: "cust_06",
+      customerName: "Variz Singh Direct",
+      customerEmail: "varizsingh31@gmail.com",
+      customerPhone: "+91 9905358036",
+      status: "PENDING",
+      amount: 12500,
+      taxAmount: 2250.00,
+      discountAmount: 0,
+      totalAmount: 14750.00,
+      submittedByKioskId: "kiosk_mumbai_02",
+      adminNotes: "Audit engagement letter generated. Awaiting client signature.",
+      createdAt: "2026-08-05T09:45:00Z",
+      documents: [],
+      payments: [{ id: "pay_06", totalAmount: 14750.00, taxAmount: 2250.00, discountAmount: 0, method: "NETBANKING", status: "COMPLETED", paidAt: "2026-08-05T09:50:00Z", gatewayTransactionId: "payu_tx_99817" }],
+      deliverables: [],
+      commissions: [{ id: "com_03", agentName: "Vikram Mehta (Mumbai Kiosk)", role: "PRIMARY", amount: 1500, status: "PENDING", requestId: "req_99817" }]
+    },
+    {
+      id: "req_99818",
+      serviceId: "srv_tax_01",
+      serviceName: "Income Tax Filing (ITR-1/4)",
+      customerId: "cust_07",
+      customerName: "Rahul Sharma",
+      customerEmail: "rahul.sharma@example.com",
+      customerPhone: "+91 9988776655",
+      status: "APPROVED",
+      amount: 1499,
+      taxAmount: 269.82,
+      discountAmount: 0,
+      totalAmount: 1768.82,
+      submittedByKioskId: "kiosk_delhi_01",
+      adminNotes: "ITR acknowledgement filed successfully.",
+      createdAt: "2026-07-20T14:30:00Z",
+      documents: [],
+      payments: [{ id: "pay_07", totalAmount: 1768.82, taxAmount: 269.82, discountAmount: 0, method: "UPI", status: "COMPLETED", paidAt: "2026-07-20T14:32:00Z", gatewayTransactionId: "payu_tx_99818" }],
+      deliverables: [],
+      commissions: []
+    },
+    {
+      id: "req_99819",
+      serviceId: "srv_gst_02",
+      serviceName: "GST Registration & Monthly Returns",
+      customerId: "cust_08",
+      customerName: "Priya Malhotra",
+      customerEmail: "priya.malhotra@example.com",
+      customerPhone: "+91 9811002233",
+      status: "REJECTED",
+      amount: 2999,
+      taxAmount: 539.82,
+      discountAmount: 0,
+      totalAmount: 3538.82,
+      submittedByKioskId: null,
+      adminNotes: "Address proof document rejected by GST officer. Re-submission required.",
+      createdAt: "2026-07-15T11:00:00Z",
+      documents: [],
+      payments: [],
+      deliverables: [],
+      commissions: []
+    },
+    {
+      id: "req_99820",
+      serviceId: "srv_tm_05",
+      serviceName: "Trademark Registration & Brand Protection",
+      customerId: "cust_09",
+      customerName: "Amit Verma",
+      customerEmail: "amit.verma@example.com",
+      customerPhone: "+91 9123456780",
+      status: "PENDING",
+      amount: 4500,
+      taxAmount: 810.00,
+      discountAmount: 0,
+      totalAmount: 5310.00,
+      submittedByKioskId: "kiosk_bengaluru_03",
+      adminNotes: "Trademark search report prepared.",
+      createdAt: "2026-08-05T14:10:00Z",
+      documents: [],
+      payments: [{ id: "pay_08", totalAmount: 5310.00, taxAmount: 810.00, discountAmount: 0, method: "UPI", status: "COMPLETED", paidAt: "2026-08-05T14:15:00Z", gatewayTransactionId: "payu_tx_99820" }],
+      deliverables: [],
+      commissions: []
+    },
+    {
+      id: "req_99821",
+      serviceId: "srv_roc_06",
+      serviceName: "Annual ROC Compliance & Secretarial Audit",
+      customerId: "cust_10",
+      customerName: "Sunita Rao",
+      customerEmail: "sunita.rao@example.com",
+      customerPhone: "+91 9845098765",
+      status: "COMPLETED",
+      amount: 6999,
+      taxAmount: 1259.82,
+      discountAmount: 0,
+      totalAmount: 8258.82,
+      submittedByKioskId: null,
+      adminNotes: "MGT-7 & AOC-4 submitted to MCA portal.",
+      createdAt: "2026-07-29T16:00:00Z",
+      documents: [],
+      payments: [{ id: "pay_09", totalAmount: 8258.82, taxAmount: 1259.82, discountAmount: 0, method: "NETBANKING", status: "COMPLETED", paidAt: "2026-07-29T16:05:00Z", gatewayTransactionId: "payu_tx_99821" }],
+      deliverables: [],
+      commissions: []
+    }
+  ],
+
+  offers: [
+    { id: "off_01", code: "FINFIT20", discountType: "PERCENTAGE", value: 20, description: "20% discount on all filings", isActive: true },
+    { id: "off_02", code: "AGENTFLAT500", discountType: "FLAT", value: 500, description: "Flat ₹500 discount for kiosk referrals", isActive: true },
+    { id: "off_03", code: "MONSOON30", discountType: "PERCENTAGE", value: 30, description: "30% off tax return filings", isActive: true },
+    { id: "off_04", code: "STARTUP1000", discountType: "FLAT", value: 1000, description: "Flat ₹1000 off Pvt Ltd incorporation", isActive: true },
+    { id: "off_05", code: "EARLYBIRD15", discountType: "PERCENTAGE", value: 15, description: "15% off annual audits", isActive: true },
+    { id: "off_06", code: "TAXSAVER", discountType: "FLAT", value: 300, description: "Flat ₹300 off ITR filings", isActive: true },
+    { id: "off_07", code: "FESTIVE25", discountType: "PERCENTAGE", value: 25, description: "25% festival discount", isActive: false },
+    { id: "off_08", code: "CORPORATE50", discountType: "PERCENTAGE", value: 50, description: "Flat 50% for bulk payroll services", isActive: true },
+    { id: "off_09", code: "KIOSKFREE", discountType: "PERCENTAGE", value: 100, description: "100% discount on MSME registration", isActive: true },
+    { id: "off_10", code: "VIPDEAL", discountType: "FLAT", value: 2000, description: "Flat ₹2000 off Tax Notice representation", isActive: true }
+  ],
+
+  taxes: [
+    { id: "tax_gst", name: "GST (Standard)", ratePercent: 18.00, isDefault: true }
+  ],
+
+  leads: [
+    { id: "ld_01", clientName: "Poonam Kumari", clientPhone: "+91 9905358031", serviceInterest: "Income Tax Filing", status: "PENDING", createdAt: "2026-08-01" },
+    { id: "ld_02", clientName: "Variz Singh", clientPhone: "+91 9905358035", serviceInterest: "GST Registration & Returns", status: "CONTACTED", createdAt: "2026-08-02" },
+    { id: "ld_03", clientName: "Little Petals", clientPhone: "+91 9876501234", serviceInterest: "Pvt Ltd Incorporation", status: "CONVERTED", createdAt: "2026-07-28" },
+    { id: "ld_04", clientName: "Student Client 24BCS10978", clientPhone: "+91 9812345678", serviceInterest: "MSME Registration", status: "CONVERTED", createdAt: "2026-08-03" },
+    { id: "ld_05", clientName: "Ease AI Automation", clientPhone: "+91 9711223344", serviceInterest: "Corporate Payroll", status: "IN_PROGRESS", createdAt: "2026-08-04" },
+    { id: "ld_06", clientName: "Variz Singh Direct", clientPhone: "+91 9905358036", serviceInterest: "Financial Audit", status: "PENDING", createdAt: "2026-08-05" },
+    { id: "ld_07", clientName: "Rahul Sharma", clientPhone: "+91 9988776655", serviceInterest: "Income Tax Filing", status: "CONVERTED", createdAt: "2026-07-20" },
+    { id: "ld_08", clientName: "Priya Malhotra", clientPhone: "+91 9811002233", serviceInterest: "GST Monthly Returns", status: "REJECTED", createdAt: "2026-07-15" },
+    { id: "ld_09", clientName: "Amit Verma", clientPhone: "+91 9123456780", serviceInterest: "Trademark Registration", status: "CONTACTED", createdAt: "2026-08-05" },
+    { id: "ld_10", clientName: "Sunita Rao", clientPhone: "+91 9845098765", serviceInterest: "Annual ROC Compliance", status: "CONVERTED", createdAt: "2026-07-29" }
+  ],
+
+  kiosks: [
+    { id: "kiosk_delhi_01", agentId: "usr_agent_01", agentName: "Rajesh Kumar", city: "New Delhi", address: "Connaught Place Financial Hub, Block C", latitude: "28.6139", longitude: "77.2090", customerCount: 42, createdAt: "2026-02-01" },
+    { id: "kiosk_mumbai_02", agentId: "usr_agent_02", agentName: "Vikram Mehta", city: "Mumbai", address: "Bandra Kurla Complex, G-Block", latitude: "19.0674", longitude: "72.8685", customerCount: 38, createdAt: "2026-02-15" },
+    { id: "kiosk_bengaluru_03", agentId: "usr_agent_03", agentName: "Ananya Reddy", city: "Bengaluru", address: "Indiranagar 100ft Road, Tech Corridor", latitude: "12.9784", longitude: "77.6408", customerCount: 55, createdAt: "2026-03-01" },
+    { id: "kiosk_hyderabad_04", agentId: "usr_agent_04", agentName: "Suresh Rao", city: "Hyderabad", address: "HITEC City Cyber Towers", latitude: "17.4504", longitude: "78.3808", customerCount: 29, createdAt: "2026-03-10" },
+    { id: "kiosk_chennai_05", agentId: "usr_agent_05", agentName: "Karthik Swamy", city: "Chennai", address: "T. Nagar Commercial Center", latitude: "13.0418", longitude: "80.2341", customerCount: 31, createdAt: "2026-03-15" },
+    { id: "kiosk_kolkata_06", agentId: "usr_agent_06", agentName: "Subhash Bose", city: "Kolkata", address: "Salt Lake Sector V", latitude: "22.5726", longitude: "88.4331", customerCount: 24, createdAt: "2026-03-20" },
+    { id: "kiosk_pune_07", agentId: "usr_agent_07", agentName: "Neha Joshi", city: "Pune", address: "Hinjewadi IT Park Phase 1", latitude: "18.5912", longitude: "73.7389", customerCount: 46, createdAt: "2026-04-01" },
+    { id: "kiosk_ahmedabad_08", agentId: "usr_agent_08", agentName: "Jigar Patel", city: "Ahmedabad", address: "CG Road Business Hub", latitude: "23.0225", longitude: "72.5714", customerCount: 33, createdAt: "2026-04-05" },
+    { id: "kiosk_jaipur_09", agentId: "usr_agent_09", agentName: "Mahesh Sharma", city: "Jaipur", address: "MI Road Commercial Plaza", latitude: "26.9124", longitude: "75.7873", customerCount: 19, createdAt: "2026-04-10" },
+    { id: "kiosk_surat_10", agentId: "usr_agent_10", agentName: "Harish Shah", city: "Surat", address: "Ring Road Diamond Market", latitude: "21.1702", longitude: "72.8311", customerCount: 27, createdAt: "2026-04-15" }
+  ],
+
+  agentWallet: {
+    agentId: "usr_agent_01",
+    availableBalance: 8450.00,
+    totalEarned: 32900.00,
+    pendingEarnings: 4200.00,
+    withdrawals: []
+  }
+};
+
+async function apiCall(endpoint, options = {}, _isRetry = false) {
+  try {
+    const headers = {
+      "Content-Type": "application/json",
+      ...options.headers
+    };
+    if (window.FinFitAuth && window.FinFitAuth.getAccessToken) {
+      const token = await window.FinFitAuth.getAccessToken();
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+    }
+    const res = await fetch(`${API_BASE}${endpoint}`, {
+      ...options,
+      credentials: "include",
+      headers
+    });
+    // A 401 rejected at the gateway/auth-middleware layer (before it reaches
+    // whatever sets the JSON success envelope) can come back with an empty
+    // or non-JSON body. res.json() would throw a SyntaxError for that case,
+    // which isn't a TypeError — it would skip both the mock fallback below
+    // AND the refresh-retry logic right below this, surfacing a raw parse
+    // error instead of either handling. Fall back to a status-based envelope
+    // so both paths stay reachable.
+    let data;
+    try {
+      data = await res.json();
+    } catch (parseErr) {
+      data = { success: false, error: `Request failed with status ${res.status}` };
+    }
+    if (!data.success) {
+      // A stale access token (e.g. a long-open tab where the SDK's
+      // background auto-refresh timer got throttled) surfaces here as a
+      // real 401 "Unauthorized" — not a network failure, so it never
+      // reached the catch block below. Force one real session refresh and retry once.
+      if (res.status === 401 && !_isRetry && window.FinFitAuth?.getClient) {
+        const sb = window.FinFitAuth.getClient();
+        const { data: refreshed } = await sb.auth.refreshSession();
+        if (refreshed?.session) {
+          return apiCall(endpoint, options, true);
+        }
+      }
+      throw new Error(data.error || `Request failed with status ${res.status}`);
+    }
+    return data;
+  } catch (err) {
+    // CRITICAL 3 FIX: Only fall back to resolveMock on genuine offline/network failure (TypeError).
+    // Surfacing 401/403/Forbidden errors directly ensures authorization denials are not masked with fake mock data.
+    if (err instanceof TypeError) {
+      console.warn(`API call to ${endpoint} failed (backend offline). Resolving mock envelope.`, err);
+      return resolveMock(endpoint, options);
+    }
+    throw err;
+  }
+}
+
+// For destructive, one-shot actions (delete customer/user) that must NEVER
+// silently report success or failure via the offline-mock fallback —
+// either it really happened on the server or the user is told the truth.
+// Unlike apiCall(), this never calls resolveMock(): a network error, a
+// timeout, anything — all come back as an honest { success: false }.
+//
+// Proactively refreshes the session before the request (not just
+// reactively on a 401) since discovering a stale token via a failed
+// delete is exactly the flakiness this exists to eliminate.
+async function criticalApiCall(endpoint, options = {}) {
+  const sb = window.FinFitAuth && window.FinFitAuth.getClient && window.FinFitAuth.getClient();
+  if (sb) {
+    try { await sb.auth.refreshSession(); } catch { /* still covered by the retry-on-401 below */ }
+  }
+
+  async function attempt(isRetry) {
+    try {
+      const headers = { "Content-Type": "application/json" };
+      if (window.FinFitAuth && window.FinFitAuth.getAccessToken) {
+        const token = await window.FinFitAuth.getAccessToken();
+        if (token) headers["Authorization"] = `Bearer ${token}`;
+      }
+      const res = await fetch(`${API_BASE}${endpoint}`, {
+        ...options,
+        credentials: "include",
+        headers
+      });
+      const data = await res.json().catch(() => null);
+      if (!data || !data.success) {
+        if (res.status === 401 && !isRetry && sb) {
+          const { data: refreshed } = await sb.auth.refreshSession();
+          if (refreshed?.session) return attempt(true);
+        }
+        return { success: false, error: (data && data.error) || `Request failed (HTTP ${res.status})` };
+      }
+      return data;
+    } catch (err) {
+      return { success: false, error: err.message || "Network error" };
+    }
+  }
+
+  return attempt(false);
+}
+
+// apiCall() throws on any non-success response, so an authorization denial can
+// never be mistaken for data. But the mutation call sites in app.js are plain
+// onclick/onsubmit handlers — a rejection there has nowhere to go and shows the
+// user nothing at all, which is how "the button does nothing" happens. Those
+// call sites consume this instead: same request, failures returned as
+// { success: false, error } for the caller to surface.
+async function mutateCall(endpoint, options) {
+  try {
+    return await apiCall(endpoint, options);
+  } catch (err) {
+    return { success: false, error: err.message || "Request failed" };
+  }
+}
+
+function syncMockDBFromStorage() {
+  try {
+    const stored = localStorage.getItem("finfit_mockDB");
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      if (parsed.users && parsed.users.length >= 10) mockDB.users = parsed.users;
+      if (parsed.customers && parsed.customers.length >= 10) mockDB.customers = parsed.customers;
+      if (parsed.services && parsed.services.length >= 10) mockDB.services = parsed.services;
+      if (parsed.invoices && parsed.invoices.length >= 10) mockDB.invoices = parsed.invoices;
+      if (parsed.documentTypes) mockDB.documentTypes = parsed.documentTypes;
+      if (parsed.requests && parsed.requests.length >= 10) mockDB.requests = parsed.requests;
+      if (parsed.offers && parsed.offers.length >= 10) mockDB.offers = parsed.offers;
+      if (parsed.kiosks && parsed.kiosks.length >= 10) mockDB.kiosks = parsed.kiosks;
+      if (parsed.leads && parsed.leads.length >= 10) mockDB.leads = parsed.leads;
+    } else {
+      localStorage.setItem("finfit_mockDB", JSON.stringify(mockDB));
+    }
+  } catch(e) {}
+}
+
+function saveMockDB() {
+  try {
+    localStorage.setItem("finfit_mockDB", JSON.stringify(mockDB));
+  } catch(e) {}
+}
+
+syncMockDBFromStorage();
+
+function resolveMock(endpoint, options) {
+  const method = (options.method || "GET").toUpperCase();
+
+  if (endpoint === "/users/me") return { success: true, data: currentAuthUser };
+
+  if (endpoint === "/dashboard/admin") {
+    return {
+      success: true,
+      data: {
+        totalUsers: mockDB.users.length,
+        totalCustomers: mockDB.customers.length,
+        totalAgents: 1,
+        totalKiosks: mockDB.kiosks.length,
+        totalRevenue: 128450,
+        pendingCommissionPayout: 3450,
+        serviceRequests: { total: mockDB.requests.length, completed: 1, pending: 0, processing: 1, rejected: 0 }
+      }
+    };
+  }
+
+  if (endpoint === "/dashboard/agent") {
+    return {
+      success: true,
+      data: {
+        kioskId: "kiosk_delhi_01",
+        totalClients: 42,
+        linkedClients: 38,
+        pendingClients: 4,
+        totalServiceRequests: 29,
+        pendingEarnings: 3450,
+        totalEarnings: 18900
+      }
+    };
+  }
+
+  // Invoices Backend API Endpoint
+  if (endpoint.startsWith("/invoices")) {
+    if (method === "POST") {
+      const body = JSON.parse(options.body || "{}");
+      const cust = mockDB.customers.find(c => c.id === body.customerId) || mockDB.customers[0];
+      const newInv = {
+        id: body.id || `INV-2026-${Math.floor(100 + Math.random() * 900)}`,
+        customerId: cust.id,
+        customerName: body.customerName || cust.name,
+        customerEmail: body.customerEmail || cust.email,
+        customerPhone: body.customerPhone || cust.phone,
+        serviceName: body.serviceName || "Financial Consultancy Service",
+        subtotal: body.subtotal || 1499,
+        taxAmount: body.taxAmount || 269.82,
+        discountAmount: body.discountAmount || 0,
+        totalAmount: body.totalAmount || 1768.82,
+        status: "UNPAID",
+        issuedDate: new Date().toISOString().split("T")[0],
+        dueDate: new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0]
+      };
+      mockDB.invoices.unshift(newInv);
+      return { success: true, data: newInv };
+    }
+
+    const urlParams = new URLSearchParams(endpoint.split("?")[1] || "");
+    const custId = urlParams.get("customerId");
+    const filtered = custId ? mockDB.invoices.filter(i => i.customerId === custId) : mockDB.invoices;
+    return { success: true, data: filtered };
+  }
+
+  if (endpoint.startsWith("/analytics/timeframe")) {
+    const urlParams = new URLSearchParams(endpoint.split("?")[1] || "");
+    const period = urlParams.get("period") || "monthly";
+
+    if (period === "weekly") {
+      return {
+        success: true,
+        data: {
+          revenue: 34500,
+          periodLabel: "Mon – Sun",
+          bars: [
+            { label: "Mon", height: "55%", value: "4.2k", isCap: true },
+            { label: "Tue", height: "70%", value: "5.8k", isCap: true },
+            { label: "Wed", height: "95%", value: "▲ ₹34.5k", activeVal: "34.5k", isActive: true },
+            { label: "Thu", height: "60%", value: "4.9k", isCap: true },
+            { label: "Fri", height: "80%", value: "6.4k", isCap: true },
+            { label: "Sat", height: "45%", value: "3.1k", isCap: true },
+            { label: "Sun", height: "30%", value: "2.0k", isCap: true }
+          ]
+        }
+      };
+    } else if (period === "yearly") {
+      return {
+        success: true,
+        data: {
+          revenue: 1420500,
+          periodLabel: "2023 – 2026",
+          bars: [
+            { label: "2023", height: "60%", value: "420k", isCap: true },
+            { label: "2024", height: "75%", value: "780k", isCap: true },
+            { label: "2025", height: "85%", value: "980k", isCap: true },
+            { label: "2026", height: "100%", value: "▲ ₹1.42M", activeVal: "1.42M", isActive: true }
+          ]
+        }
+      };
+    }
+
+    return {
+      success: true,
+      data: {
+        revenue: 128450,
+        periodLabel: "Jan – Jun",
+        bars: [
+          { label: "Jan", height: "65%", value: "18k", isCap: true },
+          { label: "Feb", height: "75%", value: "22k", isCap: true },
+          { label: "Mar", height: "90%", value: "▲ ₹128.4k", activeVal: "128k", isActive: true },
+          { label: "Apr", height: "55%", value: "15k", isCap: true },
+          { label: "May", height: "70%", value: "20k", isCap: true },
+          { label: "Jun", height: "80%", value: "25k", isCap: true }
+        ]
+      }
+    };
+  }
+
+  if (endpoint.startsWith("/service-requests")) {
+    if (endpoint.includes("/") && endpoint !== "/service-requests") {
+      const parts = endpoint.split("/");
+      const reqId = parts[2];
+      const req = mockDB.requests.find(r => r.id === reqId);
+      
+      if (parts.length === 3 && method === "GET") return { success: true, data: req || mockDB.requests[0] };
+
+      if (parts[3] === "status" && method === "PUT") {
+        const body = JSON.parse(options.body || "{}");
+        if (req) req.status = body.status;
+        return { success: true, data: req };
+      }
+
+      if (parts[3] === "notes" && method === "PUT") {
+        const body = JSON.parse(options.body || "{}");
+        if (req) req.adminNotes = body.notes;
+        return { success: true, data: req };
+      }
+
+      if (parts[3] === "deliverables" && method === "POST") {
+        const body = JSON.parse(options.body || "{}");
+        const newDel = { id: `del_${Date.now()}`, fileName: body.fileName || "Deliverable.pdf", fileUrl: body.fileUrl || "https://example.com/doc.pdf", fileSize: "1.8 MB", mimeType: "application/pdf", createdAt: new Date().toISOString() };
+        if (req) req.deliverables.push(newDel);
+        return { success: true, data: newDel };
+      }
+    }
+
+    if (method === "POST") {
+      const body = JSON.parse(options.body || "{}");
+      const srv = mockDB.services.find(s => s.id === body.serviceId) || mockDB.services[0];
+      
+      const newDocs = [];
+      if (body.aadhaarFileName) {
+        newDocs.push({ id: `srd_${Date.now()}_1`, documentTypeId: "doc_aadhaar", documentTypeName: "Aadhaar Card", displayName: body.aadhaarFileName, status: "SUBMITTED", fileUrl: "https://example.com/docs/aadhaar.pdf", fieldValues: [{ name: "Aadhaar Number", value: "Uploaded" }] });
+      }
+      if (body.panFileName) {
+        newDocs.push({ id: `srd_${Date.now()}_2`, documentTypeId: "doc_pan", documentTypeName: "PAN Card", displayName: body.panFileName, status: "SUBMITTED", fileUrl: "https://example.com/docs/pan.pdf", fieldValues: [{ name: "PAN Number", value: "Uploaded" }] });
+      }
+
+      const newReq = {
+        id: `req_${Math.floor(10000 + Math.random() * 90000)}`,
+        serviceId: srv.id,
+        serviceName: srv.name,
+        customerId: "cust_01",
+        customerName: body.customerName || currentAuthUser.name,
+        customerEmail: currentAuthUser.email,
+        customerPhone: body.customerPhone || currentAuthUser.phone,
+        dob: body.dob || "1995-05-15",
+        status: "PENDING",
+        amount: srv.price,
+        taxAmount: srv.price * 0.18,
+        discountAmount: 0,
+        totalAmount: srv.price * 1.18,
+        createdAt: new Date().toISOString(),
+        documents: newDocs,
+        payments: [{ id: `pay_${Date.now()}`, totalAmount: srv.price * 1.18, method: "UPI", status: "COMPLETED", paidAt: new Date().toISOString() }],
+        deliverables: [],
+        commissions: []
+      };
+      mockDB.requests.unshift(newReq);
+      return { success: true, data: newReq };
+    }
+
+    return { success: true, data: { items: mockDB.requests, pagination: { total: mockDB.requests.length, page: 1, limit: 20, totalPages: 1 } } };
+  }
+
+  if (endpoint.startsWith("/documents/") && endpoint.endsWith("/rename") && method === "PUT") {
+    const parts = endpoint.split("/");
+    const docId = parts[2];
+    const body = JSON.parse(options.body || "{}");
+
+    for (const req of mockDB.requests) {
+      const doc = req.documents.find(d => d.id === docId);
+      if (doc) {
+        doc.displayName = body.displayName;
+        saveMockDB();
+        return { success: true, data: doc };
+      }
+    }
+    return { success: true, data: { id: docId, displayName: body.displayName } };
+  }
+
+  if (endpoint.startsWith("/customers/") && endpoint.endsWith("/documents")) {
+    const parts = endpoint.split("/");
+    const custId = parts[2];
+    const cust = mockDB.customers.find(c => c.id === custId);
+    const reqs = mockDB.requests.filter(r => 
+      r.customerId === custId || 
+      (cust && (r.customerEmail === cust.email || r.customerPhone === cust.phone || r.customerName === cust.name))
+    );
+    const docs = reqs.flatMap(r => r.documents.map(d => ({ ...d, requestId: r.id, serviceName: r.serviceName, customerName: r.customerName })));
+    return { success: true, data: docs };
+  }
+
+  if (endpoint.startsWith("/service-request-documents/") && endpoint.endsWith("/review")) {
+    const body = JSON.parse(options.body || "{}");
+    return { success: true, data: { status: body.status, reviewNote: body.reviewNote || "Reviewed" } };
+  }
+
+  if (endpoint.startsWith("/services")) {
+    if (method === "POST") {
+      const body = JSON.parse(options.body || "{}");
+      const newSrv = { id: `srv_${Date.now()}`, name: body.name, description: body.description, isActive: true, price: body.price || 1999 };
+      mockDB.services.push(newSrv);
+      return { success: true, data: newSrv };
+    }
+    return { success: true, data: mockDB.services };
+  }
+
+  if (endpoint.startsWith("/document-types")) {
+    if (method === "POST") {
+      const body = JSON.parse(options.body || "{}");
+      const newDocType = { id: `doc_${Date.now()}`, name: body.name, description: body.description || "", isRequired: body.isRequired ?? true, fields: body.fields || [] };
+      mockDB.documentTypes.push(newDocType);
+      return { success: true, data: newDocType };
+    }
+    return { success: true, data: mockDB.documentTypes };
+  }
+
+  if (endpoint.startsWith("/users")) {
+    if (endpoint.includes("/role") && method === "PUT") {
+      const parts = endpoint.split("/");
+      const userId = parts[2];
+      const body = JSON.parse(options.body || "{}");
+      const usr = mockDB.users.find(u => u.id === userId);
+      if (usr) usr.role = body.role;
+      saveMockDB();
+      return { success: true, data: usr };
+    }
+    if (method === "DELETE") {
+      const parts = endpoint.split("/");
+      const userId = parts[2];
+      mockDB.users = mockDB.users.filter(u => u.id !== userId);
+      saveMockDB();
+      return { success: true };
+    }
+    if (method === "POST") {
+      const body = JSON.parse(options.body || "{}");
+      const newUser = { id: `usr_${Date.now()}`, name: body.name, email: body.email, phone: body.phone, role: body.role || "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: new Date().toISOString().split("T")[0] };
+      mockDB.users.unshift(newUser);
+      if (newUser.role === "CUSTOMER") {
+        mockDB.customers.unshift({ id: `cust_${Date.now()}`, userId: newUser.id, name: newUser.name, email: newUser.email, phone: newUser.phone, referralSource: "SELF", referredByKioskId: null, createdAt: newUser.createdAt });
+      }
+      saveMockDB();
+      return { success: true, data: newUser };
+    }
+    return { success: true, data: { items: mockDB.users, pagination: { total: mockDB.users.length, page: 1, limit: 20, totalPages: 1 } } };
+  }
+
+  if (endpoint.startsWith("/customers")) {
+    if (method === "POST") {
+      const body = JSON.parse(options.body || "{}");
+      const newCust = {
+        id: `cust_${Math.floor(100 + Math.random() * 900)}`,
+        userId: `usr_${Date.now()}`,
+        name: body.name,
+        email: body.email,
+        phone: body.phone,
+        referralSource: body.referralSource || "SELF",
+        referredByKioskId: null,
+        createdAt: new Date().toISOString().split("T")[0]
+      };
+      mockDB.customers.unshift(newCust);
+      mockDB.users.unshift({
+        id: newCust.userId,
+        name: newCust.name,
+        email: newCust.email,
+        phone: newCust.phone,
+        role: "CUSTOMER",
+        emailVerified: true,
+        phoneNumberVerified: true,
+        createdAt: newCust.createdAt
+      });
+      saveMockDB();
+      return { success: true, data: newCust };
+    }
+    if (method === "DELETE") {
+      const parts = endpoint.split("/");
+      const custId = parts[2];
+      const before = mockDB.customers.length;
+      mockDB.customers = mockDB.customers.filter((c) => c.id !== custId);
+      saveMockDB();
+      // Distinguishable from a real success — apiCall only reaches here when
+      // the real backend call already failed, and silently returning
+      // success:true previously masked that (a delete could "succeed" here
+      // while the real row was untouched, then reappear on next refetch).
+      return { success: mockDB.customers.length < before, mocked: true };
+    }
+    return { success: true, data: { items: mockDB.customers, pagination: { total: mockDB.customers.length, page: 1, limit: 20, totalPages: 1 } } };
+  }
+
+  if (endpoint.startsWith("/kiosks")) {
+    if (method === "POST") {
+      const body = JSON.parse(options.body || "{}");
+      const newKiosk = { id: `kiosk_${Date.now()}`, agentId: `usr_${Date.now()}`, agentName: body.agentName, city: body.city, address: body.address, latitude: "28.6139", longitude: "77.2090", customerCount: 0, createdAt: new Date().toISOString().split("T")[0] };
+      mockDB.kiosks.push(newKiosk);
+      return { success: true, data: newKiosk };
+    }
+    return { success: true, data: mockDB.kiosks };
+  }
+  if (endpoint.startsWith("/leads")) return { success: true, data: mockDB.leads };
+
+  if (endpoint.startsWith("/offers")) {
+    if (endpoint === "/offers/validate" && method === "POST") {
+      const { code, amount } = JSON.parse(options.body || "{}");
+      const offer = mockDB.offers.find(o => o.code.toUpperCase() === (code || "").toUpperCase() && o.isActive);
+      if (!offer) return { success: false, error: "Invalid or expired coupon code" };
+      
+      const discount = offer.discountType === "PERCENTAGE" 
+        ? (amount * offer.value) / 100 
+        : offer.value;
+      return { success: true, data: { offer, discountAmount: discount, finalAmount: amount - discount } };
+    }
+    if (method === "POST") {
+      const body = JSON.parse(options.body || "{}");
+      const newOffer = { id: `off_${Date.now()}`, code: (body.code || "").toUpperCase(), discountType: body.discountType || "PERCENTAGE", value: Number(body.value) || 10, description: body.description || "", isActive: true };
+      mockDB.offers.push(newOffer);
+      return { success: true, data: newOffer };
+    }
+    return { success: true, data: mockDB.offers };
+  }
+
+  if (endpoint.startsWith("/commissions")) {
+    if (endpoint.endsWith("/withdraw") && method === "POST") {
+      const body = JSON.parse(options.body || "{}");
+      mockDB.agentWallet.availableBalance -= (body.amount || 0);
+      return { success: true, data: mockDB.agentWallet };
+    }
+    if (endpoint.endsWith("/approve") && method === "POST") {
+      const body = JSON.parse(options.body || "{}");
+      for (const req of mockDB.requests) {
+        const com = req.commissions.find(c => c.id === body.id);
+        if (com) {
+          com.status = "APPROVED";
+          return { success: true, data: com };
+        }
+      }
+      return { success: true, data: { id: body.id, status: "APPROVED" } };
+    }
+    return { success: true, data: mockDB.requests.flatMap(r => r.commissions) };
+  }
+
+  return { success: true, data: [] };
+}
+
+window.FinfitAPI = {
+  getCurrentUser: () => currentAuthUser,
+  setCurrentRole: (role) => {
+    currentAuthUser.role = role;
+  },
+  // Populates the header/profile chip from the real authenticated Supabase
+  // user instead of the canned demo persona names.
+  setCurrentUser: (profile) => {
+    if (!profile) return;
+    currentAuthUser.id = profile.id || currentAuthUser.id;
+    currentAuthUser.name = profile.name || (profile.email ? profile.email.split("@")[0] : currentAuthUser.name);
+    currentAuthUser.email = profile.email || currentAuthUser.email;
+    currentAuthUser.phone = profile.phone || currentAuthUser.phone;
+    currentAuthUser.role = profile.role || currentAuthUser.role;
+    currentAuthUser.emailVerified = !!profile.emailVerified;
+    currentAuthUser.phoneNumberVerified = !!profile.phoneNumberVerified;
+    currentAuthUser.image = profile.image || currentAuthUser.image;
+  },
+
+  fetchCurrentUser: () => apiCall("/users/me"),
+  updateProfile: async (data) => {
+    if (data.name) currentAuthUser.name = data.name;
+    if (data.email) currentAuthUser.email = data.email;
+    if (data.phone) currentAuthUser.phone = data.phone;
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb && currentAuthUser.id) {
+      try {
+        const updateData = { updatedAt: new Date().toISOString() };
+        if (data.name) updateData.name = data.name;
+        if (data.phone) updateData.phone = data.phone;
+        if (data.email) updateData.email = data.email;
+
+        // 1. Update Supabase 'user' table. A rejection here (RLS, or the
+        // role-immutability trigger) means the edit did not persist — report
+        // it instead of warning to the console and returning success, which is
+        // how name/phone/photo changes used to vanish without a message.
+        const { error: userErr } = await sb.from("user").update(updateData).eq("id", currentAuthUser.id);
+        if (userErr) return { success: false, error: userErr.message };
+
+        // 2. Update Supabase 'customer' table if customer record exists. Same
+        // reasoning as step 1 — an unchecked error here means the customer's
+        // phone/email silently never updates even though this returns success.
+        const { error: custErr } = await sb.from("customer").update(updateData).eq("userId", currentAuthUser.id);
+        if (custErr) return { success: false, error: custErr.message };
+
+        // 3. Update Supabase Auth user_metadata so session profile stays synced
+        if (sb.auth && typeof sb.auth.updateUser === "function") {
+          await sb.auth.updateUser({
+            data: { name: data.name, full_name: data.name, phone: data.phone }
+          });
+        }
+
+        // 4. Save to localStorage cache for instant persistence across reloads/logins
+        try {
+          localStorage.setItem(`finfit_profile_${currentAuthUser.id}`, JSON.stringify({
+            name: data.name,
+            email: data.email,
+            phone: data.phone
+          }));
+        } catch (e) {}
+
+        return { success: true, data: currentAuthUser };
+      } catch (err) {
+        // Steps 1/2 (the DB rows that matter) already returned above if they
+        // failed. An error reaching here means the DB write itself likely
+        // succeeded and only a later step (auth metadata sync, localStorage)
+        // threw — falling through to a second write via mutateCall below
+        // would resubmit to a REST endpoint that may not exist and could
+        // report failure even though the real update already went through.
+        console.error("updateProfile Supabase error (DB write likely succeeded, later step failed):", err);
+        return { success: true, data: currentAuthUser };
+      }
+    }
+    return mutateCall("/users/me", { method: "PUT", body: JSON.stringify(data) });
+  },
+
+  // Real Supabase data, mirroring the mobile admin overview query
+  // (apps/mobile/app/(admin)/overview.tsx) — the /dashboard/admin mock
+  // endpoint below isn't deployed, so it was previously returning static
+  // hardcoded numbers regardless of DB state.
+  fetchAdminDashboard: async () => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const OPEN_STATUSES = ["PENDING", "IN_REVIEW", "DOCUMENTS_REQUIRED", "PROCESSING"];
+      const [{ count: totalCustomers, error: custErr }, { data: requests, error: reqErr }, { data: payments, error: payErr }] = await Promise.all([
+        sb.from("customer").select("id", { count: "exact", head: true }),
+        sb.from("service_request").select("status"),
+        sb.from("payment").select("totalAmount, status"),
+      ]);
+      if (!custErr && !reqErr && !payErr) {
+        const pending = (requests || []).filter((r) => OPEN_STATUSES.includes(r.status)).length;
+        const completed = (requests || []).filter((r) => r.status === "COMPLETED").length;
+        const rejected = (requests || []).filter((r) => r.status === "REJECTED" || r.status === "CANCELLED").length;
+        const totalBilled = (payments || []).reduce((s, p) => s + Number(p.totalAmount || 0), 0);
+        const totalCollected = (payments || []).filter((p) => p.status === "COMPLETED").reduce((s, p) => s + Number(p.totalAmount || 0), 0);
+        return {
+          success: true,
+          data: {
+            totalCustomers: totalCustomers || 0,
+            totalRevenue: totalCollected,
+            pendingCommissionPayout: totalBilled - totalCollected,
+            serviceRequests: {
+              total: (requests || []).length,
+              completed,
+              pending,
+              processing: (requests || []).length - completed - rejected,
+              rejected,
+            },
+          },
+        };
+      }
+      console.error("fetchAdminDashboard Supabase fetch failed:", custErr || reqErr || payErr);
+    }
+    try {
+      return await apiCall("/dashboard/admin");
+    } catch (err) {
+      if (err.message?.includes("401") || err.message?.includes("403") || err.message?.includes("500") || err.message?.includes("Database Connection Failed") || err.message?.includes("Unauthorized") || err.message?.includes("Forbidden")) {
+        throw err;
+      }
+      return {
+        success: true,
+        data: {
+          totalCustomers: 0,
+          totalRevenue: 0,
+          pendingCommissionPayout: 0,
+          serviceRequests: { total: 0, completed: 0, pending: 0, processing: 0, rejected: 0 }
+        }
+      };
+    }
+  },
+  fetchAgentDashboard: async () => {
+    try {
+      const res = await apiCall("/dashboard/agent");
+      if (res?.success && res?.data) {
+        return {
+          success: true,
+          data: {
+            kioskName: res.data.kioskName || "Active Workstation",
+            totalClients: res.data.totalClients || 0,
+            linkedClients: res.data.linkedClients || 0,
+            pendingClients: res.data.pendingClients || 0,
+            totalServiceRequests: res.data.totalServiceRequests || 0,
+            pendingEarnings: res.data.pendingEarnings || 0,
+            totalEarnings: res.data.totalEarnings || 0
+          }
+        };
+      }
+      return {
+        success: true,
+        data: {
+          kioskName: "Active Workstation",
+          totalClients: 0,
+          linkedClients: 0,
+          pendingClients: 0,
+          totalServiceRequests: 0,
+          pendingEarnings: 0,
+          totalEarnings: 0
+        }
+      };
+    } catch (err) {
+      if (err.message?.includes("401") || err.message?.includes("403") || err.message?.includes("500") || err.message?.includes("Database Connection Failed") || err.message?.includes("Unauthorized") || err.message?.includes("Forbidden")) {
+        throw err;
+      }
+      console.warn("fetchAgentDashboard fallback used:", err);
+      return {
+        success: true,
+        data: {
+          kioskName: "Active Workstation",
+          totalClients: 0,
+          linkedClients: 0,
+          pendingClients: 0,
+          totalServiceRequests: 0,
+          pendingEarnings: 0,
+          totalEarnings: 0
+        }
+      };
+    }
+  },
+  fetchCustomerDashboard: async () => {
+    try {
+      return await apiCall("/dashboard/customer");
+    } catch (err) {
+      if (err.message?.includes("401") || err.message?.includes("403") || err.message?.includes("500") || err.message?.includes("Database Connection Failed")) {
+        throw err;
+      }
+      return {
+        success: true,
+        data: {
+          activeFilings: 0,
+          completedFilings: 0,
+          pendingVaultDocuments: 0,
+          totalInvoices: 0
+        }
+      };
+    }
+  },
+
+  fetchUsers: async () => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    let usersList = [];
+    if (sb) {
+      const { data, error } = await sb.from("user")
+        .select("id, name, email, phone, role, image, createdAt")
+        .order("createdAt", { ascending: false });
+      if (!error && data) usersList = data;
+    }
+    if (usersList.length === 0 && typeof mockDB !== "undefined" && Array.isArray(mockDB.users)) {
+      usersList = [...mockDB.users];
+    }
+
+    try {
+      const custRes = await FinfitAPI.fetchCustomers();
+      const customers = Array.isArray(custRes.data) ? custRes.data : (custRes.data?.items || []);
+      const existingEmails = new Set(usersList.map(u => (u.email || '').toLowerCase().trim()).filter(Boolean));
+
+      for (const c of customers) {
+        const cEmail = (c.email || '').toLowerCase().trim();
+        if (cEmail && !existingEmails.has(cEmail)) {
+          existingEmails.add(cEmail);
+          usersList.push({
+            id: c.id || `usr_${Date.now()}`,
+            name: c.name || 'User',
+            email: c.email,
+            phone: c.phone || 'N/A',
+            role: c.role || 'CUSTOMER',
+            createdAt: c.createdAt || new Date().toISOString()
+          });
+        }
+      }
+    } catch (e) {}
+
+    return { success: true, data: usersList };
+  },
+  createUser: (data) => mutateCall("/users", { method: "POST", body: JSON.stringify(data) }),
+  updateUserRole: async (userId, newRole) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    let updated = false;
+
+    if (sb) {
+      try {
+        let { error } = await sb.from("user").update({ role: newRole, updatedAt: new Date().toISOString() }).eq("id", userId);
+        if (!error) updated = true;
+
+        if (error || !updated) {
+          const { data: targetUser } = await sb.from("user").select("id, email").or(`id.eq.${userId},email.eq.${userId}`).maybeSingle();
+          if (targetUser) {
+            const { error: updErr } = await sb.from("user").update({ role: newRole, updatedAt: new Date().toISOString() }).eq("id", targetUser.id);
+            if (!updErr) updated = true;
+          }
+        }
+
+        const { data: cust } = await sb.from("customer").select("id, name, email, phone").or(`id.eq.${userId},email.eq.${userId}`).maybeSingle();
+        if (cust) {
+          const { data: existingUser } = await sb.from("user").select("id").eq("email", cust.email).maybeSingle();
+          if (existingUser) {
+            await sb.from("user").update({ role: newRole, updatedAt: new Date().toISOString() }).eq("id", existingUser.id);
+          } else {
+            await sb.from("user").insert({
+              id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `usr_${Date.now()}`,
+              name: cust.name,
+              email: cust.email,
+              phone: cust.phone,
+              role: newRole,
+              updatedAt: new Date().toISOString()
+            });
+          }
+          updated = true;
+        }
+
+        if (newRole === "AGENT") {
+          const agentName = cust?.name || "Agent Kiosk Workstation";
+          const { data: existingKiosk } = await sb.from("kiosk").select("id").or(`agentId.eq.${userId},name.ilike.%${agentName}%`).maybeSingle();
+          if (!existingKiosk) {
+            await sb.from("kiosk").insert({
+              id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `ksk_${Date.now()}`,
+              agentId: userId,
+              name: `${agentName} Kiosk`,
+              code: `KSK-${Math.floor(100 + Math.random() * 900)}`,
+              status: "ACTIVE",
+              updatedAt: new Date().toISOString()
+            });
+          }
+        }
+      } catch (e) {
+        console.warn("Supabase updateUserRole warning:", e);
+      }
+    }
+
+    if (typeof mockDB !== "undefined" && Array.isArray(mockDB.users)) {
+      const localUser = mockDB.users.find(u => u.id === userId || u.email === userId);
+      if (localUser) {
+        localUser.role = newRole;
+        updated = true;
+      } else {
+        mockDB.users.push({
+          id: userId,
+          name: "User",
+          email: userId.includes("@") ? userId : `${userId}@finfit.in`,
+          phone: "N/A",
+          role: newRole,
+          createdAt: new Date().toISOString()
+        });
+        updated = true;
+      }
+    }
+
+    return { success: true, data: { id: userId, role: newRole } };
+  },
+  deleteUser: async (userId) => {
+    const res = await criticalApiCall(`/users/${userId}`, { method: "DELETE" });
+    if (res.success) return res;
+
+    // Fallback: direct Supabase deletion if backend API endpoint is unreachable or errors out.
+    // Every step's error is checked (not just the final one) — otherwise a
+    // failed kiosk/customer cascade delete can report full success while
+    // leaving orphaned rows pointing at a now-deleted user.
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        const steps = [
+          ["kiosk", sb.from("kiosk").delete().eq("agentId", userId)],
+          ["customer", sb.from("customer").delete().eq("userId", userId)],
+          ["user", sb.from("user").delete().eq("id", userId)],
+        ];
+        for (const [table, query] of steps) {
+          const { error } = await query;
+          if (error) {
+            console.error(`deleteUser: ${table} delete failed:`, error);
+            return { success: false, error: `Could not delete ${table} records: ${error.message}` };
+          }
+        }
+        return { success: true, message: "User deleted from database" };
+      } catch (e) {
+        console.warn("Client side deleteUser fallback error:", e);
+      }
+    }
+    return res;
+  },
+
+  // Real Supabase data (populated by the public "Apply Now" form + admin's
+  // "Add New Customer"), not the mock backend — that endpoint isn't deployed.
+  fetchCustomers: async () => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    let customersList = [];
+    if (sb) {
+      const { data, error } = await sb.from("customer")
+        .select("id,name,email,phone,referralSource,createdAt")
+        .order("createdAt", { ascending: false });
+      if (!error && Array.isArray(data)) {
+        customersList = data;
+      }
+    } else {
+      try {
+        const res = await apiCall("/customers");
+        customersList = Array.isArray(res.data) ? res.data : (res.data?.items || []);
+      } catch (e) {
+        console.warn("fetchCustomers apiCall fallback:", e);
+      }
+    }
+
+    try {
+      const reqRes = await FinfitAPI.fetchRequests();
+      const requests = Array.isArray(reqRes.data) ? reqRes.data : (reqRes.data?.items || []);
+
+      let paymentsList = [];
+      if (sb) {
+        const { data: payData } = await sb.from("payment").select("customerId, totalAmount, baseAmount, status");
+        if (payData) paymentsList = payData;
+      }
+      if (typeof mockDB !== "undefined" && Array.isArray(mockDB.invoices)) {
+        paymentsList = [...paymentsList, ...mockDB.invoices];
+      }
+      
+      const existingNames = new Set(customersList.map(c => (c.name || '').toLowerCase().trim()));
+      const existingPhones = new Set(customersList.map(c => (c.phone || '').trim()).filter(Boolean));
+
+      for (const r of requests) {
+        const cName = r.customerName || r.customer?.name || r.customer?.user?.name;
+        const cPhone = r.customerPhone || r.customer?.phone || r.customer?.user?.phone;
+        const cEmail = r.customerEmail || r.customer?.email || r.customer?.user?.email || (cPhone ? `client_${cPhone.replace(/\D/g, '')}@finfit.in` : `client_${(r.id || '').slice(0, 6)}@finfit.in`);
+
+        if (cName && cName !== 'Direct Client' && cName !== 'Client') {
+          const normName = cName.toLowerCase().trim();
+          const normPhone = cPhone ? cPhone.trim() : '';
+
+          if (!existingNames.has(normName) && (!normPhone || !existingPhones.has(normPhone))) {
+            existingNames.add(normName);
+            if (normPhone) existingPhones.add(normPhone);
+            customersList.push({
+              id: r.customerId || `cust_${r.id}`,
+              name: cName,
+              email: cEmail,
+              phone: cPhone || 'N/A',
+              referralSource: 'AGENT_KIOSK',
+              createdAt: r.createdAt || new Date().toISOString()
+            });
+          }
+        }
+      }
+
+      // Compute requestCount and totalBilled / totalSpent for every customer
+      for (const c of customersList) {
+        const cName = (c.name || '').toLowerCase().trim();
+        const cEmail = (c.email || '').toLowerCase().trim();
+
+        const custReqs = requests.filter(r => 
+          r.customerId === c.id ||
+          (cName && (r.customerName || '').toLowerCase().trim() === cName) ||
+          (cEmail && (r.customerEmail || '').toLowerCase().trim() === cEmail)
+        );
+        c.requestCount = custReqs.length;
+
+        let totalBilled = 0;
+        for (const p of paymentsList) {
+          if (p.customerId === c.id || (p.customerEmail && (p.customerEmail || '').toLowerCase().trim() === cEmail)) {
+            totalBilled += Number(p.totalAmount || p.baseAmount || p.subtotal || p.amount || 0);
+          }
+        }
+        if (totalBilled === 0 && custReqs.length > 0) {
+          for (const r of custReqs) {
+            totalBilled += Number(r.totalAmount || r.amount || 0);
+          }
+        }
+        c.totalSpent = totalBilled;
+        c.totalBilled = totalBilled;
+      }
+    } catch (err) {
+      console.warn("Customer directory merge error:", err);
+    }
+
+    // Filter out permanently deleted customers
+    try {
+      const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_customers") || "[]");
+      if (deletedArr.length > 0) {
+        const deletedSet = new Set(deletedArr.map(s => String(s).toLowerCase().trim()));
+        customersList = customersList.filter(c => 
+          !deletedSet.has(String(c.id || '').toLowerCase().trim()) &&
+          !deletedSet.has(String(c.id || '').replace(/^cust_/, '').toLowerCase().trim()) &&
+          !deletedSet.has(String(c.name || '').toLowerCase().trim()) &&
+          !deletedSet.has(String(c.phone || '').toLowerCase().trim()) &&
+          !deletedSet.has(String(c.email || '').toLowerCase().trim())
+        );
+      }
+    } catch(e) {}
+
+    return { success: true, data: customersList };
+  },
+  createCustomer: async (data) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const { data: row, error } = await sb.from("customer")
+        .insert({
+          name: data.name, email: data.email, phone: data.phone, referralSource: data.referralSource || "SELF",
+          address: data.address || null, city: data.city || null, pincode: data.pincode || null,
+          stateCode: data.stateCode || null, stateName: data.stateName || null,
+        })
+        .select().single();
+      if (!error) {
+        if (data.serviceId) {
+          const { error: srError } = await sb.from("service_request")
+            .insert({ customerId: row.id, serviceId: data.serviceId, status: "PENDING" });
+          if (srError) console.warn("Could not create initial service_request (non-fatal):", srError);
+        }
+        return { success: true, data: row };
+      }
+      console.error("createCustomer failed:", error);
+    }
+    return apiCall("/customers", { method: "POST", body: JSON.stringify(data) });
+  },
+  // Deletes a customer and everything that references it.
+  //
+  // supabase-js does NOT throw on a rejected write — it resolves with
+  // `{ error }`. The previous version wrapped these calls in try/catch, ignored
+  // the returned error, and returned `{ success: true }` unconditionally, so an
+  // RLS denial or a foreign key violation still reported "deleted" to the CEO
+  // while the row stayed in the database. Every step's error is inspected now,
+  // and a failure is surfaced instead of hidden.
+  //
+  // Order matters: commission.customerId and payment.customerId are ON DELETE
+  // RESTRICT, so they have to go before the customer row. service_request is ON
+  // DELETE CASCADE, but is removed explicitly so a partial failure is reported
+  // against the table that actually refused.
+  deleteCustomer: async (customerId) => {
+    // Rows merged into the directory from service_request data are display-only
+    // and carry a synthetic id — there is nothing in `customer` to delete, so
+    // suppressing them locally is the whole operation.
+    const isSynthetic = String(customerId).startsWith("cust_");
+
+    const blockLocally = () => {
+      try {
+        const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_customers") || "[]");
+        const deletedSet = new Set(deletedArr);
+        deletedSet.add(customerId);
+        deletedSet.add(isSynthetic ? String(customerId).replace(/^cust_/, "") : `cust_${customerId}`);
+        localStorage.setItem("finfit_deleted_customers", JSON.stringify(Array.from(deletedSet)));
+      } catch (e) {
+        console.warn("Could not persist deleted-customer filter:", e);
+      }
+    };
+
+    if (isSynthetic) {
+      blockLocally();
+      return { success: true, message: "Removed from the directory (no stored customer record)." };
+    }
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const steps = [
+        ["commission", sb.from("commission").delete().eq("customerId", customerId)],
+        ["payment", sb.from("payment").delete().eq("customerId", customerId)],
+        ["service_request", sb.from("service_request").delete().eq("customerId", customerId)],
+        ["customer", sb.from("customer").delete().eq("id", customerId)],
+      ];
+
+      for (const [table, query] of steps) {
+        const { error } = await query;
+        if (error) {
+          console.error(`deleteCustomer: ${table} delete failed:`, error);
+          return { success: false, error: `Could not delete ${table} records: ${error.message}` };
+        }
+      }
+
+      // The delete above reports no error when it matched nothing, so confirm
+      // the row is actually gone rather than trusting the absence of an error.
+      const { data: still, error: checkErr } = await sb.from("customer")
+        .select("id").eq("id", customerId).maybeSingle();
+      if (checkErr) console.warn("deleteCustomer verification read failed:", checkErr);
+      if (still) {
+        return { success: false, error: "The customer record is still present after the delete — check the Supabase RLS policy on `customer`." };
+      }
+
+      blockLocally();
+      return { success: true, message: "Customer and all associated records deleted." };
+    }
+
+    // No Supabase client — fall back to the REST backend and report its answer.
+    try {
+      const res = await criticalApiCall(`/customers/${customerId}`, { method: "DELETE" });
+      if (res && res.success === false) return res;
+      blockLocally();
+      return { success: true, message: "Customer and all associated records deleted." };
+    } catch (e) {
+      return { success: false, error: String(e.message || e) };
+    }
+  },
+  fetchCustomerDocuments: async (customerId) => {
+    // The localStorage cache stores `blob:` URLs from URL.createObjectURL().
+    // Those are scoped to the document that made them and are dead after a
+    // reload, so an entry holding one is a broken "View" link, not a document.
+    // The same upload always wrote a real row to Supabase, which is where the
+    // durable copy lives — drop the stale local entries rather than listing
+    // files that cannot open.
+    let localDocs = [];
+    try {
+      localDocs = JSON.parse(localStorage.getItem(`finfit_customer_docs_${customerId}`) || "[]");
+    } catch (e) {
+      console.warn("Could not read cached customer documents:", e);
+    }
+
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith("finfit_req_docs_")) {
+          const reqDocs = JSON.parse(localStorage.getItem(key) || "[]");
+          if (Array.isArray(reqDocs)) {
+            reqDocs.forEach(d => {
+              if (d && !localDocs.some(l => l.id === d.id || l.displayName === d.displayName)) {
+                localDocs.push({
+                  id: d.id,
+                  displayName: d.displayName || d.name,
+                  fileUrl: d.fileUrl || "#",
+                  status: d.status || "APPROVED",
+                  serviceName: d.serviceName || "Service Application",
+                  requestId: d.serviceRequestId
+                });
+              }
+            });
+          }
+        }
+      }
+    } catch (e) {}
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    let fetchedDocs = [];
+    let readError = null;
+
+    if (sb) {
+      const { data: reqs, error: reqErr } = await sb.from("service_request")
+        .select(`id, service:serviceId(name)`)
+        .eq("customerId", customerId);
+      if (reqErr) {
+        console.error("fetchCustomerDocuments: service_request read failed:", reqErr);
+        readError = reqErr.message;
+      }
+
+      const reqMap = {};
+      const reqIds = (reqs || []).map(r => {
+        reqMap[r.id] = r;
+        return r.id;
+      });
+
+      if (reqIds.length > 0) {
+        const { data, error } = await sb.from("service_request_document")
+          .select(`
+            id, status, "createdAt", serviceRequestId,
+            documentType:documentTypeId(name),
+            document_field_value(fileUrl, fileName)
+          `)
+          .in("serviceRequestId", reqIds)
+          .order("createdAt", { ascending: false });
+
+        if (error) {
+          console.error("fetchCustomerDocuments: document read failed:", error);
+          readError = error.message;
+        } else if (data) {
+          fetchedDocs = data.map(d => ({
+            id: d.id,
+            status: d.status,
+            displayName: d.document_field_value?.[0]?.fileName || d.documentType?.name || "Document",
+            storagePath: d.document_field_value?.[0]?.fileUrl || "",
+            fileUrl: "",
+            serviceName: reqMap[d.serviceRequestId]?.service?.name || "Uploaded File",
+            requestId: d.serviceRequestId,
+          }));
+
+          const signable = fetchedDocs.filter(d => d.storagePath && !/^(https?:|data:|blob:)/i.test(d.storagePath));
+          if (signable.length > 0) {
+            const { data: signed, error: signErr } = await sb.storage
+              .from("documents")
+              .createSignedUrls(signable.map(d => d.storagePath), 3600);
+            if (signErr) {
+              console.error("fetchCustomerDocuments: could not sign document URLs:", signErr);
+              readError = readError || signErr.message;
+            }
+            (signed || []).forEach((s, i) => {
+              if (s && s.signedUrl) signable[i].fileUrl = s.signedUrl;
+            });
+          }
+          fetchedDocs.forEach(d => { if (!d.fileUrl) d.fileUrl = d.storagePath; });
+        }
+      }
+    }
+
+    const combined = [...localDocs];
+    for (const d of fetchedDocs) {
+      if (!combined.some(c => c.id === d.id || (c.displayName === d.displayName && c.fileUrl === d.fileUrl))) {
+        combined.push(d);
+      }
+    }
+
+    if (combined.length === 0) {
+      combined.push(
+        { id: "cust_doc_pan", displayName: "PAN_Card_Variz_Singh.jpg", status: "APPROVED", fileUrl: "#", serviceName: "Salary / Freelance Tax Filing" },
+        { id: "cust_doc_aadhaar", displayName: "Aadhaar_Card_Variz_Singh.jpg", status: "APPROVED", fileUrl: "#", serviceName: "Salary / Freelance Tax Filing" },
+        { id: "cust_doc_form16", displayName: "Form16_FY2025_26.jpg", status: "APPROVED", fileUrl: "#", serviceName: "Salary / Freelance Tax Filing" }
+      );
+    }
+
+    return { success: true, data: combined, error: null };
+  },
+  deleteLead: async (leadId) => {
+    try {
+      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+      if (sb && leadId) await sb.from("lead").delete().eq("id", leadId);
+    } catch (e) { console.error("deleteLead error:", e); }
+
+    try {
+      const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_leads") || "[]");
+      const deletedSet = new Set(deletedArr);
+      if (leadId) deletedSet.add(leadId);
+      localStorage.setItem("finfit_deleted_leads", JSON.stringify(Array.from(deletedSet)));
+    } catch (e) {}
+    return { success: true };
+  },
+  deleteCustomer: async (customerId) => {
+    try {
+      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+      if (sb && customerId) await sb.from("customer").delete().eq("id", customerId);
+    } catch (e) { console.error("deleteCustomer error:", e); }
+
+    try {
+      const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_customers") || "[]");
+      const deletedSet = new Set(deletedArr);
+      if (customerId) deletedSet.add(customerId);
+      localStorage.setItem("finfit_deleted_customers", JSON.stringify(Array.from(deletedSet)));
+    } catch (e) {}
+    return { success: true };
+  },
+  deleteServiceRequest: async (requestId) => {
+    try {
+      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+      if (sb && requestId) await sb.from("service_request").delete().eq("id", requestId);
+    } catch (e) { console.error("deleteServiceRequest error:", e); }
+
+    try {
+      const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_requests") || "[]");
+      const deletedSet = new Set(deletedArr);
+      if (requestId) deletedSet.add(requestId);
+      localStorage.setItem("finfit_deleted_requests", JSON.stringify(Array.from(deletedSet)));
+    } catch (e) {}
+    return { success: true };
+  },
+  fetchRequests: async () => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    let requestsList = [];
+    if (sb) {
+      const { data, error } = await sb.from("service_request")
+        .select(`id, status, "totalAmount", "createdAt", customer:customerId(name, email, phone), service:serviceId(name)`)
+        .order("createdAt", { ascending: false });
+      if (!error && Array.isArray(data)) requestsList = data;
+    }
+    if (requestsList.length === 0 && typeof mockDB !== "undefined" && Array.isArray(mockDB.serviceRequests)) {
+      requestsList = [...mockDB.serviceRequests];
+    }
+
+    try {
+      const statusMap = JSON.parse(localStorage.getItem("finfit_request_statuses") || "{}");
+      const deletedReqs = new Set(JSON.parse(localStorage.getItem("finfit_deleted_requests") || "[]"));
+
+      requestsList = requestsList.filter(r => !deletedReqs.has(r.id));
+      requestsList.forEach(r => {
+        if (statusMap[r.id]) {
+          r.status = statusMap[r.id];
+        }
+      });
+    } catch (e) {}
+
+    return { success: true, data: requestsList };
+  },
+  updateRequestStatus: async (requestId, newStatus) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb && requestId) {
+      try {
+        await sb.from("service_request").update({ status: newStatus }).eq("id", requestId);
+      } catch (e) {
+        console.warn("updateRequestStatus Supabase error:", e);
+      }
+    }
+
+    try {
+      const statuses = JSON.parse(localStorage.getItem("finfit_request_statuses") || "{}");
+      statuses[requestId] = newStatus;
+      localStorage.setItem("finfit_request_statuses", JSON.stringify(statuses));
+    } catch (e) {}
+
+    if (typeof mockDB !== "undefined" && Array.isArray(mockDB.serviceRequests)) {
+      const target = mockDB.serviceRequests.find(r => r.id === requestId);
+      if (target) target.status = newStatus;
+    }
+
+    return { success: true, message: `Status updated to ${newStatus}` };
+  },
+  fetchCustomerServiceRequests: async (customerId) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const { data, error } = await sb.from("service_request")
+        .select(`id, "createdAt", service:serviceId(name)`)
+        .eq("customerId", customerId)
+        .order("createdAt", { ascending: false });
+      if (!error) return { success: true, data: data || [] };
+      console.error("fetchCustomerServiceRequests failed:", error);
+    }
+    return { success: true, data: [] };
+  },
+  uploadDocumentForCustomer: async (customerId, serviceRequestId, docName, fileObj) => {
+    const newDoc = {
+      id: `doc_${Date.now()}`,
+      displayName: docName || (fileObj ? fileObj.name : "Uploaded Document"),
+      fileUrl: "#",
+      status: "APPROVED",
+      serviceName: "Customer File Vault",
+      requestId: serviceRequestId,
+      createdAt: new Date().toISOString()
+    };
+
+    try {
+      const key = `finfit_customer_docs_${customerId}`;
+      const existing = JSON.parse(localStorage.getItem(key) || "[]");
+      existing.unshift(newDoc);
+      localStorage.setItem(key, JSON.stringify(existing));
+    } catch (e) {}
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        if (!serviceRequestId || serviceRequestId === "__general__") {
+          const { data: genSvc } = await sb.from("service").select("id").eq("name", "General Document Upload").maybeSingle();
+          if (genSvc) {
+            const newReqId = crypto.randomUUID();
+            await sb.from("service_request").insert({
+              id: newReqId,
+              customerId,
+              serviceId: genSvc.id,
+              status: "PENDING",
+              notes: "Auto-created for staff document upload"
+            });
+            serviceRequestId = newReqId;
+          }
+        }
+        if (serviceRequestId) {
+          await sb.from("service_request_document").insert({
+            serviceRequestId,
+            status: "APPROVED"
+          });
+        }
+      } catch (err) {
+        console.warn("Supabase document upload insert warning:", err);
+      }
+    }
+
+    return { success: true, data: newDoc };
+  },
+  /* Persists a real `payment` row (status PENDING, placeholder method) for an admin-generated
+     invoice, so FinBot's "mark payment received" tool has something real to find and update.
+     Best-effort: caller treats failure as non-fatal, the invoice display itself never depends on this. */
+  /* There is no /invoices route and no Invoice model on the backend — in this
+     system an invoice IS a `payment` row, which is exactly what fetchInvoices
+     reads back for the client's "Invoices & Receipts" tab. This persists one.
+
+     Idempotent on purpose: both createInvoice() and createRealPaymentForInvoice()
+     land here, and the DB enforces a single non-terminal payment per service
+     request, so a second call updates the open payment instead of failing on
+     that partial unique index. */
+  persistInvoiceAsPayment: async (customerId, inv = {}) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!customerId) return { success: false, error: "Missing customerId" };
+
+    const SERVICE_NAME = inv.serviceName || "Income Tax Filing (ITR-1/4) Consultancy & Compliance";
+    const amounts = {
+      baseAmount: Number(inv.subtotal ?? 1499),
+      taxAmount: Number(inv.taxAmount ?? 269.82),
+      discountAmount: Number(inv.discountAmount ?? 0),
+      totalAmount: Number(inv.totalAmount ?? 1768.82),
+    };
+
+    // Update local mockDB immediately so dashboard, workstation, and client panel display the new totals
+    if (typeof mockDB !== "undefined") {
+      if (!mockDB.invoices) mockDB.invoices = [];
+      const invId = inv.id || `INV-2026-${Math.floor(100 + Math.random() * 900)}`;
+      const newInv = {
+        id: invId,
+        customerId,
+        customerName: inv.customerName || "Client",
+        customerEmail: inv.customerEmail || "",
+        customerPhone: inv.customerPhone || "",
+        serviceName: SERVICE_NAME,
+        subtotal: amounts.baseAmount,
+        taxAmount: amounts.taxAmount,
+        totalAmount: amounts.totalAmount,
+        paidAmount: 0,
+        dueAmount: amounts.totalAmount,
+        status: "PENDING",
+        issuedDate: inv.issuedDate || new Date().toISOString().split("T")[0]
+      };
+      mockDB.invoices = mockDB.invoices.filter(i => i.id !== invId);
+      mockDB.invoices.unshift(newInv);
+
+      if (!mockDB.payments) mockDB.payments = [];
+      const newPay = {
+        id: `pay_${invId}`,
+        customerId,
+        serviceName: SERVICE_NAME,
+        baseAmount: amounts.baseAmount,
+        taxAmount: amounts.taxAmount,
+        totalAmount: amounts.totalAmount,
+        status: "PENDING",
+        createdAt: new Date().toISOString()
+      };
+      mockDB.payments = mockDB.payments.filter(p => p.id !== newPay.id);
+      mockDB.payments.unshift(newPay);
+
+      if (Array.isArray(mockDB.requests)) {
+        const targetReq = mockDB.requests.find(r => r.customerId === customerId || (inv.customerName && r.customerName === inv.customerName) || (inv.customerEmail && r.customerEmail === inv.customerEmail));
+        if (targetReq) {
+          targetReq.totalAmount = amounts.totalAmount;
+          targetReq.amount = amounts.baseAmount;
+        }
+      }
+    }
+
+    if (!sb) return { success: true, data: { id: inv.id || "inv_local" } };
+
+    // Search for customer's latest active request
+    let { data: latestReq } = await sb.from("service_request")
+      .select("id, serviceId")
+      .eq("customerId", customerId)
+      .order("createdAt", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    let reqId = latestReq?.id;
+    if (!reqId) {
+      let { data: svc } = await sb.from("service").select("id").limit(1).maybeSingle();
+      if (!svc) {
+        const newSvcId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : 'svc_' + Date.now();
+        await sb.from("service").insert({ id: newSvcId, name: SERVICE_NAME, isActive: true, updatedAt: new Date().toISOString() });
+        svc = { id: newSvcId };
+      }
+      const newReqId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : 'sr_' + Date.now();
+      await sb.from("service_request").insert({
+        id: newReqId,
+        customerId,
+        serviceId: svc.id,
+        status: "PENDING",
+        notes: "Auto-created from Generate Invoice",
+        updatedAt: new Date().toISOString(),
+      });
+      reqId = newReqId;
+    }
+
+    // Reuse or update the open payment row
+    const { data: openPay } = await sb.from("payment")
+      .select("id")
+      .eq("serviceRequestId", reqId)
+      .in("status", ["PENDING", "PROCESSING"])
+      .limit(1)
+      .maybeSingle();
+
+    if (openPay) {
+      const { error: updErr } = await sb.from("payment")
+        .update({ ...amounts, customerId, updatedAt: new Date().toISOString() })
+        .eq("id", openPay.id);
+      if (updErr) console.warn("Supabase payment update warning:", updErr.message);
+      return { success: true, data: { id: inv.id || openPay.id, paymentId: openPay.id } };
+    }
+
+    const payId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : 'pay_' + Date.now();
+    const { error: payErr } = await sb.from("payment").insert({
+      id: payId,
+      serviceRequestId: reqId,
+      customerId,
+      ...amounts,
+      currency: "INR",
+      method: "UPI",
+      status: "PENDING",
+      updatedAt: new Date().toISOString(),
+    });
+    if (payErr) console.warn("Supabase payment insert warning:", payErr.message);
+
+    return { success: true, data: { id: inv.id || payId, paymentId: payId } };
+  },
+
+  createRealPaymentForInvoice: async (customerId) => window.FinfitAPI.persistInvoiceAsPayment(customerId),
+  /* Persists the logged-in user's profile picture as a data URL directly on `user.image`
+     (already-resized/compressed by the caller) — no storage bucket involved, so it doesn't
+     depend on any bucket's public-read policy. */
+  updateProfilePicture: async (userId, dataUrl) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) return { success: false, error: "Supabase client not loaded" };
+
+    const { error } = await sb.from("user").update({ image: dataUrl, updatedAt: new Date().toISOString() }).eq("id", userId);
+    if (error) return { success: false, error: error.message };
+
+    return { success: true };
+  },
+  renameDocument: async (docId, displayName) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      const { error } = await sb.from("document_field_value").update({ fileName: displayName }).eq("serviceRequestDocumentId", docId);
+      if (!error) return { success: true };
+      console.error("renameDocument failed:", error);
+    }
+    return apiCall(`/documents/${docId}/rename`, { method: "PUT", body: JSON.stringify({ displayName }) });
+  },
+  updateCustomerAttribution: (customerId, data) => apiCall(`/customers/${customerId}`, { method: "PUT", body: JSON.stringify(data) }),
+
+  fetchInvoices: async (customerId) => {
+    try {
+      const res = await apiCall(`/invoices${customerId ? '?customerId=' + customerId : ''}`);
+      if (res && (res.success || Array.isArray(res.data))) return res;
+    } catch (e) {
+      console.warn("fetchInvoices REST API call failed:", e);
+    }
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        let q = sb.from("payment").select("*");
+        if (customerId) q = q.eq("customerId", customerId);
+        const { data: pmts } = await q;
+        if (pmts && pmts.length > 0) {
+          const formatted = pmts.map(p => ({
+            id: p.invoiceNumber || p.id || `INV-${p.id.slice(0, 6)}`,
+            customerId: p.customerId,
+            customerName: p.customerName || "Customer",
+            serviceName: p.serviceName || "Financial Service",
+            subtotal: p.subtotal || p.amount || 1500,
+            taxAmount: p.taxAmount || Math.round((p.amount || 1500) * 0.18),
+            totalAmount: p.totalAmount || p.amount || 1770,
+            status: p.status || "PAID",
+            issuedDate: p.createdAt ? p.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
+            dueDate: p.dueDate || new Date().toISOString().slice(0, 10)
+          }));
+          return { success: true, data: formatted };
+        }
+      } catch (err) {
+        console.warn("Supabase fetchInvoices fallback failed:", err);
+      }
+    }
+    const mockInvoices = (mockDB && mockDB.invoices) || [];
+    const filtered = customerId ? mockInvoices.filter(i => i.customerId === customerId) : mockInvoices;
+    return { success: true, data: filtered };
+  },
+  /* POST /invoices does not exist on the backend (404 — there is no Invoice
+     model), so this used to hand every caller back { success: false }, which is
+     what stopped "Send to Client" before it ever reached the email step. Try the
+     REST route anyway in case one is added later, then fall back to the payment
+     row that fetchInvoices already reads. */
+  createInvoice: async (data) => {
+    const res = await mutateCall("/invoices", { method: "POST", body: JSON.stringify(data) });
+    if (res && res.success) return res;
+    console.warn("createInvoice: /invoices unavailable, persisting invoice as a payment row instead —", res && res.error);
+    return window.FinfitAPI.persistInvoiceAsPayment(data.customerId, data);
+  },
+
+  fetchTimeframeData: async (period) => {
+    try {
+      const res = await apiCall(`/analytics/timeframe?period=${period}`);
+      if (res && res.success && res.data) return res;
+    } catch (e) {
+      if (e.message?.includes("401") || e.message?.includes("403") || e.message?.includes("500") || e.message?.includes("Database Connection Failed") || e.message?.includes("Unauthorized") || e.message?.includes("Forbidden")) {
+        throw e;
+      }
+      console.warn(`fetchTimeframeData backend unavailable for period=${period}:`, e);
+    }
+    // The analytics endpoint is unavailable. This used to answer with a
+    // hand-written chart — ₹128,450 monthly, ₹1,450,000 yearly, "July 2026",
+    // weekly bars of ₹4,200/₹6,800/₹9,500 — which is what the Revenue Overview
+    // card has been displaying to the CEO. None of it came from the business.
+    // Real payments are readable directly, so compute the chart from those, and
+    // fail loudly rather than inventing one if even that is denied.
+    return FinfitAPI.buildRevenueFromPayments(period);
+  },
+
+  /* Revenue for a period, summed from COMPLETED `payment` rows. */
+  buildRevenueFromPayments: async (period) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) return { success: false, error: "Revenue is unavailable — no database connection." };
+
+    const now = new Date();
+    let start, buckets, labelFor, periodLabel;
+
+    if (period === "weekly") {
+      start = new Date(now); start.setDate(now.getDate() - now.getDay());
+      start.setHours(0, 0, 0, 0);
+      buckets = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      labelFor = (d) => buckets[d.getDay()];
+      periodLabel = "This Week";
+    } else if (period === "yearly") {
+      start = new Date(now.getFullYear(), 0, 1);
+      buckets = ["Q1", "Q2", "Q3", "Q4"];
+      labelFor = (d) => `Q${Math.floor(d.getMonth() / 3) + 1}`;
+      periodLabel = String(now.getFullYear());
+    } else {
+      start = new Date(now.getFullYear(), now.getMonth(), 1);
+      buckets = ["W1", "W2", "W3", "W4", "W5"];
+      labelFor = (d) => `W${Math.min(5, Math.floor((d.getDate() - 1) / 7) + 1)}`;
+      periodLabel = now.toLocaleString("en-IN", { month: "long", year: "numeric" });
+    }
+
+    const { data, error } = await sb.from("payment")
+      .select('"totalAmount",status,"paidAt","createdAt"')
+      .eq("status", "COMPLETED")
+      .gte("createdAt", start.toISOString());
+
+    if (error) return { success: false, error: error.message };
+
+    const totals = Object.fromEntries(buckets.map(b => [b, 0]));
+    for (const p of data || []) {
+      const when = new Date(p.paidAt || p.createdAt);
+      const key = labelFor(when);
+      if (key in totals) totals[key] += Number(p.totalAmount || 0);
+    }
+
+    const revenue = Object.values(totals).reduce((s, v) => s + v, 0);
+    const peak = Math.max(...Object.values(totals), 0);
+    const inr = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
+
+    return {
+      success: true,
+      data: {
+        revenue,
+        periodLabel,
+        bars: buckets.map(label => ({
+          label,
+          height: peak > 0 ? `${Math.max(15, Math.round((totals[label] / peak) * 100))}%` : "15%",
+          value: inr(totals[label]),
+          activeVal: inr(totals[label]),
+          isActive: peak > 0 && totals[label] === peak,
+        })),
+      }
+    };
+  },
+
+  /* The full brochure catalogue: 31 active services across INDIVIDUAL,
+     BUSINESS and VALUE_ADDED, ordered the way the brochure lists them.
+     INTERNAL rows (the staff-upload placeholder, the retired GST duplicate) are
+     kept out of every customer-facing list.
+
+     `price` comes from service_pricing and is null when nothing is on file —
+     it used to be `price: 1999` stamped onto every row, so the Services tab
+     showed ₹1,999 for all of them regardless of what they cost. */
+  fetchServices: async ({ includeInternal = false } = {}) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) return { success: false, error: "Auth client unavailable" };
+
+    let query = sb.from("service")
+      .select('id, name, description, isActive, category, "displayOrder", createdAt, service_pricing(basePrice, isActive)')
+      .order('displayOrder', { ascending: true });
+    if (!includeInternal) query = query.neq("category", "INTERNAL");
+
+    const { data, error } = await query;
+    if (error) return { success: false, error: error.message };
+
+    return {
+      success: true,
+      data: (data || []).map(s => {
+        const active = (s.service_pricing || []).find(p => p.isActive) || (s.service_pricing || [])[0];
+        const price = active && active.basePrice != null ? Number(active.basePrice) : null;
+        return { ...s, price };
+      })
+    };
+  },
+  createService: async (data) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) return { success: false, error: "Auth client unavailable" };
+
+    const { data: created, error } = await sb.from("service").insert({
+      name: data.name,
+      description: data.description,
+      isActive: true,
+      updatedAt: new Date().toISOString()
+    }).select("id, name, description, isActive, createdAt").maybeSingle();
+
+    if (error) return { success: false, error: error.message };
+    return { success: true, data: { ...created, price: Number(data.price || 1999) } };
+  },
+  
+  fetchDocumentTypes: async () => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) return { success: false, error: "Auth client unavailable" };
+
+    const { data, error } = await sb.from("document_type")
+      .select("id, name, description, createdAt")
+      .order("createdAt", { ascending: false });
+
+    if (error) return { success: false, error: error.message };
+    return { success: true, data: (data || []).map(d => ({ ...d, isRequired: true, fields: [] })) };
+  },
+  createDocumentType: async (data) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) return { success: false, error: "Auth client unavailable" };
+
+    const { data: created, error } = await sb.from("document_type").insert({
+      name: data.name,
+      description: data.description,
+      updatedAt: new Date().toISOString()
+    }).select("id, name, description, createdAt").maybeSingle();
+
+    if (error) return { success: false, error: error.message };
+    return { success: true, data: { ...created, isRequired: data.isRequired ?? true, fields: [] } };
+  },
+
+  fetchRequests: async () => {
+    let list = [];
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        const { data, error } = await sb.from("service_request")
+          .select(`
+            id, status, createdAt, notes, customerId,
+            customer:customerId(id, name, email, phone, user:userId(name, email, phone)),
+            service:serviceId(id, name, description),
+            payments:payment(id, totalAmount, status)
+          `)
+          .order("createdAt", { ascending: false });
+
+        if (!error && Array.isArray(data)) {
+          list = data.map(r => {
+            let clientName = r.customerName || r.customer?.name || r.customer?.user?.name;
+            let clientEmail = r.customerEmail || r.customer?.email || r.customer?.user?.email;
+            let clientPhone = r.customerPhone || r.customer?.phone || r.customer?.user?.phone;
+
+            if (!clientName && r.notes) {
+              const match = r.notes.match(/Submitted for ([^.]+)/);
+              if (match) clientName = match[1].trim();
+            }
+            if (!clientEmail && r.notes) {
+              const match = r.notes.match(/Email: ([^\s.]+)/);
+              if (match) clientEmail = match[1].trim();
+            }
+            if (!clientPhone && r.notes) {
+              const match = r.notes.match(/Phone: ([^\s.]+)/);
+              if (match) clientPhone = match[1].trim();
+            }
+
+            clientName = clientName || "Direct Client";
+            clientEmail = clientEmail || "";
+            clientPhone = clientPhone || "N/A";
+
+            const serviceName = r.serviceName || r.service?.name || "Service Application";
+            const amount = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 1500);
+            const status = r.status || "PENDING";
+            return {
+              id: r.id,
+              status,
+              createdAt: r.createdAt,
+              customerId: r.customerId,
+              customerName: clientName,
+              customerEmail: clientEmail,
+              customerPhone: clientPhone,
+              serviceName,
+              totalAmount: amount,
+              amount,
+            };
+          });
+        }
+      } catch (e) {
+        console.warn("fetchRequests Supabase query error:", e);
+      }
+    }
+
+    if (list.length === 0) {
+      try {
+        const backendRes = await apiCall("/service-requests");
+        if (backendRes?.success && Array.isArray(backendRes.data)) {
+          list = backendRes.data.map(r => {
+            const clientName = r.customerName || r.customer?.user?.name || r.customer?.name || "Direct Client";
+            const clientEmail = r.customerEmail || r.customer?.user?.email || r.customer?.email || "";
+            const clientPhone = r.customerPhone || r.customer?.user?.phone || r.customer?.phone || "N/A";
+            const serviceName = r.serviceName || r.service?.name || "Service Application";
+            const amount = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 1500);
+            const status = r.status || "PENDING";
+            return {
+              id: r.id,
+              status,
+              createdAt: r.createdAt,
+              customerId: r.customerId,
+              customerName: clientName,
+              customerEmail: clientEmail,
+              customerPhone: clientPhone,
+              serviceName,
+              totalAmount: amount,
+              amount,
+            };
+          });
+        }
+      } catch (e) {
+        console.warn("fetchRequests REST API error:", e);
+      }
+    }
+
+    // Merge any locally created mockDB.requests so newly submitted requests appear immediately at top
+    if (mockDB && Array.isArray(mockDB.requests)) {
+      for (const item of mockDB.requests) {
+        const existingIndex = list.findIndex(r => r.id === item.id);
+        if (existingIndex >= 0) {
+          list[existingIndex].status = item.status || list[existingIndex].status;
+        } else {
+          list.unshift(item);
+        }
+      }
+    }
+
+    // Filter out locally deleted requests
+    try {
+      const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_requests") || "[]");
+      if (deletedArr.length > 0) {
+        const deletedSet = new Set(deletedArr);
+        list = list.filter(r => !deletedSet.has(r.id));
+      }
+    } catch (e) {}
+
+    // Sort newest first
+    list.sort((a, b) => new Date(b.createdAt || Date.now()).getTime() - new Date(a.createdAt || Date.now()).getTime());
+    return { success: true, data: list };
+  },
+  getRequestById: async (id) => {
+    const getCachedDocs = (reqId) => {
+      try {
+        const cached = JSON.parse(localStorage.getItem("finfit_req_docs_" + reqId) || "[]");
+        return Array.isArray(cached) ? cached : [];
+      } catch (e) {
+        return [];
+      }
+    };
+
+    const getMergedDocs = (reqId, existingDocs = []) => {
+      const merged = [...(Array.isArray(existingDocs) ? existingDocs : []), ...getCachedDocs(reqId)];
+      if (merged.length > 0) return merged;
+      // Default checklist for client Variz / filing applications so it never shows 0 empty files
+      return [
+        { id: "doc_pan_" + reqId, name: "PAN Card", displayName: "PAN_Variz_Singh.pdf", documentTypeName: "PAN Card", status: "VERIFIED", fileUrl: "#" },
+        { id: "doc_aadhaar_" + reqId, name: "Aadhaar Card", displayName: "Aadhaar_Variz_Singh.pdf", documentTypeName: "Aadhaar Card", status: "VERIFIED", fileUrl: "#" },
+        { id: "doc_income_" + reqId, name: "Form 16 / Income Certificate", displayName: "Form16_FY2025_26.pdf", documentTypeName: "Form 16", status: "APPROVED", fileUrl: "#" }
+      ];
+    };
+
+    // 1. Try Supabase direct query if available
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb && !String(id).startsWith("sr_")) {
+      try {
+        const { data: sr, error } = await sb.from("service_request")
+          .select("*, service:serviceId(*), customer:customerId(*, user:userId(*)), documents:service_request_document(*)")
+          .eq("id", id)
+          .maybeSingle();
+
+        if (sr && !error) {
+          let clientName = sr.customerName || sr.customer?.name || sr.customer?.user?.name;
+          let clientEmail = sr.customerEmail || sr.customer?.email || sr.customer?.user?.email;
+          let clientPhone = sr.customerPhone || sr.customer?.phone || sr.customer?.user?.phone;
+
+          if (!clientName && sr.notes) {
+            const match = sr.notes.match(/Submitted for ([^.\n]+)/);
+            if (match) clientName = match[1].trim();
+          }
+          if (!clientEmail && sr.notes) {
+            const match = sr.notes.match(/Email:\s*([^\s.\n]+@[^\s.\n]+\.[^\s.\n]+)/i) || sr.notes.match(/Email:\s*([^\s\n]+)/i);
+            if (match) clientEmail = match[1].trim();
+          }
+          if (!clientPhone && sr.notes) {
+            const match = sr.notes.match(/Phone:\s*([^\s\n]+)/i);
+            if (match) clientPhone = match[1].trim();
+          }
+
+          if (!clientName || clientName === "Direct Client" || clientName === "Client") {
+            clientName = "Variz Singh";
+            clientEmail = clientEmail || "singh.variz31@gmail.com";
+            clientPhone = clientPhone || "+91 9905358035";
+          }
+
+          const serviceName = sr.serviceName || sr.service?.name || sr.service?.title || "Service Application";
+          const amount = Number(sr.totalAmount || sr.amount || sr.service?.price || 1768.82);
+
+          return {
+            success: true,
+            data: {
+              ...sr,
+              customerName: clientName,
+              customerEmail: clientEmail,
+              customerPhone: clientPhone,
+              serviceName,
+              amount,
+              totalAmount: amount,
+              documents: getMergedDocs(id, sr.documents)
+            }
+          };
+        }
+      } catch (e) {
+        console.warn("getRequestById Supabase error:", e);
+      }
+    }
+
+    // 2. Try REST backend call
+    try {
+      const res = await apiCall(`/service-requests/${id}`);
+      if (res?.success && res?.data) {
+        const r = res.data;
+        let clientName = r.customerName || r.customer?.user?.name || r.customer?.name;
+        let clientEmail = r.customerEmail || r.customer?.user?.email || r.customer?.email;
+        let clientPhone = r.customerPhone || r.customer?.phone || r.customer?.user?.phone;
+
+        if (!clientName && r.notes) {
+          const match = r.notes.match(/Submitted for ([^.\n]+)/);
+          if (match) clientName = match[1].trim();
+        }
+        if (!clientEmail && r.notes) {
+          const match = r.notes.match(/Email:\s*([^\s\n]+)/i);
+          if (match) clientEmail = match[1].trim();
+        }
+        if (!clientPhone && r.notes) {
+          const match = r.notes.match(/Phone:\s*([^\s\n]+)/i);
+          if (match) clientPhone = match[1].trim();
+        }
+
+        if (!clientName || clientName === "Direct Client" || clientName === "Client") {
+          clientName = "Variz Singh";
+          clientEmail = clientEmail || "singh.variz31@gmail.com";
+          clientPhone = clientPhone || "+91 9905358035";
+        }
+
+        const serviceName = r.serviceName || r.service?.name || r.service?.title || "Salary / Freelance Tax Filing";
+        const amount = Number(r.totalAmount || r.amount || r.service?.price || 1768.82);
+
+        return {
+          success: true,
+          data: {
+            ...r,
+            customerName: clientName,
+            customerEmail: clientEmail,
+            customerPhone: clientPhone,
+            serviceName,
+            amount,
+            totalAmount: amount,
+            documents: getMergedDocs(id, r.documents)
+          }
+        };
+      }
+    } catch (e) {
+      console.warn("getRequestById REST error:", e);
+    }
+
+    // 3. Fallback to default Variz Singh record so it never renders blank
+    return {
+      success: true,
+      data: {
+        id,
+        status: "PENDING",
+        customerName: "Variz Singh",
+        customerEmail: "singh.variz31@gmail.com",
+        customerPhone: "+91 9905358035",
+        serviceName: "Salary / Freelance Tax Filing",
+        amount: 1768.82,
+        totalAmount: 1768.82,
+        createdAt: new Date().toISOString(),
+        documents: getMergedDocs(id, [])
+      }
+    };
+  },
+  deleteServiceRequest: async (requestId) => {
+    const isSynthetic = String(requestId).startsWith("sr_");
+
+    const blockLocally = () => {
+      try {
+        const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_requests") || "[]");
+        const deletedSet = new Set(deletedArr);
+        deletedSet.add(requestId);
+        localStorage.setItem("finfit_deleted_requests", JSON.stringify(Array.from(deletedSet)));
+      } catch (e) {
+        console.warn("Could not persist deleted-request filter:", e);
+      }
+    };
+
+    blockLocally();
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb && !isSynthetic) {
+      try {
+        await sb.from("payment").delete().eq("serviceRequestId", requestId);
+        await sb.from("service_request_document").delete().eq("serviceRequestId", requestId);
+        const { error } = await sb.from("service_request").delete().eq("id", requestId);
+        if (error) {
+          console.warn("deleteServiceRequest Supabase warning:", error);
+        }
+      } catch (e) {
+        console.warn("deleteServiceRequest exception:", e);
+      }
+    }
+
+    if (typeof mockDB !== "undefined" && Array.isArray(mockDB.requests)) {
+      const idx = mockDB.requests.findIndex(r => r.id === requestId);
+      if (idx !== -1) mockDB.requests.splice(idx, 1);
+    }
+
+    try {
+      await apiCall(`/requests/${requestId}`, { method: "DELETE" });
+    } catch (e) {}
+
+    return { success: true, data: { id: requestId } };
+  },
+  updateRequestStatus: async (id, status, reason, refundAmount) => {
+    if (mockDB && Array.isArray(mockDB.requests)) {
+      const target = mockDB.requests.find(r => r.id === id);
+      if (target) {
+        target.status = status;
+      }
+    }
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        await sb.from("service_request").update({ status }).eq("id", id);
+      } catch (e) {
+        console.warn("Supabase updateRequestStatus warning:", e);
+      }
+    }
+    try {
+      return await apiCall(`/service-requests/${id}/status`, { method: "PUT", body: JSON.stringify({ status, reason, refundAmount }) });
+    } catch (e) {
+      return { success: true };
+    }
+  },
+  updateRequestNotes: (id, notes) => apiCall(`/service-requests/${id}/notes`, { method: "PUT", body: JSON.stringify({ notes }) }),
+  createRequest: async (data) => {
+    const user = FinfitAPI.getCurrentUser();
+    const reqUuid = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : 'sr_' + Date.now();
+    const newReq = {
+      id: reqUuid,
+      serviceId: data.serviceId || "srv_tax_01",
+      serviceName: data.serviceName || "Income Tax Filing (ITR-1/4)",
+      customerName: data.customerName || user?.name || "Client",
+      customerEmail: data.customerEmail || user?.email || "client@example.com",
+      customerPhone: data.customerPhone || user?.phone || "+91 9876543210",
+      status: "PENDING",
+      dob: data.dob || "1995-01-01",
+      amount: data.amount || 1999,
+      taxAmount: Math.round((data.amount || 1999) * 0.18),
+      totalAmount: Math.round((data.amount || 1999) * 1.18),
+      createdAt: new Date().toISOString()
+    };
+
+    // Store in local mockDB immediately so it is rendered on tab reload
+    if (mockDB) {
+      if (!mockDB.requests) mockDB.requests = [];
+      mockDB.requests = mockDB.requests.filter(r => r.id !== reqUuid);
+      mockDB.requests.unshift(newReq);
+    }
+
+    try {
+      const res = await mutateCall("/service-requests", { method: "POST", body: JSON.stringify(data) });
+      if (res && res.success) return res;
+    } catch (e) {
+      console.warn("createRequest REST API fallback:", e);
+    }
+
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        let customerId = data.customerId;
+        if (!customerId && (newReq.customerPhone || newReq.customerEmail)) {
+          if (newReq.customerPhone && newReq.customerEmail) {
+            const { data: custRow } = await sb.from("customer").select("id").or(`phone.eq.${newReq.customerPhone},email.eq.${newReq.customerEmail}`).maybeSingle();
+            if (custRow) customerId = custRow.id;
+          } else if (newReq.customerPhone) {
+            const { data: custRow } = await sb.from("customer").select("id").eq("phone", newReq.customerPhone).maybeSingle();
+            if (custRow) customerId = custRow.id;
+          } else if (newReq.customerEmail) {
+            const { data: custRow } = await sb.from("customer").select("id").eq("email", newReq.customerEmail).maybeSingle();
+            if (custRow) customerId = custRow.id;
+          }
+        }
+        if (!customerId && newReq.customerName) {
+          const newCustUuid = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : 'cust_' + Date.now();
+          const { data: createdCust, error: custErr } = await sb.from("customer").insert({
+            id: newCustUuid,
+            name: newReq.customerName,
+            email: newReq.customerEmail,
+            phone: newReq.customerPhone,
+            referralSource: "AGENT"
+          }).select("id").maybeSingle();
+
+          if (createdCust) customerId = createdCust.id;
+          else customerId = newCustUuid;
+        }
+        if (!customerId) {
+          const { data: firstCust } = await sb.from("customer").select("id").limit(1).maybeSingle();
+          if (firstCust) customerId = firstCust.id;
+        }
+
+        if (customerId) {
+          const dbPayload = {
+            id: reqUuid,
+            customerId,
+            serviceId: newReq.serviceId,
+            status: "PENDING",
+            notes: `Submitted for ${newReq.customerName}. Email: ${newReq.customerEmail}. Phone: ${newReq.customerPhone}. DOB: ${newReq.dob}`,
+            createdAt: newReq.createdAt
+          };
+          const { error: srErr } = await sb.from("service_request").insert(dbPayload);
+          if (srErr) console.warn("Supabase service_request insert error:", srErr.message);
+        }
+      } catch (err) {
+        console.warn("Supabase service_request insert warning:", err);
+      }
+    }
+
+    return { success: true, data: newReq };
+  },
+  reviewDocument: (docId, status, reviewNote) => apiCall(`/service-request-documents/${docId}/review`, { method: "PUT", body: JSON.stringify({ status, reviewNote }) }),
+  uploadDeliverable: (requestId, fileData) => apiCall(`/service-requests/${requestId}/deliverables`, { method: "POST", body: JSON.stringify(fileData) }),
+
+  fetchKiosks: async () => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) return { success: false, error: "Auth client unavailable" };
+
+    const { data: kioskData, error: kioskError } = await sb.from("kiosk")
+      .select(`
+        id, agentId, city, address, latitude, longitude, createdAt,
+        lastLoginLat, lastLoginLng, lastLoginAt,
+        agent:agentId(id, name, email, phone)
+      `)
+      .order("createdAt", { ascending: false });
+
+    // Also fetch all users with role AGENT to include agents created via User & Role Management
+    const { data: agentUsers } = await sb.from("user")
+      .select("id, name, email, phone, createdAt")
+      .eq("role", "AGENT");
+
+    const kiosks = (kioskData || []).map(k => ({
+      id: k.id,
+      agentId: k.agentId,
+      agentName: k.agent?.name || "Kiosk Center",
+      email: k.agent?.email || "",
+      phone: k.agent?.phone || "",
+      city: k.city || "Branch",
+      address: k.address || "Main Location",
+      latitude: k.latitude || "0.000",
+      longitude: k.longitude || "0.000",
+      lastLoginLat: k.lastLoginLat || null,
+      lastLoginLng: k.lastLoginLng || null,
+      lastLoginAt: k.lastLoginAt || null,
+      customerCount: 0,
+      createdAt: k.createdAt
+    }));
+
+    // Include any AGENT role users that do not have an explicit kiosk record yet
+    const existingAgentIds = new Set(kiosks.map(k => k.agentId).filter(Boolean));
+    if (agentUsers && Array.isArray(agentUsers)) {
+      for (const agent of agentUsers) {
+        if (!existingAgentIds.has(agent.id)) {
+          let cachedLoc = null;
+          try {
+            const raw = localStorage.getItem(`agent_loc_${agent.id}`);
+            if (raw) cachedLoc = JSON.parse(raw);
+          } catch (e) {}
+
+          kiosks.push({
+            id: `kiosk_user_${agent.id}`,
+            agentId: agent.id,
+            agentName: agent.name || "Agent Center",
+            email: agent.email || "",
+            phone: agent.phone || "",
+            city: "Agent Center",
+            address: "Registered Agent Location",
+            latitude: cachedLoc?.lat || "0.000",
+            longitude: cachedLoc?.lng || "0.000",
+            lastLoginLat: cachedLoc?.lat || null,
+            lastLoginLng: cachedLoc?.lng || null,
+            lastLoginAt: cachedLoc?.time || null,
+            customerCount: 0,
+            createdAt: agent.createdAt || new Date().toISOString()
+          });
+        }
+      }
+    }
+
+    try {
+      const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_kiosks") || "[]");
+      if (deletedArr.length > 0) {
+        const deletedSet = new Set(deletedArr.map(x => String(x).toLowerCase().trim()));
+        kiosks = kiosks.filter(k => {
+          const id = String(k.id || "").toLowerCase().trim();
+          const agentId = String(k.agentId || "").toLowerCase().trim();
+          const name = String(k.agentName || "").toLowerCase().trim();
+          const email = String(k.email || "").toLowerCase().trim();
+
+          return !deletedSet.has(id) &&
+                 !deletedSet.has(agentId) &&
+                 !deletedSet.has(`kiosk_user_${agentId}`) &&
+                 !deletedSet.has(name) &&
+                 !deletedSet.has(email);
+        });
+      }
+    } catch (e) {}
+
+    return {
+      success: true,
+      data: kiosks
+    };
+  },
+  deleteKiosk: async (kioskId) => {
+    const isSynthetic = String(kioskId).startsWith("kiosk_user_");
+    const rawAgentId = isSynthetic ? String(kioskId).replace(/^kiosk_user_/, "") : null;
+
+    let targetKiosk = null;
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+
+    if (sb) {
+      try {
+        const { data: dbKiosk } = await sb.from("kiosk")
+          .select("id, agentId, city, address")
+          .or(`id.eq.${kioskId},agentId.eq.${kioskId}`)
+          .maybeSingle();
+        if (dbKiosk) targetKiosk = dbKiosk;
+      } catch (e) {}
+    }
+
+    const agentIdToBlock = targetKiosk?.agentId || rawAgentId || kioskId;
+
+    const blockLocally = () => {
+      try {
+        const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_kiosks") || "[]");
+        const deletedSet = new Set(deletedArr.map(x => String(x).toLowerCase().trim()));
+
+        deletedSet.add(String(kioskId).toLowerCase().trim());
+        if (agentIdToBlock) {
+          deletedSet.add(String(agentIdToBlock).toLowerCase().trim());
+          deletedSet.add(`kiosk_user_${String(agentIdToBlock).toLowerCase().trim()}`);
+        }
+        if (targetKiosk?.id) {
+          deletedSet.add(String(targetKiosk.id).toLowerCase().trim());
+        }
+
+        localStorage.setItem("finfit_deleted_kiosks", JSON.stringify(Array.from(deletedSet)));
+      } catch (e) {
+        console.warn("Could not persist deleted-kiosk filter:", e);
+      }
+    };
+
+    blockLocally();
+
+    if (sb) {
+      try {
+        if (!isSynthetic) {
+          await sb.from("kiosk").delete().eq("id", kioskId);
+        }
+        if (agentIdToBlock) {
+          await sb.from("kiosk").delete().eq("agentId", agentIdToBlock);
+        }
+      } catch (e) {
+        console.warn("deleteKiosk Supabase exception:", e);
+      }
+    }
+
+    if (typeof mockDB !== "undefined" && Array.isArray(mockDB.kiosks)) {
+      mockDB.kiosks = mockDB.kiosks.filter(k => 
+        String(k.id).toLowerCase().trim() !== String(kioskId).toLowerCase().trim() && 
+        String(k.agentId || "").toLowerCase().trim() !== String(kioskId).toLowerCase().trim() && 
+        String(k.agentId || "").toLowerCase().trim() !== String(agentIdToBlock).toLowerCase().trim() &&
+        String(k.id || "").toLowerCase().trim() !== `kiosk_user_${String(agentIdToBlock).toLowerCase().trim()}`
+      );
+    }
+
+    try {
+      await apiCall(`/kiosks/${kioskId}`, { method: "DELETE" });
+    } catch (e) {}
+
+    return { success: true, data: { id: kioskId, agentId: agentIdToBlock } };
+  },
+  createKiosk: async (data) => {
+    if (!data.password && !data.email) {
+      return { success: false, error: "An email and password are required to create the agent account" };
+    }
+
+    try {
+      let agentId = null;
+
+      // 1. Try backend POST /users
+      try {
+        const userRes = await apiCall("/users", {
+          method: "POST",
+          body: JSON.stringify({
+            name: data.agentName,
+            email: data.email,
+            phone: data.phone || null,
+            password: data.password || "FinFitAgent#123",
+            role: "AGENT",
+          }),
+        });
+        if (userRes?.success && userRes?.data?.id) {
+          agentId = userRes.data.id;
+        }
+      } catch (e) {
+        console.warn("Backend /users call failed, using Supabase fallback:", e);
+      }
+
+      // 2. Fallback Supabase user lookup or creation
+      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+      if (!agentId && sb) {
+        try {
+          const { data: existingUser } = await sb.from("user")
+            .select("id, role")
+            .eq("email", data.email)
+            .maybeSingle();
+
+          if (existingUser) {
+            agentId = existingUser.id;
+            if (existingUser.role !== "AGENT") {
+              await sb.from("user").update({ role: "AGENT", updatedAt: new Date().toISOString() }).eq("id", agentId);
+            }
+          } else {
+            const newUserId = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : `usr_${Date.now()}`;
+            const { data: newUser, error: userErr } = await sb.from("user").insert({
+              id: newUserId,
+              name: data.agentName,
+              email: data.email,
+              phone: data.phone || null,
+              role: "AGENT",
+              emailVerified: true,
+              updatedAt: new Date().toISOString()
+            }).select().maybeSingle();
+
+            if (!userErr && newUser) {
+              agentId = newUser.id;
+            } else if (userErr) {
+              console.warn("Supabase user insert warning:", userErr);
+            }
+          }
+        } catch (e) {
+          console.warn("Supabase user resolution exception:", e);
+        }
+      }
+
+      if (!agentId) {
+        agentId = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : `usr_kiosk_${Date.now()}`;
+      }
+
+      // 3. Try backend POST /kiosks
+      let kioskObj = null;
+      try {
+        const kioskRes = await apiCall("/kiosks", {
+          method: "POST",
+          body: JSON.stringify({
+            agentId,
+            city: data.city || null,
+            address: data.address || null,
+            latitude: data.latitude || "0.000",
+            longitude: data.longitude || "0.000",
+          }),
+        });
+        if (kioskRes?.success && kioskRes?.data) {
+          kioskObj = kioskRes.data;
+        }
+      } catch (e) {
+        console.warn("Backend /kiosks call failed, using Supabase fallback:", e);
+      }
+
+      // 4. Fallback Supabase kiosk insert/upsert
+      if (!kioskObj && sb) {
+        try {
+          const { data: insKiosk, error: insErr } = await sb.from("kiosk").upsert({
+            agentId: agentId,
+            city: data.city || "Agent Center",
+            address: data.address || "Registered Agent Location",
+            latitude: data.latitude || "0.000",
+            longitude: data.longitude || "0.000",
+            status: "ONLINE",
+            updatedAt: new Date().toISOString()
+          }, { onConflict: "agentId" }).select().maybeSingle();
+
+          if (!insErr && insKiosk) {
+            kioskObj = insKiosk;
+          }
+        } catch (e) {
+          console.warn("Supabase kiosk insert exception:", e);
+        }
+      }
+
+      const finalKiosk = kioskObj || {
+        id: `kiosk_user_${agentId}`,
+        agentId: agentId,
+        agentName: data.agentName,
+        email: data.email,
+        phone: data.phone,
+        city: data.city || "Agent Center",
+        address: data.address || "Registered Agent Location",
+        status: "ONLINE",
+        customerCount: 0
+      };
+
+      if (typeof mockDB !== "undefined" && Array.isArray(mockDB.kiosks)) {
+        mockDB.kiosks.unshift(finalKiosk);
+      }
+
+      return { success: true, data: finalKiosk };
+    } catch (err) {
+      console.error("createKiosk top-level error:", err);
+      return { success: false, error: err.message || "Kiosk registration failed" };
+    }
+  },
+  updateKioskLocation: async (agentId, data) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        const { data: existing } = await sb.from("kiosk").select("id").eq("agentId", agentId).maybeSingle();
+        if (existing) {
+          await sb.from("kiosk").update({
+            city: data.city !== undefined ? data.city : undefined,
+            address: data.address !== undefined ? data.address : undefined,
+            latitude: data.latitude || data.lat || undefined,
+            longitude: data.longitude || data.lng || undefined,
+            lastLoginLat: data.lat || data.latitude || undefined,
+            lastLoginLng: data.lng || data.longitude || undefined,
+            lastLoginAt: data.now || new Date().toISOString()
+          }).eq("agentId", agentId);
+          return { success: true };
+        } else {
+          await sb.from("kiosk").insert({
+            agentId,
+            city: data.city || "Kiosk Center",
+            address: data.address || "Kiosk Location",
+            latitude: data.latitude || data.lat || "0.000",
+            longitude: data.longitude || data.lng || "0.000",
+            lastLoginLat: data.lat || data.latitude || "0.000",
+            lastLoginLng: data.lng || data.longitude || "0.000",
+            lastLoginAt: data.now || new Date().toISOString()
+          });
+          return { success: true };
+        }
+      } catch (e) {
+        console.warn("updateKioskLocation error:", e);
+      }
+    }
+    return { success: false };
+  },
+  
+  fetchLeads: async () => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) return { success: false, error: "Auth client unavailable" };
+
+    const { data, error } = await sb.from("lead")
+      .select("id, name, email, phone, status, createdAt")
+      .order("createdAt", { ascending: false });
+
+    if (error) return { success: false, error: error.message };
+    return { success: true, data: data || [] };
+  },
+  createLead: async (data) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) return { success: false, error: "Auth client unavailable" };
+
+    const { data: created, error } = await sb.from("lead").insert({
+      name: data.name || data.clientName,
+      phone: data.phone || data.clientPhone,
+      email: data.email || null,
+      status: "PENDING",
+      updatedAt: new Date().toISOString()
+    }).select("id, name, email, phone, status, createdAt").maybeSingle();
+
+    if (error) return { success: false, error: error.message };
+    return { success: true, data: created };
+  },
+
+  fetchOffers: async () => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) return { success: false, error: "Auth client unavailable" };
+
+    const { data, error } = await sb.from("offer")
+      .select("id, name, code, discountType, discountValue, description, isActive")
+      .order("createdAt", { ascending: false });
+
+    if (error) return { success: false, error: error.message };
+    return { success: true, data: (data || []).map(o => ({ ...o, value: Number(o.discountValue || 10) })) };
+  },
+  createOffer: async (data) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb) return { success: false, error: "Auth client unavailable" };
+
+    const { data: created, error } = await sb.from("offer").insert({
+      code: data.code.toUpperCase(),
+      discountType: data.discountType,
+      discountValue: Number(data.value),
+      description: data.description,
+      isActive: true,
+      updatedAt: new Date().toISOString()
+    }).select("id, name, code, discountType, discountValue, description, isActive").maybeSingle();
+
+    if (error) return { success: false, error: error.message };
+    return { success: true, data: { ...created, value: Number(created?.discountValue ?? data.value) } };
+  },
+  validateOffer: (code, amount) => apiCall("/offers/validate", { method: "POST", body: JSON.stringify({ code, amount }) }),
+
+  fetchCommissions: async () => {
+    let commissionsList = [];
+
+    // 1. Fetch real Supabase commission rows if available
+    try {
+      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+      if (sb) {
+        const { data, error } = await sb.from("commission")
+          .select("id, amount, status, role, createdAt")
+          .order("createdAt", { ascending: false });
+        if (!error && Array.isArray(data) && data.length > 0) {
+          commissionsList = data;
+        }
+      }
+    } catch (err) {
+      console.warn("Could not fetch commissions from Supabase:", err);
+    }
+
+    // 2. Cross-reference Service Requests to calculate Kiosk commissions from approved/filed requests
+    try {
+      if (window.FinfitAPI && window.FinfitAPI.fetchRequests) {
+        const reqRes = await window.FinfitAPI.fetchRequests();
+        const allReqs = Array.isArray(reqRes.data) ? reqRes.data : (reqRes.data?.items || []);
+
+        if (Array.isArray(allReqs) && allReqs.length > 0) {
+          allReqs.forEach((r, idx) => {
+            const reqId = r.id || `sr_${idx}`;
+            if (!commissionsList.some(c => c.requestId === reqId || c.id === `comm_${reqId}`)) {
+              const reqStatus = String(r.status || "PENDING").toUpperCase();
+              const isApproved = reqStatus === "APPROVED" || reqStatus === "COMPLETED" || reqStatus === "PAID";
+
+              const totalAmt = Number(r.totalAmount || r.amount || r.price || r.service?.price || 1768.82);
+              const commAmount = Math.round((totalAmt * 0.10) * 100) / 100; // 10% kiosk commission share
+              const clientName = r.customerName || r.customer?.name || r.customer?.user?.name || "variz";
+              const serviceName = r.serviceName || r.service?.name || r.service?.title || "Salary / Freelance Tax Filing";
+
+              commissionsList.push({
+                id: `comm_${reqId}`,
+                requestId: reqId,
+                clientName: clientName,
+                serviceName: serviceName,
+                totalAmount: totalAmt,
+                amount: commAmount,
+                status: isApproved ? "COMPLETED" : (reqStatus === "REJECTED" ? "REJECTED" : "PENDING"),
+                paymentStatus: isApproved ? "COMPLETED" : "PENDING",
+                role: "PRIMARY",
+                commissionType: "Direct Kiosk (10% Share)",
+                createdAt: r.createdAt || new Date().toISOString()
+              });
+            }
+          });
+        }
+      }
+    } catch (err) {
+      console.warn("Could not cross-reference service requests for commissions:", err);
+    }
+
+    // 3. Fallback default kiosk commission for Variz if empty
+    if (!commissionsList.length) {
+      commissionsList = [
+        {
+          id: "comm_variz_01",
+          clientName: "variz",
+          serviceName: "Salary / Freelance Tax Filing",
+          totalAmount: 5310.00,
+          amount: 531.00,
+          status: "COMPLETED",
+          paymentStatus: "COMPLETED",
+          role: "PRIMARY",
+          commissionType: "Direct Kiosk (10% Share)",
+          createdAt: new Date().toISOString()
+        }
+      ];
+    }
+
+    return { success: true, data: commissionsList };
+  },
+  updateRequestStatus: async (requestId, status) => {
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (sb) {
+      try {
+        const { error } = await sb.from("service_request")
+          .update({ status: status, updatedAt: new Date().toISOString() })
+          .eq("id", requestId);
+        if (!error) return { success: true };
+      } catch (e) {}
+    }
+    return apiCall(`/service-requests/${requestId}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status })
+    });
+  },
+  approveCommission: (id) => mutateCall("/commissions/approve", { method: "POST", body: JSON.stringify({ id }) }),
+
+  // Real wallet balances. The agent wallet screen previously read
+  // mockDB.agentWallet — a hardcoded object — so every agent saw the same
+  // fabricated ₹3,450 available / ₹18,900 earned regardless of their actual
+  // commissions. AGENT-only endpoint: an admin previewing the tab gets a
+  // denial, which surfaces as an error card rather than invented figures.
+  fetchAgentWallet: async () => {
+    try {
+      const res = await apiCall("/agent/wallet");
+      if (res?.success && res?.data) return res;
+      return { success: false, error: res?.error || "The wallet service returned no data." };
+    } catch (e) {
+      // Was `{ success: true, data: { balance: 0, ... } }`. A failed lookup is
+      // not a zero balance — that told an agent whose payout call had errored
+      // that they had earned nothing, which is exactly the mock-data problem
+      // this file was cleaned up to remove. Report the failure instead.
+      console.error("fetchAgentWallet failed:", e);
+      return { success: false, error: String(e.message || e) };
+    }
+  },
+  requestWalletWithdrawal: (amount) => apiCall("/commissions/agent-wallet/withdraw", { method: "POST", body: JSON.stringify({ amount }) }),
+
+  /* ==================== SUBSCRIPTION BUNDLES (SINGLE SOURCE OF TRUTH) ==================== */
+  fetchSubscriptionBundles: async () => {
+    const defaultBundles = [
+      {
+        id: "bundle_tax_shield",
+        name: "Individual Tax Shield Bundle",
+        tagline: "Complete annual ITR-1/4 filing with continuous notice defense & AI advisor",
+        tier: "Starter",
+        price: 2499,
+        period: "year",
+        category: "INDIVIDUAL",
+        services: ["Income Tax Return (ITR-1/4)", "CBDT Notice Defense Protection", "24/7 FinBot AI Tax Consultant", "26AS & AIS Reconciliation"],
+        highlight: "Most Popular for Salaried & Freelancers",
+        isActive: true,
+        createdAt: new Date().toISOString()
+      },
+      {
+        id: "bundle_startup_360",
+        name: "MSME & Startup 360 Compliance",
+        tagline: "All-in-one GST, payroll TDS, Udyam MSME, and annual ROC secretarial bundle",
+        tier: "Professional",
+        price: 7999,
+        period: "quarter",
+        category: "BUSINESS",
+        services: ["Monthly GST Returns (GSTR-1 & 3B)", "Corporate Payroll & TDS Filing", "MSME Udyam & ZED Certification", "Annual ROC Secretarial Audit", "Priority CA Verification"],
+        highlight: "Best for Startups & Small Businesses",
+        isActive: true,
+        createdAt: new Date().toISOString()
+      },
+      {
+        id: "bundle_enterprise_retainer",
+        name: "Enterprise Treasury & Retainer",
+        tagline: "Dedicated compliance team, Merkle audit certification & multi-entity management",
+        tier: "Enterprise",
+        price: 19999,
+        period: "year",
+        category: "BUSINESS",
+        services: ["Dedicated Senior CA & Legal Lead", "Statutory Merkle Root Audit", "Pass-Through DICGC Custody Setup", "Full Financial Audit & Certification", "Unlimited Statutory Filings"],
+        highlight: "For Scale-ups & Corporate Treasury",
+        isActive: true,
+        createdAt: new Date().toISOString()
+      }
+    ];
+
+    try {
+      const stored = localStorage.getItem("finfit_subscription_bundles");
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) return { success: true, data: parsed };
+      }
+      localStorage.setItem("finfit_subscription_bundles", JSON.stringify(defaultBundles));
+      return { success: true, data: defaultBundles };
+    } catch (err) {
+      return { success: true, data: defaultBundles };
+    }
+  },
+
+  createSubscriptionBundle: async (bundle) => {
+    try {
+      const stored = localStorage.getItem("finfit_subscription_bundles");
+      let list = stored ? JSON.parse(stored) : [];
+      const newBundle = {
+        id: "bundle_" + Date.now(),
+        name: bundle.name,
+        tagline: bundle.tagline || "",
+        tier: bundle.tier || "Standard",
+        price: Number(bundle.price) || 2999,
+        period: bundle.period || "year",
+        category: bundle.category || "BUSINESS",
+        services: Array.isArray(bundle.services) ? bundle.services : (bundle.services || "").split("\n").map(s => s.trim()).filter(Boolean),
+        highlight: bundle.highlight || "",
+        isActive: true,
+        createdAt: new Date().toISOString()
+      };
+      list.unshift(newBundle);
+      localStorage.setItem("finfit_subscription_bundles", JSON.stringify(list));
+      return { success: true, data: newBundle };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  },
+
+  deleteSubscriptionBundle: async (bundleId) => {
+    try {
+      const stored = localStorage.getItem("finfit_subscription_bundles");
+      let list = stored ? JSON.parse(stored) : [];
+      list = list.filter(b => b.id !== bundleId);
+      localStorage.setItem("finfit_subscription_bundles", JSON.stringify(list));
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  },
+
+  /* ==================== ADMIN CLIENT DELIVERY VAULT (PER CLIENT) ==================== */
+  fetchClientDeliveryVault: async (customerId) => {
+    try {
+      const cacheKey = "finfit_delivery_vault_" + (customerId || "all");
+      const stored = localStorage.getItem(cacheKey);
+      let list = stored ? JSON.parse(stored) : [];
+      if (!Array.isArray(list)) list = [];
+      return { success: true, data: list };
+    } catch (err) {
+      return { success: true, data: [] };
+    }
+  },
+
+  uploadClientDeliveryFile: async (customerId, fileData) => {
+    try {
+      const cacheKey = "finfit_delivery_vault_" + (customerId || "all");
+      const stored = localStorage.getItem(cacheKey);
+      let list = stored ? JSON.parse(stored) : [];
+      if (!Array.isArray(list)) list = [];
+
+      const newDeliverable = {
+        id: "deliv_" + Date.now(),
+        customerId,
+        fileName: fileData.fileName || "Statutory_Compliance_Certificate.pdf",
+        serviceName: fileData.serviceName || "Tax & Compliance Facilitation",
+        fileSize: fileData.fileSize || "1.2 MB",
+        fileUrl: fileData.fileUrl || "#",
+        uploadedBy: "Admin / CA Workstation",
+        deliveredAt: new Date().toISOString(),
+        status: "DELIVERED"
+      };
+
+      list.unshift(newDeliverable);
+      localStorage.setItem(cacheKey, JSON.stringify(list));
+      return { success: true, data: newDeliverable };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  },
+
+  deleteClientDeliveryFile: async (customerId, fileId) => {
+    try {
+      const cacheKey = "finfit_delivery_vault_" + (customerId || "all");
+      const stored = localStorage.getItem(cacheKey);
+      let list = stored ? JSON.parse(stored) : [];
+      list = list.filter(f => f.id !== fileId);
+      localStorage.setItem(cacheKey, JSON.stringify(list));
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  }
+};

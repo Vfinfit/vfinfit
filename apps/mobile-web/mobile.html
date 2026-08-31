@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>VFINFIT — Tax Consultant & Fiduciary Feed</title>
+  
+  <link rel="icon" type="image/jpeg" href="/logo.jpg">
+  <link rel="apple-touch-icon" href="/logo_cropped.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#ffffff">
+
+  <!-- Google Fonts: Inter & Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Supabase JS -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root {
+      --blue: #1852cf;
+      --navy: #082168;
+      --navy-dark: #071747;
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --line: #edf0f5;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b1a33;
+      color: #0f172a;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .app-viewport {
+      width: 100%;
+      max-width: 430px;
+      min-height: 100vh;
+      background-color: #ffffff;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.6);
+      overflow-x: hidden;
+    }
+    @media (min-width: 640px) {
+      .app-viewport {
+        min-height: 860px;
+        height: 94vh;
+        border-radius: 40px;
+        border: 8px solid #1e293b;
+        margin: 16px auto;
+        overflow: hidden;
+      }
+    }
+    .app-header {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid #f1f5f9;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .nav-bar-bottom {
+      position: sticky;
+      bottom: 0;
+      width: 100%;
+      height: 62px;
+      background: #ffffff;
+      border-top: 1px solid #f1f5f9;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      align-items: center;
+      z-index: 40;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.04);
+    }
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      color: #94a3b8;
+      font-size: 10px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .nav-item.active {
+      color: #1852cf;
+      font-weight: 800;
+    }
+    .nav-center-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #1852cf 0%, #082168 100%);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: auto;
+      box-shadow: 0 4px 14px rgba(24, 82, 207, 0.4);
+      border: 3px solid #ffffff;
+      transform: translateY(-8px);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .nav-center-btn:active {
+      transform: translateY(-6px) scale(0.95);
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #edf0f5;
+      border-radius: 16px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+    .hide-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .hide-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Pulsing Audio Waveform for Voice FinBot */
+    .audio-bar {
+      width: 4px;
+      border-radius: 99px;
+      background: #38bdf8;
+      animation: soundWave 1.2s infinite ease-in-out alternate;
+    }
+    @keyframes soundWave {
+      0% { height: 6px; }
+      100% { height: 28px; }
+    }
+    /* Signature Watermark Layer */
+    .company-watermark {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-15deg);
+      opacity: 0.035;
+      pointer-events: none;
+      z-index: 1;
+      width: 320px;
+      height: 320px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- App Main Viewport Container -->
+  <div class="app-viewport">
+    
+    <!-- Signature Vfinfit Background Watermark -->
+    <img src="/logo.jpg" alt="Watermark" class="company-watermark">
+
+    <!-- Top Header -->
+    <header class="app-header px-4 py-2.5 flex items-center justify-between">
+      <div class="flex items-center gap-2 cursor-pointer" onclick="navigateTo('overview')">
+        <div class="w-8 h-8 rounded-full overflow-hidden border border-blue-600/30 shadow-sm flex items-center justify-center flex-shrink-0">
+          <img src="/logo.jpg" alt="Vfinfit Logo" class="w-full h-full object-cover">
+        </div>
+        <div>
+          <span class="text-xs font-black text-[#082168] tracking-tight font-['Outfit'] block leading-none">VFINFIT</span>
+          <span class="text-[7.5px] font-bold text-slate-400 uppercase tracking-widest">TAX CONSULTANT & FEED</span>
+        </div>
+      </div>
+      
+      <!-- Right Header Actions: Free WhatsApp Call & Directory Menu -->
+      <div class="flex items-center gap-2 z-20">
+        <a href="https://wa.me/919876543210?text=Hello%20Vfinfit%20Tax%20Team%2C%20I%20would%20like%20to%20request%20a%20free%20consultation%20call." target="_blank" class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 hover:bg-emerald-100 flex items-center gap-1.5 text-[11px] font-bold shadow-sm" title="Free WhatsApp Call">
+          <i class="fa-brands fa-whatsapp font-bold text-sm text-emerald-600"></i>
+          <span>Free Call</span>
+        </a>
+        <button onclick="toggleMenu()" class="w-8 h-8 rounded-lg text-slate-700 hover:bg-slate-100 flex items-center justify-center text-sm transition-colors" title="Directory Menu">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Scrollable Screen Content Canvas -->
+    <main id="main-content" class="flex-1 overflow-y-auto hide-scrollbar pb-16 relative z-10">
+
+      <!-- ================= 1. HOMESCREEN: TAX-RELATED FEED ================= -->
+      <section id="page-overview" class="p-4 space-y-4">
+        
+        <!-- Basic Company Info Ribbon -->
+        <div class="p-3 bg-gradient-to-r from-[#082168] to-[#153ca3] rounded-2xl text-white shadow-md flex items-center justify-between">
+          <div class="space-y-0.5">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-black font-['Outfit']">VFINFIT CONSULTANCY</span>
+              <span class="text-[8px] px-1.5 py-0.2 bg-emerald-400/20 text-emerald-300 font-bold rounded-full">VERIFIED CA</span>
+            </div>
+            <p class="text-[9.5px] text-blue-200">MCA LLP: AAK-1234 • CBDT PAN: AALVY1234F • AY 2026-27</p>
+          </div>
+          <button onclick="openCallbackModal()" class="px-2.5 py-1.5 bg-white text-[#082168] text-[10px] font-bold rounded-xl shadow-sm active:scale-95 transition-all">
+            Callback
+          </button>
+        </div>
+
+        <!-- Live Feed Topic Filter Chips -->
+        <div class="flex items-center gap-1.5 overflow-x-auto hide-scrollbar py-0.5">
+          <button class="px-3 py-1 bg-[#1852cf] text-white text-[10px] font-bold rounded-full flex-shrink-0 shadow-sm">All Updates</button>
+          <button onclick="filterFeed('ITR')" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold rounded-full flex-shrink-0">ITR Slabs</button>
+          <button onclick="filterFeed('GST')" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold rounded-full flex-shrink-0">GST Rules</button>
+          <button onclick="filterFeed('Deadlines')" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold rounded-full flex-shrink-0">Deadlines</button>
+          <button onclick="filterFeed('Savings')" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold rounded-full flex-shrink-0">Tax Savings</button>
+        </div>
+
+        <!-- FEED POST 1: Budget 2026 & Income Tax Slabs -->
+        <article class="card overflow-hidden shadow-sm hover:border-blue-200 transition-all">
+          <div class="p-3 bg-gradient-to-r from-blue-900 to-indigo-900 text-white flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-blue-500/30 flex items-center justify-center text-xs text-blue-200">
+                <i class="fa-solid fa-newspaper"></i>
+              </span>
+              <span class="text-[10px] font-bold uppercase tracking-wider text-blue-200">Income Tax Advisory</span>
+            </div>
+            <span class="text-[9px] text-blue-300">2 hrs ago</span>
+          </div>
+
+          <div class="p-4 space-y-2.5">
+            <h3 class="text-sm font-extrabold text-[#082168] font-['Outfit'] leading-snug">
+              Budget 2026 Tax Slab Revision & Standard Deduction of ₹75,000
+            </h3>
+            <p class="text-[11px] text-slate-600 leading-relaxed">
+              Under the revised New Tax Regime for AY 2026-27, taxable income up to ₹3,00,000 is tax-exempt. With Section 87A rebate, salaried individuals earning up to ₹7,75,000 pay <b>₹0 tax</b>!
+            </p>
+
+            <div class="p-2.5 bg-slate-50 border border-slate-100 rounded-xl space-y-1 text-[10px] text-slate-700 font-mono">
+              <div class="flex justify-between"><span>₹0 - ₹3,00,000:</span><b class="text-emerald-600">NIL Rate</b></div>
+              <div class="flex justify-between"><span>₹3,00,001 - ₹7,00,000:</span><b>5%</b></div>
+              <div class="flex justify-between"><span>₹7,00,001 - ₹10,00,000:</span><b>10%</b></div>
+              <div class="flex justify-between"><span>Above ₹15,00,000:</span><b>30%</b></div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+              <button onclick="openApplyModal('ITR Filing AY 2026-27')" class="text-[11px] font-bold text-[#1852cf] flex items-center gap-1 hover:underline">
+                <span>File Your ITR with CA</span>
+                <i class="fa-solid fa-arrow-right text-[10px]"></i>
+              </button>
+              <div class="flex items-center gap-3 text-slate-400 text-xs">
+                <button onclick="this.classList.toggle('text-rose-500')"><i class="fa-solid fa-heart"></i> <span class="text-[10px]">142</span></button>
+                <button onclick="navigator.share ? navigator.share({title:'Vfinfit Tax Feed',url:window.location.href}) : alert('Link copied to clipboard!')"><i class="fa-solid fa-share-nodes"></i></button>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- FEED POST 2: Urgent Tax Deadlines Alert -->
+        <article class="card p-4 space-y-2.5 border-l-4 border-l-amber-500 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-[9.5px] font-bold text-amber-700 uppercase tracking-wider flex items-center gap-1">
+              <i class="fa-solid fa-triangle-exclamation"></i> Compliance Countdown
+            </span>
+            <span class="text-[9px] px-2 py-0.5 bg-amber-100 text-amber-800 font-bold rounded-full">14 Days Left</span>
+          </div>
+
+          <h3 class="text-xs font-bold text-slate-900">
+            Advance Tax 4th Installment (100% Tax Payable) Due March 15
+          </h3>
+          <p class="text-[11px] text-slate-600 leading-relaxed">
+            All taxpayers with estimated tax liability exceeding ₹10,000 after TDS must deposit their final advance tax installment to avoid interest penalities under Section 234B & 234C.
+          </p>
+
+          <div class="flex gap-2 pt-1">
+            <button onclick="openApplyModal('Advance Tax Calculation')" class="flex-1 py-1.5 bg-[#082168] text-white text-[10px] font-bold rounded-xl shadow-sm">
+              Calculate & Pay Now
+            </button>
+            <a href="https://wa.me/919876543210?text=Hello%20Vfinfit%2C%20I%20need%20help%20calculating%20my%20Advance%20Tax." target="_blank" class="px-3 py-1.5 bg-emerald-50 text-emerald-700 text-[10px] font-bold rounded-xl flex items-center gap-1">
+              <i class="fa-brands fa-whatsapp"></i> Ask CA
+            </a>
+          </div>
+        </article>
+
+        <!-- FEED POST 3: Pro Tax Tip & Deductions -->
+        <article class="card p-4 space-y-2.5 shadow-sm bg-gradient-to-br from-white to-blue-50/30">
+          <div class="flex items-center justify-between">
+            <span class="text-[9.5px] font-bold text-[#1852cf] uppercase tracking-wider flex items-center gap-1">
+              <i class="fa-solid fa-lightbulb"></i> Daily Tax Strategy
+            </span>
+            <span class="text-[9px] text-slate-400">AY 2026-27</span>
+          </div>
+
+          <h3 class="text-xs font-bold text-slate-900">
+            Save Extra ₹46,800 Tax with Tier 1 NPS (Section 80CCD 1B)
+          </h3>
+          <p class="text-[11px] text-slate-600 leading-relaxed">
+            Did you know you can claim an exclusive ₹50,000 deduction for National Pension Scheme contributions over and above the ₹1,50,000 limit of Section 80C? In the 30% bracket, this directly saves ₹15,600 annually.
+          </p>
+
+          <div class="flex items-center justify-between pt-1 text-xs">
+            <button onclick="navigateTo('finbot')" class="text-[10px] font-bold text-[#1852cf] flex items-center gap-1">
+              <i class="fa-solid fa-brain mr-0.5"></i> Ask FinBot AI to Calculate
+            </button>
+            <button onclick="openApplyModal('Tax Planning Consultation')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 text-[10px] font-bold rounded-lg">
+              Book Plan
+            </button>
+          </div>
+        </article>
+
+        <!-- FEED POST 4: GST E-Invoicing & Reconciliation -->
+        <article class="card p-4 space-y-2.5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-[9.5px] font-bold text-purple-700 uppercase tracking-wider flex items-center gap-1">
+              <i class="fa-solid fa-receipt"></i> GST Advisory Bulletin
+            </span>
+            <span class="text-[9px] text-slate-400">1 day ago</span>
+          </div>
+
+          <h3 class="text-xs font-bold text-slate-900">
+            2-Way GSTR-2B Input Tax Credit (ITC) Auto-Reconciliation Rules
+          </h3>
+          <p class="text-[11px] text-slate-600 leading-relaxed">
+            Ensure all vendor invoices reflect in your GSTR-2B statement before claiming ITC. Vfinfit provides automated AI ledger matching to prevent 100% of GST disallowances.
+          </p>
+
+          <button onclick="openApplyModal('GST Monthly Returns')" class="w-full py-2 bg-slate-100 hover:bg-slate-200 text-[#082168] text-[10px] font-bold rounded-xl">
+            Reconcile Your GST Ledger ›
+          </button>
+        </article>
+
+      </section>
+
+      <!-- ================= 2. SERVICES & APPLICATION PAGE (WITH ALL COMPANY CREDENTIALS) ================= -->
+      <section id="page-products" class="p-4 space-y-4 hidden">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-[#1852cf]">FULL COMPLIANCE SUITE</span>
+          <h2 class="text-xl font-black text-[#082168] font-['Outfit'] leading-tight mt-1">Apply for Services</h2>
+          <p class="text-xs text-slate-600 mt-1">Direct statutory applications backed by licensed CA fiduciary protection.</p>
+        </div>
+
+        <!-- Free WhatsApp Call Banner -->
+        <a href="https://wa.me/919876543210?text=Hello%20Vfinfit%20Tax%20Team%2C%20I%20would%20like%20to%20request%20a%20free%20consultation%20call." target="_blank" class="p-3.5 bg-gradient-to-r from-emerald-600 to-teal-700 text-white rounded-2xl flex items-center justify-between shadow-md active:scale-98 transition-all">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-xl">
+              <i class="fa-brands fa-whatsapp"></i>
+            </div>
+            <div>
+              <b class="text-xs font-bold block">Get a Free WhatsCall</b>
+              <span class="text-[10px] text-emerald-100">Instant expert tax guidance 24/7</span>
+            </div>
+          </div>
+          <span class="px-2.5 py-1 bg-white text-emerald-800 text-[10px] font-bold rounded-lg shadow-sm">Call Now ›</span>
+        </a>
+
+        <!-- Service Application Cards -->
+        <div class="space-y-2.5">
+          <div class="card p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-blue-50 text-[#1852cf] flex items-center justify-center text-sm font-bold">
+                  <i class="fa-regular fa-file-lines"></i>
+                </div>
+                <div>
+                  <h4 class="text-xs font-bold text-slate-900">ITR Filing AY 2026-27</h4>
+                  <span class="text-[10px] text-slate-500">Salaried, Business & Capital Gains</span>
+                </div>
+              </div>
+              <span class="text-xs font-extrabold text-[#082168]">₹499</span>
+            </div>
+            <div class="flex gap-2 pt-1 border-t border-slate-100">
+              <button onclick="openApplyModal('ITR Filing AY 2026-27')" class="flex-1 py-1.5 bg-[#082168] text-white text-[10px] font-bold rounded-lg shadow-sm">
+                Apply for Application
+              </button>
+              <a href="https://wa.me/919876543210?text=Hello%20Vfinfit%2C%20I%20need%20help%20with%20ITR%20Filing." target="_blank" class="px-3 py-1.5 bg-emerald-50 text-emerald-700 text-[10px] font-bold rounded-lg flex items-center gap-1">
+                <i class="fa-brands fa-whatsapp"></i> Free Call
+              </a>
+            </div>
+          </div>
+
+          <div class="card p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm font-bold">
+                  <i class="fa-solid fa-receipt"></i>
+                </div>
+                <div>
+                  <h4 class="text-xs font-bold text-slate-900">GST Monthly Returns & Audit</h4>
+                  <span class="text-[10px] text-slate-500">GSTR-1, 3B, 9 & Reconciliations</span>
+                </div>
+              </div>
+              <span class="text-xs font-extrabold text-[#082168]">₹999</span>
+            </div>
+            <div class="flex gap-2 pt-1 border-t border-slate-100">
+              <button onclick="openApplyModal('GST Monthly Returns')" class="flex-1 py-1.5 bg-[#082168] text-white text-[10px] font-bold rounded-lg shadow-sm">
+                Apply for Application
+              </button>
+              <a href="https://wa.me/919876543210?text=Hello%20Vfinfit%2C%20I%20need%20help%20with%20GST%20Returns." target="_blank" class="px-3 py-1.5 bg-emerald-50 text-emerald-700 text-[10px] font-bold rounded-lg flex items-center gap-1">
+                <i class="fa-brands fa-whatsapp"></i> Free Call
+              </a>
+            </div>
+          </div>
+
+          <div class="card p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-sm font-bold">
+                  <i class="fa-solid fa-building"></i>
+                </div>
+                <div>
+                  <h4 class="text-xs font-bold text-slate-900">Company & MSME Registration</h4>
+                  <span class="text-[10px] text-slate-500">Pvt Ltd, LLP, Partnership, Udyam</span>
+                </div>
+              </div>
+              <span class="text-xs font-extrabold text-[#082168]">₹1,999</span>
+            </div>
+            <div class="flex gap-2 pt-1 border-t border-slate-100">
+              <button onclick="openApplyModal('Company Registration')" class="flex-1 py-1.5 bg-[#082168] text-white text-[10px] font-bold rounded-lg shadow-sm">
+                Apply for Application
+              </button>
+              <a href="https://wa.me/919876543210?text=Hello%20Vfinfit%2C%20I%20need%20help%20with%20Company%20Registration." target="_blank" class="px-3 py-1.5 bg-emerald-50 text-emerald-700 text-[10px] font-bold rounded-lg flex items-center gap-1">
+                <i class="fa-brands fa-whatsapp"></i> Free Call
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Full Company Credentials & Fiduciary Details -->
+        <div class="card p-4 space-y-3 bg-slate-50 border border-slate-200">
+          <h3 class="text-xs font-extrabold text-[#082168] uppercase tracking-wider">Company Credentials & Verification</h3>
+          
+          <div class="space-y-2 text-[11px] text-slate-700">
+            <div class="flex justify-between items-center bg-white p-2.5 rounded-xl border border-slate-200">
+              <span>Ministry of Corporate Affairs (MCA):</span>
+              <span class="font-bold text-emerald-700 font-mono">LLP ID AAK-1234 (Active)</span>
+            </div>
+            <div class="flex justify-between items-center bg-white p-2.5 rounded-xl border border-slate-200">
+              <span>Central Board of Direct Taxes (CBDT):</span>
+              <span class="font-bold text-emerald-700 font-mono">PAN AALVY1234F</span>
+            </div>
+            <div class="flex justify-between items-center bg-white p-2.5 rounded-xl border border-slate-200">
+              <span>Goods & Services Tax Network (GSTN):</span>
+              <span class="font-bold text-emerald-700 font-mono">27AAAALVY1234F1Z5</span>
+            </div>
+            <div class="flex justify-between items-center bg-white p-2.5 rounded-xl border border-slate-200">
+              <span>Deposit Protection Architecture:</span>
+              <span class="font-bold text-blue-700">$250k FDIC / £85k FSCS</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 3. VAULT PAGE ================= -->
+      <section id="page-vault" class="p-4 space-y-4 hidden">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-[#1852cf]">FIDUCIARY CUSTODY</span>
+          <h2 class="text-xl font-black text-[#082168] font-['Outfit'] leading-tight mt-1">Personal Tax Vault</h2>
+          <p class="text-xs text-slate-600 mt-1">Encrypted document storage & real-time compliance ledger.</p>
+        </div>
+
+        <!-- Vault Balance Card -->
+        <div class="p-4 rounded-2xl bg-[#082168] text-white space-y-3 shadow-lg">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold text-blue-200 uppercase tracking-wider">Total Asset Protection</span>
+            <span class="text-[9px] px-2 py-0.5 bg-emerald-500/30 text-emerald-300 font-bold rounded-full">100% Segregated</span>
+          </div>
+          <div class="flex justify-between items-end">
+            <div>
+              <span class="text-[10px] text-blue-200 block">Protected Custody Value</span>
+              <b class="text-2xl font-black font-['Outfit']">₹14,50,000</b>
+            </div>
+            <div class="text-right">
+              <span class="text-[10px] text-emerald-400 block">Tax Shield YTD</span>
+              <b class="text-sm font-bold text-emerald-300">+₹48,200</b>
+            </div>
+          </div>
+          <div class="pt-2 border-t border-white/10 flex gap-2">
+            <button onclick="alert('Document upload triggered. Choose your Form 16 or Tax Slip.')" class="flex-1 py-1.5 bg-white/15 hover:bg-white/25 text-white text-[10px] font-bold rounded-lg">
+              <i class="fa-solid fa-cloud-arrow-up mr-1"></i> Upload Slip
+            </button>
+            <button onclick="alert('Downloading latest signed statutory statement (PDF)...')" class="flex-1 py-1.5 bg-[#1852cf] text-white text-[10px] font-bold rounded-lg shadow-sm">
+              <i class="fa-solid fa-file-pdf mr-1"></i> Statement
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Vault Filings List -->
+        <div>
+          <h3 class="text-xs font-extrabold text-slate-900 uppercase tracking-wider mb-2">Active Vault Records</h3>
+          <div class="space-y-2">
+            <div class="card p-3 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-blue-50 text-[#1852cf] flex items-center justify-center text-sm">
+                  <i class="fa-solid fa-file-circle-check"></i>
+                </div>
+                <div>
+                  <b class="text-xs font-bold text-slate-900 block">ITR AY 2026-27 Filing</b>
+                  <span class="text-[9px] text-slate-500">Verified with Income Tax Portal</span>
+                </div>
+              </div>
+              <span class="text-[9px] px-2 py-0.5 bg-emerald-100 text-emerald-800 font-bold rounded-full">Verified</span>
+            </div>
+
+            <div class="card p-3 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center text-sm">
+                  <i class="fa-solid fa-receipt"></i>
+                </div>
+                <div>
+                  <b class="text-xs font-bold text-slate-900 block">GST Output Ledger</b>
+                  <span class="text-[9px] text-slate-500">12 Invoices Reconciled</span>
+                </div>
+              </div>
+              <span class="text-[9px] px-2 py-0.5 bg-blue-100 text-blue-800 font-bold rounded-full">Active</span>
+            </div>
+
+            <div class="card p-3 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-sm">
+                  <i class="fa-solid fa-vault"></i>
+                </div>
+                <div>
+                  <b class="text-xs font-bold text-slate-900 block">Statutory Treasury Yield</b>
+                  <span class="text-[9px] text-slate-500">7.1% p.a. Government Bond</span>
+                </div>
+              </div>
+              <span class="text-[9px] px-2 py-0.5 bg-emerald-100 text-emerald-800 font-bold rounded-full">Earning</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 4. FINBOT AI ASSISTANT ================= -->
+      <section id="page-finbot" class="p-4 space-y-4 hidden">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-[#1852cf]">ARTIFICIAL INTELLIGENCE</span>
+          <h2 class="text-xl font-black text-[#082168] font-['Outfit'] leading-tight mt-1">FinBot AI Voice & Chat</h2>
+          <p class="text-xs text-slate-600 mt-1">Live fiduciary tax intelligence with instant statutory answers.</p>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-[#082168] text-white space-y-3 shadow-lg text-center">
+          <div class="w-14 h-14 rounded-full bg-blue-600/30 mx-auto flex items-center justify-center border border-blue-400/40">
+            <i class="fa-solid fa-brain text-blue-300 text-2xl"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-extrabold">FinBot Fiduciary AI Active</h3>
+            <span class="text-[10px] text-blue-200">Ask any question regarding taxes, deductions, or filings</span>
+          </div>
+
+          <div class="flex items-center justify-center gap-1.5 h-8 py-1">
+            <div class="audio-bar" style="animation-delay: 0.1s"></div>
+            <div class="audio-bar" style="animation-delay: 0.3s"></div>
+            <div class="audio-bar" style="animation-delay: 0.5s"></div>
+            <div class="audio-bar" style="animation-delay: 0.2s"></div>
+            <div class="audio-bar" style="animation-delay: 0.4s"></div>
+          </div>
+
+          <div class="flex gap-2 pt-1">
+            <button onclick="askFinBot('What are the latest Income Tax slabs for FY 2025-26?')" class="flex-1 py-1.5 bg-white/10 hover:bg-white/20 text-white text-[9px] font-semibold rounded-lg">
+              Tax Slabs
+            </button>
+            <button onclick="askFinBot('How can I maximize my 80C deductions?')" class="flex-1 py-1.5 bg-white/10 hover:bg-white/20 text-white text-[9px] font-semibold rounded-lg">
+              80C Deductions
+            </button>
+            <button onclick="askFinBot('What is the GST filing due date this month?')" class="flex-1 py-1.5 bg-white/10 hover:bg-white/20 text-white text-[9px] font-semibold rounded-lg">
+              GST Dates
+            </button>
+          </div>
+        </div>
+
+        <div class="card p-3 space-y-2.5">
+          <b class="text-xs font-bold text-slate-800 block">AI Tax Consultation Stream</b>
+          <div id="finbot-chat-log" class="space-y-2 max-h-48 overflow-y-auto hide-scrollbar text-xs">
+            <div class="p-2.5 rounded-xl bg-blue-50 text-slate-800">
+              <b class="text-[10px] font-bold text-[#1852cf] block mb-0.5">FinBot AI</b>
+              <span>Hello! I am your Vfinfit AI Tax Assistant. How can I assist you with your tax planning, ITR filing, or GST reconciliation today?</span>
+            </div>
+          </div>
+
+          <form onsubmit="handleFinBotSend(event)" class="flex gap-1.5 pt-1">
+            <input id="finbot-input" type="text" placeholder="Ask tax question..." required class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+            <button type="submit" class="px-3.5 py-2 bg-[#1852cf] text-white text-xs font-bold rounded-xl shadow-sm">
+              <i class="fa-solid fa-paper-plane"></i>
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ================= 5. PROFILE / AUTH PAGE ================= -->
+      <section id="page-auth" class="p-4 space-y-4 hidden">
+        <div class="bg-[#071747] text-white p-5 rounded-3xl space-y-4 shadow-xl">
+          <div class="text-center">
+            <div class="w-12 h-12 rounded-full bg-white/10 mx-auto flex items-center justify-center text-lg mb-2">
+              <i class="fa-solid fa-shield-halved text-blue-300"></i>
+            </div>
+            <h2 class="text-lg font-black font-['Outfit']">Client Authentication</h2>
+            <p class="text-xs text-blue-200">Access your encrypted tax vault</p>
+          </div>
+
+          <form onsubmit="handleLoginSubmit(event)" class="space-y-3 text-slate-900">
+            <div>
+              <label class="text-[10px] font-bold text-blue-100 block mb-1">MOBILE NUMBER / PAN NUMBER</label>
+              <input id="auth-input" type="text" required placeholder="+91 98765 43210" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-medium font-mono">
+            </div>
+            <button type="submit" class="w-full py-3 bg-[#1852cf] text-white text-xs font-bold rounded-xl shadow-lg active:scale-95 transition-all">
+              Send 6-Digit OTP Code ›
+            </button>
+          </form>
+
+          <div class="pt-2 border-t border-white/10 text-center">
+            <button onclick="navigateTo('overview')" class="text-xs text-blue-200 hover:text-white font-medium">
+              ← Return to Home Feed
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 6. OTP VERIFICATION ================= -->
+      <section id="page-otp" class="p-4 space-y-4 hidden">
+        <div class="card p-5 text-center space-y-4 shadow-md">
+          <div>
+            <h2 class="text-lg font-black text-[#082168] font-['Outfit']">Enter OTP</h2>
+            <p class="text-xs text-slate-500 mt-0.5">We sent a 6-digit code to <b id="otp-target-phone">+91 98765 43210</b></p>
+          </div>
+
+          <div class="flex justify-center gap-2">
+            <input type="text" maxlength="1" value="1" class="w-10 h-12 text-center text-lg font-bold border border-slate-300 rounded-xl bg-slate-50">
+            <input type="text" maxlength="1" value="2" class="w-10 h-12 text-center text-lg font-bold border border-slate-300 rounded-xl bg-slate-50">
+            <input type="text" maxlength="1" value="3" class="w-10 h-12 text-center text-lg font-bold border border-slate-300 rounded-xl bg-slate-50">
+            <input type="text" maxlength="1" value="4" class="w-10 h-12 text-center text-lg font-bold border border-slate-300 rounded-xl bg-slate-50">
+            <input type="text" maxlength="1" value="5" class="w-10 h-12 text-center text-lg font-bold border border-slate-300 rounded-xl bg-slate-50">
+            <input type="text" maxlength="1" value="6" class="w-10 h-12 text-center text-lg font-bold border border-slate-300 rounded-xl bg-slate-50">
+          </div>
+
+          <button onclick="alert('OTP Verified! Welcome to your Vfinfit Vault.'); navigateTo('vault');" class="w-full py-2.5 bg-[#1852cf] text-white text-xs font-bold rounded-xl shadow-md">
+            Verify & Open Vault
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Floating Compact Video Reel on Homescreen Feed -->
+    <div id="mobile-floating-reel" class="fixed bottom-20 left-3 z-30 w-28 rounded-xl overflow-hidden shadow-2xl border border-white/40 bg-black aspect-[9/16] group cursor-pointer" onclick="toggleReelPlay()">
+      <video id="reel-vid" src="/Video-41650.mp4" autoplay loop muted playsinline class="w-full h-full object-cover"></video>
+      <div class="absolute top-1.5 right-1.5 flex gap-1">
+        <button onclick="event.stopPropagation(); document.getElementById('mobile-floating-reel').remove();" class="w-5 h-5 rounded-full bg-black/60 text-white flex items-center justify-center text-[9px]">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="absolute bottom-1.5 right-1.5">
+        <button onclick="event.stopPropagation(); toggleReelMute();" class="w-5 h-5 rounded-full bg-black/60 text-white flex items-center justify-center text-[9px]">
+          <i id="reel-mute-icon" class="fa-solid fa-volume-xmark"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom Navigation Bar (5 Primary Working Tabs) -->
+    <nav class="nav-bar-bottom">
+      <div onclick="navigateTo('overview')" id="nav-btn-overview" class="nav-item active">
+        <i class="fa-solid fa-newspaper text-base"></i>
+        <span>Tax Feed</span>
+      </div>
+
+      <div onclick="navigateTo('vault')" id="nav-btn-vault" class="nav-item">
+        <i class="fa-solid fa-vault text-base"></i>
+        <span>Vault</span>
+      </div>
+
+      <div onclick="navigateTo('finbot')" id="nav-btn-finbot" class="nav-center-btn relative overflow-hidden p-0" title="Trust Agent AI Assistant">
+        <img src="/logo.jpg" alt="Trust Agent" class="w-full h-full object-cover rounded-full">
+      </div>
+
+      <div onclick="navigateTo('products')" id="nav-btn-products" class="nav-item">
+        <i class="fa-solid fa-file-signature text-base"></i>
+        <span>Services</span>
+      </div>
+
+      <div onclick="navigateTo('auth')" id="nav-btn-auth" class="nav-item">
+        <i class="fa-regular fa-user text-base"></i>
+        <span>Profile</span>
+      </div>
+    </nav>
+
+    <!-- Slide-in Directory Drawer -->
+    <div id="drawer-menu" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden items-center justify-end">
+      <div class="w-72 h-full bg-white shadow-2xl p-5 flex flex-col justify-between animate-slideLeft">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div class="flex items-center gap-2">
+              <div class="w-6 h-6 rounded-full overflow-hidden border border-blue-600/30 flex items-center justify-center flex-shrink-0">
+                <img src="/logo.jpg" alt="Vfinfit" class="w-full h-full object-cover">
+              </div>
+              <span class="text-xs font-black text-[#082168] font-['Outfit']">VFINFIT DIRECTORY</span>
+            </div>
+            <button onclick="toggleMenu()" class="text-slate-400 hover:text-slate-800 text-sm">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+
+          <nav class="space-y-1 text-xs font-semibold text-slate-700 max-h-[70vh] overflow-y-auto hide-scrollbar">
+            <button onclick="navigateTo('overview')" class="w-full text-left py-2 px-2.5 rounded-lg hover:bg-blue-50 hover:text-[#1852cf] block">1. Live Tax Feed</button>
+            <button onclick="navigateTo('products')" class="w-full text-left py-2 px-2.5 rounded-lg hover:bg-blue-50 hover:text-[#1852cf] block">2. Apply for Services & Credentials</button>
+            <button onclick="navigateTo('vault')" class="w-full text-left py-2 px-2.5 rounded-lg hover:bg-blue-50 hover:text-[#1852cf] block">3. Personal Tax Vault</button>
+            <button onclick="navigateTo('finbot')" class="w-full text-left py-2 px-2.5 rounded-lg hover:bg-blue-50 hover:text-[#1852cf] block">4. FinBot AI Assistant</button>
+            <button onclick="navigateTo('auth')" class="w-full text-left py-2 px-2.5 rounded-lg hover:bg-blue-50 hover:text-[#1852cf] block">5. Client Portal & Auth</button>
+          </nav>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 text-center space-y-2">
+          <a href="https://wa.me/919876543210?text=Hello%20Vfinfit%20Tax%20Team%2C%20I%20would%20like%20to%20request%20a%20free%20consultation%20call." target="_blank" class="w-full py-2 bg-emerald-600 text-white text-xs font-bold rounded-xl shadow-sm flex items-center justify-center gap-1.5">
+            <i class="fa-brands fa-whatsapp text-sm"></i> Free WhatsApp Call
+          </a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Apply for Request Application Modal -->
+  <div id="apply-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="w-full max-w-xs bg-white rounded-2xl overflow-hidden shadow-2xl p-4 space-y-3 animate-fadeIn">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-lg bg-blue-100 text-[#1852cf] flex items-center justify-center text-xs">
+            <i class="fa-solid fa-file-signature"></i>
+          </div>
+          <h4 class="text-xs font-bold text-slate-900">Service Application</h4>
+        </div>
+        <button onclick="closeApplyModal()" class="text-slate-400 hover:text-slate-800 text-xs">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="apply-form" onsubmit="handleApplySubmit(event)" class="space-y-2.5">
+        <div>
+          <label class="text-[9px] font-bold text-slate-700 block mb-0.5">FULL NAME</label>
+          <input id="apply-name" type="text" required placeholder="e.g. Variz Singh" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
+        </div>
+        <div>
+          <label class="text-[9px] font-bold text-slate-700 block mb-0.5">PHONE NUMBER (WHATSAPP)</label>
+          <input id="apply-phone" type="tel" required placeholder="+91 98765 43210" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium font-mono">
+        </div>
+        <div>
+          <label class="text-[9px] font-bold text-slate-700 block mb-0.5">SELECTED SERVICE</label>
+          <input id="apply-service" type="text" readonly class="w-full px-2.5 py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-xs font-bold text-[#082168]">
+        </div>
+        <button id="apply-submit-btn" type="submit" class="w-full py-2 bg-[#1852cf] text-white text-xs font-bold rounded-lg shadow-md active:scale-95 transition-all">
+          Submit Application
+        </button>
+      </form>
+
+      <div id="apply-success" class="text-center py-3 space-y-1 hidden">
+        <i class="fa-solid fa-circle-check text-emerald-600 text-2xl"></i>
+        <h5 class="text-xs font-bold text-slate-900">Application Registered!</h5>
+        <p class="text-[10px] text-slate-500">Our CA team has received your application and will contact you via WhatsApp shortly.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Callback & Consultation Dialog -->
+  <div id="callback-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="w-full max-w-xs bg-white rounded-2xl overflow-hidden shadow-2xl p-4 space-y-3 animate-fadeIn">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs">
+            <i class="fa-solid fa-phone-volume"></i>
+          </div>
+          <h4 class="text-xs font-bold text-slate-900">Request a Call Back</h4>
+        </div>
+        <button onclick="closeCallbackModal()" class="text-slate-400 hover:text-slate-800 text-xs">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="cb-form" onsubmit="handleCallbackSubmit(event)" class="space-y-2.5">
+        <div>
+          <label class="text-[9px] font-bold text-slate-700 block mb-0.5">FULL NAME</label>
+          <input id="cb-name" type="text" required placeholder="e.g. Variz Singh" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
+        </div>
+        <div>
+          <label class="text-[9px] font-bold text-slate-700 block mb-0.5">PHONE NUMBER</label>
+          <input id="cb-phone" type="tel" required placeholder="+91 98765 43210" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium font-mono">
+        </div>
+        <div>
+          <label class="text-[9px] font-bold text-slate-700 block mb-0.5">TOPIC OF INQUIRY</label>
+          <select id="cb-topic" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
+            <option>ITR Filing AY 2026-27</option>
+            <option>GST Returns & Monthly Filing</option>
+            <option>Statutory Treasury Vault (7.1% p.a.)</option>
+            <option>Company & MSME Registration</option>
+          </select>
+        </div>
+        <button id="cb-submit-btn" type="submit" class="w-full py-2 bg-[#1852cf] text-white text-xs font-bold rounded-lg shadow-md active:scale-95 transition-all">
+          Get a Call Back Now
+        </button>
+      </form>
+
+      <div id="cb-success" class="text-center py-3 space-y-1 hidden">
+        <i class="fa-solid fa-circle-check text-emerald-600 text-2xl"></i>
+        <h5 class="text-xs font-bold text-slate-900">Request Dispatched!</h5>
+        <p class="text-[10px] text-slate-500">A fiduciary specialist will call you shortly.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://soxsxeubcnmkmilgkhus.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNveHN4ZXViY25ta21pbGdraHVzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxMTQwNjQsImV4cCI6MjA5OTY5MDA2NH0.2iK9x25v9gs-AGEXSEdVlthZAXTUMdVE_ZaoUQ9T4xk";
+    let sbClient = null;
+    try { sbClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch(e) {}
+
+    function navigateTo(pageId) {
+      document.querySelectorAll('#main-content > section').forEach(el => el.classList.add('hidden'));
+      const activeSection = document.getElementById('page-' + pageId);
+      if (activeSection) activeSection.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+      const activeNav = document.getElementById('nav-btn-' + pageId);
+      if (activeNav) activeNav.classList.add('active');
+
+      const drawer = document.getElementById('drawer-menu');
+      if (drawer) {
+        drawer.classList.add('hidden');
+        drawer.classList.remove('flex');
+      }
+
+      document.getElementById('main-content').scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function toggleMenu() {
+      const drawer = document.getElementById('drawer-menu');
+      if (drawer.classList.contains('hidden')) {
+        drawer.classList.remove('hidden');
+        drawer.classList.add('flex');
+      } else {
+        drawer.classList.add('hidden');
+        drawer.classList.remove('flex');
+      }
+    }
+
+    function openApplyModal(serviceName) {
+      document.getElementById('apply-service').value = serviceName;
+      document.getElementById('apply-modal').classList.remove('hidden');
+      document.getElementById('apply-modal').classList.add('flex');
+    }
+
+    function closeApplyModal() {
+      document.getElementById('apply-modal').classList.add('hidden');
+      document.getElementById('apply-modal').classList.remove('flex');
+      document.getElementById('apply-form').classList.remove('hidden');
+      document.getElementById('apply-success').classList.add('hidden');
+    }
+
+    async function handleApplySubmit(e) {
+      e.preventDefault();
+      const name = document.getElementById('apply-name').value.trim();
+      const phone = document.getElementById('apply-phone').value.trim();
+      const service = document.getElementById('apply-service').value;
+      const btn = document.getElementById('apply-submit-btn');
+
+      btn.disabled = true;
+      btn.innerText = "Registering...";
+
+      if (sbClient) {
+        try {
+          await sbClient.from("notification").insert({
+            id: crypto.randomUUID(),
+            title: "New Service Application",
+            message: `${name} (${phone}) submitted application for ${service}.`,
+            type: "SERVICE_APPLICATION",
+            is_read: false,
+            updated_at: new Date().toISOString()
+          });
+        } catch(err) {
+          console.error(err);
+        }
+      }
+
+      document.getElementById('apply-form').classList.add('hidden');
+      document.getElementById('apply-success').classList.remove('hidden');
+
+      setTimeout(() => {
+        closeApplyModal();
+        btn.disabled = false;
+        btn.innerText = "Submit Application";
+      }, 2200);
+    }
+
+    function openCallbackModal() {
+      document.getElementById('callback-modal').classList.remove('hidden');
+      document.getElementById('callback-modal').classList.add('flex');
+    }
+
+    function closeCallbackModal() {
+      document.getElementById('callback-modal').classList.add('hidden');
+      document.getElementById('callback-modal').classList.remove('flex');
+      document.getElementById('cb-form').classList.remove('hidden');
+      document.getElementById('cb-success').classList.add('hidden');
+    }
+
+    async function handleCallbackSubmit(e) {
+      e.preventDefault();
+      const name = document.getElementById('cb-name').value.trim();
+      const phone = document.getElementById('cb-phone').value.trim();
+      const topic = document.getElementById('cb-topic').value;
+      const btn = document.getElementById('cb-submit-btn');
+
+      btn.disabled = true;
+      btn.innerText = "Dispatched...";
+
+      if (sbClient) {
+        try {
+          await sbClient.from("notification").insert({
+            id: crypto.randomUUID(),
+            title: "New Call Back Request",
+            message: `${name} (${phone}) requested callback regarding ${topic}.`,
+            type: "CALLBACK_REQUEST",
+            is_read: false,
+            updated_at: new Date().toISOString()
+          });
+        } catch(err) {
+          console.error(err);
+        }
+      }
+
+      document.getElementById('cb-form').classList.add('hidden');
+      document.getElementById('cb-success').classList.remove('hidden');
+
+      setTimeout(() => {
+        closeCallbackModal();
+        btn.disabled = false;
+        btn.innerText = "Get a Call Back Now";
+      }, 2000);
+    }
+
+    // FinBot AI Chat Handler
+    function askFinBot(question) {
+      document.getElementById('finbot-input').value = question;
+      handleFinBotSend(new Event('submit'));
+    }
+
+    function handleFinBotSend(e) {
+      if (e) e.preventDefault();
+      const input = document.getElementById('finbot-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const chatLog = document.getElementById('finbot-chat-log');
+      
+      // User message
+      const userBubble = document.createElement('div');
+      userBubble.className = "p-2.5 rounded-xl bg-slate-100 text-slate-900 text-right";
+      userBubble.innerHTML = `<b class="text-[10px] font-bold text-slate-500 block mb-0.5">You</b><span>${text}</span>`;
+      chatLog.appendChild(userBubble);
+      input.value = "";
+
+      // Dynamic AI Response
+      setTimeout(() => {
+        let reply = "Based on Indian Income Tax laws for AY 2026-27, our CA specialists recommend reviewing all standard deductions under Section 80C, 80D (health insurance), and standard ₹75,000 rebate. Would you like to book a 1-on-1 consultation or apply for ITR filing?";
+        if (text.toLowerCase().includes('slab')) {
+          reply = "Under the New Tax Regime (FY 2025-26): Up to ₹3L: Nil, ₹3L-₹7L: 5%, ₹7L-₹10L: 10%, ₹10L-₹12L: 15%, ₹12L-₹15L: 20%, Above ₹15L: 30%. Standard rebate applies up to ₹7 Lakhs taxable income.";
+        } else if (text.toLowerCase().includes('80c')) {
+          reply = "Section 80C allows deductions up to ₹1,50,000 across PPF, ELSS mutual funds, EPF, Life Insurance premiums, and 5-year tax-saver FDs.";
+        } else if (text.toLowerCase().includes('gst')) {
+          reply = "Standard GST monthly returns (GSTR-1 and GSTR-3B) are due by the 11th and 20th of every month respectively.";
+        }
+
+        const aiBubble = document.createElement('div');
+        aiBubble.className = "p-2.5 rounded-xl bg-blue-50 text-slate-800";
+        aiBubble.innerHTML = `<b class="text-[10px] font-bold text-[#1852cf] block mb-0.5">FinBot AI</b><span>${reply}</span>`;
+        chatLog.appendChild(aiBubble);
+        chatLog.scrollTop = chatLog.scrollHeight;
+      }, 500);
+    }
+
+    function handleLoginSubmit(e) {
+      e.preventDefault();
+      const val = document.getElementById('auth-input').value;
+      document.getElementById('otp-target-phone').innerText = val;
+      navigateTo('otp');
+    }
+
+    // Floating Reel Controls
+    function toggleReelPlay() {
+      const v = document.getElementById('reel-vid');
+      if (v.paused) v.play(); else v.pause();
+    }
+    function toggleReelMute() {
+      const v = document.getElementById('reel-vid');
+      v.muted = !v.muted;
+      document.getElementById('reel-mute-icon').className = v.muted ? "fa-solid fa-volume-xmark" : "fa-solid fa-volume-high text-emerald-400";
+    }
+
+    function filterFeed(category) {
+      alert(`Filtering tax feed by ${category}... (All updates loaded)`);
+    }
+  </script>
+</body>
+</html>

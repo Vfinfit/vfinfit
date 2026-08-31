@@ -1,8 +1,0 @@
-import React,{useState} from "react";
-import {Link,useNavigate} from "react-router-dom";
-import Logo from "../components/Logo";
-
-export default function AuthPage(){
- const [mode,setMode]=useState("login"); const nav=useNavigate();
- return <div className="auth-page"><div className="auth-brand"><Logo light/><div><h1>Smart Taxes.<br/><span>Stronger Tomorrow.</span></h1><p>Secure digital access to your VFINFIT tax workspace.</p><div className="auth-points"><span>✓ Secure biometric login</span><span>✓ Encrypted documents</span><span>✓ Expert support</span></div></div></div><div className="auth-card"><Logo/><div className="tabs"><button className={mode==="login"?"selected":""} onClick={()=>setMode("login")}>Login</button><button className={mode==="register"?"selected":""} onClick={()=>setMode("register")}>Create account</button></div>{mode==="login"?<><label>Mobile Number<input placeholder="+91 98765 43210"/></label><label>Password<input type="password" placeholder="••••••••"/></label><Link className="forgot" to="/otp">Forgot Password?</Link><button className="primary-btn" onClick={()=>nav("/otp")}>Login</button></>:<><label>Full Name<input placeholder="Enter your full name"/></label><label>Mobile Number<input placeholder="+91 98765 43210"/></label><label>Email Address<input placeholder="Enter your email"/></label><label>Password<input type="password" placeholder="Create a password"/></label><button className="primary-btn" onClick={()=>nav("/otp")}>Sign Up</button></>}<small className="secure-note">Your credentials are protected with secure encryption.</small></div></div>;
-}

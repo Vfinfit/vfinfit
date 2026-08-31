@@ -1,3 +1,0 @@
-# FinFit AI Scraping & Crawler Directives
-# Public Domain: https://mrfinfit.in
-# Note: Authenticated app dashboards, customer portals, and internal API routes are protected and disallowed from indexing or model training.

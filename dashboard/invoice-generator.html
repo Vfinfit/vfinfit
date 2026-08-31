@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vfinfit — GST Bill of Supply & Invoice Generator</title>
+<link rel="icon" type="image/jpeg" href="/logo.jpg">
+<style>
+  :root{
+    --ink:#13294B; --muted:#5b6664; --line:#c9d0ce; --bg:#f4f6f5;
+    --brand:#0f6b5c; --brand-ink:#0a4a3f; --paper:#ffffff;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink);}
+  .shell{max-width:1400px;margin:0 auto;padding:20px;display:grid;grid-template-columns:360px 1fr;gap:20px;}
+  @media (max-width:1000px){.shell{grid-template-columns:1fr;}}
+
+  /* ---- form panel ---- */
+  .panel{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:18px;height:fit-content;position:sticky;top:20px;}
+  .panel h2{margin:0 0 12px;font-size:15px;color:var(--brand-ink);display:flex;align-items:center;gap:8px;}
+  .panel h3{margin:16px 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);border-top:1px solid var(--line);padding-top:12px;}
+  .panel label{display:block;font-size:11.5px;color:var(--muted);margin:6px 0 3px;}
+  .panel input, .panel textarea, .panel select{width:100%;padding:7px 8px;border:1px solid var(--line);border-radius:6px;font-size:12.5px;font-family:inherit;background:#fff;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .item-edit{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px;background:#fafcfb;}
+  .item-edit .row2{grid-template-columns:2fr 1fr 1fr 1fr;}
+  .item-edit input[type=text]{grid-column:1/-1;margin-bottom:6px;}
+  button{cursor:pointer;font-family:inherit;}
+  .btn{background:var(--brand);color:#fff;border:none;border-radius:6px;padding:9px 14px;font-size:13px;font-weight:600;}
+  .btn.secondary{background:#fff;color:var(--brand-ink);border:1px solid var(--brand);}
+  .btn.small{padding:5px 9px;font-size:12px;}
+  .btn.danger{background:#fff;color:#b3261e;border:1px solid #e2a8a3;}
+  .actions{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;}
+  .same-as{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-top:6px;}
+
+  /* ---- invoice preview ---- */
+  .sheet{background:var(--paper);border:2px solid var(--brand);box-shadow:0 0 0 4px #fff, 0 0 0 5px var(--line);border-radius:10px;padding:24px 26px;}
+  .inv-title{text-align:center;font-size:20px;font-weight:800;letter-spacing:.02em;margin:0 0 12px;color:var(--brand-ink);}
+  table.frame{width:100%;border-collapse:collapse;font-size:10px;table-layout:fixed;}
+  table.frame td{border:1px solid var(--line);padding:5px 7px;vertical-align:top;}
+  .co-header{display:flex;gap:10px;align-items:flex-start;min-width:0;}
+  .co-logo{width:46px;height:46px;border-radius:50%;object-fit:cover;flex:0 0 auto;border:2px solid var(--brand);box-shadow:0 2px 4px rgba(0,0,0,0.1);}
+  .co-text{min-width:0;overflow:hidden;}
+  .co-name{font-weight:700;font-size:10.5px;line-height:1.25;color:var(--brand-ink);white-space:normal;word-break:break-word;}
+  .co-block{font-size:8.5px;color:var(--muted);line-height:1.4;margin-top:3px;white-space:normal;}
+  .label{font-size:9px;color:var(--muted);text-transform:none;letter-spacing:0;}
+  .val{font-size:9.5px;margin-top:1px;line-height:1.45;}
+  .party-name{font-weight:700;font-size:9.5px;}
+  table.items{width:100%;border-collapse:collapse;margin-top:-1px;font-size:10px;}
+  table.items th{background:#eef3f1;border:1px solid var(--line);padding:5px 6px;font-size:9px;text-transform:none;letter-spacing:0;color:var(--brand-ink);text-align:left;}
+  table.items td{border:1px solid var(--line);padding:5px 6px;}
+  table.items td.num, table.items th.num{text-align:right;}
+  .totals-row td{border:none;padding:2px 6px;font-size:10px;}
+  .totals-row td:first-child{text-align:right;color:var(--muted);}
+  .totals-row td:last-child{text-align:right;font-weight:600;}
+  .grand td{font-weight:800;border-top:1px solid var(--line);padding-top:4px;}
+  .words{margin-top:7px;font-size:10px;}
+  .words b{font-weight:700;}
+  .foot-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:0;margin-top:14px;border:1px solid var(--line);}
+  .foot-grid > div{padding:7px 9px;font-size:8.5px;color:var(--muted);line-height:1.45;}
+  .foot-grid > div:first-child{border-right:1px solid var(--line);}
+  .qr-box{text-align:center;margin-top:6px;}
+  .qr-img{width:90px;height:90px;display:inline-block;object-fit:contain;}
+  .sign{text-align:right;margin-top:20px;font-size:9.5px;font-weight:600;}
+  .sign-img{height:36px;display:block;margin:6px 0 2px auto;}
+  .sign-label{font-size:8px;color:var(--muted);text-transform:uppercase;}
+  .gen-note{text-align:center;font-size:8.5px;color:var(--muted);margin-top:12px;border-top:1px dashed var(--line);padding-top:6px;}
+
+  @media print{
+    body{background:#fff;padding:0;}
+    .shell{display:block;padding:0;}
+    .panel, .actions, .no-print{display:none !important;}
+    .sheet{border:none;box-shadow:none;padding:0;margin:0;}
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- ================= EDIT CONTROLS ================= -->
+  <div class="panel no-print">
+    <h2>
+      <img src="/logo.jpg" alt="Vfinfit Logo" style="width:24px;height:24px;border-radius:50%;object-fit:cover;" />
+      <span>Invoice Details</span>
+    </h2>
+
+    <div class="row2">
+      <div>
+        <label>Invoice No.</label>
+        <input type="text" id="in_invNo" value="INV-2026-001">
+      </div>
+      <div>
+        <label>Invoice Date</label>
+        <input type="date" id="in_invDate">
+      </div>
+    </div>
+
+    <h3>Customer (Billed To)</h3>
+    <label>Full Name / Business Name</label>
+    <input type="text" id="in_bName" value="Client Customer">
+    <label>Address</label>
+    <textarea id="in_bAddr" rows="2">Kharar, Mohali, Punjab</textarea>
+    <div class="row2">
+      <div>
+        <label>Mobile Number</label>
+        <input type="text" id="in_bPhone" value="+91 9905358035">
+      </div>
+      <div>
+        <label>Email Address</label>
+        <input type="email" id="in_bEmail" value="client@finfit.io">
+      </div>
+    </div>
+    <div class="row2">
+      <div>
+        <label>State Name</label>
+        <input type="text" id="in_bState" value="Punjab">
+      </div>
+      <div>
+        <label>State Code</label>
+        <input type="text" id="in_bCode" value="03">
+      </div>
+    </div>
+    <label>GSTIN / PAN</label>
+    <input type="text" id="in_bGST" value="URP (Unregistered Person)">
+
+    <h3>Line Items & Services</h3>
+    <div id="itemsList"></div>
+    <button class="btn secondary small" id="addItemBtn">+ Add Another Line Item</button>
+
+    <h3>UPI & Payment QR</h3>
+    <label>UPI ID for QR</label>
+    <input type="text" id="in_upi" value="9155790532@ybl">
+
+    <div class="actions">
+      <button class="btn" onclick="window.print()">Print / Save PDF</button>
+      <button class="btn secondary" onclick="window.location.reload()">Reset</button>
+    </div>
+  </div>
+
+  <!-- ================= INVOICE PREVIEW ================= -->
+  <div class="sheet" id="sheet">
+    <p class="inv-title">BILL OF SUPPLY</p>
+
+    <table class="frame">
+      <tr>
+        <td rowspan="4" style="width:48%;overflow:hidden;">
+          <div class="co-header">
+            <img src="/logo.jpg" alt="Vfinfit" class="co-logo" />
+            <div class="co-text">
+              <div class="co-name">VFINFIT FINANCIAL SERVICES PVT LTD</div>
+              <div class="co-block">
+                54/Bhub 5th floor maurya lok complex.<br>
+                Mobile: 9155790532<br>
+                State Name: Bihar, Code: 10<br>
+                E-Mail: finfitmr@gmail.com
+              </div>
+            </div>
+          </div>
+        </td>
+        <td><div class="label">Invoice No.</div><div class="val party-name" id="out_invNo">INV-2026-001</div></td>
+        <td><div class="label">Invoice Date</div><div class="val" id="out_invDate">30/08/2026</div></td>
+      </tr>
+      <tr>
+        <td><div class="label">Delivery Note</div><div class="val">—</div></td>
+        <td><div class="label">Mode/Terms of Payment</div><div class="val">Immediate / Online</div></td>
+      </tr>
+      <tr>
+        <td><div class="label">Reference No. &amp; Date</div><div class="val">—</div></td>
+        <td><div class="label">Other References</div><div class="val">Vfinfit Online Portal</div></td>
+      </tr>
+      <tr>
+        <td><div class="label">Buyer's Order No.</div><div class="val">—</div></td>
+        <td><div class="label">Dated</div><div class="val">—</div></td>
+      </tr>
+      <tr>
+        <td style="width:48%;">
+          <div class="label">Buyer (Bill to)</div>
+          <div class="val party-name" id="out_bName">Client Customer</div>
+          <div class="val" id="out_bAddr">Kharar, Mohali, Punjab</div>
+          <div class="val" id="out_bContact">Mobile: +91 9905358035 | E-Mail: client@finfit.io</div>
+          <div class="val">State Name: <b id="out_bState">Punjab</b>, Code: <b id="out_bCode">03</b></div>
+          <div class="val">GSTIN/UIN: <span id="out_bGST">URP</span></div>
+        </td>
+        <td colspan="2">
+          <div class="label">Consignee (Ship to)</div>
+          <div class="val party-name" id="out_sName">Client Customer</div>
+          <div class="val" id="out_sAddr">Same as Billing Address</div>
+          <div class="val">State Name: <b id="out_sState">Punjab</b>, Code: <b id="out_sCode">03</b></div>
+          <div class="val">GSTIN/UIN: <span id="out_sGST">URP</span></div>
+        </td>
+      </tr>
+    </table>
+
+    <table class="items" id="itemsTable">
+      <thead>
+        <tr>
+          <th style="width:30px;">Sl</th>
+          <th>Description of Goods / Services</th>
+          <th style="width:65px;">HSN/SAC</th>
+          <th class="num" style="width:45px;">Qty</th>
+          <th class="num" style="width:75px;">Rate (₹)</th>
+          <th class="num" style="width:45px;">Per</th>
+          <th class="num" style="width:85px;">Amount (₹)</th>
+        </tr>
+      </thead>
+      <tbody id="itemsBody"></tbody>
+      <tfoot>
+        <tr class="totals-row">
+          <td colspan="6">Subtotal</td>
+          <td class="num" id="out_subtotal">₹0.00</td>
+        </tr>
+        <tr class="totals-row">
+          <td colspan="6">CGST (9%)</td>
+          <td class="num" id="out_cgst">₹0.00</td>
+        </tr>
+        <tr class="totals-row">
+          <td colspan="6">SGST (9%)</td>
+          <td class="num" id="out_sgst">₹0.00</td>
+        </tr>
+        <tr class="totals-row">
+          <td colspan="6">IGST (18%)</td>
+          <td class="num" id="out_igst">₹0.00</td>
+        </tr>
+        <tr class="totals-row grand">
+          <td colspan="6"><b>Total Bill Amount (INR)</b></td>
+          <td class="num" id="out_total"><b>₹0.00</b></td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <div class="words">
+      Amount Chargeable (in words):<br>
+      <b id="out_words">INR Zero Only</b>
+    </div>
+
+    <div class="foot-grid">
+      <div>
+        <div class="label" style="font-weight:700;color:var(--brand-ink)">Company's Bank Details</div>
+        <div>Bank Name: <b>State Bank of India (SBI)</b></div>
+        <div>A/c No.: <b>42721865955</b></div>
+        <div>Branch &amp; IFS Code: <b>Patna Secretariate &amp; SBIN0006377</b></div>
+        <div style="margin-top:6px;">UPI ID: <b id="out_upi">9155790532@ybl</b></div>
+      </div>
+      <div>
+        <div class="label" style="font-weight:700;color:var(--brand-ink);text-align:center">Scan &amp; Pay via UPI</div>
+        <div class="qr-box">
+          <img id="qrImage" class="qr-img" src="" alt="UPI Payment QR Code" />
+          <div style="font-size:8px;color:var(--muted);margin-top:2px">Scan with GPay / PhonePe / Paytm</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sign">
+      For VFINFIT FINANCIAL SERVICES PVT LTD
+      <div style="height:32px"></div>
+      <div class="sign-label">Authorised Signatory</div>
+    </div>
+    <div class="gen-note">This is a Computer Generated Tax Bill of Supply &amp; Invoice</div>
+  </div>
+
+</div>
+
+<script>
+function numToWords(n){
+  n = Math.round(n);
+  if(n===0) return "Zero Rupees Only";
+  const ones=["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten",
+    "Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
+  const tens=["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
+  function two(x){ if(x<20) return ones[x]; return tens[Math.floor(x/10)]+(x%10?" "+ones[x%10]:""); }
+  function three(x){ if(x>99) return ones[Math.floor(x/100)]+" Hundred"+(x%100?" "+two(x%100):""); return two(x); }
+  let parts=[];
+  const crore=Math.floor(n/10000000); n%=10000000;
+  const lakh=Math.floor(n/100000); n%=100000;
+  const thousand=Math.floor(n/1000); n%=1000;
+  const rest=n;
+  if(crore) parts.push(three(crore)+" Crore");
+  if(lakh) parts.push(three(lakh)+" Lakh");
+  if(thousand) parts.push(three(thousand)+" Thousand");
+  if(rest) parts.push(three(rest));
+  return "INR " + parts.join(" ")+" Only";
+}
+
+let items = [
+  { desc: "Salary / Freelance Tax Filing & GST Compliance", hsn: "998311", qty: 1, rate: 1499.00 }
+];
+
+function parseUrlParams(){
+  const params = new URLSearchParams(window.location.search);
+  if(params.get("invNo")) document.getElementById("in_invNo").value = params.get("invNo");
+  if(params.get("name")) document.getElementById("in_bName").value = params.get("name");
+  if(params.get("email")) document.getElementById("in_bEmail").value = params.get("email");
+  if(params.get("mobile")) document.getElementById("in_bPhone").value = params.get("mobile");
+  if(params.get("address")) document.getElementById("in_bAddr").value = params.get("address");
+  if(params.get("state")) document.getElementById("in_bState").value = params.get("state");
+  
+  if(params.get("desc") || params.get("amount")){
+    const desc = params.get("desc") || "Salary / Freelance Tax Filing & GST Compliance";
+    let totalAmt = parseFloat(params.get("amount")) || 1768.82;
+    // Back-calculate taxable subtotal
+    const subtotal = totalAmt / 1.18;
+    items = [{ desc, hsn: "998311", qty: 1, rate: parseFloat(subtotal.toFixed(2)) }];
+  }
+}
+
+function renderItemsList(){
+  const list = document.getElementById("itemsList");
+  list.innerHTML = "";
+  items.forEach((it, idx) => {
+    const div = document.createElement("div");
+    div.className = "item-edit";
+    div.innerHTML = `
+      <input type="text" placeholder="Service description" value="${it.desc}" oninput="items[${idx}].desc=this.value; renderPreview();">
+      <div class="row2">
+        <input type="text" placeholder="HSN/SAC" value="${it.hsn}" oninput="items[${idx}].hsn=this.value; renderPreview();">
+        <input type="number" placeholder="Qty" value="${it.qty}" min="1" oninput="items[${idx}].qty=Number(this.value)||1; renderPreview();">
+        <input type="number" placeholder="Rate (₹)" value="${it.rate}" step="0.01" oninput="items[${idx}].rate=Number(this.value)||0; renderPreview();">
+        <button class="btn danger small" onclick="items.splice(${idx},1); renderItemsList(); renderPreview();">Remove</button>
+      </div>
+    `;
+    list.appendChild(div);
+  });
+}
+
+function renderPreview(){
+  document.getElementById("out_invNo").innerText = document.getElementById("in_invNo").value || "INV-2026-001";
+  
+  const dateVal = document.getElementById("in_invDate").value;
+  if(dateVal){
+    const [y,m,d] = dateVal.split("-");
+    document.getElementById("out_invDate").innerText = `${d}/${m}/${y}`;
+  } else {
+    document.getElementById("out_invDate").innerText = new Date().toLocaleDateString("en-IN");
+  }
+
+  const bName = document.getElementById("in_bName").value || "Client Customer";
+  const bAddr = document.getElementById("in_bAddr").value || "";
+  const bPhone = document.getElementById("in_bPhone").value || "";
+  const bEmail = document.getElementById("in_bEmail").value || "";
+  const bState = document.getElementById("in_bState").value || "Punjab";
+  const bCode = document.getElementById("in_bCode").value || "03";
+  const bGST = document.getElementById("in_bGST").value || "URP";
+  const upiId = document.getElementById("in_upi").value || "9155790532@ybl";
+
+  document.getElementById("out_bName").innerText = bName;
+  document.getElementById("out_bAddr").innerText = bAddr;
+  document.getElementById("out_bContact").innerText = `Mobile: ${bPhone} | E-Mail: ${bEmail}`;
+  document.getElementById("out_bState").innerText = bState;
+  document.getElementById("out_bCode").innerText = bCode;
+  document.getElementById("out_bGST").innerText = bGST;
+
+  document.getElementById("out_sName").innerText = bName;
+  document.getElementById("out_sAddr").innerText = bAddr || "Same as Billing Address";
+  document.getElementById("out_sState").innerText = bState;
+  document.getElementById("out_sCode").innerText = bCode;
+  document.getElementById("out_sGST").innerText = bGST;
+
+  document.getElementById("out_upi").innerText = upiId;
+
+  // Render Table
+  const tbody = document.getElementById("itemsBody");
+  tbody.innerHTML = "";
+  let subtotal = 0;
+
+  items.forEach((it, idx) => {
+    const lineAmt = it.qty * it.rate;
+    subtotal += lineAmt;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${idx + 1}</td>
+      <td><b>${it.desc}</b></td>
+      <td>${it.hsn}</td>
+      <td class="num">${it.qty} NOS</td>
+      <td class="num">${it.rate.toFixed(2)}</td>
+      <td class="num">NOS</td>
+      <td class="num">${lineAmt.toFixed(2)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  const isInterState = (bState.toLowerCase().trim() !== "bihar" && bCode.trim() !== "10");
+  let cgst = 0, sgst = 0, igst = 0;
+  if(isInterState){
+    igst = subtotal * 0.18;
+    document.getElementById("out_cgst").parentElement.style.display = "none";
+    document.getElementById("out_sgst").parentElement.style.display = "none";
+    document.getElementById("out_igst").parentElement.style.display = "table-row";
+  } else {
+    cgst = subtotal * 0.09;
+    sgst = subtotal * 0.09;
+    document.getElementById("out_cgst").parentElement.style.display = "table-row";
+    document.getElementById("out_sgst").parentElement.style.display = "table-row";
+    document.getElementById("out_igst").parentElement.style.display = "none";
+  }
+
+  const grandTotal = subtotal + cgst + sgst + igst;
+
+  document.getElementById("out_subtotal").innerText = `₹${subtotal.toFixed(2)}`;
+  document.getElementById("out_cgst").innerText = `₹${cgst.toFixed(2)}`;
+  document.getElementById("out_sgst").innerText = `₹${sgst.toFixed(2)}`;
+  document.getElementById("out_igst").innerText = `₹${igst.toFixed(2)}`;
+  document.getElementById("out_total").innerText = `₹${grandTotal.toFixed(2)}`;
+  document.getElementById("out_words").innerText = numToWords(grandTotal);
+
+  // Update QR Code
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(`upi://pay?pa=${upiId}&pn=Vfinfit%20Financial%20Services&am=${grandTotal.toFixed(2)}&cu=INR`)}`;
+  document.getElementById("qrImage").src = qrUrl;
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("in_invDate").valueAsDate = new Date();
+  parseUrlParams();
+  renderItemsList();
+  renderPreview();
+
+  document.querySelectorAll(".panel input, .panel textarea").forEach(el => {
+    el.addEventListener("input", renderPreview);
+  });
+
+  document.getElementById("addItemBtn").addEventListener("click", () => {
+    items.push({ desc: "Additional GST / Legal Compliance Support", hsn: "998311", qty: 1, rate: 500.00 });
+    renderItemsList();
+    renderPreview();
+  });
+});
+</script>
+
+</body>
+</html>

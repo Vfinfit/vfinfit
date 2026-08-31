@@ -1,7 +1,0 @@
-# Robots.txt for FinFit Web Application
-User-agent: *
-Disallow: /dashboard
-Disallow: /dashboard.html
-Disallow: /detail.html
-Disallow: /invoice-generator.html
-Disallow: /api/
