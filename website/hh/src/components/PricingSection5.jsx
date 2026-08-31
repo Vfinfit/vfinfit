@@ -87,7 +87,7 @@ export default function PricingSection5({ onOpenOnboarding, setActivePage }) {
         </h2>
 
         <p className="text-sm md:text-base text-slate-600 leading-relaxed font-medium">
-          Trusted by over 185,000+ accounts. Every plan is backed by our Zero Hidden Fees Guarantee and statutory deposit protection.
+          Trusted by over 500+ satisfied clients across India. Every plan is backed by our Zero Hidden Fees Guarantee and statutory deposit protection.
         </p>
 
         {/* Monthly / Yearly Billing Switch */}

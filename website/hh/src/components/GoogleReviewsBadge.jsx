@@ -68,7 +68,7 @@ export default function GoogleReviewsBadge({ className = '' }) {
       {/* 3. Rating Score & Count Typography */}
       <div className="flex items-center gap-1 text-xs sm:text-sm tracking-tight whitespace-nowrap">
         <span className="font-bold text-white font-sans text-sm sm:text-[15px]">4.5/5</span>
-        <span className="font-medium text-slate-200 text-xs sm:text-[13px]">(20k+ Reviews)</span>
+        <span className="font-medium text-slate-200 text-xs sm:text-[13px]">(500+ Reviews)</span>
       </div>
     </div>
   );

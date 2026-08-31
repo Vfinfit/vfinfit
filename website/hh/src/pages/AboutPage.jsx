@@ -102,8 +102,8 @@ export default function AboutPage() {
                   <div className="text-[10px] font-bold text-slate-500 uppercase">Active Services</div>
                 </div>
                 <div>
-                  <div className="text-2xl font-black text-emerald-700 font-mono">185K+</div>
-                  <div className="text-[10px] font-bold text-slate-500 uppercase">Accounts Served</div>
+                  <div className="text-2xl font-black text-emerald-700 font-mono">500+</div>
+                  <div className="text-[10px] font-bold text-slate-500 uppercase">Clients Served</div>
                 </div>
                 <div>
                   <div className="text-2xl font-black text-blue-700 font-mono">₹240+ Cr</div>

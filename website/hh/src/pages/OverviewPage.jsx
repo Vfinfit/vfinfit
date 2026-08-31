@@ -195,13 +195,6 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
                   <PhoneCall className="w-4 h-4 text-emerald-600" />
                   Get a Call Back
                 </button>
-
-                <button
-                  onClick={() => setActivePage('trust-center')}
-                  className="px-5 py-3.5 text-base font-bold text-slate-700 hover:text-slate-950 bg-white/80 hover:bg-white border border-slate-300 rounded-[16px] transition-all shadow-sm backdrop-blur-sm cursor-pointer"
-                >
-                  Verify Our Claims
-                </button>
               </div>
 
               {/* Trust metrics */}
@@ -213,7 +206,7 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
                   <Award className="w-4 h-4 text-blue-600" /> SOC 2 Type II Audited
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <Users className="w-4 h-4 text-indigo-600" /> 185K+ Accounts Secured
+                  <Users className="w-4 h-4 text-indigo-600" /> 500+ Clients Served
                 </div>
               </div>
 
@@ -254,7 +247,7 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="text-center space-y-3">
             <span className="text-xs font-bold uppercase tracking-widest text-blue-600">Client Reviews & Social Proof</span>
-            <h2 className="text-3xl md:text-4xl font-black text-slate-900">185,000+ Accounts Trust Vfinfit</h2>
+            <h2 className="text-3xl md:text-4xl font-black text-slate-900">500+ Clients Trust Vfinfit</h2>
             <p className="text-sm text-slate-600 max-w-lg mx-auto font-medium">
               Real business owners, professionals, and corporations verify our fiduciary claims daily.
             </p>
