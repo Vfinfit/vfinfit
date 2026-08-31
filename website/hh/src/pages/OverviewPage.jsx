@@ -238,12 +238,12 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
             <h2 className="text-3xl font-black text-slate-900">What Makes Vfinfit Different</h2>
             <p className="text-sm text-slate-500 max-w-lg mx-auto">Hover over each pillar to explore our foundational trust architecture</p>
           </div>
-          <div className="h-[500px]">
+          <div className="h-[520px]">
             <AccordionGallery
-              items={trustPillars}
-              defaultIndex={2}
-              expandRatio={0.52}
+              defaultIndex={0}
+              expandRatio={0.62}
               trigger="hover"
+              setActivePage={setActivePage}
             />
           </div>
         </div>
