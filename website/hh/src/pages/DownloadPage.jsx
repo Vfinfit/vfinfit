@@ -61,35 +61,38 @@ export default function DownloadPage({ onOpenOnboarding }) {
 
           {/* Store badges */}
           <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
-            {/* Apple App Store Official Badge */}
+            {/* Apple App Store Button - Zoomed in & Filled */}
             <a
               href="https://apps.apple.com"
               target="_blank"
               rel="noreferrer"
-              className="inline-block transition-transform hover:scale-105 active:scale-95 shadow-md rounded-xl overflow-hidden"
+              className="flex items-center gap-3.5 px-6 py-3 bg-black text-white rounded-2xl border border-slate-800 font-bold hover:bg-slate-900 transition-all shadow-xl hover:scale-105 active:scale-95 h-14 sm:h-16 min-w-[210px] justify-center"
             >
-              <img
-                src="/app-store-badge.png"
-                alt="Download on the App Store"
-                className="h-12 sm:h-13 w-auto object-contain rounded-xl"
-              />
+              {/* Official Apple Logo SVG */}
+              <svg className="w-8 h-8 fill-current text-white flex-shrink-0" viewBox="0 0 170 170">
+                <path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.16-1.9-14.42-6.08-3.7-3.04-7.58-7.71-11.65-14.01-6.19-9.58-11-20.91-14.42-34-3.43-13.09-5.14-25.13-5.14-36.13 0-14.35 3.49-26.24 10.46-35.68 6.97-9.44 15.75-14.28 26.33-14.53 4.9.12 10.36 1.45 16.39 4 6.03 2.55 10.02 3.88 11.97 4 2.18 0 6.44-1.4 12.78-4.2 6.35-2.8 11.96-4.07 16.85-3.8 12.51.98 22.37 5.75 29.57 14.3-10.99 6.64-16.38 15.65-16.17 27.03.22 8.92 3.59 16.36 10.11 22.33 6.53 5.98 14.24 9.4 23.14 10.27-2.18 6.31-4.79 12.52-7.83 18.63zM119.22 31.84c0-7.29 2.56-14.03 7.68-20.21 5.12-6.19 11.49-10.23 19.1-12.13.98 7.51-1.25 14.42-6.69 20.73-5.44 6.32-12.14 10.27-20.09 11.86-.33-.08-.53-.16-.62-.25H119.22z"/>
+              </svg>
+              <div className="text-left">
+                <div className="text-[10px] text-slate-300 uppercase tracking-widest font-mono leading-none">Download on the</div>
+                <div className="text-base sm:text-lg font-black leading-tight tracking-tight font-['Outfit']">App Store</div>
+              </div>
             </a>
 
             {/* Google Play Store Badge */}
             <a
               href="/vfinfit-release.apk"
               download
-              className="flex items-center gap-3 px-5 py-2.5 bg-black text-white rounded-xl border border-slate-700 font-bold text-sm hover:bg-slate-900 transition-all shadow-md hover:scale-105 active:scale-95 h-12 sm:h-13"
+              className="flex items-center gap-3.5 px-6 py-3 bg-black text-white rounded-2xl border border-slate-800 font-bold hover:bg-slate-900 transition-all shadow-xl hover:scale-105 active:scale-95 h-14 sm:h-16 min-w-[210px] justify-center"
             >
-              <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none">
+              <svg className="w-8 h-8 flex-shrink-0" viewBox="0 0 24 24" fill="none">
                 <path d="M3.6 1.8L13.8 12L3.6 22.2C3.2 21.8 3 21.2 3 20.4V3.6C3 2.8 3.2 2.2 3.6 1.8Z" fill="#00E676"/>
                 <path d="M17.2 8.6L13.8 12L3.6 1.8C4.1 1.4 4.8 1.4 5.5 1.8L17.2 8.6Z" fill="#00B0FF"/>
                 <path d="M17.2 15.4L5.5 22.2C4.8 22.6 4.1 22.6 3.6 22.2L13.8 12L17.2 15.4Z" fill="#FF3D00"/>
                 <path d="M21.5 11.1L17.2 8.6L13.8 12L17.2 15.4L21.5 12.9C22.2 12.5 22.2 11.5 21.5 11.1Z" fill="#FFC400"/>
               </svg>
               <div className="text-left">
-                <div className="text-[8px] text-slate-300 uppercase tracking-widest font-mono leading-none">GET IT ON</div>
-                <div className="text-sm font-black leading-tight tracking-tight font-['Outfit']">Google Play</div>
+                <div className="text-[10px] text-slate-300 uppercase tracking-widest font-mono leading-none">GET IT ON</div>
+                <div className="text-base sm:text-lg font-black leading-tight tracking-tight font-['Outfit']">Google Play</div>
               </div>
             </a>
           </div>
