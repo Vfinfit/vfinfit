@@ -61,40 +61,37 @@ export default function DownloadPage({ onOpenOnboarding }) {
 
           {/* Store badges */}
           <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
-            <button className="flex items-center gap-3 px-6 py-3.5 bg-slate-950 text-white rounded-2xl font-bold text-sm hover:bg-slate-800 transition-all shadow-md hover:scale-105">
-              <span className="text-2xl">🍎</span>
-              <div className="text-left">
-                <div className="text-[9px] text-slate-400 leading-none">Download on the</div>
-                <div className="text-sm font-bold leading-tight">App Store</div>
-              </div>
-            </button>
-
-            <button className="flex items-center gap-3 px-6 py-3.5 bg-slate-950 text-white rounded-2xl font-bold text-sm hover:bg-slate-800 transition-all shadow-md hover:scale-105">
-              <span className="text-2xl">▶</span>
-              <div className="text-left">
-                <div className="text-[9px] text-slate-400 leading-none">Get it on</div>
-                <div className="text-sm font-bold leading-tight">Google Play</div>
-              </div>
-            </button>
-
-            <button
-              onClick={() => onOpenOnboarding ? onOpenOnboarding('Mobile App Access') : null}
-              className="flex items-center gap-2 px-6 py-3.5 bg-white/90 hover:bg-white text-slate-900 border border-slate-300 rounded-2xl font-bold text-sm transition-all shadow-sm backdrop-blur-md"
+            {/* Apple App Store Official Badge */}
+            <a
+              href="https://apps.apple.com"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-block transition-transform hover:scale-105 active:scale-95 shadow-md rounded-xl overflow-hidden"
             >
-              <Zap className="w-4 h-4 text-blue-600" />
-              <span>Instant Web App</span>
-            </button>
-          </div>
+              <img
+                src="/app-store-badge.png"
+                alt="Download on the App Store"
+                className="h-12 sm:h-13 w-auto object-contain rounded-xl"
+              />
+            </a>
 
-          {/* Scan-to-install chip */}
-          <div className="inline-flex items-center gap-3 px-5 py-3 bg-white/95 border border-slate-200 rounded-2xl mt-4 shadow-sm backdrop-blur-md">
-            <div className="w-10 h-10 bg-slate-950 rounded-xl flex items-center justify-center text-white">
-              <QrCode className="w-6 h-6" />
-            </div>
-            <div className="text-left">
-              <div className="text-xs font-bold text-slate-900">Scan to install directly</div>
-              <div className="text-[10px] text-slate-500 font-medium">Point your camera at this QR code for instant APK/TestFlight</div>
-            </div>
+            {/* Google Play Store Badge */}
+            <a
+              href="/vfinfit-release.apk"
+              download
+              className="flex items-center gap-3 px-5 py-2.5 bg-black text-white rounded-xl border border-slate-700 font-bold text-sm hover:bg-slate-900 transition-all shadow-md hover:scale-105 active:scale-95 h-12 sm:h-13"
+            >
+              <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none">
+                <path d="M3.6 1.8L13.8 12L3.6 22.2C3.2 21.8 3 21.2 3 20.4V3.6C3 2.8 3.2 2.2 3.6 1.8Z" fill="#00E676"/>
+                <path d="M17.2 8.6L13.8 12L3.6 1.8C4.1 1.4 4.8 1.4 5.5 1.8L17.2 8.6Z" fill="#00B0FF"/>
+                <path d="M17.2 15.4L5.5 22.2C4.8 22.6 4.1 22.6 3.6 22.2L13.8 12L17.2 15.4Z" fill="#FF3D00"/>
+                <path d="M21.5 11.1L17.2 8.6L13.8 12L17.2 15.4L21.5 12.9C22.2 12.5 22.2 11.5 21.5 11.1Z" fill="#FFC400"/>
+              </svg>
+              <div className="text-left">
+                <div className="text-[8px] text-slate-300 uppercase tracking-widest font-mono leading-none">GET IT ON</div>
+                <div className="text-sm font-black leading-tight tracking-tight font-['Outfit']">Google Play</div>
+              </div>
+            </a>
           </div>
 
         </div>
