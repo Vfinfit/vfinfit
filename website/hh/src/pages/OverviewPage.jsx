@@ -8,6 +8,7 @@ import PricingSection5 from '../components/PricingSection5';
 import ServicesTimeline from '../components/ServicesTimeline';
 import VfinfitPhones from '../components/VfinfitPhones';
 import FloatingReel from '../components/FloatingReel';
+import { CircularTestimonials } from '../components/ui/circular-testimonials';
 
 const trustPillars = [
   {
@@ -77,10 +78,28 @@ const govtUpdates = [
   { tag: 'Proof of Reserves', text: 'Quarterly cryptographic Merkle Root verified 100.2% collateralized by independent auditor.' },
 ];
 
-const testimonials = [
-  { name: 'Dr. Rajesh Mehta', role: 'Chief Medical Officer', text: 'Vfinfit completely eliminated the anxiety around my statutory tax filings. The direct live verification of custody gave me unmatched peace of mind.', rating: 5 },
-  { name: 'Sameer Varma', role: 'SaaS Founder & CEO', text: 'Moving our company treasury to Vfinfit’s bankruptcy-remote vaults earned us 7.1% p.a. with guaranteed DICGC backing. Flawless transparency.', rating: 5 },
-  { name: 'Ananya K.', role: 'Freelance Consultant', text: 'FinBot AI caught three deduction opportunities my previous CA missed. The SOC 2 audit report gave me confidence with my client data.', rating: 5 },
+const circularTestimonialsList = [
+  {
+    quote:
+      "I was impressed by the transparency and fiduciary depth! The real-time verification and automated compliance filing gave our firm complete confidence in our tax liabilities.",
+    name: "Tamar Mendelson",
+    designation: "Senior Compliance Officer",
+    src: "https://images.unsplash.com/photo-1512316609839-ce289d3eba0a?q=80&w=1368&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+  },
+  {
+    quote:
+      "Vfinfit exceeded all expectations! The segregated statutory custody and 7.1% sovereign treasury yield are second to none. Our business taxes are handled seamlessly.",
+    name: "Joe Charlescraft",
+    designation: "Managing Director, Apex Capital",
+    src: "https://images.unsplash.com/photo-1628749528992-f5702133b686?q=80&w=1368&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+  },
+  {
+    quote:
+      "Vfinfit is a hidden gem for MSMEs! The zero hidden fee calculator and instant CA callback made annual ITR and GST reconciliation completely effortless.",
+    name: "Martina Edelweist",
+    designation: "Founder, Horizon Media",
+    src: "https://images.unsplash.com/photo-1524267213992-b76e8577d046?q=80&w=1368&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+  },
 ];
 
 const marqueeItems = ['DICGC Insured', 'Zero Hidden Fees', 'SOC 2 Type II', 'ISO 27001', 'Indian Trusts Act', 'Real-Time Verification', '7.1% p.a. Vault', 'MCA Registered', 'Proof of Reserves'];
@@ -343,50 +362,35 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
         </div>
       </section>
 
-      {/* ─── Social Proof 15 — Testimonials with CardSwap (Light Mode) ─── */}
-      <section className="py-20 bg-transparent border-y border-slate-200/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-            <div className="space-y-6">
-              <span className="text-xs font-bold uppercase tracking-widest text-amber-600">Social Proof</span>
-              <h2 className="text-3xl md:text-4xl font-black text-slate-900">185,000+ Accounts<br />Trust Vfinfit</h2>
-              <p className="text-sm text-slate-600 leading-relaxed font-medium">
-                Real users verify our claims daily through the Regulatory Verifier, Proof of Reserves, and fee transparency calculator.
-              </p>
-              <div className="flex items-center gap-1">
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} className="w-5 h-5 text-amber-500 fill-amber-500" />
-                ))}
-                <span className="text-sm text-slate-900 font-bold ml-2">4.9</span>
-                <span className="text-xs text-slate-500 ml-1 font-medium">from 12,400+ reviews</span>
-              </div>
-            </div>
+      {/* ─── Social Proof — Circular Testimonials ─── */}
+      <section className="py-20 bg-transparent border-y border-slate-200/60 overflow-hidden">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          <div className="text-center space-y-3">
+            <span className="text-xs font-bold uppercase tracking-widest text-blue-600">Client Reviews & Social Proof</span>
+            <h2 className="text-3xl md:text-4xl font-black text-slate-900">185,000+ Accounts Trust Vfinfit</h2>
+            <p className="text-sm text-slate-600 max-w-lg mx-auto font-medium">
+              Real business owners, professionals, and corporations verify our fiduciary claims daily.
+            </p>
+          </div>
 
-            <div className="h-[360px]">
-              <CardSwap cardDistance={50} verticalDistance={60} delay={5000} pauseOnHover={false}>
-                {testimonials.map((t, i) => (
-                  <Card key={i}>
-                    <div className="space-y-3">
-                      <div className="flex items-center gap-1">
-                        {[...Array(t.rating)].map((_, j) => (
-                          <Star key={j} className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-                        ))}
-                      </div>
-                      <p className="text-sm text-slate-700 leading-relaxed italic font-medium">"{t.text}"</p>
-                      <div className="flex items-center gap-3 pt-3 border-t border-slate-100">
-                        <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-600 to-emerald-500 flex items-center justify-center text-white text-xs font-bold shadow-sm">
-                          {t.name.charAt(0)}
-                        </div>
-                        <div>
-                          <div className="text-xs font-bold text-slate-900">{t.name}</div>
-                          <div className="text-[10px] text-slate-500 font-medium">{t.role}</div>
-                        </div>
-                      </div>
-                    </div>
-                  </Card>
-                ))}
-              </CardSwap>
-            </div>
+          <div className="flex justify-center">
+            <CircularTestimonials
+              testimonials={circularTestimonialsList}
+              autoplay={true}
+              colors={{
+                name: "#0a0a0a",
+                designation: "#4b5563",
+                testimony: "#1e293b",
+                arrowBackground: "#0f172a",
+                arrowForeground: "#ffffff",
+                arrowHoverBackground: "#1852cf",
+              }}
+              fontSizes={{
+                name: "24px",
+                designation: "14px",
+                quote: "17px",
+              }}
+            />
           </div>
         </div>
       </section>
