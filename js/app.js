@@ -2738,60 +2738,78 @@ const FinfitApp = {
           </div>
 
           <div class="op-panel-body" style="padding:0; overflow-x:auto">
-            <table class="op-table">
-              <thead>
-                <tr>
-                  <th>Invoice ID</th>
-                  <th>Issued Date</th>
-                  <th>Client / Business Name</th>
-                  <th>Service Description</th>
-                  <th style="text-align:right">Subtotal</th>
-                  <th style="text-align:right">GST (18%)</th>
-                  <th style="text-align:right">Total Amount</th>
-                  <th>Status</th>
-                  <th style="text-align:right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${invoices.map(inv => {
-                  const sub = Number(inv.subtotal || (Number(inv.totalAmount || 0) / 1.18)).toFixed(2);
-                  const gst = Number(inv.taxAmount || (Number(inv.totalAmount || 0) - sub)).toFixed(2);
-                  const tot = Number(inv.totalAmount || (Number(sub) + Number(gst))).toFixed(2);
-                  const isPaid = (inv.status || '').toUpperCase() === 'PAID';
-                  const custName = inv.customerName || 'Direct Client';
-                  const custEmail = inv.customerEmail || '';
-                  const custPhone = inv.customerPhone || '';
+            <div class="op-table-wrap" style="width:100%; overflow-x:auto">
+              <table style="width:100%; border-collapse:collapse; min-width:980px; text-align:left; background:#ffffff">
+                <thead>
+                  <tr style="background:#f8fafc; border-bottom:1.5px solid #e2e8f0">
+                    <th style="padding:12px 16px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#475569; width:140px; white-space:nowrap">Invoice ID</th>
+                    <th style="padding:12px 16px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#475569; width:110px; white-space:nowrap">Issued Date</th>
+                    <th style="padding:12px 16px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#475569; width:220px; white-space:nowrap">Client / Business Name</th>
+                    <th style="padding:12px 16px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#475569; width:220px; white-space:nowrap">Service Description</th>
+                    <th style="padding:12px 16px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#475569; text-align:right; width:100px; white-space:nowrap">Subtotal</th>
+                    <th style="padding:12px 16px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#475569; text-align:right; width:95px; white-space:nowrap">GST (18%)</th>
+                    <th style="padding:12px 16px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#475569; text-align:right; width:120px; white-space:nowrap">Total Amount</th>
+                    <th style="padding:12px 16px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#475569; text-align:center; width:100px; white-space:nowrap">Status</th>
+                    <th style="padding:12px 16px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#475569; text-align:right; width:140px; white-space:nowrap">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${invoices.map(inv => {
+                    const sub = Number(inv.subtotal || (Number(inv.totalAmount || 0) / 1.18)).toFixed(2);
+                    const gst = Number(inv.taxAmount || (Number(inv.totalAmount || 0) - sub)).toFixed(2);
+                    const tot = Number(inv.totalAmount || (Number(sub) + Number(gst))).toFixed(2);
+                    const isPaid = (inv.status || '').toUpperCase() === 'PAID';
+                    const custName = inv.customerName || 'Direct Client';
+                    const custEmail = inv.customerEmail || '';
+                    const custPhone = inv.customerPhone || '';
 
-                  return `
-                    <tr>
-                      <td><span style="font-family:monospace; font-weight:700; color:var(--op-navy)">${this.esc(inv.id)}</span></td>
-                      <td style="white-space:nowrap">${this.esc(inv.issuedDate || '30/08/2026')}</td>
-                      <td>
-                        <div style="font-weight:700; color:#0f172a">${this.esc(custName)}</div>
-                        <div style="font-size:11px; color:var(--op-text-muted)">${this.esc(custEmail || custPhone)}</div>
-                      </td>
-                      <td><span style="font-size:12px">${this.esc(inv.serviceName || 'Tax & Compliance Facilitation')}</span></td>
-                      <td style="text-align:right; font-family:monospace">₹${sub}</td>
-                      <td style="text-align:right; font-family:monospace">₹${gst}</td>
-                      <td style="text-align:right; font-family:monospace; font-weight:700; color:var(--op-navy)">₹${tot}</td>
-                      <td>
-                        <span class="op-badge ${isPaid ? 'op-badge-success' : 'op-badge-warning'}">
-                          ${isPaid ? 'PAID' : 'PENDING'}
-                        </span>
-                      </td>
-                      <td style="text-align:right; white-space:nowrap">
-                        <button onclick="FinfitApp.openViewInvoiceModal('${this.jsArg(inv.id)}')" class="op-btn op-sec" style="padding:4px 8px; font-size:11px" title="View & Print Bill of Supply">
-                          <i class="fa-solid fa-eye" style="margin-right:4px"></i>View
-                        </button>
-                        <button onclick="FinfitApp.openFullInvoiceGeneratorModal('${this.jsArg(inv.customerId || '')}', '${this.jsArg(custName)}', '${this.jsArg(custEmail)}', '${this.jsArg(custPhone)}')" class="op-btn" style="padding:4px 8px; font-size:11px; margin-left:4px" title="Edit & Send to Client">
-                          <i class="fa-solid fa-paper-plane" style="margin-right:4px"></i>Send
-                        </button>
-                      </td>
-                    </tr>
-                  `;
-                }).join('')}
-              </tbody>
-            </table>
+                    return `
+                      <tr style="border-bottom:1px solid #f1f5f9; transition:background 0.15s ease">
+                        <td style="padding:12px 16px; vertical-align:middle; white-space:nowrap">
+                          <span style="font-family:monospace; font-weight:700; color:#0f2b7a; background:#eef2ff; padding:3px 7px; border-radius:5px; border:1px solid #c7d2fe; font-size:11px">
+                            ${this.esc(inv.id)}
+                          </span>
+                        </td>
+                        <td style="padding:12px 16px; vertical-align:middle; font-size:12px; color:#475569; white-space:nowrap">
+                          ${this.esc(inv.issuedDate || '30/08/2026')}
+                        </td>
+                        <td style="padding:12px 16px; vertical-align:middle">
+                          <div style="font-weight:700; color:#0f172a; font-size:13px">${this.esc(custName)}</div>
+                          <div style="font-size:11px; color:#64748b; margin-top:2px">${this.esc(custEmail || custPhone)}</div>
+                        </td>
+                        <td style="padding:12px 16px; vertical-align:middle">
+                          <span style="font-size:12px; color:#334155; font-weight:500">${this.esc(inv.serviceName || 'Tax & Compliance Facilitation')}</span>
+                        </td>
+                        <td style="padding:12px 16px; vertical-align:middle; text-align:right; font-family:monospace; font-size:12.5px; color:#475569">
+                          ₹${sub}
+                        </td>
+                        <td style="padding:12px 16px; vertical-align:middle; text-align:right; font-family:monospace; font-size:12.5px; color:#475569">
+                          ₹${gst}
+                        </td>
+                        <td style="padding:12px 16px; vertical-align:middle; text-align:right; font-family:monospace; font-weight:700; font-size:13px; color:#071747">
+                          ₹${tot}
+                        </td>
+                        <td style="padding:12px 16px; vertical-align:middle; text-align:center; white-space:nowrap">
+                          <span class="op-badge ${isPaid ? 'op-badge-success' : 'op-badge-warning'}" style="padding:3px 8px; font-size:10px; font-weight:800; letter-spacing:0.04em">
+                            ${isPaid ? 'PAID' : 'PENDING'}
+                          </span>
+                        </td>
+                        <td style="padding:12px 16px; vertical-align:middle; text-align:right; white-space:nowrap">
+                          <div style="display:inline-flex; align-items:center; gap:6px">
+                            <button onclick="FinfitApp.openViewInvoiceModal('${this.jsArg(inv.id)}')" class="op-btn op-sec" style="padding:4px 10px; font-size:11px; display:inline-flex; align-items:center; gap:4px" title="View & Print Bill of Supply">
+                              <i class="fa-solid fa-eye"></i> View
+                            </button>
+                            <button onclick="FinfitApp.openFullInvoiceGeneratorModal('${this.jsArg(inv.customerId || '')}', '${this.jsArg(custName)}', '${this.jsArg(custEmail)}', '${this.jsArg(custPhone)}')" class="op-btn" style="padding:4px 10px; font-size:11px; display:inline-flex; align-items:center; gap:4px" title="Edit & Send to Client">
+                              <i class="fa-solid fa-paper-plane"></i> Send
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
 
