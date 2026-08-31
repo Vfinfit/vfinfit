@@ -158,11 +158,10 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
               </div>
 
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight leading-[1.1]">
-                Trust-
-                <span className="font-notoSerif font-bold italic" style={{ fontFamily: '"Noto Serif", Georgia, serif' }}>Engineered</span>
+                Finance <span className="font-notoSerif font-bold italic" style={{ fontFamily: '"Noto Serif", Georgia, serif' }}>FIT,</span>
                 <br />
                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-indigo-600 to-emerald-600">
-                  Financial <span className="font-notoSerif font-bold italic" style={{ fontFamily: '"Noto Serif", Georgia, serif' }}>Platform</span>
+                  Business <span className="font-notoSerif font-bold italic" style={{ fontFamily: '"Noto Serif", Georgia, serif' }}>HIT!</span>
                 </span>
               </h1>
 
