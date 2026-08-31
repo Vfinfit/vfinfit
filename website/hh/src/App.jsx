@@ -259,12 +259,13 @@ export default function App() {
         onClose={() => setIsCallbackOpen(false)}
       />
 
-      {/* Fixed Mobile Bottom Navigation Bar (Home, Services, +, Documents, Profile) */}
+      {/* Fixed Mobile Bottom Navigation Bar (Home, Services, Trust Agent, Documents, Profile) */}
       <MobileBottomNav
         activePage={activePage}
         setActivePage={setActivePage}
         onOpenCallback={() => setIsCallbackOpen(true)}
         onOpenClientLogin={() => setIsClientLoginOpen(true)}
+        onOpenTrustBot={() => setIsTrustBotOpen(true)}
       />
 
       {/* Visual Element Annotation Toolbar for AI Feedback */}

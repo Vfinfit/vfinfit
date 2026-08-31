@@ -1,7 +1,7 @@
 import React from 'react';
-import { Home, LayoutGrid, Plus, FileText, User } from 'lucide-react';
+import { Home, LayoutGrid, FileText, User } from 'lucide-react';
 
-export default function MobileBottomNav({ activePage, setActivePage, onOpenCallback, onOpenClientLogin }) {
+export default function MobileBottomNav({ activePage, setActivePage, onOpenCallback, onOpenClientLogin, onOpenTrustBot }) {
   const isHome = activePage === 'overview' || !activePage;
   const isServices = activePage === 'products' || activePage === 'fees';
   const isDocs = activePage === 'download' || activePage === 'licensing';
@@ -38,14 +38,23 @@ export default function MobileBottomNav({ activePage, setActivePage, onOpenCallb
         <span className="text-[10px] font-medium tracking-tight">Services</span>
       </button>
 
-      {/* Center Plus Floating Action Button */}
+      {/* Center Trust Agent Button with Cropped Vfinfit Logo */}
       <div className="flex-1 flex justify-center -translate-y-3">
         <button
-          onClick={onOpenCallback}
-          title="Request a Call Back"
-          className="w-12 h-12 rounded-full bg-gradient-to-tr from-[#1852cf] to-[#082168] text-white flex items-center justify-center shadow-lg shadow-blue-600/35 border-[3px] border-white active:scale-95 transition-all cursor-pointer"
+          onClick={onOpenTrustBot || onOpenCallback}
+          title="Trust Agent AI Assistant"
+          aria-label="Trust Agent AI Assistant"
+          className="w-13 h-13 rounded-full bg-white flex items-center justify-center shadow-xl shadow-blue-600/35 border-[3px] border-white active:scale-95 transition-all cursor-pointer relative overflow-hidden group"
         >
-          <Plus className="w-6 h-6 stroke-[3]" />
+          {/* Active online pulse dot */}
+          <span className="absolute top-0.5 right-0.5 w-3 h-3 bg-emerald-400 border-2 border-white rounded-full z-20 animate-pulse" />
+
+          {/* Cropped Vfinfit logo filling the button */}
+          <img
+            src="/logo.jpg"
+            alt="Trust Agent"
+            className="w-full h-full object-cover rounded-full group-hover:scale-110 transition-transform duration-200"
+          />
         </button>
       </div>
 
