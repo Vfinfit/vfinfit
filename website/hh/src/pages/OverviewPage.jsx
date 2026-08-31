@@ -81,24 +81,24 @@ const govtUpdates = [
 const circularTestimonialsList = [
   {
     quote:
-      "I was impressed by the transparency and fiduciary depth! The real-time verification and automated compliance filing gave our firm complete confidence in our tax liabilities.",
+      "Shining Yam is a hidden gem! The impeccable service and overall attention to detail created a memorable experience. I highly recommend it!",
+    name: "Martina Edelweist",
+    designation: "Satisfied Customer",
+    src: "https://images.unsplash.com/photo-1524267213992-b76e8577d046?q=80&w=1368&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+  },
+  {
+    quote:
+      "I was impressed by the transparency! And I could really tell that they use high-quality fiduciary verification. The CA team was friendly and attentive. I'll definitely be back for my annual ITR!",
     name: "Tamar Mendelson",
-    designation: "Senior Compliance Officer",
+    designation: "Compliance Director",
     src: "https://images.unsplash.com/photo-1512316609839-ce289d3eba0a?q=80&w=1368&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
   },
   {
     quote:
-      "Vfinfit exceeded all expectations! The segregated statutory custody and 7.1% sovereign treasury yield are second to none. Our business taxes are handled seamlessly.",
+      "This platform exceeded all expectations! The statutory custody is secure, and the staff truly goes above and beyond. I'll keep returning for our corporate tax filings.",
     name: "Joe Charlescraft",
-    designation: "Managing Director, Apex Capital",
+    designation: "Frequent Client",
     src: "https://images.unsplash.com/photo-1628749528992-f5702133b686?q=80&w=1368&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
-  },
-  {
-    quote:
-      "Vfinfit is a hidden gem for MSMEs! The zero hidden fee calculator and instant CA callback made annual ITR and GST reconciliation completely effortless.",
-    name: "Martina Edelweist",
-    designation: "Founder, Horizon Media",
-    src: "https://images.unsplash.com/photo-1524267213992-b76e8577d046?q=80&w=1368&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
   },
 ];
 
@@ -373,22 +373,22 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
             </p>
           </div>
 
-          <div className="flex justify-center">
+          <div className="bg-[#f7f7fa] p-8 sm:p-12 md:p-16 rounded-3xl min-h-[350px] flex items-center justify-center relative shadow-sm border border-slate-200/80 max-w-5xl mx-auto">
             <CircularTestimonials
               testimonials={circularTestimonialsList}
               autoplay={true}
               colors={{
                 name: "#0a0a0a",
-                designation: "#4b5563",
-                testimony: "#1e293b",
-                arrowBackground: "#0f172a",
-                arrowForeground: "#ffffff",
-                arrowHoverBackground: "#1852cf",
+                designation: "#454545",
+                testimony: "#171717",
+                arrowBackground: "#141414",
+                arrowForeground: "#f1f1f7",
+                arrowHoverBackground: "#00A6FB",
               }}
               fontSizes={{
-                name: "24px",
-                designation: "14px",
-                quote: "17px",
+                name: "28px",
+                designation: "16px",
+                quote: "19px",
               }}
             />
           </div>
