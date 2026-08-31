@@ -64,19 +64,6 @@ export default function ServicesTimeline({ onOpenOnboarding, setActivePage }) {
               </SpecularButton>
             </div>
           </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <img
-              src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6e?w=800&auto=format&fit=crop"
-              alt="Tax calculations"
-              className="rounded-xl object-cover h-28 md:h-44 w-full shadow-sm border border-slate-200"
-            />
-            <img
-              src="https://images.unsplash.com/photo-1450133064473-71024230f91b?w=800&auto=format&fit=crop"
-              alt="Tax compliance documents"
-              className="rounded-xl object-cover h-28 md:h-44 w-full shadow-sm border border-slate-200"
-            />
-          </div>
         </div>
       ),
     },
@@ -130,19 +117,6 @@ export default function ServicesTimeline({ onOpenOnboarding, setActivePage }) {
                 File ROC Returns <ArrowRight className="w-3.5 h-3.5" />
               </SpecularButton>
             </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <img
-              src="https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800&auto=format&fit=crop"
-              alt="Business analytics and GST"
-              className="rounded-xl object-cover h-28 md:h-44 w-full shadow-sm border border-slate-200"
-            />
-            <img
-              src="https://images.unsplash.com/photo-1551836022-d5d88e9218df?w=800&auto=format&fit=crop"
-              alt="Corporate meeting and compliance"
-              className="rounded-xl object-cover h-28 md:h-44 w-full shadow-sm border border-slate-200"
-            />
           </div>
         </div>
       ),
