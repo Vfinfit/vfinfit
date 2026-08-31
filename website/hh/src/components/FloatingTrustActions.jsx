@@ -49,19 +49,23 @@ export default function FloatingTrustActions({ onOpenCallback, onOpenTrustBot, i
           <span>Ask TrustBot AI</span>
         </div>
 
-        {/* Circular Action Button — Matching Vfinfit Navy Blue AI Gradient Button */}
+        {/* Circular Action Button — Featuring Cropped Vfinfit Emblem */}
         <button
           onClick={onOpenTrustBot}
           onMouseEnter={() => setHovered('trustbot')}
           onMouseLeave={() => setHovered(null)}
           aria-label="Ask TrustBot AI Compliance Assistant"
-          className="w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-gradient-to-br from-[#1852cf] to-[#082168] border-3 border-white shadow-xl shadow-blue-600/40 hover:shadow-blue-600/60 hover:scale-108 active:scale-95 transition-all duration-200 flex items-center justify-center group relative overflow-hidden cursor-pointer"
+          className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white border-3 border-white shadow-2xl shadow-blue-600/40 hover:shadow-blue-600/60 hover:scale-108 active:scale-95 transition-all duration-200 flex items-center justify-center group relative overflow-hidden cursor-pointer"
         >
           {/* Online active dot indicator */}
-          <span className="absolute top-1 right-1 w-3 h-3 bg-emerald-400 border-2 border-white rounded-full z-20 animate-pulse" />
+          <span className="absolute top-1 right-1 w-3.5 h-3.5 bg-emerald-400 border-2 border-white rounded-full z-20 animate-pulse" />
 
-          {/* Glowing AI Bot Icon */}
-          <Bot className="w-6 h-6 sm:w-7 sm:h-7 text-white group-hover:scale-110 transition-transform duration-200" />
+          {/* Cropped Vfinfit Emblem */}
+          <img
+            src="/logo.jpg"
+            alt="TrustBot AI / Vfinfit"
+            className="w-full h-full object-cover rounded-full group-hover:scale-110 transition-transform duration-200"
+          />
         </button>
       </div>
 
