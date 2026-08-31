@@ -81,24 +81,38 @@ const govtUpdates = [
 const circularTestimonialsList = [
   {
     quote:
-      "Shining Yam is a hidden gem! The impeccable service and overall attention to detail created a memorable experience. I highly recommend it!",
-    name: "Martina Edelweist",
-    designation: "Satisfied Customer",
-    src: "https://images.unsplash.com/photo-1524267213992-b76e8577d046?q=80&w=1368&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+      "At VFINFIT, client funds are protected through world-class pass-through insurance and statutory trust architecture. Your deposits are 100% secure, segregated and never used for operational activities.",
+    name: "Deposit Protection",
+    designation: "FDIC ($250k) & FSCS (£85k) Insured",
+    src: "/deposit-protection.png",
   },
   {
     quote:
-      "I was impressed by the transparency! And I could really tell that they use high-quality fiduciary verification. The CA team was friendly and attentive. I'll definitely be back for my annual ITR!",
-    name: "Tamar Mendelson",
-    designation: "Compliance Director",
-    src: "https://images.unsplash.com/photo-1512316609839-ce289d3eba0a?q=80&w=1368&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+      "Operating under strict statutory oversight across India, the United Kingdom, and international authorities. Direct live API integrations with MCA, CBDT, GSTN, and FCA registers.",
+    name: "Regulatory Licensing",
+    designation: "5+ Countries Covered • 100% Active Status",
+    src: "/regulatory-licensing.png",
   },
   {
     quote:
-      "This platform exceeded all expectations! The statutory custody is secure, and the staff truly goes above and beyond. I'll keep returning for our corporate tax filings.",
-    name: "Joe Charlescraft",
-    designation: "Frequent Client",
-    src: "https://images.unsplash.com/photo-1628749528992-f5702133b686?q=80&w=1368&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+      "Zero hidden fees. We follow the principle that clients pay only what is legally required and professionally disclosed upfront. Calculate exact statutory vs professional fees.",
+    name: "Fee Transparency",
+    designation: "Zero Hidden Markups • Real-Time Breakdown",
+    src: "/fee-transparency.png",
+  },
+  {
+    quote:
+      "Bank-grade security infrastructure certified with SOC 2 Type II, ISO 27001, and FIPS 140-2 Level 3 Hardware Security Modules with 24/7 cryptographic threat response.",
+    name: "Enterprise Security",
+    designation: "SOC 2 Type II • ISO 27001 • AES-256 GCM",
+    src: "/enterprise-security.png",
+  },
+  {
+    quote:
+      "Transparent suitability evaluation, tax amendment advisories, and capital risk disclosure to empower users with clear, actionable, and compliant financial insights.",
+    name: "Risk Disclosures",
+    designation: "Statutory Clarity • Informed Decisions",
+    src: "/risk-disclosure.png",
   },
 ];
 
