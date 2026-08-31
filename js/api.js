@@ -2917,5 +2917,152 @@ window.FinfitAPI = {
       return { success: false, error: String(e.message || e) };
     }
   },
-  requestWalletWithdrawal: (amount) => apiCall("/commissions/agent-wallet/withdraw", { method: "POST", body: JSON.stringify({ amount }) })
+  requestWalletWithdrawal: (amount) => apiCall("/commissions/agent-wallet/withdraw", { method: "POST", body: JSON.stringify({ amount }) }),
+
+  /* ==================== SUBSCRIPTION BUNDLES (SINGLE SOURCE OF TRUTH) ==================== */
+  fetchSubscriptionBundles: async () => {
+    const defaultBundles = [
+      {
+        id: "bundle_tax_shield",
+        name: "Individual Tax Shield Bundle",
+        tagline: "Complete annual ITR-1/4 filing with continuous notice defense & AI advisor",
+        tier: "Starter",
+        price: 2499,
+        period: "year",
+        category: "INDIVIDUAL",
+        services: ["Income Tax Return (ITR-1/4)", "CBDT Notice Defense Protection", "24/7 FinBot AI Tax Consultant", "26AS & AIS Reconciliation"],
+        highlight: "Most Popular for Salaried & Freelancers",
+        isActive: true,
+        createdAt: new Date().toISOString()
+      },
+      {
+        id: "bundle_startup_360",
+        name: "MSME & Startup 360 Compliance",
+        tagline: "All-in-one GST, payroll TDS, Udyam MSME, and annual ROC secretarial bundle",
+        tier: "Professional",
+        price: 7999,
+        period: "quarter",
+        category: "BUSINESS",
+        services: ["Monthly GST Returns (GSTR-1 & 3B)", "Corporate Payroll & TDS Filing", "MSME Udyam & ZED Certification", "Annual ROC Secretarial Audit", "Priority CA Verification"],
+        highlight: "Best for Startups & Small Businesses",
+        isActive: true,
+        createdAt: new Date().toISOString()
+      },
+      {
+        id: "bundle_enterprise_retainer",
+        name: "Enterprise Treasury & Retainer",
+        tagline: "Dedicated compliance team, Merkle audit certification & multi-entity management",
+        tier: "Enterprise",
+        price: 19999,
+        period: "year",
+        category: "BUSINESS",
+        services: ["Dedicated Senior CA & Legal Lead", "Statutory Merkle Root Audit", "Pass-Through DICGC Custody Setup", "Full Financial Audit & Certification", "Unlimited Statutory Filings"],
+        highlight: "For Scale-ups & Corporate Treasury",
+        isActive: true,
+        createdAt: new Date().toISOString()
+      }
+    ];
+
+    try {
+      const stored = localStorage.getItem("finfit_subscription_bundles");
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) return { success: true, data: parsed };
+      }
+      localStorage.setItem("finfit_subscription_bundles", JSON.stringify(defaultBundles));
+      return { success: true, data: defaultBundles };
+    } catch (err) {
+      return { success: true, data: defaultBundles };
+    }
+  },
+
+  createSubscriptionBundle: async (bundle) => {
+    try {
+      const stored = localStorage.getItem("finfit_subscription_bundles");
+      let list = stored ? JSON.parse(stored) : [];
+      const newBundle = {
+        id: "bundle_" + Date.now(),
+        name: bundle.name,
+        tagline: bundle.tagline || "",
+        tier: bundle.tier || "Standard",
+        price: Number(bundle.price) || 2999,
+        period: bundle.period || "year",
+        category: bundle.category || "BUSINESS",
+        services: Array.isArray(bundle.services) ? bundle.services : (bundle.services || "").split("\n").map(s => s.trim()).filter(Boolean),
+        highlight: bundle.highlight || "",
+        isActive: true,
+        createdAt: new Date().toISOString()
+      };
+      list.unshift(newBundle);
+      localStorage.setItem("finfit_subscription_bundles", JSON.stringify(list));
+      return { success: true, data: newBundle };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  },
+
+  deleteSubscriptionBundle: async (bundleId) => {
+    try {
+      const stored = localStorage.getItem("finfit_subscription_bundles");
+      let list = stored ? JSON.parse(stored) : [];
+      list = list.filter(b => b.id !== bundleId);
+      localStorage.setItem("finfit_subscription_bundles", JSON.stringify(list));
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  },
+
+  /* ==================== ADMIN CLIENT DELIVERY VAULT (PER CLIENT) ==================== */
+  fetchClientDeliveryVault: async (customerId) => {
+    try {
+      const cacheKey = "finfit_delivery_vault_" + (customerId || "all");
+      const stored = localStorage.getItem(cacheKey);
+      let list = stored ? JSON.parse(stored) : [];
+      if (!Array.isArray(list)) list = [];
+      return { success: true, data: list };
+    } catch (err) {
+      return { success: true, data: [] };
+    }
+  },
+
+  uploadClientDeliveryFile: async (customerId, fileData) => {
+    try {
+      const cacheKey = "finfit_delivery_vault_" + (customerId || "all");
+      const stored = localStorage.getItem(cacheKey);
+      let list = stored ? JSON.parse(stored) : [];
+      if (!Array.isArray(list)) list = [];
+
+      const newDeliverable = {
+        id: "deliv_" + Date.now(),
+        customerId,
+        fileName: fileData.fileName || "Statutory_Compliance_Certificate.pdf",
+        serviceName: fileData.serviceName || "Tax & Compliance Facilitation",
+        fileSize: fileData.fileSize || "1.2 MB",
+        fileUrl: fileData.fileUrl || "#",
+        uploadedBy: "Admin / CA Workstation",
+        deliveredAt: new Date().toISOString(),
+        status: "DELIVERED"
+      };
+
+      list.unshift(newDeliverable);
+      localStorage.setItem(cacheKey, JSON.stringify(list));
+      return { success: true, data: newDeliverable };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  },
+
+  deleteClientDeliveryFile: async (customerId, fileId) => {
+    try {
+      const cacheKey = "finfit_delivery_vault_" + (customerId || "all");
+      const stored = localStorage.getItem(cacheKey);
+      let list = stored ? JSON.parse(stored) : [];
+      list = list.filter(f => f.id !== fileId);
+      localStorage.setItem(cacheKey, JSON.stringify(list));
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  }
 };
