@@ -12,7 +12,6 @@ import FloatingTrustActions from './components/FloatingTrustActions';
 import FloatingReel from './components/FloatingReel';
 import GlobalGradientBackground from './components/GlobalGradientBackground';
 import BackgroundWatermark from './components/BackgroundWatermark';
-import { Agentation } from 'agentation';
 
 // Pages
 import OverviewPage from './pages/OverviewPage';
@@ -267,9 +266,6 @@ export default function App() {
         onOpenClientLogin={() => setIsClientLoginOpen(true)}
         onOpenTrustBot={() => setIsTrustBotOpen(true)}
       />
-
-      {/* Visual Element Annotation Toolbar for AI Feedback */}
-      <Agentation />
 
     </div>
   );
