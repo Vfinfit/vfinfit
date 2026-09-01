@@ -975,8 +975,11 @@
       const btn = document.getElementById('cb-submit-btn');
 
       btn.disabled = true;
-      btn.innerText = "Dispatched...";
+      btn.innerText = "Dispatching Lead...";
 
+      const timestamp = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+
+      // 1. Save to Supabase
       if (sbClient) {
         try {
           await sbClient.from("notification").insert({
@@ -992,6 +995,36 @@
         }
       }
 
+      // 2. Sync to Google Sheets via Webhook
+      const sheetWebhook = localStorage.getItem('vfinfit_google_sheet_webhook') || "https://script.google.com/macros/s/AKfycbz_finfit_default_lead_relay/exec";
+      try {
+        fetch(sheetWebhook, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            Timestamp: timestamp,
+            Name: name,
+            Phone: phone,
+            Topic: topic,
+            Source: 'Vfinfit Mobile Web App',
+            Status: 'New Lead'
+          })
+        });
+      } catch(e) {}
+
+      // 3. Format and Dispatch WhatsApp lead directly to 9905358035
+      const cleanPhone = phone.replace(/[^0-9]/g, '');
+      const clientLink = cleanPhone.length >= 10 ? `https://wa.me/91${cleanPhone.slice(-10)}` : 'N/A';
+      const waMsg = `🚨 *NEW VFINFIT CALL BACK LEAD* 🚨\n\n👤 *Client Name:* ${name}\n📞 *Contact Number:* ${phone}\n📋 *Topic:* ${topic}\n📅 *Date & Time:* ${timestamp}\n\n👉 *Direct Chat with Client:* ${clientLink}\n\n_Dispatched automatically via Vfinfit Mobile App._`;
+      
+      const waUrl = `https://wa.me/919905358035?text=${encodeURIComponent(waMsg)}`;
+
+      try {
+        const w = window.open(waUrl, '_blank');
+        if (w) w.focus();
+      } catch(e) {}
+
       document.getElementById('cb-form').classList.add('hidden');
       document.getElementById('cb-success').classList.remove('hidden');
 
@@ -999,7 +1032,7 @@
         closeCallbackModal();
         btn.disabled = false;
         btn.innerText = "Get a Call Back Now";
-      }, 2000);
+      }, 2500);
     }
 
     // FinBot AI Chat Handler
