@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { X, PhoneCall, CheckCircle2, Clock, User, Phone, HelpCircle, Shield, Send, FileSpreadsheet } from 'lucide-react';
-import { submitCallbackLead, LEAD_WHATSAPP_NUMBER } from '../services/leadService';
+import { X, PhoneCall, CheckCircle2, Clock, User, Phone, HelpCircle, Shield } from 'lucide-react';
+import { submitCallbackLead } from '../services/leadService';
 
 export default function CallbackModal({ isOpen, onClose }) {
   const [name, setName] = useState('');
@@ -9,7 +9,6 @@ export default function CallbackModal({ isOpen, onClose }) {
   const [preferredTime, setPreferredTime] = useState('Immediate (Within 15 mins)');
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const [whatsappUrl, setWhatsappUrl] = useState('');
 
   if (!isOpen) return null;
 
@@ -18,30 +17,25 @@ export default function CallbackModal({ isOpen, onClose }) {
     setLoading(true);
 
     try {
-      // Automatically save to Supabase + Google Sheet + Format WhatsApp payload
-      const res = await submitCallbackLead({ name, phone, topic, preferredTime });
-      setWhatsappUrl(res.whatsappUrl);
-
-      // Auto-open WhatsApp with prefilled lead message to 9905358035
-      if (res.whatsappUrl) {
-        try {
-          const w = window.open(res.whatsappUrl, '_blank');
-          if (w) w.focus();
-        } catch (e) {}
-      }
+      await submitCallbackLead({ name, phone, topic, preferredTime });
     } catch (err) {
       console.error("Callback lead submission error:", err);
     }
 
     setLoading(false);
     setSubmitted(true);
+    setTimeout(() => {
+      setSubmitted(false);
+      setName('');
+      setPhone('');
+      onClose();
+    }, 2800);
   };
 
-  const handleResetAndClose = () => {
+  const handleClose = () => {
     setSubmitted(false);
     setName('');
     setPhone('');
-    setWhatsappUrl('');
     onClose();
   };
 
@@ -65,12 +59,12 @@ export default function CallbackModal({ isOpen, onClose }) {
                 Request a Call Back
               </h3>
               <span className="text-[11px] font-medium text-[#6B7686] block mt-0.5">
-                Saved to Google Sheet & Dispatched to Advisor
+                Speak directly with a licensed fiduciary advisor
               </span>
             </div>
           </div>
           <button 
-            onClick={handleResetAndClose}
+            onClick={handleClose}
             className="p-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -81,55 +75,14 @@ export default function CallbackModal({ isOpen, onClose }) {
         <div className="p-6 space-y-4">
           
           {submitted ? (
-            <div className="py-4 text-center space-y-3.5 animate-fadeIn">
-              <div className="w-14 h-14 mx-auto rounded-full bg-emerald-100 border border-emerald-300 flex items-center justify-center text-emerald-600 shadow-sm">
+            <div className="py-8 text-center space-y-3 animate-fadeIn">
+              <div className="w-14 h-14 mx-auto rounded-full bg-emerald-100 border border-emerald-300 flex items-center justify-center text-emerald-600">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
-              
-              <div className="space-y-1">
-                <h4 className="text-base font-bold text-slate-900">Lead Saved & Dispatched!</h4>
-                <p className="text-xs text-slate-600 max-w-xs mx-auto leading-relaxed">
-                  Thank you, <strong>{name}</strong>. Your request has been recorded in the central compliance register and routed to our team.
-                </p>
-              </div>
-
-              {/* Status Pills */}
-              <div className="flex flex-col gap-1.5 p-3 bg-slate-50 border border-slate-200 rounded-xl text-left text-xs">
-                <div className="flex items-center justify-between text-slate-700">
-                  <span className="flex items-center gap-1.5 font-semibold">
-                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" /> Google Sheet
-                  </span>
-                  <span className="text-emerald-700 font-bold font-mono text-[11px]">✓ Synced</span>
-                </div>
-                <div className="flex items-center justify-between text-slate-700 border-t border-slate-200/60 pt-1.5">
-                  <span className="flex items-center gap-1.5 font-semibold">
-                    <Send className="w-3.5 h-3.5 text-emerald-600" /> WhatsApp Lead Route
-                  </span>
-                  <span className="text-emerald-700 font-bold font-mono text-[11px]">+91 9905358035</span>
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="space-y-2 pt-1">
-                {whatsappUrl && (
-                  <a
-                    href={whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full py-2.5 bg-gradient-to-r from-[#25D366] to-[#128C7E] text-white text-xs font-bold rounded-xl shadow-md flex items-center justify-center gap-2 hover:opacity-95 active:scale-95 transition-all block text-center"
-                  >
-                    <Send className="w-4 h-4" />
-                    <span>Open Lead on WhatsApp (+91 9905358035)</span>
-                  </a>
-                )}
-
-                <button
-                  onClick={handleResetAndClose}
-                  className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all"
-                >
-                  Done & Close
-                </button>
-              </div>
+              <h4 className="text-base font-bold text-slate-900">Call Back Requested!</h4>
+              <p className="text-xs text-slate-600 max-w-xs mx-auto leading-relaxed">
+                Thank you, <strong>{name}</strong>. A Vfinfit fiduciary specialist will reach out to <strong>{phone}</strong> {preferredTime.toLowerCase()}.
+              </p>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-3.5">
