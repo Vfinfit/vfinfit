@@ -88,8 +88,10 @@ export async function submitCallbackLead({ name, phone, topic, preferredTime }) 
     } catch (e) {}
   });
 
-  // 3. Dispatch to Google Sheet Webhook (if configured)
-  const sheetWebhook = localStorage.getItem('vfinfit_google_sheet_webhook') || import.meta.env.VITE_GOOGLE_SHEET_WEBHOOK;
+  // 3. Dispatch to Google Sheet Webhook
+  const sheetWebhook = localStorage.getItem('vfinfit_google_sheet_webhook') || 
+                       import.meta.env.VITE_GOOGLE_SHEET_WEBHOOK ||
+                       "https://script.google.com/macros/s/AKfycbyewFIA8xrOXqQQmxcBnscpZzqaW6TaW6NQggJDAnO28x8NnohEaKKjM8h02v5WZRBE/exec";
   if (sheetWebhook) {
     try {
       fetch(sheetWebhook, {

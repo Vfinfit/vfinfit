@@ -74,8 +74,8 @@ export default async function handler(req, res) {
       }
     }
 
-    // 2. Append to Google Sheet (if Webhook configured)
-    const googleSheetWebhook = process.env.GOOGLE_SHEET_WEBHOOK_URL || lead.sheetWebhook;
+    // 2. Append to Google Sheet
+    const googleSheetWebhook = process.env.GOOGLE_SHEET_WEBHOOK_URL || lead.sheetWebhook || "https://script.google.com/macros/s/AKfycbyewFIA8xrOXqQQmxcBnscpZzqaW6TaW6NQggJDAnO28x8NnohEaKKjM8h02v5WZRBE/exec";
     if (googleSheetWebhook) {
       try {
         fetch(googleSheetWebhook, {
