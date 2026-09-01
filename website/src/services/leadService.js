@@ -1,19 +1,47 @@
 import { supabase } from './supabaseAuth';
 
-// Default or configured n8n Webhook URL
-export const getN8nWebhookUrl = () => {
-  return localStorage.getItem('vfinfit_n8n_webhook') || 
-         import.meta.env.VITE_N8N_CALLBACK_WEBHOOK_URL || 
-         "http://localhost:5678/webhook/vfinfit-callback-lead";
+/**
+ * Gets all possible n8n endpoints to ensure leads are received
+ * whether n8n is in Test Mode, Production Mode, or using a Tunnel/Cloud URL.
+ */
+export const getN8nEndpoints = () => {
+  const customUrl = localStorage.getItem('vfinfit_n8n_webhook') || import.meta.env.VITE_N8N_CALLBACK_WEBHOOK_URL;
+  const urls = [];
+
+  if (customUrl) {
+    urls.push(customUrl);
+    // If custom URL is a production webhook, also try test variant
+    if (customUrl.includes('/webhook/')) {
+      urls.push(customUrl.replace('/webhook/', '/webhook-test/'));
+    }
+  }
+
+  // Local n8n instances (Test Mode & Production Mode)
+  urls.push("http://localhost:5678/webhook-test/vfinfit-callback-lead");
+  urls.push("http://localhost:5678/webhook/vfinfit-callback-lead");
+  urls.push("http://127.0.0.1:5678/webhook-test/vfinfit-callback-lead");
+  urls.push("http://127.0.0.1:5678/webhook/vfinfit-callback-lead");
+
+  return [...new Set(urls)];
 };
 
 /**
  * Dispatches callback lead to:
  * 1. Supabase Database (notification & callback_requests tables)
- * 2. n8n Automation Webhook (which appends to Google Sheets and sends WhatsApp alert to 9905358035)
+ * 2. n8n Automation Webhooks (both Test Mode & Production Mode)
+ * 3. Serverless API Relay (/api/callback for HTTPS production compatibility)
  */
 export async function submitCallbackLead({ name, phone, topic, preferredTime }) {
   const timestamp = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+  const payload = {
+    Name: name,
+    Phone: phone,
+    Topic: topic,
+    PreferredTime: preferredTime || 'Immediate (Within 15 mins)',
+    Timestamp: timestamp,
+    Source: window.location.hostname === 'localhost' ? 'Vfinfit Local Dev' : 'www.vfinfit.com'
+  };
+
   const leadData = {
     id: crypto.randomUUID(),
     name,
@@ -23,7 +51,7 @@ export async function submitCallbackLead({ name, phone, topic, preferredTime }) 
     status: 'PENDING',
     created_at: new Date().toISOString(),
     formatted_time: timestamp,
-    source: 'Vfinfit Web Platform'
+    source: payload.Source
   };
 
   // 1. Save to Supabase (notification & callback_requests)
@@ -44,26 +72,26 @@ export async function submitCallbackLead({ name, phone, topic, preferredTime }) 
     console.warn("Supabase lead insertion warning:", err);
   }
 
-  // 2. Dispatch to n8n Webhook (n8n handles Google Sheets + WhatsApp API in background)
-  const webhookUrl = getN8nWebhookUrl();
-  if (webhookUrl) {
+  // 2. Dispatch to n8n Webhook URLs
+  const endpoints = getN8nEndpoints();
+  endpoints.forEach(url => {
     try {
-      fetch(webhookUrl, {
+      fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          Name: name,
-          Phone: phone,
-          Topic: topic,
-          PreferredTime: preferredTime || 'Immediate',
-          Timestamp: timestamp,
-          Source: 'Vfinfit Website Form'
-        })
-      }).catch(err => console.warn("[n8n] Webhook dispatch warning:", err));
-    } catch (n8nErr) {
-      console.warn("n8n Webhook dispatch error:", n8nErr);
-    }
-  }
+        body: JSON.stringify(payload)
+      }).catch(() => {});
+    } catch (e) {}
+  });
+
+  // 3. Dispatch to Production API Relay
+  try {
+    fetch('/api/callback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).catch(() => {});
+  } catch (e) {}
 
   return { success: true };
 }
