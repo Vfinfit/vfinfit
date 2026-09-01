@@ -84,7 +84,7 @@ export default async function handler(req, res) {
           body: JSON.stringify({
             Timestamp: timestamp,
             Name: name,
-            Phone: phone,
+            Phone: "'" + String(phone).trim(), // Apostrophe prefix ensures Google Sheets treats as string without formula error
             Topic: topic,
             PreferredTime: preferredTime,
             Source: source,

@@ -97,7 +97,10 @@ export async function submitCallbackLead({ name, phone, topic, preferredTime }) 
       fetch(sheetWebhook, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({
+          ...payload,
+          Phone: "'" + String(payload.Phone || '').trim() // Apostrophe prefix ensures Google Sheets treats as text
+        })
       }).catch(() => {});
     } catch (e) {}
   }
