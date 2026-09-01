@@ -1,12 +1,38 @@
 <!DOCTYPE html>
 <html lang="en" class="scroll-smooth">
   <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/jpeg" href="/logo.jpg" />
     <link rel="shortcut icon" type="image/jpeg" href="/logo.jpg" />
     <link rel="apple-touch-icon" href="/logo.jpg" />
     <title>Vfinfit | Verifiable Financial Trust, Protection & Compliance Platform</title>
-    <meta name="description" content="Vfinfit is a next-generation financial platform built around verifiable trust, deposit protection up to $250k/£85k, 100% transparent fee structure, regulatory licensing, and bank-grade ISO 27001 security." />
+    <meta name="description" content="Vfinfit is a next-generation financial platform built around verifiable trust, statutory deposit protection up to ₹50 Lakhs DICGC, 100% transparent fee structure, regulatory licensing, and bank-grade ISO 27001 security." />
     
+    <!-- Mobile Phone Automatic Detection & Instant Mobile App Redirection -->
+    <script>
+      (function() {
+        try {
+          var params = new URLSearchParams(window.location.search);
+          // If user explicitly wants desktop mode, skip redirect
+          if (params.get('mode') === 'desktop' || params.get('desktop') === '1' || sessionStorage.getItem('vfinfit_force_desktop') === '1') {
+            if (params.get('mode') === 'desktop' || params.get('desktop') === '1') {
+              sessionStorage.setItem('vfinfit_force_desktop', '1');
+            }
+            return;
+          }
+          
+          var ua = navigator.userAgent || navigator.vendor || window.opera || '';
+          var isMobilePhone = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|mobile/i.test(ua);
+          var isTouchSmallScreen = window.innerWidth <= 768 && (('ontouchstart' in window) || navigator.maxTouchPoints > 0);
+          
+          if (isMobilePhone || isTouchSmallScreen) {
+            window.location.replace('/mobile.html' + window.location.search);
+          }
+        } catch (e) {}
+      })();
+    </script>
+
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

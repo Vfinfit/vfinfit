@@ -47,10 +47,24 @@ export default function App() {
     setIsOnboardingOpen(true);
   };
 
-  // Handle query parameter for direct login modals (?login=1, ?login=staff, ?login=client)
+  // Handle mobile device redirection & direct login query params (?login=1, ?mode=desktop)
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
+      if (params.get('mode') === 'desktop' || params.get('desktop') === '1' || sessionStorage.getItem('vfinfit_force_desktop') === '1') {
+        if (params.get('mode') === 'desktop' || params.get('desktop') === '1') {
+          sessionStorage.setItem('vfinfit_force_desktop', '1');
+        }
+      } else {
+        const ua = navigator.userAgent || '';
+        const isMobilePhone = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|mobile/i.test(ua);
+        const isTouchSmallScreen = window.innerWidth <= 768 && (('ontouchstart' in window) || navigator.maxTouchPoints > 0);
+        if (isMobilePhone || isTouchSmallScreen) {
+          window.location.replace('/mobile.html' + window.location.search);
+          return;
+        }
+      }
+
       const loginParam = params.get('login') || params.get('auth');
       if (loginParam === 'staff' || loginParam === 'admin' || loginParam === 'agent') {
         setIsStaffLoginOpen(true);
