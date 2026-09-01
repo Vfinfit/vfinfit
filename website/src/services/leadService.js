@@ -88,12 +88,24 @@ export async function submitCallbackLead({ name, phone, topic, preferredTime }) 
     } catch (e) {}
   });
 
-  // 3. Dispatch to Production API Relay
+  // 3. Dispatch to Google Sheet Webhook (if configured)
+  const sheetWebhook = localStorage.getItem('vfinfit_google_sheet_webhook') || import.meta.env.VITE_GOOGLE_SHEET_WEBHOOK;
+  if (sheetWebhook) {
+    try {
+      fetch(sheetWebhook, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }).catch(() => {});
+    } catch (e) {}
+  }
+
+  // 4. Dispatch to Production API Relay (/api/callback -> Meta WhatsApp Cloud API to 9905358035)
   try {
     fetch('/api/callback', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify({ ...payload, sheetWebhook: sheetWebhook || undefined })
     }).catch(() => {});
   } catch (e) {}
 
