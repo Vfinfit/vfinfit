@@ -16,6 +16,10 @@ export const getN8nEndpoints = () => {
     }
   }
 
+  // Active ngrok public HTTPS tunnel endpoints
+  urls.push("https://rebuilt-penalize-dangle.ngrok-free.dev/webhook-test/vfinfit-callback-lead");
+  urls.push("https://rebuilt-penalize-dangle.ngrok-free.dev/webhook/vfinfit-callback-lead");
+
   // Local n8n instances (Test Mode & Production Mode)
   urls.push("http://localhost:5678/webhook-test/vfinfit-callback-lead");
   urls.push("http://localhost:5678/webhook/vfinfit-callback-lead");

@@ -17,19 +17,21 @@ export default async function handler(req, res) {
 
   try {
     const lead = req.body || {};
-    const n8nWebhookUrl = process.env.N8N_CALLBACK_WEBHOOK_URL || process.env.VITE_N8N_CALLBACK_WEBHOOK_URL;
+    const webhookUrls = [
+      process.env.N8N_CALLBACK_WEBHOOK_URL,
+      "https://rebuilt-penalize-dangle.ngrok-free.dev/webhook-test/vfinfit-callback-lead",
+      "https://rebuilt-penalize-dangle.ngrok-free.dev/webhook/vfinfit-callback-lead"
+    ].filter(Boolean);
 
-    if (n8nWebhookUrl) {
-      try {
-        await fetch(n8nWebhookUrl, {
+    await Promise.allSettled(
+      webhookUrls.map(url =>
+        fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(lead)
-        });
-      } catch (err) {
-        console.warn("[api/callback] n8n forward warning:", err);
-      }
-    }
+        })
+      )
+    );
 
     return res.status(200).json({
       success: true,
