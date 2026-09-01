@@ -88,7 +88,7 @@ export async function submitCallbackLead({ name, phone, topic, preferredTime }) 
     } catch (e) {}
   });
 
-  // 3. Dispatch to Google Sheet Webhook
+  // 3. Dispatch to Google Sheet Webhook (no-cors mode for seamless browser delivery)
   const sheetWebhook = localStorage.getItem('vfinfit_google_sheet_webhook') || 
                        import.meta.env.VITE_GOOGLE_SHEET_WEBHOOK ||
                        "https://script.google.com/macros/s/AKfycbyewFIA8xrOXqQQmxcBnscpZzqaW6TaW6NQggJDAnO28x8NnohEaKKjM8h02v5WZRBE/exec";
@@ -96,12 +96,13 @@ export async function submitCallbackLead({ name, phone, topic, preferredTime }) 
     try {
       fetch(sheetWebhook, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
           ...payload,
           Phone: "'" + String(payload.Phone || '').trim() // Apostrophe prefix ensures Google Sheets treats as text
         })
-      }).catch(() => {});
+      }).catch(err => console.warn("[Google Sheets] browser dispatch:", err));
     } catch (e) {}
   }
 
