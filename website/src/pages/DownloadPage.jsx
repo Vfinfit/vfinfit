@@ -61,20 +61,20 @@ export default function DownloadPage({ onOpenOnboarding }) {
 
           {/* Store badges */}
           <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
-            {/* Apple App Store Button - Zoomed in & Filled */}
+            {/* Apple App Store Button - Official Apple Inc. Logo */}
             <a
               href="https://apps.apple.com"
               target="_blank"
               rel="noreferrer"
               className="flex items-center gap-3.5 px-6 py-3 bg-black text-white rounded-2xl border border-slate-800 font-bold hover:bg-slate-900 transition-all shadow-xl hover:scale-105 active:scale-95 h-14 sm:h-16 min-w-[210px] justify-center"
             >
-              {/* Official Apple Logo SVG */}
-              <svg className="w-8 h-8 fill-current text-white flex-shrink-0" viewBox="0 0 170 170">
-                <path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.16-1.9-14.42-6.08-3.7-3.04-7.58-7.71-11.65-14.01-6.19-9.58-11-20.91-14.42-34-3.43-13.09-5.14-25.13-5.14-36.13 0-14.35 3.49-26.24 10.46-35.68 6.97-9.44 15.75-14.28 26.33-14.53 4.9.12 10.36 1.45 16.39 4 6.03 2.55 10.02 3.88 11.97 4 2.18 0 6.44-1.4 12.78-4.2 6.35-2.8 11.96-4.07 16.85-3.8 12.51.98 22.37 5.75 29.57 14.3-10.99 6.64-16.38 15.65-16.17 27.03.22 8.92 3.59 16.36 10.11 22.33 6.53 5.98 14.24 9.4 23.14 10.27-2.18 6.31-4.79 12.52-7.83 18.63zM119.22 31.84c0-7.29 2.56-14.03 7.68-20.21 5.12-6.19 11.49-10.23 19.1-12.13.98 7.51-1.25 14.42-6.69 20.73-5.44 6.32-12.14 10.27-20.09 11.86-.33-.08-.53-.16-.62-.25H119.22z"/>
+              {/* Official Apple Company Vector Logo */}
+              <svg className="w-7 h-7 sm:w-8 sm:h-8 fill-current text-white flex-shrink-0" viewBox="0 0 384 512">
+                <path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z" />
               </svg>
-              <div className="text-left">
-                <div className="text-[10px] text-slate-300 uppercase tracking-widest font-mono leading-none">Download on the</div>
-                <div className="text-base sm:text-lg font-black leading-tight tracking-tight font-['Outfit']">App Store</div>
+              <div className="text-left leading-tight">
+                <div className="text-[10px] text-slate-300 uppercase tracking-widest font-sans font-medium">Download on the</div>
+                <div className="text-base sm:text-lg font-bold tracking-tight text-white font-sans">App Store</div>
               </div>
             </a>
 
