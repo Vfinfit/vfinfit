@@ -1,0 +1,198 @@
+{
+  "name": "Vfinfit - Call Back Lead to Google Sheets & WhatsApp",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vfinfit-callback-lead",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node-webhook-trigger",
+      "name": "Webhook - Get a Call Back",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        180,
+        300
+      ],
+      "webhookId": "vfinfit-callback-lead"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract incoming lead payload from form/request body\nconst body = $input.first().json.body || $input.first().json;\n\n// Format Indian Standard Time (IST)\nconst now = new Date();\nconst kolkataTime = now.toLocaleString('en-IN', {\n  timeZone: 'Asia/Kolkata',\n  dateStyle: 'medium',\n  timeStyle: 'short'\n});\n\nconst name = body.Name || body.name || 'Anonymous Client';\nconst phone = body.Phone || body.phone || 'Not Provided';\nconst topic = body.Topic || body.topic || 'General Tax & Compliance Inquiry';\nconst preferredTime = body.PreferredTime || body.preferredTime || body.preferred_time || 'Immediate (Within 15 mins)';\nconst source = body.Source || body.source || 'Vfinfit Web Platform';\n\n// Generate clean phone for WhatsApp link\nconst cleanPhone = phone.toString().replace(/[^0-9]/g, '');\nconst clientWaLink = cleanPhone.length >= 10 ? `https://wa.me/91${cleanPhone.slice(-10)}` : 'N/A';\n\n// Target WhatsApp recipient\nconst targetRecipient = '919905358035';\n\n// Formatted WhatsApp Rich Text Message\nconst waAlertMessage = `🚨 *NEW VFINFIT CALL BACK LEAD* 🚨\\n\\n👤 *Client Name:* ${name}\\n📞 *Phone Number:* ${phone}\\n📋 *Topic:* ${topic}\\n⏰ *Preferred Time:* ${preferredTime}\\n📅 *Received:* ${kolkataTime}\\n🌐 *Source:* ${source}\\n\\n👉 *Click to Chat with Client:* ${clientWaLink}\\n\\n_Dispatched automatically via Vfinfit n8n Lead Engine._`;\n\nreturn [{\n  json: {\n    timestamp: kolkataTime,\n    name: name,\n    phone: phone,\n    topic: topic,\n    preferredTime: preferredTime,\n    source: source,\n    status: 'New Lead',\n    clientWaLink: clientWaLink,\n    targetRecipient: targetRecipient,\n    waAlertMessage: waAlertMessage\n  }\n}];"
+      },
+      "id": "node-code-formatter",
+      "name": "Format Lead & WhatsApp Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID_HERE",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp": "={{ $json.timestamp }}",
+            "Name": "={{ $json.name }}",
+            "Phone": "={{ $json.phone }}",
+            "Topic": "={{ $json.topic }}",
+            "Preferred Time": "={{ $json.preferredTime }}",
+            "Source": "={{ $json.source }}",
+            "Status": "={{ $json.status }}",
+            "Client WhatsApp Link": "={{ $json.clientWaLink }}"
+          },
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "id": "node-google-sheets",
+      "name": "Append to Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        640,
+        200
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v18.0/{{ $env.WHATSAPP_PHONE_NUMBER_ID || 'YOUR_PHONE_NUMBER_ID' }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.WHATSAPP_CLOUD_API_TOKEN || 'YOUR_META_WHATSAPP_TOKEN' }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"messaging_product\": \"whatsapp\",\n  \"to\": \"{{ $json.targetRecipient }}\",\n  \"type\": \"text\",\n  \"text\": {\n    \"preview_url\": true,\n    \"body\": {{ JSON.stringify($json.waAlertMessage) }}\n  }\n}",
+        "options": {}
+      },
+      "id": "node-whatsapp-api",
+      "name": "Send WhatsApp to 9905358035",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"success\": true,\n  \"message\": \"Lead successfully recorded to Google Sheet and routed to WhatsApp (+91 9905358035)\",\n  \"data\": {\n    \"name\": \"{{ $json.name }}\",\n    \"phone\": \"{{ $json.phone }}\",\n    \"topic\": \"{{ $json.topic }}\",\n    \"timestamp\": \"{{ $json.timestamp }}\",\n    \"routedTo\": \"+91 9905358035\"\n  }\n}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "node-response",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        300
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook - Get a Call Back": {
+      "main": [
+        [
+          {
+            "node": "Format Lead & WhatsApp Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Lead & WhatsApp Message": {
+      "main": [
+        [
+          {
+            "node": "Append to Google Sheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send WhatsApp to 9905358035",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append to Google Sheet": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp to 9905358035": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "vfinfit-callback-sheets-whatsapp-v1",
+  "id": "vfinfit-callback-sheets-whatsapp",
+  "meta": {
+    "instanceId": "vfinfit-automation-instance"
+  },
+  "tags": [
+    {
+      "name": "Vfinfit Leads",
+      "id": "vfinfit-leads"
+    },
+    {
+      "name": "WhatsApp Automation",
+      "id": "whatsapp-automation"
+    }
+  ]
+}
