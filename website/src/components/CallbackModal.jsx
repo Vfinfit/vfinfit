@@ -129,6 +129,7 @@ export default function CallbackModal({ isOpen, onClose }) {
                   onChange={(e) => setTopic(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-[#13294B] focus:bg-white transition-all font-medium cursor-pointer"
                 >
+                  <option value="General Enquiry">Enquiry (General)</option>
                   <option value="Statutory Treasury Vault (7.1% p.a.)">Statutory Treasury Vault (7.1% p.a.)</option>
                   <option value="Tax & ITR Filing Support">Tax & ITR Filing Support (AY 2026-27)</option>
                   <option value="Deposit Protection & Bank Escrow">Deposit Protection & Bank Escrow (DICGC)</option>
