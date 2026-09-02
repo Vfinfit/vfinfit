@@ -54,7 +54,7 @@ export default function ClientPortalModal({ isOpen, onClose, onSwitchToStaff }) 
       return;
     }
 
-    const redirectUrl = `/?os=1&role=CLIENT`;
+    const redirectUrl = `/dashboard.html?role=CUSTOMER`;
 
     setSuccessMsg(mode === 'login' ? 'Authentication successful! Entering Portal…' : 'Account registered! Entering Portal…');
 

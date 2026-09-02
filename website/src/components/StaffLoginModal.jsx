@@ -50,8 +50,8 @@ export default function StaffLoginModal({ isOpen, onClose, onSwitchToClient }) {
       return;
     }
 
-    const targetRole = (res.user?.role === 'AGENT' || role === 'AGENT') ? 'KIOSK' : 'CEO';
-    const redirectUrl = `/?os=1&role=${targetRole}`;
+    const targetRole = (res.user?.role === 'AGENT' || role === 'AGENT') ? 'AGENT' : 'ADMIN';
+    const redirectUrl = `/dashboard.html?role=${targetRole}`;
 
     setSuccess(true);
     setTimeout(() => {
