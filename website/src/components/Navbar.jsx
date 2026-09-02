@@ -171,16 +171,8 @@ export default function Navbar({
               />
             </nav>
 
-            {/* Right actions: Company OS, Get a Call Back & Open Vault */}
+            {/* Right actions: Get a Call Back & Open Vault */}
             <div className="hidden sm:flex items-center gap-2.5">
-              <button
-                onClick={handleCompanyOSClick}
-                className="px-3.5 py-2 text-xs font-bold text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-xl transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
-              >
-                <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span>
-                <span>Company OS</span>
-              </button>
-
               <button
                 onClick={onOpenCallback}
                 className="px-3.5 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
