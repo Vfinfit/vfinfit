@@ -54,19 +54,20 @@ export const authService = {
       }
 
       // Check role from user_metadata or fallback to normalizedRole
-      const effectiveRole = user?.user_metadata?.role || normalizedRole;
+      const rawRole = user?.user_metadata?.role || normalizedRole;
+      const canonicalRole = (rawRole === 'employee' || rawRole === 'ADMIN') ? 'ADMIN' : ((rawRole === 'kiosk' || rawRole === 'AGENT') ? 'AGENT' : 'CUSTOMER');
 
       const userObj = {
-        id: user?.id || `usr_${effectiveRole}_${Date.now()}`,
-        name: user?.user_metadata?.name || (effectiveRole === 'employee' ? 'Alexander Vance (Admin)' : (effectiveRole === 'kiosk' ? 'Rajesh Kumar (Kiosk Agent)' : (email.split('@')[0] || 'Vault Client'))),
+        id: user?.id || `usr_${canonicalRole.toLowerCase()}_${Date.now()}`,
+        name: user?.user_metadata?.name || (canonicalRole === 'ADMIN' ? 'Alexander Vance (Admin)' : (canonicalRole === 'AGENT' ? 'Rajesh Kumar (Kiosk Agent)' : (email.split('@')[0] || 'Vault Client'))),
         email: email,
-        role: effectiveRole,
+        role: canonicalRole,
       };
 
       try {
         localStorage.setItem('finfit_auth_session', JSON.stringify({
           authenticated: true,
-          role: effectiveRole,
+          role: canonicalRole,
           user: userObj,
         }));
       } catch (e) {}
@@ -80,6 +81,7 @@ export const authService = {
   async signUp({ email, password, name, phone, role = 'client' }) {
     try {
       const normalizedRole = (role === 'employee' || role === 'ADMIN') ? 'employee' : ((role === 'kiosk' || role === 'AGENT') ? 'kiosk' : 'client');
+      const canonicalRole = (role === 'employee' || role === 'ADMIN') ? 'ADMIN' : ((role === 'kiosk' || role === 'AGENT') ? 'AGENT' : 'CUSTOMER');
 
       const { data, error } = await supabase.auth.signUp({
         email,
@@ -102,13 +104,13 @@ export const authService = {
         name: name || email.split('@')[0],
         email: email,
         phone: phone || '',
-        role: normalizedRole,
+        role: canonicalRole,
       };
 
       try {
         localStorage.setItem('finfit_auth_session', JSON.stringify({
           authenticated: true,
-          role: normalizedRole,
+          role: canonicalRole,
           user: userObj,
         }));
       } catch (e) {}

@@ -13,27 +13,27 @@ import GoogleReviewsBadge from '../components/GoogleReviewsBadge';
 
 const trustPillars = [
   {
-    image: '/deposit-protection.png',
+    image: '/deposit-protection.webp',
     label: 'Deposit Protection',
     link: '#',
   },
   {
-    image: '/regulatory-licensing.png',
+    image: '/regulatory-licensing.webp',
     label: 'Regulatory Licensing',
     link: '#',
   },
   {
-    image: '/fee-transparency.png',
+    image: '/fee-transparency.webp',
     label: 'Fee Transparency',
     link: '#',
   },
   {
-    image: '/enterprise-security.png',
+    image: '/enterprise-security.webp',
     label: 'Enterprise Security',
     link: '#',
   },
   {
-    image: '/risk-disclosure.png',
+    image: '/risk-disclosure.webp',
     label: 'Risk Disclosures',
     link: '#',
   },
@@ -85,35 +85,35 @@ const circularTestimonialsList = [
       "At VFINFIT, client funds are protected through world-class pass-through insurance and statutory trust architecture. Your deposits are 100% secure, segregated and never used for operational activities.",
     name: "Deposit Protection",
     designation: "FDIC ($250k) & FSCS (£85k) Insured",
-    src: "/deposit-protection.png",
+    src: "/deposit-protection.webp",
   },
   {
     quote:
       "Operating under strict statutory oversight across India, the United Kingdom, and international authorities. Direct live API integrations with MCA, CBDT, GSTN, and FCA registers.",
     name: "Regulatory Licensing",
     designation: "5+ Countries Covered • 100% Active Status",
-    src: "/regulatory-licensing.png",
+    src: "/regulatory-licensing.webp",
   },
   {
     quote:
       "Zero hidden fees. We follow the principle that clients pay only what is legally required and professionally disclosed upfront. Calculate exact statutory vs professional fees.",
     name: "Fee Transparency",
     designation: "Zero Hidden Markups • Real-Time Breakdown",
-    src: "/fee-transparency.png",
+    src: "/fee-transparency.webp",
   },
   {
     quote:
       "Bank-grade security infrastructure certified with SOC 2 Type II, ISO 27001, and FIPS 140-2 Level 3 Hardware Security Modules with 24/7 cryptographic threat response.",
     name: "Enterprise Security",
     designation: "SOC 2 Type II • ISO 27001 • AES-256 GCM",
-    src: "/enterprise-security.png",
+    src: "/enterprise-security.webp",
   },
   {
     quote:
       "Transparent suitability evaluation, tax amendment advisories, and capital risk disclosure to empower users with clear, actionable, and compliant financial insights.",
     name: "Risk Disclosures",
     designation: "Statutory Clarity • Informed Decisions",
-    src: "/risk-disclosure.png",
+    src: "/risk-disclosure.webp",
   },
 ];
 

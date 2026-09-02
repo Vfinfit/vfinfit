@@ -107,15 +107,23 @@ export default function ContactPage() {
         <div className="flex flex-col items-center gap-3 pt-6 border-t border-slate-100 text-xs text-slate-600 font-medium">
           <div className="flex items-center gap-2">
             <Mail className="w-4 h-4 text-blue-600" />
-            <span>support@vfinfit.in</span>
+            <a href="mailto:support@vfinfit.com" className="hover:text-blue-600 transition-colors">support@vfinfit.com</a>
           </div>
           <div className="flex items-center gap-2">
-            <Phone className="w-4 h-4 text-blue-600" />
-            <span>+91 (800) 834-6348</span>
+            <Phone className="w-4 h-4 text-emerald-600" />
+            <a href="https://wa.me/919155790632" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-600 transition-colors">+91 9155790632 (WhatsApp Support)</a>
           </div>
           <div className="flex items-center gap-2">
+            <svg className="w-4 h-4 text-pink-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect width="20" height="20" x="2" y="2" rx="5" ry="5"/>
+              <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/>
+              <line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/>
+            </svg>
+            <a href="https://www.instagram.com/vfinfit?utm_source=ig_web_button_share_sheet&igsi=ZDNlZDc0MzIxNw==" target="_blank" rel="noopener noreferrer" className="text-pink-600 hover:text-pink-700 font-bold transition-colors">@vfinfit on Instagram</a>
+          </div>
+          <div className="flex items-center gap-2 text-slate-500">
             <MapPin className="w-4 h-4 text-blue-600" />
-            <span>Kolkata, India & Regional Kiosks</span>
+            <span>Kolkata &amp; Patna, India</span>
           </div>
         </div>
       </div>

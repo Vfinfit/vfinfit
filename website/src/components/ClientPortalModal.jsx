@@ -44,20 +44,15 @@ export default function ClientPortalModal({ isOpen, onClose, onSwitchToStaff }) 
       return;
     }
 
-    const targetRole = (res.user?.role || 'client').toLowerCase();
-    let redirectUrl = '/dashboard';
-    if (targetRole === 'kiosk') {
-      redirectUrl = '/dashboard?role=kiosk';
-    } else if (targetRole === 'employee' || targetRole === 'admin') {
-      redirectUrl = '/dashboard?role=employee';
-    }
+    const targetRole = (res.user?.role || 'CLIENT').toUpperCase();
+    const redirectUrl = `/?os=1&role=${targetRole}`;
 
     setSuccessMsg(mode === 'login' ? 'Authentication successful! Entering Portal…' : 'Account registered! Entering Portal…');
 
     setTimeout(() => {
       onClose();
       window.location.href = redirectUrl;
-    }, 600);
+    }, 500);
   };
 
   return (

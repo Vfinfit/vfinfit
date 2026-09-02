@@ -79,6 +79,8 @@ const settingsEl = document.getElementById("settings");
 const apiUrlEl = document.getElementById("apiUrl");
 document.getElementById("gearBtn").addEventListener("click", () => {
   settingsEl.classList.toggle("hidden");
+  const statusDrawer = document.getElementById("statusDrawer");
+  if (statusDrawer) statusDrawer.classList.add("hidden");
   apiUrlEl.value = API;
 });
 document.getElementById("saveApi").addEventListener("click", () => {
@@ -95,6 +97,87 @@ document.getElementById("saveApi").addEventListener("click", () => {
   checkHealth();
   addMsg("bot", "Server URL updated to **" + API + "**");
 });
+
+// ---------- application status drawer manager ----------
+const statusModalBtn = document.getElementById("statusModalBtn");
+const statusDrawer = document.getElementById("statusDrawer");
+const closeStatusDrawer = document.getElementById("closeStatusDrawer");
+const statusClientInput = document.getElementById("statusClientInput");
+const statusSelect = document.getElementById("statusSelect");
+const statusNotesInput = document.getElementById("statusNotesInput");
+const saveStatusBtn = document.getElementById("saveStatusBtn");
+const statusMsg = document.getElementById("statusMsg");
+
+if (statusModalBtn) {
+  statusModalBtn.addEventListener("click", () => {
+    if (statusDrawer) statusDrawer.classList.toggle("hidden");
+    if (settingsEl) settingsEl.classList.add("hidden");
+    if (statusClientInput) statusClientInput.focus();
+  });
+}
+if (closeStatusDrawer) {
+  closeStatusDrawer.addEventListener("click", () => {
+    if (statusDrawer) statusDrawer.classList.add("hidden");
+  });
+}
+if (saveStatusBtn) {
+  saveStatusBtn.addEventListener("click", async () => {
+    const client = (statusClientInput?.value || "").trim();
+    const newStatus = (statusSelect?.value || "IN_PROGRESS").trim();
+    const notes = (statusNotesInput?.value || "").trim();
+
+    if (!client) {
+      if (statusMsg) {
+        statusMsg.style.color = "#f43f5e";
+        statusMsg.textContent = "Please enter client name or application ID.";
+      }
+      return;
+    }
+
+    if (statusMsg) {
+      statusMsg.style.color = "#38bdf8";
+      statusMsg.textContent = "Updating status…";
+    }
+    saveStatusBtn.disabled = true;
+
+    try {
+      const payload = { status: newStatus, notes };
+      if (client.toLowerCase().startsWith("req") || client.includes("-") || client.length > 20) {
+        payload.requestId = client;
+      } else {
+        payload.client = client;
+      }
+
+      const res = await fetchWithTimeout(`${API}/api/update-request-status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-finbot-key": FINBOT_KEY },
+        body: JSON.stringify(payload)
+      }, 10000);
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        if (statusMsg) {
+          statusMsg.style.color = "#10b981";
+          statusMsg.textContent = `✓ Status set to ${newStatus}`;
+        }
+        addMsg("bot", `✅ **Application Status Updated:**\n- **Target**: \`${client}\`\n- **New Status**: **${newStatus}**\n- **Notes**: ${notes || "None"}\n- **Updated at**: ${new Date().toLocaleTimeString()}`);
+        setTimeout(() => {
+          if (statusDrawer) statusDrawer.classList.add("hidden");
+          if (statusMsg) statusMsg.textContent = "";
+        }, 1500);
+      } else {
+        throw new Error(data.error || "Update failed");
+      }
+    } catch (err) {
+      if (statusMsg) {
+        statusMsg.style.color = "#f43f5e";
+        statusMsg.textContent = "Error: " + err.message;
+      }
+    } finally {
+      saveStatusBtn.disabled = false;
+    }
+  });
+}
 
 // ---------- restore saved server URL + previous chat ----------
 storage.get(["finbotHistory", "finbotApi"], (d) => {

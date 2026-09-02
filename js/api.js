@@ -1041,11 +1041,6 @@ window.FinfitAPI = {
           totalInvoices: 2
         }
       };
-          completedFilings: 0,
-          pendingVaultDocuments: 0,
-          totalInvoices: 0
-        }
-      };
     }
   },
 
@@ -2128,6 +2123,17 @@ window.FinfitAPI = {
       }
     }
 
+    // Merge any locally updated request statuses
+    try {
+      const updatedStatuses = JSON.parse(localStorage.getItem("finfit_updated_request_statuses") || "{}");
+      for (const req of list) {
+        if (updatedStatuses[req.id]) {
+          req.status = updatedStatuses[req.id].status || req.status;
+          if (updatedStatuses[req.id].reason) req.notes = updatedStatuses[req.id].reason;
+        }
+      }
+    } catch (e) {}
+
     // Filter out locally deleted requests
     try {
       const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_requests") || "[]");
@@ -2325,25 +2331,40 @@ window.FinfitAPI = {
     return { success: true, data: { id: requestId } };
   },
   updateRequestStatus: async (id, status, reason, refundAmount) => {
+    const normStatus = String(status || '').trim().toUpperCase();
+    const finalStatus = normStatus === "PROCESSING" ? "IN_PROGRESS" : normStatus;
+
     if (mockDB && Array.isArray(mockDB.requests)) {
       const target = mockDB.requests.find(r => r.id === id);
       if (target) {
-        target.status = status;
+        target.status = finalStatus;
+        if (reason) target.notes = reason;
       }
     }
+    // Also save in localStorage cache for instant cross-tab sync
+    try {
+      const cached = JSON.parse(localStorage.getItem("finfit_updated_request_statuses") || "{}");
+      cached[id] = { status: finalStatus, reason, updatedAt: new Date().toISOString() };
+      localStorage.setItem("finfit_updated_request_statuses", JSON.stringify(cached));
+    } catch (e) {}
+
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
       try {
-        await sb.from("service_request").update({ status }).eq("id", id);
+        const patch = { status: finalStatus };
+        if (reason) patch.notes = reason;
+        await sb.from("service_request").update(patch).eq("id", id);
       } catch (e) {
         console.warn("Supabase updateRequestStatus warning:", e);
       }
     }
     try {
-      return await apiCall(`/service-requests/${id}/status`, { method: "PUT", body: JSON.stringify({ status, reason, refundAmount }) });
-    } catch (e) {
-      return { success: true };
-    }
+      await apiCall(`/service-requests/${id}/status`, { method: "PUT", body: JSON.stringify({ status: finalStatus, reason, refundAmount }) });
+    } catch (e) {}
+    try {
+      await apiCall(`/update-request-status`, { method: "POST", body: JSON.stringify({ requestId: id, status: finalStatus, notes: reason }) });
+    } catch (e) {}
+    return { success: true };
   },
   updateRequestNotes: (id, notes) => apiCall(`/service-requests/${id}/notes`, { method: "PUT", body: JSON.stringify({ notes }) }),
   createRequest: async (data) => {

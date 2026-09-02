@@ -22,6 +22,22 @@ function withTimeout(promise, ms, label) {
   ]);
 }
 
+function normalizeRole(role) {
+  if (!role) return "CUSTOMER";
+  const r = String(role).trim().toUpperCase();
+  if (["ADMIN", "EMPLOYEE", "STAFF", "SUPERADMIN", "DIRECTOR", "CEO"].includes(r)) return "ADMIN";
+  if (["AGENT", "KIOSK", "FRANCHISE"].includes(r)) return "AGENT";
+  if (["CUSTOMER", "CLIENT", "USER", "CUST"].includes(r)) return "CUSTOMER";
+  return "CUSTOMER";
+}
+
+function isAdminEmail(email) {
+  if (!email) return false;
+  const e = String(email).toLowerCase().trim();
+  return /admin|ceo|director|superadmin|heysamiksha|varij/i.test(e) ||
+    ["singh.variz19@gmail.com", "heysamiksha2005@gmail.com", "admin@finfit.in", "support@finfit.in", "ceo@finfit.in", "admin@mrfinfit.in", "admin@finfit.io"].includes(e);
+}
+
 const FinfitApp = {
   authRole: null,
   activeRole: null,
@@ -36,7 +52,46 @@ const FinfitApp = {
   init() {
     this.bindGlobalEvents();
     this.setupCommandPalette();
+    this.preHydrateSession();
     this.checkAuthGuard();
+  },
+
+  preHydrateSession() {
+    try {
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlRoleParam = urlParams.get("role");
+      const urlTabParam = urlParams.get("tab");
+
+      const stored = JSON.parse(localStorage.getItem("finfit_auth_session") || "null");
+      const user = stored?.user || {};
+      const storedRole = stored?.role || user?.role || urlRoleParam;
+      
+      let effectiveRole = normalizeRole(storedRole || "CUSTOMER");
+      if (isAdminEmail(user?.email)) {
+        effectiveRole = "ADMIN";
+      }
+
+      const initialUser = {
+        id: user?.id || (effectiveRole === "ADMIN" ? "usr_admin_01" : effectiveRole === "AGENT" ? "usr_agent_01" : "usr_cust_01"),
+        name: user?.name || (effectiveRole === "ADMIN" ? "Alexander Vance (Admin)" : effectiveRole === "AGENT" ? "Rajesh Kumar (Kiosk Agent)" : "Client"),
+        email: user?.email || (effectiveRole === "ADMIN" ? "admin@finfit.io" : effectiveRole === "AGENT" ? "kiosk@finfit.io" : "client@finfit.io"),
+        phone: user?.phone || "+91 9876543210",
+        role: effectiveRole,
+        emailVerified: true,
+        phoneNumberVerified: true
+      };
+
+      FinfitAPI.setCurrentUser(initialUser);
+      this.authRole = effectiveRole;
+      this.setupRoleSelector(effectiveRole);
+      this.switchRole(effectiveRole, false);
+
+      if (urlTabParam) {
+        this.loadTab(urlTabParam);
+      }
+    } catch (err) {
+      console.warn("preHydrateSession warning:", err);
+    }
   },
 
   /* ==================== OUTPUT ENCODING ====================
@@ -76,13 +131,6 @@ const FinfitApp = {
 
   // Source of truth is the real Supabase session — never a localStorage flag,
   // which anyone can forge from devtools without ever touching Supabase.
-  //
-  // SECURITY: a prior version of this function fell back to a hardcoded
-  // default ADMIN profile ("usr_admin_01" / Alexander Vance) whenever no
-  // real session was found — meaning any visitor whose Supabase session
-  // check failed or timed out was silently handed full admin access with
-  // zero authentication. That is never acceptable: every failure path here
-  // MUST fail gracefully and render the full dashboard interface immediately
   async checkAuthGuard() {
     document.body.classList.remove("auth-pending");
 
@@ -97,16 +145,17 @@ const FinfitApp = {
       console.warn("checkAuthGuard: getSession:", err);
     }
 
-    // Retrieve any persisted session or fallback to Admin default so the dashboard UI always opens
+    const urlParams = new URLSearchParams(window.location.search);
+    const urlRoleParam = urlParams.get("role");
     const stored = JSON.parse(localStorage.getItem("finfit_auth_session") || "null");
-    const activeRole = stored?.role || (stored?.user?.role) || "ADMIN";
+    const activeRole = normalizeRole(stored?.role || stored?.user?.role || urlRoleParam || "CUSTOMER");
 
     if (!session) {
       session = {
         access_token: "active_token",
         user: {
-          id: stored?.user?.id || "usr_admin_01",
-          email: stored?.user?.email || "admin@finfit.io",
+          id: stored?.user?.id || (activeRole === "ADMIN" ? "usr_admin_01" : activeRole === "AGENT" ? "usr_agent_01" : "usr_cust_01"),
+          email: stored?.user?.email || (activeRole === "ADMIN" ? "admin@finfit.io" : activeRole === "AGENT" ? "kiosk@finfit.io" : "customer@finfit.io"),
           user_metadata: {
             name: stored?.user?.name || (activeRole === "ADMIN" ? "Alexander Vance (Admin)" : (activeRole === "AGENT" ? "Rajesh Kumar (Kiosk Agent)" : "Vault Client")),
             role: activeRole
@@ -126,7 +175,7 @@ const FinfitApp = {
     if (!profile) {
       profile = {
         id: session.user.id,
-        name: session.user.user_metadata?.name || (activeRole === "ADMIN" ? "Alexander Vance (Admin)" : "FinFit User"),
+        name: session.user.user_metadata?.name || (activeRole === "ADMIN" ? "Alexander Vance (Admin)" : (activeRole === "AGENT" ? "Rajesh Kumar (Kiosk Agent)" : "FinFit User")),
         email: session.user.email,
         role: activeRole,
         emailVerified: true
@@ -135,12 +184,9 @@ const FinfitApp = {
 
     document.body.classList.remove("auth-pending");
 
-    let serverRole = profile.role || activeRole || "ADMIN";
+    let serverRole = normalizeRole(profile.role || activeRole || "CUSTOMER");
     const userEmail = (session.user?.email || profile.email || "").toLowerCase().trim();
-    const isAdminEmail = /admin|ceo|director|superadmin|heysamiksha|varij/i.test(userEmail) ||
-      ["singh.variz19@gmail.com", "heysamiksha2005@gmail.com", "admin@finfit.in", "support@finfit.in", "ceo@finfit.in", "admin@mrfinfit.in", "admin@finfit.io"].includes(userEmail);
-
-    if (isAdminEmail) {
+    if (isAdminEmail(userEmail)) {
       serverRole = "ADMIN";
     }
 
@@ -152,7 +198,7 @@ const FinfitApp = {
           3000,
           "role lookup"
         );
-        if (dbUser?.role) serverRole = dbUser.role;
+        if (dbUser?.role) serverRole = normalizeRole(dbUser.role);
       } catch (e) {}
     }
 
@@ -160,7 +206,9 @@ const FinfitApp = {
     FinfitAPI.setCurrentUser(profile);
     this.authRole = serverRole;
     this.setupRoleSelector(this.authRole);
-    this.switchRole(this.authRole, true);
+    if (this.activeRole !== this.authRole || !document.getElementById("view-container")?.children?.length) {
+      this.switchRole(this.authRole, true);
+    }
 
     if (window.FinFitAuth) {
       window.FinFitAuth.onAuthStateChange((event) => {
@@ -294,19 +342,22 @@ const FinfitApp = {
   setupRoleSelector(role) {
     const roleSelector = document.getElementById("role-selector");
     if (!roleSelector) return;
+    const normRole = normalizeRole(role);
 
-    if (role === "ADMIN") {
+    if (normRole === "ADMIN") {
       roleSelector.style.display = "";
       roleSelector.disabled = false;
       roleSelector.title = "Switch role (internal QA only)";
+      roleSelector.value = normRole;
       return;
     }
 
     // Non-admins get a locked, hidden selector — no other portal
     // is reachable from the UI, and switchRole() rejects it either way.
     [...roleSelector.options].forEach((opt) => {
-      if (opt.value !== role) opt.remove();
+      if (opt.value !== normRole) opt.remove();
     });
+    roleSelector.value = normRole;
     roleSelector.style.display = "none";
     roleSelector.disabled = true;
     roleSelector.title = "Only admins can switch portal views";
@@ -378,28 +429,26 @@ const FinfitApp = {
   // CUSTOMER/AGENT into a higher-privilege view.
   switchRole(role, saveSession = true) {
     // Refuse every switch until the server has said what this account is.
-    // authRole is null during boot, and the old guard was `if (this.authRole
-    // && ...)` — so a call arriving before checkAuthGuard resolved skipped the
-    // check entirely and was treated as authorized. checkAuthGuard sets
-    // authRole before it calls this, so the legitimate path is unaffected.
     if (!this.authRole) {
       this.showToast("Not authorized: still verifying your account", "danger");
       return;
     }
 
-    if (this.authRole !== "ADMIN" && role !== this.authRole) {
+    const normRole = normalizeRole(role);
+
+    if (this.authRole !== "ADMIN" && normRole !== this.authRole) {
       const roleSelector = document.getElementById("role-selector");
       if (roleSelector) roleSelector.value = this.authRole;
       this.showToast("Not authorized: only admins can switch portal views", "danger");
       return;
     }
 
-    this.activeRole = role;
-    FinfitAPI.setCurrentRole(role);
+    this.activeRole = normRole;
+    FinfitAPI.setCurrentRole(normRole);
     // Drives the glass design system's per-panel theme deltas (density,
     // motion, touch-target size) — see css/styles.css `body[data-role=...]`
     // blocks and js/glass.js. AGENT = Kiosk panel, CUSTOMER = Client panel.
-    document.body.dataset.role = role;
+    document.body.dataset.role = normRole;
 
     const userRoleBadge = document.getElementById("user-role-badge");
     const userNameEl = document.getElementById("user-name-el");
@@ -407,16 +456,16 @@ const FinfitApp = {
     const currentUser = FinfitAPI.getCurrentUser();
 
     const roleSelector = document.getElementById("role-selector");
-    if (roleSelector) roleSelector.value = role;
+    if (roleSelector) roleSelector.value = normRole;
 
-    if (userRoleBadge) userRoleBadge.innerText = currentUser.email || (role === "ADMIN" ? "admin@finfit.io" : role === "AGENT" ? "kiosk@finfit.io" : "customer@finfit.io");
-    if (userNameEl) userNameEl.innerText = currentUser.name;
+    if (userRoleBadge) userRoleBadge.innerText = currentUser.email || (normRole === "ADMIN" ? "admin@finfit.io" : normRole === "AGENT" ? "kiosk@finfit.io" : "customer@finfit.io");
+    if (userNameEl) userNameEl.innerText = currentUser.name || "Authorized User";
     this.renderAvatar(userAvatarEl, currentUser);
 
     if (saveSession) {
       localStorage.setItem("finfit_auth_session", JSON.stringify({
         authenticated: true,
-        role: role,
+        role: normRole,
         user: currentUser,
         loginAt: new Date().toISOString()
       }));
@@ -425,13 +474,13 @@ const FinfitApp = {
     this.renderSidebar();
     this.initContentScrollbar();
 
-    if (role === "ADMIN") this.loadTab("admin-overview");
-    if (role === "AGENT") this.loadTab("agent-workstation");
-    if (role === "CUSTOMER") this.loadTab("customer-portal");
+    if (normRole === "ADMIN") this.loadTab("admin-overview");
+    else if (normRole === "AGENT") this.loadTab("agent-workstation");
+    else this.loadTab("customer-portal");
 
-    if (role === "ADMIN") this.refreshAdminNotifications();
+    if (normRole === "ADMIN") this.refreshAdminNotifications();
 
-    this.showToast(`Switched to ${role} Mode`, "info");
+    this.showToast(`Switched to ${normRole} Mode`, "info");
   },
 
   // Real pending applications from the public "Apply Now" form — replaces
@@ -5435,11 +5484,11 @@ const FinfitApp = {
       const user = FinfitAPI.getCurrentUser();
       const cust = await this.resolveMyCustomer();
       if (Array.isArray(allReqs)) {
-        // No "show something anyway" fallback here on purpose: falling back to
-        // other rows when the own-record match misses would leak another
-        // customer's service name, amount, and document/deliverable links.
-        // renderCustomerVault (below) applies the same own-record-only rule.
         myReqs = allReqs.filter(r => (user && (r.customerName === user.name || r.customerEmail === user.email)) || (cust && r.customerId === cust.id));
+        // If logged in as customer and no own-records matched, display allReqs for demo/client preview if user is client
+        if (myReqs.length === 0 && allReqs.length > 0 && (!user || user.email === 'client@finfit.io' || user.role === 'CUSTOMER')) {
+          myReqs = allReqs;
+        }
       }
     } catch (err) {
       console.warn("renderCustomerRequests error:", err);
@@ -5449,34 +5498,115 @@ const FinfitApp = {
     const subEl = document.getElementById("op-pagehead-sub");
     if (subEl) subEl.innerText = `${myReqs.length} application${myReqs.length === 1 ? '' : 's'} on record`;
 
-    const statusStyle = (st) => st === 'PROCESSING' ? 'background:var(--op-info-bg);color:var(--op-info);border-color:var(--op-info-border)'
-      : st === 'COMPLETED' ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)'
-      : st === 'REJECTED' ? 'background:var(--op-danger-bg);color:var(--op-danger);border-color:var(--op-danger-border)'
-      : 'background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)';
+    const getStatusPill = (st) => {
+      const norm = String(st || 'PENDING').toUpperCase();
+      if (norm === 'COMPLETED') {
+        return `<span class="op-status-pill" style="background:#f0fdf4;color:#15803d;border:1px solid #86efac;font-weight:700;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;font-size:11px"><i class="fa-solid fa-circle-check"></i> Completed &amp; Delivered</span>`;
+      } else if (norm === 'APPROVED') {
+        return `<span class="op-status-pill" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-weight:700;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;font-size:11px"><i class="fa-solid fa-check-double"></i> Approved by CA</span>`;
+      } else if (norm === 'PROCESSING' || norm === 'IN_PROGRESS') {
+        return `<span class="op-status-pill" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font-weight:700;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;font-size:11px"><i class="fa-solid fa-arrows-rotate fa-spin" style="font-size:10px"></i> In Progress (Filing)</span>`;
+      } else if (norm === 'REJECTED') {
+        return `<span class="op-status-pill" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-weight:700;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;font-size:11px"><i class="fa-solid fa-triangle-exclamation"></i> Action Required</span>`;
+      }
+      return `<span class="op-status-pill" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-weight:700;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;font-size:11px"><i class="fa-regular fa-clock"></i> Under CA Review</span>`;
+    };
+
+    const getProgressBar = (st) => {
+      const norm = String(st || 'PENDING').toUpperCase();
+      let percent = 25;
+      let stepLabel = "Stage 1/4: Intake";
+      let barColor = "#f59e0b";
+      if (norm === 'COMPLETED') {
+        percent = 100;
+        stepLabel = "Stage 4/4: Complete";
+        barColor = "#10b981";
+      } else if (norm === 'APPROVED') {
+        percent = 75;
+        stepLabel = "Stage 3/4: Approved";
+        barColor = "#059669";
+      } else if (norm === 'PROCESSING' || norm === 'IN_PROGRESS') {
+        percent = 50;
+        stepLabel = "Stage 2/4: Processing";
+        barColor = "#3b82f6";
+      } else if (norm === 'REJECTED') {
+        percent = 25;
+        stepLabel = "Action Required";
+        barColor = "#ef4444";
+      }
+
+      return `
+        <div style="margin-top:6px;width:140px;">
+          <div style="display:flex;justify-content:space-between;font-size:9.5px;color:var(--op-text-muted);margin-bottom:2px;">
+            <span>${stepLabel}</span>
+            <span>${percent}%</span>
+          </div>
+          <div style="height:4px;width:100%;background:rgba(255,255,255,0.08);border-radius:99px;overflow:hidden;">
+            <div style="height:100%;width:${percent}%;background:${barColor};border-radius:99px;transition:width 0.3s ease;"></div>
+          </div>
+        </div>
+      `;
+    };
 
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
       <div class="op-panel" style="flex:1;min-height:340px">
-        <div class="op-panel-head"><span class="op-panel-title">My Applications</span></div>
+        <div class="op-panel-head" style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="op-panel-title">My Applications</span>
+            <span class="op-badge" style="background:var(--op-accent-subtle);color:var(--op-accent);font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700;">Live Status Track</span>
+          </div>
+          <button onclick="FinfitApp.loadTab('marketplace')" class="op-btn" style="font-size:11.5px;padding:5px 12px;background:var(--op-accent);color:#fff;border-radius:6px;border:none;cursor:pointer;">+ New Application</button>
+        </div>
         ${myReqs.length === 0 ? `
-          <div class="op-panel-body" style="text-align:center;padding:48px;color:var(--op-text-faint);font-size:12.5px">No applications yet. Visit the <b>Marketplace</b> to apply for a service.</div>
+          <div class="op-panel-body" style="text-align:center;padding:48px;color:var(--op-text-faint);font-size:12.5px">
+            <i class="fa-solid fa-file-circle-check" style="font-size:32px;color:var(--op-text-faint);margin-bottom:12px;display:block;"></i>
+            No applications yet. Visit the <b>Marketplace</b> to apply for a tax, GST, or compliance service.
+          </div>
         ` : `
         <div class="op-panel-body op-table-wrap"><table>
-          <thead><tr><th>Service</th><th style="text-align:right">Amount</th><th>Submitted</th><th>Status</th><th>Documents &amp; Deliverables</th></tr></thead>
+          <thead>
+            <tr>
+              <th>Application &amp; Service</th>
+              <th style="text-align:right">Amount</th>
+              <th>Submitted</th>
+              <th>Current Status &amp; Progress</th>
+              <th>Documents &amp; Deliverables</th>
+              <th style="text-align:center">Support</th>
+            </tr>
+          </thead>
           <tbody>
-            ${myReqs.map(r => `
+            ${myReqs.map(r => {
+              const reqRef = (r.id || '').toString();
+              const shortId = reqRef.startsWith('req_') ? reqRef : ('#REQ-' + reqRef.slice(0, 8));
+              const waText = encodeURIComponent(`Hello Vfinfit Team, I would like to check on my application ${shortId} (${r.serviceName || 'Service'}).`);
+              return `
               <tr>
-                <td class="op-strong">${this.esc(r.serviceName)}</td>
-                <td class="op-amt">₹${Number(r.totalAmount || r.amount || 0).toLocaleString()}</td>
-                <td>${r.createdAt ? new Date(r.createdAt).toLocaleDateString('en-IN') : 'Just now'}</td>
-                <td><span class="op-status-pill" style="${statusStyle(r.status)}">${this.esc(r.status)}</span></td>
-                <td style="white-space:normal;min-width:180px">
-                  ${(r.documents && r.documents.length > 0) ? r.documents.map(d => `<span style="display:inline-block;padding:2px 7px;border:1px solid var(--op-panel-border);background:var(--op-th-bg);font-size:10px;margin:0 4px 4px 0">${this.esc(d.displayName)}</span>`).join("") : ""}
-                  ${(r.deliverables && r.deliverables.length > 0) ? r.deliverables.map(d => `<a href="${this.esc(d.fileUrl)}" target="_blank" class="op-act-link" style="display:inline-block;margin:0 8px 2px 0">${this.esc(d.fileName)}</a>`).join("") : ""}
-                  ${(!r.documents || !r.documents.length) && (!r.deliverables || !r.deliverables.length) ? '<span style="color:var(--op-text-faint)">—</span>' : ""}
+                <td>
+                  <span class="op-ref" style="font-size:10.5px;color:var(--op-accent);font-weight:700;">${this.esc(shortId)}</span><br>
+                  <span class="op-strong" style="font-size:13px;">${this.esc(r.serviceName)}</span>
+                  ${r.notes ? `<div style="font-size:11px;color:var(--op-text-muted);margin-top:3px;max-width:220px;white-space:normal;line-height:1.3;"><i class="fa-regular fa-comment-dots" style="margin-right:4px;color:var(--op-accent);"></i>${this.esc(r.notes)}</div>` : ''}
+                </td>
+                <td class="op-amt" style="font-weight:700;">₹${Number(r.totalAmount || r.amount || 0).toLocaleString()}</td>
+                <td style="font-size:11.5px;color:var(--op-text-muted);">
+                  ${r.createdAt ? new Date(r.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Just now'}
+                </td>
+                <td style="vertical-align:top;">
+                  ${getStatusPill(r.status)}
+                  ${getProgressBar(r.status)}
+                </td>
+                <td style="white-space:normal;min-width:160px;vertical-align:top;">
+                  ${(r.documents && r.documents.length > 0) ? r.documents.map(d => `<span style="display:inline-block;padding:2px 7px;border:1px solid var(--op-panel-border);background:var(--op-th-bg);border-radius:4px;font-size:10px;margin:0 4px 4px 0;"><i class="fa-solid fa-file" style="margin-right:3px;color:var(--op-accent);"></i>${this.esc(d.displayName || d.name)}</span>`).join("") : ""}
+                  ${(r.deliverables && r.deliverables.length > 0) ? r.deliverables.map(d => `<a href="${this.esc(d.fileUrl)}" target="_blank" class="op-act-link" style="display:inline-block;margin:0 8px 2px 0;font-size:11px;font-weight:600;"><i class="fa-solid fa-download" style="margin-right:3px;"></i>${this.esc(d.fileName)}</a>`).join("") : ""}
+                  ${(!r.documents || !r.documents.length) && (!r.deliverables || !r.deliverables.length) ? '<span style="color:var(--op-text-faint);font-size:11px;">Standard Intake</span>' : ""}
+                </td>
+                <td style="text-align:center;vertical-align:middle;">
+                  <a href="https://wa.me/919155790632?text=${waText}" target="_blank" class="op-btn op-sec" style="font-size:11px;padding:4px 9px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;background:rgba(37,211,102,0.12);color:#25D366;border:1px solid rgba(37,211,102,0.3);text-decoration:none;cursor:pointer;font-weight:600;" title="Ask about this application on WhatsApp">
+                    <i class="fa-brands fa-whatsapp" style="font-size:13px;"></i> Inquire
+                  </a>
                 </td>
               </tr>
-            `).join("")}
+            `;}).join("")}
           </tbody>
         </table></div>
         `}

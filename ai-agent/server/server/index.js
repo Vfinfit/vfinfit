@@ -427,6 +427,36 @@ app.post("/api/send-invoice-whatsapp", wrap(async (req, res) => {
   res.status(400).json({ ok: false, whatsappSent: false, error: json?.error?.message || `Meta HTTP ${metaRes.status}` });
 }));
 
+// ---------- Service request status update (Browser Extension & Dashboard) ----------
+// body: { requestId, client, status, notes }
+app.post("/api/update-request-status", wrap(async (req, res) => {
+  const { requestId, client, status, notes } = req.body || {};
+  if (!status || (!requestId && !client)) {
+    return res.status(400).json({ error: "Body must include status and either requestId or client." });
+  }
+
+  const result = await db.updateApplicationStatus({ requestId, client, status, notes });
+  if (result.error) {
+    return res.status(400).json({ success: false, error: result.error });
+  }
+
+  // If email is provided or known, optionally send status email
+  if (req.body.to) {
+    try {
+      const { subject, html } = statusEmailTemplate({
+        customerName: req.body.customerName || client || "Client",
+        requestId: requestId || result.application?.id,
+        status: status.toUpperCase()
+      });
+      await sendEmail(req.body.to, subject, html);
+    } catch (e) {
+      console.warn("Status notification email skipped:", e);
+    }
+  }
+
+  res.json({ success: true, ...result });
+}));
+
 // ---------- Service request approved / rejected notice ----------
 // body: { to, customerName, requestId, status: 'APPROVED' | 'REJECTED' }
 //

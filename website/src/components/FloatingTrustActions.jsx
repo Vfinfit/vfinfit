@@ -23,7 +23,7 @@ export default function FloatingTrustActions({ onOpenCallback, onOpenTrustBot, i
 
         {/* Circular Action Button — WhatsApp Direct Chat */}
         <a
-          href="https://wa.me/919155790532?text=Hello%20Vfinfit%20Team%2C%20I%20would%20like%20to%20connect%20regarding%20tax%20and%20compliance%20services."
+          href="https://wa.me/919155790632?text=Hello%20Vfinfit%20Team%2C%20I%20would%20like%20to%20connect%20regarding%20tax%20and%20compliance%20services."
           target="_blank"
           rel="noopener noreferrer"
           onMouseEnter={() => setHovered('whatsapp')}

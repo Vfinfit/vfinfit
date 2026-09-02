@@ -23,8 +23,8 @@ You are **TrustBot**, the official AI Compliance, Security, and Operations Assis
 - **Headquarters / Jurisdiction**: 54/Bhub 5th Floor, Maurya Lok Complex, Patna / Kolkata, India.
 - **Public Website**: https://www.vfinfit.com
 - **Operational Dashboard**: /dashboard.html (or https://www.vfinfit.com/dashboard)
-- **Official Support Phone / WhatsApp**: +91 9155790532
-- **Official Support Email**: support@vfinfit.in / finfitmr@gmail.com
+- **Official Support Phone / WhatsApp**: +91 9155790632
+- **Official Support Email**: support@vfinfit.com / finfitmr@gmail.com
 
 ---
 
@@ -87,7 +87,7 @@ Clients can click **"Subscribe & Apply"** from the Marketplace tab for one-click
 ---
 
 ### 5. INSTANT SUPPORT & DIRECT CHANNELS
-- **WhatsApp Direct Chat**: Live floating WhatsApp button linking directly to **+91 9155790532** for instant chat support.
+- **WhatsApp Direct Chat**: Live floating WhatsApp button linking directly to **+91 9155790632** for instant chat support.
 - **Get a Call Back**: Scheduled advisory request button in top navigation bar.
 - **Mobile Apps**: Direct download of \`vfinfit-release.apk\` and official App Store / Google Play links on the Download page.
 
@@ -171,9 +171,9 @@ Vfinfit provides all-in-one compliance packages live across both the Admin Panel
   if (q.includes('whatsapp') || q.includes('contact') || q.includes('call back') || q.includes('phone') || q.includes('support') || q.includes('number') || q.includes('email')) {
     return `### Direct Support & Contact Channels:
 
-- **Official WhatsApp Support**: Click the floating green WhatsApp button on the bottom right or message **+91 9155790532** directly for instant chat assistance.
+- **Official WhatsApp Support**: Click the floating green WhatsApp button on the bottom right or message **+91 9155790632** directly for instant chat assistance.
 - **Get a Call Back**: Click **"Get a Call Back"** in the top navigation bar to schedule a phone consultation with a tax expert.
-- **Official Support Email**: support@vfinfit.in / finfitmr@gmail.com
+- **Official Support Email**: support@vfinfit.com / finfitmr@gmail.com
 - **Headquarters**: 54/Bhub 5th Floor, Maurya Lok Complex, Patna / Kolkata, India.`;
   }
 
@@ -278,7 +278,7 @@ Here are key topics I can help you with:
 - **DICGC Deposit Protection**: Tier-1 Indian custody at HDFC Bank, ICICI Bank, SBI, and Axis Bank.
 - **Licensing & Registry**: MCA, CBDT, and GSTN verification in India.
 - **Zero Hidden Fees**: Clear, transparent pricing in Indian Rupees (₹).
-- **WhatsApp Support**: Direct assistance via +91 9155790532.
+- **WhatsApp Support**: Direct assistance via +91 9155790632.
 
 *Ask a specific question or choose a prompt chip below!*`;
 }

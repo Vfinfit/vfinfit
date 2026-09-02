@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { Volume2, VolumeX, Play, Pause } from "lucide-react";
 import "./VfinfitPhones.css";
 
@@ -89,6 +89,15 @@ const BottomNav = ({ active = "home" }) => (
 
 const FrontPhone = () => {
   const videoRef = useRef(null);
+  const [canLoadVideo, setCanLoadVideo] = useState(false);
+
+  useEffect(() => {
+    // Defer loading large video stream until after initial LCP paint
+    const timer = setTimeout(() => {
+      setCanLoadVideo(true);
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, []);
 
   return (
     <div className="vf-phone vf-phone-front">
@@ -100,16 +109,18 @@ const FrontPhone = () => {
             <span />
           </div>
 
-          {/* 19.5:9 Ratio Zoomed Hero Video (Fills Outer Frame Seamlessly) */}
+          {/* 19.5:9 Ratio Zoomed Hero Video with Poster Image */}
           <video
             ref={videoRef}
-            src="/hero.mp4"
+            src={canLoadVideo ? "/hero.mp4" : undefined}
+            poster="/hero-poster.webp"
             autoPlay
             loop
             muted
             playsInline
-            preload="auto"
+            preload="none"
             className="vf-screen-video"
+            aria-label="Vfinfit App Demo Video"
           />
 
           {/* iOS Home Indicator Bar */}

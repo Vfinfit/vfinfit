@@ -590,6 +590,23 @@ const TOOLS = [
         required: ["name"]
       }
     }
+  },
+  {
+    type: "function",
+    function: {
+      name: "update_application_status",
+      description: "Update the status of a service request/application for any client. Supports status: PENDING, IN_PROGRESS, APPROVED, COMPLETED, REJECTED with optional CA/staff notes or filing details.",
+      parameters: {
+        type: "object",
+        properties: {
+          requestId: { type: "string", description: "Service request UUID or reference ID" },
+          client: { type: "string", description: "Client name, email, or UUID (used to resolve recent application if requestId is omitted)" },
+          status: { type: "string", enum: ["PENDING", "IN_PROGRESS", "APPROVED", "COMPLETED", "REJECTED"], description: "New status to apply" },
+          notes: { type: "string", description: "Optional CA/staff note, filing acknowledgement number, or reason" }
+        },
+        required: ["status"]
+      }
+    }
   }
 ];
 
@@ -634,10 +651,11 @@ async function runTool(name, args = {}) {
       case "get_daily_report":        return await db.getDailyReport(args.date);
 
       // Write tools
-      case "calculate_tax_regime":    return await db.calculateTaxRegime(args);
-      case "extract_doc_info":        return await db.extractDocInfo(args);
-      case "mark_payment_received":   return await db.markPaymentReceived(args);
-      case "create_client":           return await db.createClient(args);
+      case "calculate_tax_regime":      return await db.calculateTaxRegime(args);
+      case "extract_doc_info":          return await db.extractDocInfo(args);
+      case "mark_payment_received":     return await db.markPaymentReceived(args);
+      case "create_client":             return await db.createClient(args);
+      case "update_application_status": return await db.updateApplicationStatus(args);
 
       default: return { error: `Unknown tool: ${name}` };
     }

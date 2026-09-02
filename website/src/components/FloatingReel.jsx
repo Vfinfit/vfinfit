@@ -9,17 +9,26 @@ const defaultReels = [
 
 export default function FloatingReel({
   videos = defaultReels,
-  poster = "/logo.jpg",
+  poster = "/logo.webp",
 }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isMuted, setIsMuted] = useState(true);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isClosed, setIsClosed] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [canLoadVideo, setCanLoadVideo] = useState(false);
   const videoRef = useRef(null);
   const fullscreenVideoRef = useRef(null);
 
   const currentSrc = videos[currentIndex] || videos[0];
+
+  useEffect(() => {
+    // Idle/deferred loading of secondary reel video
+    const timer = setTimeout(() => {
+      setCanLoadVideo(true);
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, []);
 
   const handleNextVideo = (e) => {
     if (e) e.stopPropagation();
@@ -33,6 +42,7 @@ export default function FloatingReel({
 
   const togglePlay = (e) => {
     e.stopPropagation();
+    if (!canLoadVideo) setCanLoadVideo(true);
     const v = isFullscreen ? fullscreenVideoRef.current : videoRef.current;
     if (!v) return;
     if (isPlaying) {
@@ -53,18 +63,20 @@ export default function FloatingReel({
 
   const toggleFullscreen = (e) => {
     e.stopPropagation();
+    if (!canLoadVideo) setCanLoadVideo(true);
     setIsFullscreen(!isFullscreen);
   };
 
   // Re-sync and autoplay playback when switching videos or loading
   useEffect(() => {
+    if (!canLoadVideo) return;
     const v = isFullscreen ? fullscreenVideoRef.current : videoRef.current;
     if (v) {
       v.currentTime = 0;
       v.play().catch(() => {});
       setIsPlaying(true);
     }
-  }, [currentIndex, isFullscreen]);
+  }, [currentIndex, isFullscreen, canLoadVideo]);
 
   if (isClosed) {
     return (
@@ -101,10 +113,10 @@ export default function FloatingReel({
           <video
             ref={videoRef}
             key={currentSrc}
-            src={currentSrc}
+            src={canLoadVideo ? currentSrc : undefined}
             poster={poster}
-            autoPlay
-            preload="auto"
+            autoPlay={canLoadVideo}
+            preload="none"
             loop={videos.length === 1}
             onEnded={videos.length > 1 ? handleNextVideo : undefined}
             muted={isMuted}

@@ -271,7 +271,13 @@ window.FinFitAuth = {
     const isAdminEmail = /admin|ceo|director|superadmin|heysamiksha|varij/i.test(email) ||
       ["singh.variz19@gmail.com", "heysamiksha2005@gmail.com", "admin@finfit.in", "support@finfit.in", "ceo@finfit.in", "admin@mrfinfit.in"].includes(email);
 
-    const role = (isAdminEmail || meta.role === "ADMIN" || appMeta.role === "ADMIN") ? "ADMIN" : (meta.role || appMeta.role || null);
+    let role = (isAdminEmail || meta.role === "ADMIN" || appMeta.role === "ADMIN") ? "ADMIN" : (meta.role || appMeta.role || null);
+    if (role) {
+      const r = String(role).trim().toUpperCase();
+      if (["ADMIN", "EMPLOYEE", "STAFF", "SUPERADMIN"].includes(r)) role = "ADMIN";
+      else if (["AGENT", "KIOSK", "FRANCHISE"].includes(r)) role = "AGENT";
+      else if (["CUSTOMER", "CLIENT", "USER", "CUST"].includes(r)) role = "CUSTOMER";
+    }
 
     return {
       id: user.id,

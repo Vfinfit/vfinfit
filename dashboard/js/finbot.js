@@ -562,7 +562,49 @@ window.FinBotWidget = (() => {
         `• **Status**: ${aadhaarNum || panNum ? 'Verified identity document(s) on file.' : 'No identity documents uploaded yet.'}`;
     }
 
-    // 1. Service Requests & Statuses
+    // 1. Status Mutation Commands (e.g. "change status of Variz Singh to COMPLETED", "set application req_123 to APPROVED")
+    if (/change\s+status|update\s+status|set\s+status|approve\s+app|reject\s+app|mark\s+completed|mark\s+approved|mark\s+in\s+progress/i.test(q) && ctx.requests && ctx.requests.length > 0) {
+      let newStatus = "IN_PROGRESS";
+      if (/complete|finish|done|filed/i.test(q)) newStatus = "COMPLETED";
+      else if (/approve|verified/i.test(q)) newStatus = "APPROVED";
+      else if (/reject|cancel|decline/i.test(q)) newStatus = "REJECTED";
+      else if (/pending|verification|intake/i.test(q)) newStatus = "PENDING";
+      else if (/progress|processing/i.test(q)) newStatus = "IN_PROGRESS";
+
+      // Find target request
+      let targetReq = null;
+      for (const r of ctx.requests) {
+        const cName = (r.customerName || r.customer?.name || r.customer?.user?.name || "").toLowerCase();
+        const rId = (r.id || "").toLowerCase();
+        if ((rId && q.toLowerCase().includes(rId)) || (cName && cName.split(/\s+/).some(p => p.length >= 3 && q.toLowerCase().includes(p)))) {
+          targetReq = r;
+          break;
+        }
+      }
+      if (!targetReq && ctx.requests.length > 0) targetReq = ctx.requests[0];
+
+      if (targetReq && window.FinfitAPI && window.FinfitAPI.updateRequestStatus) {
+        try {
+          await window.FinfitAPI.updateRequestStatus(targetReq.id, newStatus, "Updated via FinBot AI Command");
+          if (window.FinfitApp && window.FinfitApp.renderAdminRequests && window.FinfitApp.currentTab === "requests") {
+            window.FinfitApp.renderAdminRequests();
+          } else if (window.FinfitApp && window.FinfitApp.renderCustomerRequests && window.FinfitApp.currentTab === "customer-requests") {
+            window.FinfitApp.renderCustomerRequests();
+          }
+          const cName = targetReq.customerName || targetReq.customer?.name || "Client";
+          return `✅ **Application Status Successfully Updated**:\n` +
+            `• **Application Ref**: \`#${(targetReq.id || '').slice(0, 8)}\`\n` +
+            `• **Client Name**: **${cName}**\n` +
+            `• **Service**: ${targetReq.serviceName || targetReq.service?.name || "Service"}\n` +
+            `• **New Status**: **${newStatus}**\n` +
+            `• **Updated at**: ${new Date().toLocaleTimeString()} (Synchronized with live database)`;
+        } catch (e) {
+          console.warn("FinBot updateRequestStatus error:", e);
+        }
+      }
+    }
+
+    // 1b. Service Requests & Status Breakdown Query
     if (/request|application|status|pending|approved|rejected/i.test(q) && ctx.requests.length > 0) {
       const pendingCount = ctx.requests.filter(r => (r.status || 'PENDING') === 'PENDING').length;
       const approvedCount = ctx.requests.filter(r => r.status === 'APPROVED' || r.status === 'COMPLETED').length;

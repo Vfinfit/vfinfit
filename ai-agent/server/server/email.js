@@ -7,8 +7,8 @@
 // ============================================================
 
 const DEFAULT_KEY = "re_UCy4MqLP_MsGfKmc2C3aTzpQqdowjJczR";
-const SENDER_PRIMARY = process.env.EMAIL_FROM || "Vfinfit <support@vfinfit.in>";
-const SENDER_ALT = "Vfinfit <support@vfinfit.com>";
+const SENDER_PRIMARY = process.env.EMAIL_FROM || "Vfinfit <support@vfinfit.com>";
+const SENDER_ALT = "Vfinfit <support@vfinfit.in>";
 const SENDER_LEGACY = "Vfinfit <support@mrfinfit.in>";
 const SENDER_FALLBACK = "Vfinfit <onboarding@resend.dev>";
 

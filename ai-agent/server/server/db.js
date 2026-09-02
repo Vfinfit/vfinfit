@@ -1249,6 +1249,79 @@ async function displayDocumentMedia(args = {}) {
   });
 }
 
+// ---------- Update Client Application Status (Extension & Staff Tool) ----------
+async function liveUpdateApplicationStatus({ requestId, client, status, notes }) {
+  const normStatus = String(status || '').trim().toUpperCase();
+  const valid = ["PENDING", "IN_PROGRESS", "PROCESSING", "APPROVED", "COMPLETED", "REJECTED"];
+  if (!valid.includes(normStatus)) {
+    return { error: `Invalid status "${status}". Allowed: PENDING, IN_PROGRESS, APPROVED, COMPLETED, REJECTED` };
+  }
+
+  const finalStatus = normStatus === "PROCESSING" ? "IN_PROGRESS" : normStatus;
+  let targetId = requestId;
+  let targetCustName = '';
+  let targetService = '';
+
+  if (!targetId && client) {
+    const clients = await liveSearchClients(client);
+    if (!clients.length) return { error: `No client found matching "${client}".` };
+    const c = clients[0];
+    targetCustName = c.name;
+    const reqs = await sb(`service_request?select=id,status,notes,service:serviceId(name)&customerId=eq.${c.id}&order=createdAt.desc&limit=1`);
+    if (!reqs || !reqs.length) return { error: `No applications found for client "${c.name}".` };
+    targetId = reqs[0].id;
+    targetService = reqs[0].service?.name || "Service Application";
+  }
+
+  if (!targetId) {
+    return { error: "Please specify an application requestId or client name." };
+  }
+
+  const patchBody = {
+    status: finalStatus,
+    updatedAt: new Date().toISOString()
+  };
+  if (notes) patchBody.notes = notes;
+
+  try {
+    const updated = await sbWrite(`service_request?id=eq.${targetId}`, patchBody);
+    audit.log({
+      action: "update_application_status",
+      targetId,
+      status: finalStatus,
+      notes: notes || null
+    });
+    return {
+      success: true,
+      message: `Successfully updated application ${targetId} to status "${finalStatus}".`,
+      application: {
+        id: targetId,
+        status: finalStatus,
+        clientName: targetCustName,
+        serviceName: targetService,
+        notes: notes || ""
+      }
+    };
+  } catch (err) {
+    return { error: `Failed to update status in Supabase: ${err.message}` };
+  }
+}
+
+function demoUpdateApplicationStatus({ requestId, client, status, notes }) {
+  const normStatus = String(status || '').trim().toUpperCase();
+  const finalStatus = normStatus === "PROCESSING" ? "IN_PROGRESS" : normStatus;
+  return {
+    success: true,
+    message: `[Demo Mode] Successfully updated application ${requestId || client} to status "${finalStatus}".`,
+    application: {
+      id: requestId || "demo_req_01",
+      status: finalStatus,
+      clientName: client || "Client Application",
+      notes: notes || ""
+    }
+  };
+}
+
 // ============================================================
 // Public API
 // ============================================================
@@ -1269,34 +1342,35 @@ module.exports = {
   getRevenueForPeriod: async (m) => LIVE ? liveRevenueForPeriod(m)  : { error: "Revenue-by-month needs Supabase live mode." },
   getMissingDocuments: async (t) => LIVE ? liveMissingDocuments(t)  : { error: "Document tracking needs Supabase live mode." },
 
-  // --- Universal Document Intelligence Engine (NEW) ---
+  // --- Universal Document Intelligence Engine ---
   scanDocumentUniversal: async (a) => LIVE ? scanDocumentUniversal(a) : { success: false, verified: false, error: "SUPABASE_STORAGE_ERROR", message: "Universal document engine needs Supabase live mode." },
   displayDocumentMedia:  async (a) => LIVE ? displayDocumentMedia(a)  : { error: "SUPABASE_STORAGE_ERROR", message: "Document media viewer needs Supabase live mode." },
 
-  // --- Kiosk tools (NEW) ---
+  // --- Kiosk tools ---
   listKiosks:          async ()  => LIVE ? liveListKiosks()          : { kiosks: [], error: "Kiosk data needs Supabase live mode." },
   getKioskDetails:     async (x) => LIVE ? liveGetKioskDetails(x)    : { error: "Kiosk details need Supabase live mode." },
 
-  // --- Task tools (NEW — real Supabase CRUD) ---
+  // --- Task tools ---
   listTasks:           async (q) => LIVE ? liveListTasks(q)          : { tasks: [], note: "Task data needs Supabase live mode." },
   createTask:          async (a) => LIVE ? liveCreateTask(a)         : { error: "Task creation needs Supabase live mode." },
   updateTaskStatus:    async (a) => LIVE ? liveUpdateTaskStatus(a)   : { error: "Task updates need Supabase live mode." },
 
-  // --- Knowledge base (NEW) ---
+  // --- Knowledge base ---
   searchKnowledgeBase: async (q) => knowledge.search(q),
 
-  // --- Communication (NEW — real delivery) ---
+  // --- Communication ---
   sendWhatsAppMessage: async (a) => sendWhatsAppMessage(a),
   sendEmailMessage:    async (a) => sendEmailMessage(a),
 
-  // --- Reports (NEW) ---
+  // --- Reports ---
   getDailyReport:      async (d) => LIVE ? liveDailyReport(d)        : { error: "Daily reports need Supabase live mode." },
 
-  // --- Existing write tools ---
-  calculateTaxRegime:  async (a) => calculateTaxRegime(a),
-  extractDocInfo:      async (a) => extractDocInfo(a),
-  markPaymentReceived: async (args) => LIVE ? liveMarkPaymentReceived(args) : { error: "Marking payments as received needs Supabase live mode." },
-  createClient:        async (b) => LIVE ? liveCreateClient(b) : { error: "Client creation needs Supabase live mode." },
+  // --- Write tools ---
+  calculateTaxRegime:      async (a) => calculateTaxRegime(a),
+  extractDocInfo:          async (a) => extractDocInfo(a),
+  markPaymentReceived:     async (args) => LIVE ? liveMarkPaymentReceived(args) : { error: "Marking payments as received needs Supabase live mode." },
+  createClient:            async (b) => LIVE ? liveCreateClient(b) : { error: "Client creation needs Supabase live mode." },
+  updateApplicationStatus: async (args) => LIVE ? liveUpdateApplicationStatus(args) : demoUpdateApplicationStatus(args),
 
   // --- Restricted operations (dashboard-only) ---
   updateClient:        async (b) => ({ error: "Client updates are handled via dashboard." }),
