@@ -34,6 +34,7 @@ const OnboardingModal = lazy(() => import('./components/OnboardingModal'));
 const StaffLoginModal = lazy(() => import('./components/StaffLoginModal'));
 const ClientPortalModal = lazy(() => import('./components/ClientPortalModal'));
 const CallbackModal = lazy(() => import('./components/CallbackModal'));
+const VaultAccessSelectorModal = lazy(() => import('./components/VaultAccessSelectorModal'));
 
 // VFinFit Unified Company Operating System
 const OSShell = lazy(() => import('./os/components/layout/OSShell'));
@@ -47,6 +48,7 @@ const PageLoader = () => (
 
 export default function App() {
   const [activePage, setActivePage] = useState('overview');
+  const [isVaultSelectorOpen, setIsVaultSelectorOpen] = useState(false);
   const [isVerifierOpen, setIsVerifierOpen] = useState(false);
   const [isTrustBotOpen, setIsTrustBotOpen] = useState(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
@@ -55,23 +57,87 @@ export default function App() {
   const [isCallbackOpen, setIsCallbackOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState('Personal Tax & Vault');
 
+  // Guarantee only one modal is open at any time
+  const closeAllModals = () => {
+    setIsVaultSelectorOpen(false);
+    setIsStaffLoginOpen(false);
+    setIsClientLoginOpen(false);
+    setIsCallbackOpen(false);
+    setIsVerifierOpen(false);
+    setIsTrustBotOpen(false);
+    setIsOnboardingOpen(false);
+  };
+
+  // Open Vault Access Selector
+  const handleOpenVault = () => {
+    closeAllModals();
+    setIsVaultSelectorOpen(true);
+  };
+
+  // Standalone Company OS Header Trigger
+  const handleOpenCompanyOS = () => {
+    try {
+      const stored = localStorage.getItem('finfit_auth_session');
+      const session = stored ? JSON.parse(stored) : null;
+      if (session?.authenticated && ['ADMIN', 'AGENT', 'EMPLOYEE'].includes(session?.role)) {
+        setActivePage('os');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+    } catch (e) {}
+    closeAllModals();
+    setIsStaffLoginOpen(true);
+  };
+
+  // Selector Option 1: Company OS
+  const handleSelectCompanyOS = () => {
+    closeAllModals();
+    try {
+      const stored = localStorage.getItem('finfit_auth_session');
+      const session = stored ? JSON.parse(stored) : null;
+      if (session?.authenticated && ['ADMIN', 'AGENT', 'EMPLOYEE'].includes(session?.role)) {
+        setActivePage('os');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+    } catch (e) {}
+    setIsStaffLoginOpen(true);
+  };
+
+  // Selector Option 2: Employee / Kiosk
+  const handleSelectEmployeeKiosk = () => {
+    closeAllModals();
+    setIsStaffLoginOpen(true);
+  };
+
+  // Selector Option 3: Customer
+  const handleSelectCustomer = () => {
+    closeAllModals();
+    setIsClientLoginOpen(true);
+  };
+
   // Handle opening onboarding modal with specific pre-selected product
   const handleOpenOnboarding = (prodName) => {
     if (prodName && typeof prodName === 'string') setSelectedProduct(prodName);
+    closeAllModals();
     setIsOnboardingOpen(true);
   };
 
-  // Handle query parameter for direct login modals (?login=1, ?login=staff, ?login=client, ?os=1)
+  // Handle query parameter for direct login modals (?login=1, ?login=staff, ?login=client, ?os=1, ?vault=1)
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
       const loginParam = params.get('login') || params.get('auth');
       const osParam = params.get('os') || params.get('workspace') || params.get('dashboard');
-      if (osParam === '1' || osParam === 'true') {
+      const vaultParam = params.get('vault');
+      
+      if (vaultParam === '1' || vaultParam === 'true') {
+        setIsVaultSelectorOpen(true);
+      } else if (osParam === '1' || osParam === 'true') {
         setActivePage('os');
       } else if (loginParam === 'staff' || loginParam === 'admin' || loginParam === 'agent') {
         setIsStaffLoginOpen(true);
-      } else if (loginParam === '1' || loginParam === 'client' || loginParam === 'customer' || loginParam === 'vault') {
+      } else if (loginParam === '1' || loginParam === 'client' || loginParam === 'customer') {
         setIsClientLoginOpen(true);
       }
     } catch (e) {}
@@ -106,9 +172,11 @@ export default function App() {
       <Navbar
         activePage={activePage}
         setActivePage={setActivePage}
-        onOpenVerifier={() => setIsVerifierOpen(true)}
-        onOpenCallback={() => setIsCallbackOpen(true)}
-        onOpenClientLogin={() => setIsClientLoginOpen(true)}
+        onOpenVerifier={() => { closeAllModals(); setIsVerifierOpen(true); }}
+        onOpenCallback={() => { closeAllModals(); setIsCallbackOpen(true); }}
+        onOpenVault={handleOpenVault}
+        onOpenCompanyOS={handleOpenCompanyOS}
+        onOpenClientLogin={() => { closeAllModals(); setIsClientLoginOpen(true); }}
       />
 
       {/* Main Content Area */}
@@ -116,11 +184,12 @@ export default function App() {
         {activePage === 'overview' ? (
           <OverviewPage
             setActivePage={setActivePage}
-            onOpenVerifier={() => setIsVerifierOpen(true)}
-            onOpenTrustBot={() => setIsTrustBotOpen(true)}
+            onOpenVerifier={() => { closeAllModals(); setIsVerifierOpen(true); }}
+            onOpenTrustBot={() => { closeAllModals(); setIsTrustBotOpen(true); }}
             onOpenOnboarding={handleOpenOnboarding}
-            onOpenCallback={() => setIsCallbackOpen(true)}
-            onOpenClientLogin={() => setIsClientLoginOpen(true)}
+            onOpenCallback={() => { closeAllModals(); setIsCallbackOpen(true); }}
+            onOpenVault={handleOpenVault}
+            onOpenClientLogin={() => { closeAllModals(); setIsClientLoginOpen(true); }}
           />
         ) : (
           <Suspense fallback={<PageLoader />}>
@@ -247,6 +316,17 @@ export default function App() {
 
       {/* Interactive Modals */}
       <Suspense fallback={null}>
+        {/* Open Vault Access Selector Modal (Exactly 3 Portals: Company OS, Employee / Kiosk, Customer) */}
+        {isVaultSelectorOpen && (
+          <VaultAccessSelectorModal
+            isOpen={isVaultSelectorOpen}
+            onClose={() => setIsVaultSelectorOpen(false)}
+            onSelectCompanyOS={handleSelectCompanyOS}
+            onSelectEmployeeKiosk={handleSelectEmployeeKiosk}
+            onSelectCustomer={handleSelectCustomer}
+          />
+        )}
+
         {isVerifierOpen && (
           <VerificationModal
             isOpen={isVerifierOpen}
@@ -281,7 +361,7 @@ export default function App() {
           />
         )}
 
-        {/* Client Portal / Open Vault Modal */}
+        {/* Client Portal / Customer Modal */}
         {isClientLoginOpen && (
           <ClientPortalModal
             isOpen={isClientLoginOpen}
@@ -302,13 +382,14 @@ export default function App() {
         )}
       </Suspense>
 
-      {/* Fixed Mobile Bottom Navigation Bar (Home, Services, Trust Agent, Documents, Profile) */}
+      {/* Fixed Mobile Bottom Navigation Bar (Home, Services, Trust Agent, Documents, Vault) */}
       <MobileBottomNav
         activePage={activePage}
         setActivePage={setActivePage}
-        onOpenCallback={() => setIsCallbackOpen(true)}
-        onOpenClientLogin={() => setIsClientLoginOpen(true)}
-        onOpenTrustBot={() => setIsTrustBotOpen(true)}
+        onOpenCallback={() => { closeAllModals(); setIsCallbackOpen(true); }}
+        onOpenVault={handleOpenVault}
+        onOpenClientLogin={() => { closeAllModals(); setIsClientLoginOpen(true); }}
+        onOpenTrustBot={() => { closeAllModals(); setIsTrustBotOpen(true); }}
       />
 
     </div>

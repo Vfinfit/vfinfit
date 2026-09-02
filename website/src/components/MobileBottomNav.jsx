@@ -1,7 +1,14 @@
 import React from 'react';
 import { Home, LayoutGrid, FileText, User } from 'lucide-react';
 
-export default function MobileBottomNav({ activePage, setActivePage, onOpenCallback, onOpenClientLogin, onOpenTrustBot }) {
+export default function MobileBottomNav({
+  activePage,
+  setActivePage,
+  onOpenCallback,
+  onOpenVault,
+  onOpenClientLogin,
+  onOpenTrustBot
+}) {
   const isHome = activePage === 'overview' || !activePage;
   const isServices = activePage === 'products' || activePage === 'fees';
   const isDocs = activePage === 'download' || activePage === 'licensing';
@@ -72,15 +79,15 @@ export default function MobileBottomNav({ activePage, setActivePage, onOpenCallb
         <span className="text-[10px] font-medium tracking-tight">Documents</span>
       </button>
 
-      {/* Profile */}
+      {/* Vault / Profile */}
       <button
-        onClick={onOpenClientLogin}
+        onClick={onOpenVault || onOpenClientLogin}
         className={`flex-1 flex flex-col items-center justify-center py-1 gap-1 transition-all cursor-pointer ${
           isProfile ? 'text-[#1852cf] font-bold' : 'text-slate-500 hover:text-slate-800'
         }`}
       >
         <User className={`w-5 h-5 ${isProfile ? 'stroke-[2.5]' : 'stroke-[1.75]'}`} />
-        <span className="text-[10px] font-medium tracking-tight">Profile</span>
+        <span className="text-[10px] font-medium tracking-tight">Vault</span>
       </button>
 
     </nav>

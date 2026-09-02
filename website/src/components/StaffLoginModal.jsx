@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, LogIn, Lock, Mail, Shield, User, ArrowLeft, KeyRound } from 'lucide-react';
 import { authService } from '../services/supabaseAuth';
 
@@ -9,6 +9,16 @@ export default function StaffLoginModal({ isOpen, onClose, onSwitchToClient }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+
+  // Keyboard Escape listener
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -34,14 +44,20 @@ export default function StaffLoginModal({ isOpen, onClose, onSwitchToClient }) {
       return;
     }
 
-    const targetRole = (res.user?.role || (role === 'ADMIN' ? 'CEO' : 'KIOSK')).toUpperCase();
+    // Role-based security check: Reject customer accounts from staff portal
+    if (res.user?.role === 'CUSTOMER' && !isAdmin && role !== 'AGENT') {
+      setError('Customer accounts cannot access Employee/Admin workspace. Please use the Customer Portal.');
+      return;
+    }
+
+    const targetRole = (res.user?.role === 'AGENT' || role === 'AGENT') ? 'KIOSK' : 'CEO';
     const redirectUrl = `/?os=1&role=${targetRole}`;
 
     setSuccess(true);
     setTimeout(() => {
       onClose();
       window.location.href = redirectUrl;
-    }, 500);
+    }, 450);
   };
 
   return (

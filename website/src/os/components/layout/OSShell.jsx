@@ -53,10 +53,21 @@ export default function OSShell({ onExitToWebsite }) {
     setIsActivityOpen,
     isFinBotOpen,
     setIsFinBotOpen,
+    handleSignOut,
+    sessionUser,
   } = useOS();
 
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isRoleMenuOpen, setIsRoleMenuOpen] = useState(false);
+
+  const handleLogout = async () => {
+    if (handleSignOut) {
+      await handleSignOut();
+    }
+    if (onExitToWebsite) {
+      onExitToWebsite();
+    }
+  };
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
@@ -219,17 +230,24 @@ export default function OSShell({ onExitToWebsite }) {
                       {activeRole === r.code && <span className="w-1.5 h-1.5 rounded-full bg-blue-600"></span>}
                     </button>
                   ))}
-                  {onExitToWebsite && (
-                    <div className="pt-1 mt-1 border-t border-slate-100">
+                  <div className="pt-1 mt-1 border-t border-slate-100 space-y-0.5">
+                    {onExitToWebsite && (
                       <button
                         onClick={onExitToWebsite}
-                        className="w-full text-left px-3.5 py-2 text-xs font-semibold text-slate-500 hover:text-slate-900 flex items-center space-x-1.5"
+                        className="w-full text-left px-3.5 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-lg flex items-center space-x-1.5 transition-colors"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                         <span>Exit to Public Website</span>
                       </button>
-                    </div>
-                  )}
+                    )}
+                    <button
+                      onClick={handleLogout}
+                      className="w-full text-left px-3.5 py-2 text-xs font-semibold text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded-lg flex items-center space-x-1.5 transition-colors"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>Sign Out &amp; Clear Session</span>
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

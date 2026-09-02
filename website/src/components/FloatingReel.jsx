@@ -9,7 +9,7 @@ const defaultReels = [
 
 export default function FloatingReel({
   videos = defaultReels,
-  poster = "/logo.webp",
+  poster = "/logo.jpg",
 }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isMuted, setIsMuted] = useState(true);

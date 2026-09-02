@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, LogIn, Lock, Mail, User, Phone, Eye, EyeOff, Check, ArrowRight, Shield } from 'lucide-react';
 import { authService } from '../services/supabaseAuth';
 
@@ -13,6 +13,16 @@ export default function ClientPortalModal({ isOpen, onClose, onSwitchToStaff }) 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+
+  // Keyboard Escape listener
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -44,15 +54,14 @@ export default function ClientPortalModal({ isOpen, onClose, onSwitchToStaff }) 
       return;
     }
 
-    const targetRole = (res.user?.role || 'CLIENT').toUpperCase();
-    const redirectUrl = `/?os=1&role=${targetRole}`;
+    const redirectUrl = `/?os=1&role=CLIENT`;
 
     setSuccessMsg(mode === 'login' ? 'Authentication successful! Entering Portal…' : 'Account registered! Entering Portal…');
 
     setTimeout(() => {
       onClose();
       window.location.href = redirectUrl;
-    }, 500);
+    }, 450);
   };
 
   return (

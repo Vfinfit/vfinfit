@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { authService } from '../../services/supabaseAuth';
 import {
   INITIAL_ORGANIZATION,
   ROLES,
@@ -31,12 +32,29 @@ export function OSProvider({ children }) {
   const [organization, setOrganization] = useState(INITIAL_ORGANIZATION);
   const [users, setUsers] = useState(USERS);
   const [currentUserId, setCurrentUserId] = useState('usr_ceo_01');
-  
-  // Read role from URL query param if present (?role=CEO, ?role=CTO, ?role=MARKETING, etc.)
+  const [sessionUser, setSessionUser] = useState(() => {
+    try {
+      const stored = localStorage.getItem('finfit_auth_session');
+      if (stored) return JSON.parse(stored);
+    } catch (e) {}
+    return null;
+  });
+
+  // Read role from URL query param if present, or from session
   const [activeRole, setActiveRole] = useState(() => {
     try {
       const params = new URLSearchParams(window.location.search);
       const roleParam = (params.get('role') || '').toUpperCase();
+      const stored = localStorage.getItem('finfit_auth_session');
+      const session = stored ? JSON.parse(stored) : null;
+
+      // Strict role boundary: If logged in as customer, only CLIENT role is permitted
+      if (session?.role === 'CUSTOMER') {
+        return 'CLIENT';
+      }
+      if (session?.role === 'AGENT' && roleParam !== 'CLIENT') {
+        return 'KIOSK';
+      }
       if (['CEO', 'CTO', 'MARKETING', 'OPERATIONS', 'KIOSK', 'CLIENT', 'SYSTEM_ADMIN'].includes(roleParam)) {
         return roleParam;
       }
@@ -83,8 +101,25 @@ export function OSProvider({ children }) {
     return users.find((u) => u.id === currentUserId) || users[0];
   }, [users, currentUserId]);
 
-  // Available roles for switcher (defaulting to all system roles for executive simulation/testing)
-  const availableRoles = useMemo(() => ROLES, []);
+  // Available roles for switcher (strictly filtered by session privileges to prevent privilege escalation)
+  const availableRoles = useMemo(() => {
+    if (sessionUser?.role === 'CUSTOMER') {
+      return ROLES.filter((r) => r.code === 'CLIENT');
+    }
+    if (sessionUser?.role === 'AGENT') {
+      return ROLES.filter((r) => ['KIOSK', 'CLIENT'].includes(r.code));
+    }
+    return ROLES;
+  }, [sessionUser]);
+
+  // Sign out helper
+  const handleSignOut = useCallback(async () => {
+    try {
+      await authService.signOut();
+    } catch (e) {}
+    localStorage.removeItem('finfit_auth_session');
+    setSessionUser(null);
+  }, []);
 
   // ─── 7. Permission Engine ───
   const hasPermission = useCallback((capability) => {
@@ -548,6 +583,10 @@ export function OSProvider({ children }) {
     pushNotification,
     searchEverything,
     askFinBot,
+
+    // Identity & SignOut
+    sessionUser,
+    handleSignOut,
 
     // UI Modals
     isSearchOpen,

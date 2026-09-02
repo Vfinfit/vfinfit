@@ -19,7 +19,15 @@ const allPages = [
   { id: 'download', label: 'App' },
 ];
 
-export default function Navbar({ activePage, setActivePage, onOpenVerifier, onOpenCallback, onOpenClientLogin }) {
+export default function Navbar({
+  activePage,
+  setActivePage,
+  onOpenVerifier,
+  onOpenCallback,
+  onOpenVault,
+  onOpenCompanyOS,
+  onOpenClientLogin
+}) {
   const [scrolled, setScrolled] = useState(false);
   const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0 });
   const navRef = useRef(null);
@@ -51,6 +59,22 @@ export default function Navbar({ activePage, setActivePage, onOpenVerifier, onOp
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleCompanyOSClick = () => {
+    if (onOpenCompanyOS) {
+      onOpenCompanyOS();
+    } else {
+      handleNav('os');
+    }
+  };
+
+  const handleOpenVaultClick = () => {
+    if (onOpenVault) {
+      onOpenVault();
+    } else if (onOpenClientLogin) {
+      onOpenClientLogin();
+    }
+  };
+
   // Items for staggered mobile menu
   const mobileMenuItems = [
     ...allPages.map(p => ({
@@ -63,19 +87,19 @@ export default function Navbar({ activePage, setActivePage, onOpenVerifier, onOp
       label: 'Company OS',
       ariaLabel: 'Open VFinFit Company Operating System',
       link: '#',
-      onClick: () => handleNav('os')
+      onClick: handleCompanyOSClick
+    },
+    {
+      label: 'Open Vault',
+      ariaLabel: 'Open Vfinfit Access Vault',
+      link: '#',
+      onClick: handleOpenVaultClick
     },
     {
       label: 'Get a Call Back',
       ariaLabel: 'Request a Call Back',
       link: '#',
       onClick: onOpenCallback
-    },
-    {
-      label: 'Client Portal',
-      ariaLabel: 'Open Client Portal',
-      link: '#',
-      onClick: onOpenClientLogin
     }
   ];
 
@@ -105,11 +129,11 @@ export default function Navbar({ activePage, setActivePage, onOpenVerifier, onOp
             <button onClick={() => handleNav('overview')} aria-label="Vfinfit Homepage" className="flex items-center gap-2.5 group cursor-pointer">
               <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-blue-600/30 shadow-md group-hover:scale-105 transition-transform flex-shrink-0">
                 <img
-                  src="/logo.webp"
+                  src="/logo.jpg"
                   alt="Vfinfit Logo"
                   width="40"
                   height="40"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover scale-105"
                 />
               </div>
               <div className="text-left">
@@ -150,7 +174,7 @@ export default function Navbar({ activePage, setActivePage, onOpenVerifier, onOp
             {/* Right actions: Company OS, Get a Call Back & Open Vault */}
             <div className="hidden sm:flex items-center gap-2.5">
               <button
-                onClick={() => handleNav('os')}
+                onClick={handleCompanyOSClick}
                 className="px-3.5 py-2 text-xs font-bold text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-xl transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
               >
                 <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span>
@@ -173,7 +197,7 @@ export default function Navbar({ activePage, setActivePage, onOpenVerifier, onOp
                 lineColor="#38bdf8"
                 intensity={0.9}
                 shineSize={8}
-                onClick={onOpenClientLogin}
+                onClick={handleOpenVaultClick}
               >
                 Open Vault
                 <ChevronRight className="w-3.5 h-3.5" />

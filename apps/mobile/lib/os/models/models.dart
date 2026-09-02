@@ -407,19 +407,55 @@ class InvoiceItem {
   });
 }
 
-// ─── 10. System, Activity & Audit ───
+// ─── 10. System, Activity, Callbacks & Audit ───
+class CallbackLead {
+  final String id;
+  final String name;
+  final String phone;
+  final String topic;
+  final String preferredTime;
+  String status; // 'PENDING', 'SCHEDULED', 'ASSIGNED', 'COMPLETED', 'CANCELLED'
+  String? assignedTo;
+  final String createdAt;
+
+  CallbackLead({
+    required this.id,
+    required this.name,
+    required this.phone,
+    required this.topic,
+    required this.preferredTime,
+    required this.status,
+    this.assignedTo,
+    required this.createdAt,
+  });
+}
+
 class NotificationItem {
   final String id;
   final String title;
   final String message;
+  final String type; // 'CALLBACK_REQUEST', 'TASK_ASSIGNED', 'APPROVAL_REQUIRED', 'PAYMENT_RECEIVED', 'APPLICATION_STATUS_CHANGED', 'SYSTEM'
+  final String? relatedEntityType; // 'task', 'callback', 'application', 'payment', 'approval'
+  final String? relatedEntityId;
+  final String? destination; // e.g. '/tasks/123', '/callbacks/123'
+  final String priority; // 'HIGH', 'MEDIUM', 'LOW'
   final String timestamp;
+  final String? userId;
+  final String? employeeId;
   bool isRead;
 
   NotificationItem({
     required this.id,
     required this.title,
     required this.message,
+    this.type = 'SYSTEM',
+    this.relatedEntityType,
+    this.relatedEntityId,
+    this.destination,
+    this.priority = 'MEDIUM',
     required this.timestamp,
+    this.userId,
+    this.employeeId,
     required this.isRead,
   });
 }
@@ -469,3 +505,4 @@ class AuditLogItem {
     required this.details,
   });
 }
+

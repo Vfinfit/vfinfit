@@ -119,7 +119,15 @@ const circularTestimonialsList = [
 
 const marqueeItems = ['DICGC Insured', 'Zero Hidden Fees', 'SOC 2 Type II', 'ISO 27001', 'Indian Trusts Act', 'Real-Time Verification', '7.1% p.a. Vault', 'MCA Registered', 'Proof of Reserves'];
 
-export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrustBot, onOpenOnboarding, onOpenCallback, onOpenClientLogin }) {
+export default function OverviewPage({
+  setActivePage,
+  onOpenVerifier,
+  onOpenTrustBot,
+  onOpenOnboarding,
+  onOpenCallback,
+  onOpenVault,
+  onOpenClientLogin
+}) {
   const [activeFeature, setActiveFeature] = useState(0);
 
   // Auto-cycle features
@@ -181,7 +189,7 @@ export default function OverviewPage({ setActivePage, onOpenVerifier, onOpenTrus
                   shineFade={40}
                   thickness={1}
                   speed={0.35}
-                  onClick={() => onOpenClientLogin ? onOpenClientLogin() : (onOpenOnboarding ? onOpenOnboarding() : setActivePage('products'))}
+                  onClick={() => onOpenVault ? onOpenVault() : (onOpenClientLogin ? onOpenClientLogin() : (onOpenOnboarding ? onOpenOnboarding() : setActivePage('products')))}
                 >
                   Open Insured Vault
                   <ChevronRight className="w-4 h-4" />

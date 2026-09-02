@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'config.dart';
 import 'os/state/os_provider.dart';
 import 'os/theme/os_theme.dart';
 import 'os/screens/os_shell_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
@@ -15,9 +17,23 @@ void main() {
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
+
+  // Initialize Central Supabase Client (Single Source of Truth)
+  try {
+    await Supabase.initialize(
+      url: AppConfig.supabaseUrl,
+      anonKey: AppConfig.supabaseAnonKey,
+      realtimeClientOptions: const RealtimeClientOptions(
+        eventsPerSecond: 10,
+      ),
+    );
+  } catch (e) {
+    debugPrint('[VFinFit] Supabase initialization warning (offline mode): $e');
+  }
+
   runApp(
     ChangeNotifierProvider(
-      create: (_) => OSProvider(),
+      create: (_) => OSProvider()..initRealtimeSync(),
       child: const VfinfitApp(),
     ),
   );
