@@ -88,6 +88,12 @@
           <option value="AGENT">Kiosk Workstation</option>
           <option value="CUSTOMER">Customer Portal</option>
         </select>
+        <button id="header-btn-task" onclick="FinfitApp.openUniversalTaskModal()" class="op-nl" style="padding:0 6px;display:none" title="Create Universal Task">
+          <i class="fa-solid fa-plus-circle" style="margin-right:4px"></i><span class="text-[11px] font-bold">Task</span>
+        </button>
+        <button onclick="FinfitApp.openActivityStreamModal()" class="op-nl" style="padding:0 6px" title="Activity Pulse Stream">
+          <i class="fa-solid fa-bolt-lightning" style="margin-right:4px;color:#F59E0B"></i><span class="text-[11px] font-bold">Pulse</span>
+        </button>
         <button onclick="FinfitApp.openNotificationsModal()" class="op-nl" style="padding:0 4px;position:relative" title="Notifications">
           <i class="fa-solid fa-bell"></i>
           <span id="header-notif-badge" class="notification-badge" style="top:-2px;right:-4px"></span>

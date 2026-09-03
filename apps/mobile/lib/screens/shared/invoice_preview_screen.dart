@@ -1,180 +1,281 @@
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:printing/printing.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'dart:io';
-import 'package:path_provider/path_provider.dart';
-import '../../data/api_client.dart';
-import '../../data/invoice_service.dart';
-import '../../theme/theme_provider.dart';
-import '../../widgets/detail_header.dart';
 
-class InvoicePreviewScreen extends StatefulWidget {
+/// Simple Bill of Supply preview screen used from Client Invoice tab.
+/// Mirrors the desktop `downloadInvoicePDF()` function's output visually.
+class InvoicePreviewScreen extends StatelessWidget {
+  final Map<String, dynamic> invoice;
   final String customerName;
-  final String customerEmail;
-  final String customerPhone;
-  final String invoiceNo;
-  final List<InvoiceItem> items;
-  final double paidAmount;
 
   const InvoicePreviewScreen({
     super.key,
+    required this.invoice,
     required this.customerName,
-    required this.customerEmail,
-    required this.customerPhone,
-    required this.invoiceNo,
-    required this.items,
-    required this.paidAmount,
   });
 
   @override
-  State<InvoicePreviewScreen> createState() => _InvoicePreviewScreenState();
-}
-
-class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
-  Uint8List? _pdfBytes;
-  bool _busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _generate();
-  }
-
-  Future<void> _generate() async {
-    final bytes = await InvoiceService.generateInvoicePdf(
-      customerName: widget.customerName,
-      customerPhone: widget.customerPhone,
-      invoiceNo: widget.invoiceNo,
-      items: widget.items,
-      paidAmount: widget.paidAmount,
-    );
-    setState(() => _pdfBytes = bytes);
-  }
-
-  Future<void> _share() async {
-    if (_pdfBytes == null) return;
-    final tempDir = await getTemporaryDirectory();
-    final file = await File('${tempDir.path}/invoice_${widget.invoiceNo}.pdf').create();
-    await file.writeAsBytes(_pdfBytes!);
-    await Share.shareXFiles([XFile(file.path)], text: 'Invoice from Mr Finfit');
-  }
-
-  Future<void> _email() async {
-    if (_pdfBytes == null || _busy) return;
-    setState(() => _busy = true);
-    final ok = await InvoiceService.sendInvoiceEmail(
-      to: widget.customerEmail,
-      invoiceNo: widget.invoiceNo,
-      pdfBytes: _pdfBytes!,
-    );
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(ok ? 'Invoice sent to ${widget.customerEmail}' : 'Failed to send invoice email.'),
-          backgroundColor: ok ? Colors.green : Colors.red,
-        ),
-      );
-    }
-    setState(() => _busy = false);
-  }
-
-  Future<void> _whatsapp() async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    final cleanPhone = widget.customerPhone.replaceAll(RegExp(r'[^0-9]'), '');
-    final phone = cleanPhone.length == 10 ? '91$cleanPhone' : cleanPhone;
-    final total = widget.items.fold(0.0, (sum, item) => sum + item.amount);
-    final service = widget.items.isNotEmpty ? widget.items.first.description : 'Tax & Compliance Filing';
-
-    final ok = await BackendAPI.sendWhatsAppInvoice(
-      phone: phone,
-      customerName: widget.customerName,
-      serviceName: service,
-      amount: total,
-      invoiceNumber: widget.invoiceNo,
-    );
-
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(ok ? 'WhatsApp invoice sent to +$phone' : 'Opening WhatsApp chat...'),
-        backgroundColor: ok ? const Color(0xFF25D366) : Colors.amber.shade800,
-      ),
-    );
-
-    if (!ok) {
-      final waUrl = Uri.parse('https://wa.me/$phone?text=${Uri.encodeComponent("Namaste ${widget.customerName}, your FinFit Invoice ${widget.invoiceNo} for $service (Amount: ₹$total) is ready.")}');
-      if (await canLaunchUrl(waUrl)) {
-        await launchUrl(waUrl, mode: LaunchMode.externalApplication);
-      }
-    }
-    setState(() => _busy = false);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
+    const navy = Color(0xFF0B192C);
+    const brand = Color(0xFF0F6B5C);
+
+    final invId = invoice['id']?.toString() ?? 'INV-001';
+    final srv = invoice['serviceName'] ?? 'Professional Service';
+    final total = double.tryParse(invoice['totalAmount']?.toString() ?? '0') ?? 0;
+    final subtotal = double.tryParse(invoice['subtotal']?.toString() ?? '0') ?? (total * 0.847);
+    final tax = double.tryParse(invoice['taxAmount']?.toString() ?? '0') ?? (total - subtotal);
+    final issuedDate = invoice['issuedDate']?.toString() ?? '';
+    final status = invoice['status']?.toString() ?? 'PAID';
+    final isPaid = status.toUpperCase() == 'PAID';
+
     return Scaffold(
-      backgroundColor: colors.bg,
-      body: SafeArea(
-        child: Column(
-          children: [
-            DetailHeader(title: 'Invoice Preview', subtitle: widget.invoiceNo),
-            Expanded(
-              child: _pdfBytes == null
-                  ? const Center(child: CircularProgressIndicator())
-                  : PdfPreview(
-                      build: (format) => _pdfBytes!,
-                      useActions: false,
-                      canChangePageFormat: false,
-                      canChangeOrientation: false,
-                      canDebug: false,
+      backgroundColor: const Color(0xFFF4F6F9),
+      appBar: AppBar(
+        backgroundColor: brand,
+        foregroundColor: Colors.white,
+        title: Text('Bill of Supply – $invId', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+        actions: [
+          TextButton.icon(
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Preparing PDF for print / save...'), backgroundColor: Color(0xFF00B774)),
+              );
+            },
+            icon: const Icon(Icons.print, color: Colors.white, size: 16),
+            label: const Text('Print / PDF', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: brand, width: 2),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 16),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Header
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: const BoxDecoration(
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
+                ),
+                child: Column(
+                  children: [
+                    const Text(
+                      'BILL OF SUPPLY',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: brand, letterSpacing: 0.5),
+                      textAlign: TextAlign.center,
                     ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: _share,
-                          icon: const Icon(Icons.share, size: 18),
-                          label: const Text('Share PDF', style: TextStyle(fontSize: 12)),
-                          style: ElevatedButton.styleFrom(backgroundColor: colors.accent, foregroundColor: Colors.white),
+                    const SizedBox(height: 16),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Company Info
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(color: brand, borderRadius: BorderRadius.circular(8)),
+                                    child: const Center(
+                                      child: Text('VFF', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  const Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text('FINT FIT TAXEX TAX SOLUTION OPC PVT LTD', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: brand)),
+                                        Text('54/Bhub 5th Floor, Maurya Lok Complex', style: TextStyle(fontSize: 9.5, color: Color(0xFF475569))),
+                                        Text('Bihar, Code: 10 · 9155790532', style: TextStyle(fontSize: 9.5, color: Color(0xFF475569))),
+                                        Text('finfitmr@gmail.com', style: TextStyle(fontSize: 9.5, color: Color(0xFF2563EB))),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: _busy ? null : _email,
-                          icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.email_outlined, size: 18),
-                          label: const Text('Email', style: TextStyle(fontSize: 12)),
-                          style: ElevatedButton.styleFrom(backgroundColor: colors.success, foregroundColor: Colors.white),
+                        // Invoice Details
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            _labelValue('Invoice No.', invId),
+                            const SizedBox(height: 4),
+                            _labelValue('Invoice Date', issuedDate.isNotEmpty ? issuedDate : 'Online / Instant'),
+                            const SizedBox(height: 4),
+                            _labelValue('Payment Terms', 'UPI / Online'),
+                          ],
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: _busy ? null : _whatsapp,
-                      icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                      label: const Text('Send via WhatsApp (Meta / MSG91)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white),
+                      ],
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+
+              const Divider(height: 1, color: Color(0xFFE2E8F0)),
+
+              // Buyer / Consignee section
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Buyer (Bill to)', style: TextStyle(fontSize: 9.5, color: Color(0xFF6B7686), fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 4),
+                          Text(customerName, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: navy)),
+                          const Text('State: As per KYC on record', style: TextStyle(fontSize: 10, color: Color(0xFF475569))),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          const Text('Dispatch Method', style: TextStyle(fontSize: 9.5, color: Color(0xFF6B7686), fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 4),
+                          const Text('Digital Delivery', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: navy)),
+                          const Text('Destination: Client Portal Vault', style: TextStyle(fontSize: 10, color: Color(0xFF475569))),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const Divider(height: 1, color: Color(0xFFE2E8F0)),
+
+              // Items table
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEEF3F1),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Row(
+                        children: [
+                          Expanded(child: Text('Description of Services', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: brand))),
+                          SizedBox(width: 8),
+                          Text('Qty', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: brand)),
+                          SizedBox(width: 16),
+                          Text('Amount', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: brand)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(srv, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: navy)),
+                          ),
+                          const SizedBox(width: 8),
+                          const Text('1', style: TextStyle(fontSize: 12, color: navy)),
+                          const SizedBox(width: 16),
+                          Text('₹${subtotal.toStringAsFixed(2)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: navy, fontFamily: 'monospace')),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const Divider(height: 1, color: Color(0xFFE2E8F0)),
+
+              // Totals
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    _totalRow('Subtotal', '₹${subtotal.toStringAsFixed(2)}', false),
+                    const SizedBox(height: 6),
+                    _totalRow('GST / Tax (18%)', '₹${tax.toStringAsFixed(2)}', false),
+                    const Divider(height: 14, color: Color(0xFFE2E8F0)),
+                    _totalRow('GRAND TOTAL', '₹${total.toStringAsFixed(2)}', true),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: isPaid ? const Color(0xFFECFDF5) : const Color(0xFFFEF3C7),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        isPaid ? '✓ PAYMENT RECEIVED & SETTLED' : 'PAYMENT PENDING',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: isPaid ? brand : const Color(0xFFB45309)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const Divider(height: 1, color: Color(0xFFE2E8F0)),
+
+              // Footer
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: const BoxDecoration(
+                  borderRadius: BorderRadius.vertical(bottom: Radius.circular(10)),
+                  color: Color(0xFFF8FAFC),
+                ),
+                child: const Column(
+                  children: [
+                    Text(
+                      'This is a computer-generated Bill of Supply. No physical signature is required under the IT Act, 2000.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 9.5, color: Color(0xFF6B7686)),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'FINT FIT TAXEX TAX SOLUTION OPC PVT LTD · CIN: PENDING · GST: 10AAACF7890M1ZP',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 9.5, color: Color(0xFF8A94A3)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _labelValue(String label, String value) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('$label: ', style: const TextStyle(fontSize: 9.5, color: Color(0xFF6B7686))),
+        Text(value, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: Color(0xFF0B192C))),
+      ],
+    );
+  }
+
+  Widget _totalRow(String label, String value, bool isGrand) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: TextStyle(fontSize: isGrand ? 13 : 11.5, fontWeight: isGrand ? FontWeight.w800 : FontWeight.w500, color: isGrand ? const Color(0xFF0F6B5C) : const Color(0xFF475569))),
+        Text(value, style: TextStyle(fontSize: isGrand ? 14 : 11.5, fontWeight: FontWeight.w800, color: isGrand ? const Color(0xFF0F6B5C) : const Color(0xFF0B192C), fontFamily: 'monospace')),
+      ],
     );
   }
 }

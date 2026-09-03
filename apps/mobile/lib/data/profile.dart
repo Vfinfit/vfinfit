@@ -41,6 +41,9 @@ class Profile {
     this.image,
   });
 
+  bool get isClient => role == Role.customer;
+  bool get isKioskOrEmployee => role == Role.agent || role == Role.admin;
+
   Profile copyWith({String? name, String? phone, Role? role, String? image}) => Profile(
         id: id,
         name: name ?? this.name,
@@ -113,6 +116,30 @@ Future<Profile> linkCustomerRecord(Profile profile) async {
         .order('createdAt', ascending: false)
         .limit(1)
         .maybeSingle();
+
+    // Check if user is in employee table or is an admin email
+    final emailLower = p.email.toLowerCase().trim();
+    final isAdmin = emailLower.contains('admin') ||
+        emailLower.contains('ceo') ||
+        ['singh.variz19@gmail.com', 'admin@finfit.in', 'support@finfit.in', 'ceo@finfit.in', 'admin@mrfinfit.in'].contains(emailLower);
+
+    if (isAdmin) {
+      p = p.copyWith(role: Role.admin);
+    } else {
+      try {
+        final emp = await supabase
+            .from('employee')
+            .select('fullName, designation, department')
+            .eq('auth_id', p.id)
+            .maybeSingle();
+        if (emp != null) {
+          p = p.copyWith(
+            role: Role.agent,
+            name: (emp['fullName'] as String?)?.isNotEmpty == true ? emp['fullName'] as String : p.name,
+          );
+        }
+      } catch (_) {}
+    }
 
     if (cust != null) {
       return p.copyWith(

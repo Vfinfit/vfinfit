@@ -1,147 +1,216 @@
 import 'package:go_router/go_router.dart';
-import 'state/auth_provider.dart';
-import 'screens/login_screen.dart';
-import 'screens/splash_screen.dart';
-import 'screens/admin/admin_shell.dart';
-import 'screens/admin/overview_screen.dart';
-import 'screens/admin/requests_screen.dart';
-import 'screens/admin/customers_screen.dart';
-import 'screens/admin/more_screen.dart';
-import 'screens/admin/users_screen.dart';
-import 'screens/admin/kiosks_screen.dart';
-import 'screens/admin/services_screen.dart';
-import 'screens/admin/schemas_screen.dart';
-import 'screens/admin/taxes_offers_screen.dart';
-import 'screens/admin/commissions_screen.dart';
-import 'screens/admin/tasks_screen.dart';
-import 'screens/shared/chat_tab_screen.dart';
-import 'screens/shared/customer_detail_screen.dart';
-import 'screens/shared/invoice_preview_screen.dart';
-import 'screens/kiosk/kiosk_shell.dart';
-import 'screens/kiosk/overview_screen.dart';
-import 'screens/kiosk/tasks_screen.dart';
-import 'screens/kiosk/customers_screen.dart';
-import 'screens/customer/customer_shell.dart';
-import 'screens/customer/overview_screen.dart';
-import 'screens/customer/requests_screen.dart';
-import 'screens/customer/vault_screen.dart';
-import 'screens/customer/feeds_screen.dart';
-import 'data/profile.dart';
-import 'theme/tokens.dart';
 
+import 'data/profile.dart';
+import 'state/auth_provider.dart';
+
+// Auth screens
+import 'screens/auth/client_login_screen.dart';
+import 'screens/auth/kiosk_login_screen.dart';
+
+// Client portal shells & screens
+import 'screens/client/client_shell.dart';
+import 'screens/client/client_services_screen.dart';
+import 'screens/client/client_applications_screen.dart';
+import 'screens/client/client_new_application_screen.dart';
+import 'screens/client/client_vault_screen.dart';
+import 'screens/client/client_invoices_screen.dart';
+
+// Kiosk panel shells & screens
+import 'screens/kiosk/kiosk_shell.dart';
+import 'screens/kiosk/kiosk_workstation_screen.dart';
+import 'screens/kiosk/kiosk_clients_screen.dart';
+import 'screens/kiosk/kiosk_new_request_screen.dart';
+import 'screens/kiosk/kiosk_wallet_screen.dart';
+import 'screens/kiosk/kiosk_tasks_screen.dart';
+
+// Shared screens
+import 'screens/shared/invoice_preview_screen.dart';
+
+/// Builds the GoRouter with strict CLIENT / KIOSK-EMPLOYEE role guards.
+///
+/// Security rules:
+///  - Unauthenticated users → always sent to /login (ClientLoginScreen)
+///  - CUSTOMER role           → /client/* only; /kiosk/* blocked → redirect /client/services
+///  - AGENT or ADMIN role     → /kiosk/* only; /client/* blocked → redirect /kiosk/workstation
+///  - Backend is the authority; client-side state merely reflects it.
 GoRouter buildRouter(AuthProvider auth) {
   return GoRouter(
-    initialLocation: '/login',
     refreshListenable: auth,
+    initialLocation: '/login',
     redirect: (context, state) {
-      if (auth.loading) return null;
-      final isLoggingIn = state.uri.path == '/login' || state.uri.path == '/';
+      final loading = auth.loading;
+      final session = auth.session;
+      final profile = auth.profile;
+      final path = state.uri.path;
 
-      if (auth.profile == null || auth.session == null) {
-        return isLoggingIn ? null : '/login';
+      // Still loading — show nothing yet
+      if (loading) return null;
+
+      // Not authenticated → always go to login
+      if (session == null) {
+        if (path.startsWith('/login')) return null;
+        return '/login';
       }
 
-      if (isLoggingIn) {
-        switch (auth.profile!.role) {
-          case Role.admin:
-            return '/admin/overview';
-          case Role.agent:
-            return '/kiosk/overview';
-          case Role.customer:
-            return '/customer/overview';
-        }
+      // Authenticated but profile not yet resolved → wait
+      if (profile == null) return null;
+
+      final isClient = profile.role == Role.customer;
+      final isKiosk = profile.role == Role.agent || profile.role == Role.admin;
+
+      // A CLIENT must not access /kiosk routes
+      if (isClient && path.startsWith('/kiosk')) {
+        return '/client/services';
+      }
+
+      // A KIOSK / EMPLOYEE must not access /client routes
+      if (isKiosk && path.startsWith('/client')) {
+        return '/kiosk/workstation';
+      }
+
+      // Authenticated at login screen — route based on role
+      if (path.startsWith('/login')) {
+        if (isClient) return '/client/services';
+        if (isKiosk) return '/kiosk/workstation';
       }
 
       return null;
     },
     routes: [
-      GoRoute(path: '/', builder: (context, state) => const SplashScreen()),
-      GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
-
-      // Admin shell
-      StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) => AdminShell(shell: shell),
-        branches: [
-          StatefulShellBranch(routes: [GoRoute(path: '/admin/overview', builder: (c, s) => const AdminOverviewScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: '/admin/requests', builder: (c, s) => const AdminRequestsScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: '/admin/chat', builder: (c, s) => const ChatTabScreen(role: AppRole.admin))]),
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: '/admin/customers',
-              builder: (c, s) => const AdminCustomersScreen(),
-              routes: [
-                GoRoute(
-                  path: ':id',
-                  builder: (c, s) => CustomerDetailScreen(
-                    role: AppRole.admin,
-                    customerId: s.pathParameters['id']!,
-                    name: s.uri.queryParameters['name'],
-                  ),
-                  routes: [
-                    GoRoute(
-                      path: 'invoice',
-                      builder: (c, s) {
-                        final extra = s.extra as Map<String, dynamic>;
-                        return InvoicePreviewScreen(
-                          customerName: extra['name'],
-                          customerEmail: extra['email'],
-                          customerPhone: extra['phone'],
-                          invoiceNo: extra['invoiceNo'],
-                          items: extra['items'],
-                          paidAmount: extra['paidAmount'],
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ]),
-          StatefulShellBranch(routes: [GoRoute(path: '/admin/more', builder: (c, s) => const AdminMoreScreen())]),
+      // ─── Authentication ────────────────────────────────────────────────────
+      GoRoute(
+        path: '/login',
+        name: 'client-login',
+        builder: (_, __) => const ClientLoginScreen(),
+        routes: [
+          GoRoute(
+            path: 'kiosk',
+            name: 'kiosk-login',
+            builder: (_, __) => const KioskLoginScreen(),
+          ),
         ],
       ),
-      GoRoute(path: '/admin/users', builder: (c, s) => const AdminUsersScreen()),
-      GoRoute(path: '/admin/kiosks', builder: (c, s) => const AdminKiosksScreen()),
-      GoRoute(path: '/admin/services', builder: (c, s) => const AdminServicesScreen()),
-      GoRoute(path: '/admin/schemas', builder: (c, s) => const AdminSchemasScreen()),
-      GoRoute(path: '/admin/taxes-offers', builder: (c, s) => const AdminTaxesOffersScreen()),
-      GoRoute(path: '/admin/commissions', builder: (c, s) => const AdminCommissionsScreen()),
-      GoRoute(path: '/admin/tasks', builder: (c, s) => const AdminTasksScreen()),
 
-      // Kiosk shell
+      // ─── Client Portal (CUSTOMER role only) ───────────────────────────────
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => ClientShell(shell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/client/services',
+                name: 'client-services',
+                builder: (_, __) => const ClientServicesScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'new-application',
+                    name: 'client-new-application',
+                    builder: (context, state) {
+                      final extra = state.extra as Map<String, dynamic>?;
+                      return ClientNewApplicationScreen(initialService: extra);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/client/applications',
+                name: 'client-applications',
+                builder: (_, __) => const ClientApplicationsScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'new',
+                    builder: (context, state) {
+                      final extra = state.extra as Map<String, dynamic>?;
+                      return ClientNewApplicationScreen(initialService: extra);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/client/vault',
+                name: 'client-vault',
+                builder: (_, __) => const ClientVaultScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/client/invoices',
+                name: 'client-invoices',
+                builder: (_, __) => const ClientInvoicesScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'preview',
+                    builder: (context, state) {
+                      final extra = state.extra as Map<String, dynamic>? ?? {};
+                      return InvoicePreviewScreen(invoice: extra, customerName: extra['customerName'] ?? '');
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+
+      // ─── Kiosk / Employee Panel (AGENT + ADMIN roles) ─────────────────────
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => KioskShell(shell: shell),
         branches: [
-          StatefulShellBranch(routes: [GoRoute(path: '/kiosk/overview', builder: (c, s) => const KioskOverviewScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: '/kiosk/tasks', builder: (c, s) => const KioskTasksScreen())]),
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: '/kiosk/customers',
-              builder: (c, s) => const KioskCustomersScreen(),
-              routes: [
-                GoRoute(
-                  path: ':id',
-                  builder: (c, s) => CustomerDetailScreen(
-                    role: AppRole.kiosk,
-                    customerId: s.pathParameters['id']!,
-                    name: s.uri.queryParameters['name'],
-                  ),
-                ),
-              ],
-            ),
-          ]),
-          StatefulShellBranch(routes: [GoRoute(path: '/kiosk/chat', builder: (c, s) => const ChatTabScreen(role: AppRole.kiosk))]),
-        ],
-      ),
-
-      // Customer shell
-      StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) => CustomerShell(shell: shell),
-        branches: [
-          StatefulShellBranch(routes: [GoRoute(path: '/customer/overview', builder: (c, s) => const CustomerOverviewScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: '/customer/requests', builder: (c, s) => const CustomerRequestsScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: '/customer/vault', builder: (c, s) => const CustomerVaultScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: '/customer/feeds', builder: (c, s) => const CustomerFeedsScreen())]),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/kiosk/workstation',
+                name: 'kiosk-workstation',
+                builder: (_, __) => const KioskWorkstationScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/kiosk/clients',
+                name: 'kiosk-clients',
+                builder: (_, __) => const KioskClientsScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/kiosk/new-request',
+                name: 'kiosk-new-request',
+                builder: (_, __) => const KioskNewRequestScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/kiosk/wallet',
+                name: 'kiosk-wallet',
+                builder: (_, __) => const KioskWalletScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/kiosk/tasks',
+                name: 'kiosk-tasks',
+                builder: (_, __) => const KioskTasksScreen(),
+              ),
+            ],
+          ),
         ],
       ),
     ],

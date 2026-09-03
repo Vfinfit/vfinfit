@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import SpecularButton from '../components/SpecularButton';
 
 export default function OTPPage({ setActivePage }) {
-  const [otp, setOtp] = useState(['', '', '', '', '', '']);
+  const [otp, setOtp] = useState(['', '', '', '', '', '', '', '']);
   const [resendTimer, setResendTimer] = useState(45);
   const [verified, setVerified] = useState(false);
   const inputRefs = useRef([]);
@@ -21,7 +21,7 @@ export default function OTPPage({ setActivePage }) {
     setOtp(newOtp);
 
     // Auto-advance
-    if (value && index < 5) {
+    if (value && index < 7) {
       inputRefs.current[index + 1]?.focus();
     }
 
@@ -39,18 +39,18 @@ export default function OTPPage({ setActivePage }) {
 
   const handlePaste = (e) => {
     e.preventDefault();
-    const paste = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    const paste = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 8);
     const newOtp = [...otp];
     paste.split('').forEach((ch, i) => { newOtp[i] = ch; });
     setOtp(newOtp);
-    if (paste.length === 6) {
+    if (paste.length === 8) {
       setTimeout(() => setVerified(true), 600);
     }
   };
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center p-4 text-slate-900">
-      <div className="w-full max-w-sm space-y-8 text-center bg-white border border-slate-200 p-8 rounded-3xl shadow-lg">
+      <div className="w-full max-w-md space-y-8 text-center bg-white border border-slate-200 p-8 rounded-3xl shadow-lg">
         
         {!verified ? (
           <>
@@ -61,12 +61,12 @@ export default function OTPPage({ setActivePage }) {
               </div>
               <h1 className="text-2xl font-black text-slate-900">Verify your identity</h1>
               <p className="text-sm text-slate-600 font-medium">
-                We sent a 6-digit code to your registered email and phone.
+                We sent an 8-digit code to your registered email and phone.
               </p>
             </div>
 
-            {/* 6-digit OTP inputs */}
-            <div className="flex justify-center gap-2" onPaste={handlePaste}>
+            {/* 8-digit OTP inputs */}
+            <div className="flex justify-center gap-1.5" onPaste={handlePaste}>
               {otp.map((digit, index) => (
                 <React.Fragment key={index}>
                   <input
@@ -77,15 +77,15 @@ export default function OTPPage({ setActivePage }) {
                     value={digit}
                     onChange={(e) => handleChange(index, e.target.value)}
                     onKeyDown={(e) => handleKeyDown(index, e)}
-                    className={`w-11 h-14 text-center text-xl font-black rounded-xl border transition-all focus:outline-none ${
+                    className={`w-9 h-12 text-center text-lg font-black rounded-xl border transition-all focus:outline-none ${
                       digit
                         ? 'bg-blue-50 border-blue-500 text-blue-900 shadow-sm'
                         : 'bg-slate-50 border-slate-300 text-slate-900'
                     } focus:border-blue-600 focus:bg-white`}
                   />
-                  {/* Group separator after 3rd digit */}
-                  {index === 2 && (
-                    <div className="flex items-center px-0.5 text-slate-400 text-lg font-bold">—</div>
+                  {/* Group separator after 4th digit */}
+                  {index === 3 && (
+                    <div className="flex items-center px-0.5 text-slate-400 text-base font-bold">—</div>
                   )}
                 </React.Fragment>
               ))}
@@ -98,52 +98,37 @@ export default function OTPPage({ setActivePage }) {
               ) : (
                 <button
                   onClick={() => setResendTimer(45)}
-                  className="text-blue-600 hover:text-blue-700 font-bold"
+                  className="text-blue-600 font-bold hover:underline"
                 >
                   Resend verification code
                 </button>
               )}
             </div>
 
+            {/* Action */}
             <SpecularButton
-              size="md"
-              radius={14}
-              baseColor="#1d54f7"
-              textColor="#ffffff"
-              lineColor="#3b78ff"
-              intensity={1}
-              className="w-full shadow-sm"
+              label="Verify & Continue →"
+              variant="blue"
+              fullWidth
+              disabled={!otp.every(d => d)}
               onClick={() => otp.every(d => d) && setVerified(true)}
-            >
-              Verify & Continue
-            </SpecularButton>
-
-            <p className="text-[11px] text-slate-500 font-medium">
-              Verification secured via hardware-backed 2FA & AES-256 encryption.
-            </p>
+            />
           </>
         ) : (
-          <div className="space-y-6 animate-fadeIn">
-            <div className="w-20 h-20 mx-auto rounded-full bg-emerald-100 border border-emerald-300 flex items-center justify-center text-4xl text-emerald-700 font-bold shadow-sm">
+          <div className="py-8 space-y-4">
+            <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-3xl">
               ✓
             </div>
-            <h2 className="text-2xl font-black text-slate-900">Identity Verified</h2>
-            <p className="text-sm text-slate-600 font-medium">
-              Your account is now secured with biometric 2FA. Welcome to your Vfinfit dashboard.
-            </p>
+            <h2 className="text-xl font-bold text-slate-900">Identity Verified</h2>
+            <p className="text-sm text-slate-600">Your account is fully authenticated.</p>
             <SpecularButton
-              size="md"
-              radius={14}
-              baseColor="#059669"
-              textColor="#ffffff"
-              lineColor="#34d399"
-              intensity={0.8}
-              onClick={() => { window.location.href = '/dashboard'; }}
-            >
-              Enter Dashboard
-            </SpecularButton>
+              label="Go to Vault →"
+              variant="blue"
+              onClick={() => setActivePage('vault')}
+            />
           </div>
         )}
+
       </div>
     </div>
   );

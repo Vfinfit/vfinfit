@@ -21,7 +21,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const LOCAL_PORT = 4173;
 const LOCAL_URL = `http://127.0.0.1:${LOCAL_PORT}`;
-const baseURL = process.env.BASE_URL || 'https://dashboard.mrfinfit.in';
+const baseURL = process.env.BASE_URL || LOCAL_URL;
 const isLocal = baseURL === LOCAL_URL;
 
 export default defineConfig({
@@ -46,7 +46,7 @@ export default defineConfig({
   ...(isLocal
     ? {
         webServer: {
-          command: `python -m http.server ${LOCAL_PORT} --directory apps/web`,
+          command: `python -m http.server ${LOCAL_PORT} --directory .`,
           url: LOCAL_URL,
           reuseExistingServer: !process.env.CI,
           timeout: 30000,

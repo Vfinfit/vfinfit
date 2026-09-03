@@ -393,7 +393,9 @@ class BackendAPI {
 
   static Future<List<Map<String, dynamic>>> fetchKiosks() async {
     try {
-      return List<Map<String, dynamic>>.from(await _apiCall('/kiosks'));
+      final res = List<Map<String, dynamic>>.from(await _apiCall('/kiosks'));
+      if (res.isNotEmpty) return res;
+      return List<Map<String, dynamic>>.from(_MockData.kiosks);
     } catch (_) {
       return List<Map<String, dynamic>>.from(_MockData.kiosks);
     }
@@ -655,4 +657,19 @@ class BackendAPI {
       return List<Map<String, dynamic>>.from(_MockData.taxNews);
     }
   }
+
+  // ── Convenience aliases used by client & kiosk screens ───────────────────
+  /// Alias for [fetchServices]
+  static Future<List<Map<String, dynamic>>> getServices() => fetchServices();
+
+  /// Alias for [fetchCustomers] (no filter — returns all)
+  static Future<List<Map<String, dynamic>>> getCustomers() async {
+    final res = await fetchCustomers();
+    final items = res['items'];
+    if (items is List) return List<Map<String, dynamic>>.from(items);
+    return [];
+  }
+
+  /// Alias for [fetchRequests] (no filter — returns all)
+  static Future<List<Map<String, dynamic>>> getRequests() => fetchRequests();
 }
