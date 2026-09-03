@@ -1294,6 +1294,35 @@ window.FinfitAPI = {
       }
     }
 
+    // Merge created customers from localStorage
+    try {
+      const createdArr = JSON.parse(localStorage.getItem("finfit_created_customers") || "[]");
+      if (Array.isArray(createdArr) && createdArr.length > 0) {
+        const existingEmails = new Set(customersList.map(c => (c.email || '').toLowerCase().trim()).filter(Boolean));
+        const existingIds = new Set(customersList.map(c => String(c.id)));
+        for (const cc of createdArr) {
+          const emailKey = (cc.email || '').toLowerCase().trim();
+          const idKey = String(cc.id);
+          if (!existingIds.has(idKey) && (!emailKey || !existingEmails.has(emailKey))) {
+            if (emailKey) existingEmails.add(emailKey);
+            existingIds.add(idKey);
+            customersList.unshift(cc);
+          }
+        }
+      }
+    } catch (e) {}
+
+    if (typeof mockDB !== "undefined" && Array.isArray(mockDB.customers)) {
+      const existingEmails = new Set(customersList.map(c => (c.email || '').toLowerCase().trim()).filter(Boolean));
+      for (const mc of mockDB.customers) {
+        const emailKey = (mc.email || '').toLowerCase().trim();
+        if (emailKey && !existingEmails.has(emailKey)) {
+          existingEmails.add(emailKey);
+          customersList.push(mc);
+        }
+      }
+    }
+
     try {
       const reqRes = await FinfitAPI.fetchRequests();
       const requests = Array.isArray(reqRes.data) ? reqRes.data : (reqRes.data?.items || []);
