@@ -24,6 +24,7 @@ export default function StitchNewWebsite({ onOpenOS }) {
   // Kiosk/Employee Login form state
   const [kioskAuth, setKioskAuth] = useState({ employeeId: '', password: '' });
   const [kioskAuthStatus, setKioskAuthStatus] = useState(null);
+  const [staffMode, setStaffMode] = useState('employee'); // 'employee' or 'kiosk'
 
   // Scroll to top on view navigation
   const navigateTo = (viewId) => {
@@ -37,7 +38,7 @@ export default function StitchNewWebsite({ onOpenOS }) {
     const viewParam = params.get('view') || params.get('login');
     if (viewParam === 'client-login' || viewParam === 'client') {
       setActiveView('client-login');
-    } else if (viewParam === 'kiosk-login' || viewParam === 'kiosk' || viewParam === 'staff') {
+    } else if (viewParam === 'kiosk-login' || viewParam === 'kiosk' || viewParam === 'staff' || viewParam === 'employee') {
       setActiveView('kiosk-login');
     } else if (viewParam) {
       setActiveView(viewParam);
@@ -98,20 +99,21 @@ export default function StitchNewWebsite({ onOpenOS }) {
     setIsSubmitting(true);
     setKioskAuthStatus(null);
     try {
-      const email = kioskAuth.employeeId.includes('@') ? kioskAuth.employeeId : `${kioskAuth.employeeId}@vfinfit.com`;
+      const inputId = kioskAuth.employeeId.trim();
+      const email = inputId.includes('@') ? inputId : `${inputId}@vfinfit.com`;
       const res = await authService.signIn({
         email,
         password: kioskAuth.password,
-        roleHint: 'employee'
+        roleHint: staffMode === 'employee' ? 'employee' : 'kiosk'
       });
 
       if (!res.success) {
-        setKioskAuthStatus({ type: 'error', msg: res.error || 'Invalid employee ID or password.' });
+        setKioskAuthStatus({ type: 'error', msg: res.error || `Invalid ${staffMode === 'employee' ? 'Employee ID' : 'Kiosk ID'} or password.` });
       } else {
-        setKioskAuthStatus({ type: 'success', msg: 'Authenticated successfully! Opening dashboard...' });
+        setKioskAuthStatus({ type: 'success', msg: `Authenticated successfully! Opening ${staffMode === 'employee' ? 'Employee Portal' : 'Kiosk Portal'}...` });
         setTimeout(() => {
-          if (onOpenOS) onOpenOS();
-          else window.location.href = '/dashboard.html?role=ADMIN';
+          if (onOpenOS && staffMode === 'employee') onOpenOS();
+          else window.location.href = `/dashboard.html?role=${staffMode === 'employee' ? 'ADMIN' : 'AGENT'}`;
         }, 500);
       }
     } catch (err) {
@@ -976,9 +978,42 @@ export default function StitchNewWebsite({ onOpenOS }) {
           <div className="page-view active" id="view-kiosk-login">
             <div className="min-h-[70vh] flex flex-col items-center justify-center px-4 py-12">
               <div className="w-full max-w-md bg-white border border-[#E2E8F0] rounded-2xl shadow-xl p-8">
+                
                 <div className="text-center mb-6">
-                  <h1 className="text-2xl font-bold font-serif text-[#0B1528]">Kiosk / Employee Login</h1>
-                  <p className="text-xs text-[#64748B] mt-1">Access your dashboard to manage clients and requests.</p>
+                  <h1 className="text-2xl font-bold font-serif text-[#0B1528]">
+                    {staffMode === 'employee' ? 'Employee Login' : 'Kiosk Login'}
+                  </h1>
+                  <p className="text-xs text-[#64748B] mt-1">
+                    {staffMode === 'employee'
+                      ? 'Access your staff portal to review cases, filings, and schedules.'
+                      : 'Access terminal dashboard to manage on-premise client check-ins.'}
+                  </p>
+                </div>
+
+                {/* Elegant Corporate Segmented Toggle */}
+                <div className="mb-6 p-1 bg-slate-100 rounded-lg flex items-center border border-slate-200 text-xs font-medium">
+                  <button
+                    type="button"
+                    className={`flex-1 py-2 px-3 rounded-md font-semibold text-xs transition duration-200 ${
+                      staffMode === 'kiosk'
+                        ? 'bg-[#0B1528] text-white shadow-sm'
+                        : 'text-slate-600 hover:text-[#0B1528]'
+                    }`}
+                    onClick={() => setStaffMode('kiosk')}
+                  >
+                    Kiosk Login
+                  </button>
+                  <button
+                    type="button"
+                    className={`flex-1 py-2 px-3 rounded-md font-semibold text-xs transition duration-200 ${
+                      staffMode === 'employee'
+                        ? 'bg-[#0B1528] text-white shadow-sm'
+                        : 'text-slate-600 hover:text-[#0B1528]'
+                    }`}
+                    onClick={() => setStaffMode('employee')}
+                  >
+                    Employee Login
+                  </button>
                 </div>
 
                 {kioskAuthStatus && (
@@ -989,10 +1024,12 @@ export default function StitchNewWebsite({ onOpenOS }) {
 
                 <form className="space-y-4 text-xs" onSubmit={handleKioskLoginSubmit}>
                   <div>
-                    <label className="block text-slate-700 font-medium mb-1">Employee ID / Email</label>
+                    <label className="block text-slate-700 font-medium mb-1">
+                      {staffMode === 'employee' ? 'Employee ID' : 'Kiosk ID'}
+                    </label>
                     <input
                       className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs"
-                      placeholder="Enter your employee ID"
+                      placeholder={staffMode === 'employee' ? 'Enter your employee ID' : 'Enter your Kiosk ID'}
                       required
                       type="text"
                       value={kioskAuth.employeeId}
@@ -1001,11 +1038,20 @@ export default function StitchNewWebsite({ onOpenOS }) {
                   </div>
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block text-slate-700 font-medium">Password</label>
+                      <label className="block text-slate-700 font-medium">
+                        {staffMode === 'employee' ? 'Password' : 'Kiosk PIN / Password'}
+                      </label>
+                      <button
+                        type="button"
+                        className="text-[11px] text-[#2563EB] hover:underline"
+                        onClick={() => alert('Please contact administrator for staff password reset.')}
+                      >
+                        Forgot Password?
+                      </button>
                     </div>
                     <input
                       className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs"
-                      placeholder="Enter your password"
+                      placeholder={staffMode === 'employee' ? 'Enter your password' : 'Enter your Kiosk PIN'}
                       required
                       type="password"
                       value={kioskAuth.password}
@@ -1017,7 +1063,9 @@ export default function StitchNewWebsite({ onOpenOS }) {
                     type="submit"
                     disabled={isSubmitting}
                   >
-                    {isSubmitting ? 'Logging in...' : 'Login'}
+                    {isSubmitting
+                      ? 'Authenticating...'
+                      : (staffMode === 'employee' ? 'Login to Employee Portal' : 'Login to Kiosk Portal')}
                   </button>
                 </form>
 
