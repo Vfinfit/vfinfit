@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'state/auth_provider.dart';
 
 // Auth screens
+import 'screens/auth/welcome_screen.dart';
 import 'screens/auth/client_login_screen.dart';
 
 // Client portal shells & screens
@@ -19,12 +20,12 @@ import 'screens/shared/invoice_preview_screen.dart';
 /// Dedicated Client-Only Mobile Router.
 ///
 /// Security rules:
-///  - Unauthenticated users → /login (ClientLoginScreen)
+///  - Unauthenticated users → /welcome or /login
 ///  - Authenticated users → /client/services
 GoRouter buildRouter(AuthProvider auth) {
   return GoRouter(
     refreshListenable: auth,
-    initialLocation: '/login',
+    initialLocation: '/welcome',
     redirect: (context, state) {
       final loading = auth.loading;
       final session = auth.session;
@@ -34,21 +35,26 @@ GoRouter buildRouter(AuthProvider auth) {
       // Still loading
       if (loading) return null;
 
-      // Not authenticated and no fallback profile → go to login
+      // Not authenticated and no fallback profile → allow /welcome and /login
       if (session == null && profile == null) {
-        if (path.startsWith('/login')) return null;
-        return '/login';
+        if (path == '/welcome' || path.startsWith('/login')) return null;
+        return '/welcome';
       }
 
-      // Authenticated at login screen — route directly to client services
-      if (path.startsWith('/login')) {
+      // Authenticated at welcome or login screen — route directly to client services
+      if (path == '/welcome' || path.startsWith('/login')) {
         return '/client/services';
       }
 
       return null;
     },
     routes: [
-      // ─── Authentication ────────────────────────────────────────────────────
+      // ─── Authentication & Onboarding ──────────────────────────────────────
+      GoRoute(
+        path: '/welcome',
+        name: 'welcome',
+        builder: (_, __) => const WelcomeScreen(),
+      ),
       GoRoute(
         path: '/login',
         name: 'client-login',
