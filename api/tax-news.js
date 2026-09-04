@@ -98,9 +98,11 @@ export default async function handler(req, res) {
   }
 
   const openaiKey = process.env.OPENAI_API_KEY;
+  const groqKey = process.env.GROQ_API_KEY;
+  const geminiKey = process.env.GEMINI_API_KEY;
 
-  if (!openaiKey) {
-    console.warn("[api/tax-news] OPENAI_API_KEY not configured. Returning verified baseline bulletin.");
+  if (!openaiKey && !groqKey && !geminiKey) {
+    console.warn("[api/tax-news] No AI API keys configured. Returning verified baseline bulletin.");
     return res.status(200).json({
       success: true,
       source: 'baseline',
@@ -109,8 +111,7 @@ export default async function handler(req, res) {
     });
   }
 
-  try {
-    const prompt = `You are FINFIT's Chief Statutory Compliance Officer. Provide today's 8 critical Indian tax & corporate compliance circulars and updates (covering CBDT Income Tax, GSTN & GST Council, MCA ROC, Advance Tax, and TDS/TCS).
+  const prompt = `You are FINFIT's Chief Statutory Compliance Officer. Provide today's 8 critical Indian tax & corporate compliance circulars and updates (covering CBDT Income Tax, GSTN & GST Council, MCA ROC, Advance Tax, and TDS/TCS).
 Return a valid JSON array containing exactly 8 objects.
 Format for each object:
 {
@@ -122,39 +123,93 @@ Format for each object:
 }
 Return ONLY the JSON array.`;
 
-    const openAiRes = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${openaiKey}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        messages: [
-          {
-            role: 'system',
-            content: 'You are an automated fiduciary intelligence engine for Indian chartered accountants and businesses. You output pure JSON arrays.'
-          },
-          {
-            role: 'user',
-            content: prompt
-          }
-        ],
-        temperature: 0.3,
-        response_format: { type: "json_object" }
-      })
-    });
+  try {
+    let rawContent = null;
+    let providerName = 'openai';
 
-    if (!openAiRes.ok) {
-      const errText = await openAiRes.text().catch(() => '');
-      throw new Error(`OpenAI API responded with status ${openAiRes.status}: ${errText}`);
+    // 1. Try OpenAI
+    if (openaiKey) {
+      try {
+        const openAiRes = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${openaiKey}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            model: 'gpt-4o-mini',
+            messages: [
+              { role: 'system', content: 'You are an automated fiduciary intelligence engine for Indian chartered accountants and businesses. You output pure JSON arrays.' },
+              { role: 'user', content: prompt }
+            ],
+            temperature: 0.3,
+            response_format: { type: "json_object" }
+          })
+        });
+
+        if (openAiRes.ok) {
+          const data = await openAiRes.json();
+          rawContent = data.choices?.[0]?.message?.content;
+          providerName = 'openai';
+        }
+      } catch (err) {
+        console.warn("[api/tax-news] OpenAI attempt exception:", err.message);
+      }
     }
 
-    const data = await openAiRes.json();
-    const content = data.choices?.[0]?.message?.content;
+    // 2. Try Groq if OpenAI was unavailable
+    if (!rawContent && groqKey) {
+      try {
+        const groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${groqKey}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            model: 'llama-3.3-70b-versatile',
+            messages: [
+              { role: 'system', content: 'You are an automated fiduciary intelligence engine for Indian corporate tax. Output a JSON object containing a "news" array.' },
+              { role: 'user', content: prompt }
+            ],
+            response_format: { type: "json_object" }
+          })
+        });
 
-    if (content) {
-      const parsed = JSON.parse(content);
+        if (groqRes.ok) {
+          const data = await groqRes.json();
+          rawContent = data.choices?.[0]?.message?.content;
+          providerName = 'groq';
+        }
+      } catch (err) {
+        console.warn("[api/tax-news] Groq attempt exception:", err.message);
+      }
+    }
+
+    // 3. Try Gemini if configured
+    if (!rawContent && geminiKey) {
+      try {
+        const geminiRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: "application/json" }
+          })
+        });
+
+        if (geminiRes.ok) {
+          const data = await geminiRes.json();
+          rawContent = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          providerName = 'gemini';
+        }
+      } catch (err) {
+        console.warn("[api/tax-news] Gemini attempt exception:", err.message);
+      }
+    }
+
+    if (rawContent) {
+      const parsed = JSON.parse(rawContent);
       const newsArray = Array.isArray(parsed) ? parsed : (parsed.news || parsed.items || parsed.circulars || Object.values(parsed)[0]);
 
       if (Array.isArray(newsArray) && newsArray.length > 0) {
@@ -172,14 +227,14 @@ Return ONLY the JSON array.`;
 
         return res.status(200).json({
           success: true,
-          source: 'openai-live',
+          source: `${providerName}-live`,
           updated_at: new Date(now).toISOString(),
           news: formatted
         });
       }
     }
 
-    throw new Error("Unexpected OpenAI response format");
+    throw new Error("Unable to parse AI provider response");
 
   } catch (error) {
     console.error("[api/tax-news] Error generating live news:", error.message);
