@@ -27,6 +27,10 @@ export default function StitchNewWebsite({ onOpenClientLogin, onOpenStaffLogin, 
 
   // Scroll to top on view navigation
   const navigateTo = (viewId) => {
+    if (viewId === 'client-login' || viewId === 'client') {
+      if (onOpenClientLogin) onOpenClientLogin();
+      return;
+    }
     setActiveView(viewId);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -34,11 +38,13 @@ export default function StitchNewWebsite({ onOpenClientLogin, onOpenStaffLogin, 
   useEffect(() => {
     // Handle hash or initial query params if present
     const params = new URLSearchParams(window.location.search);
-    const viewParam = params.get('view');
-    if (viewParam) {
+    const viewParam = params.get('view') || params.get('login');
+    if (viewParam === 'client-login' || viewParam === 'client' || viewParam === 'login' || viewParam === 'customer') {
+      if (onOpenClientLogin) onOpenClientLogin();
+    } else if (viewParam) {
       setActiveView(viewParam);
     }
-  }, []);
+  }, [onOpenClientLogin]);
 
   // Handle Contact Form Submission -> System Lead Pipeline
   const handleContactSubmit = async (e) => {
@@ -231,8 +237,8 @@ export default function StitchNewWebsite({ onOpenClientLogin, onOpenStaffLogin, 
           {/* System Action Buttons */}
           <div className="flex items-center space-x-3">
             <button
-              className="text-xs sm:text-sm font-medium px-4 py-2 rounded-md border border-[#E2E8F0] text-slate-700 hover:bg-slate-50 hover:border-slate-400 transition"
-              onClick={() => navigateTo('client-login')}
+              className="text-xs sm:text-sm font-medium px-4 py-2 rounded-md border border-[#E2E8F0] text-slate-700 hover:bg-slate-50 hover:border-slate-400 transition cursor-pointer"
+              onClick={() => onOpenClientLogin ? onOpenClientLogin() : navigateTo('client-login')}
             >
               Client Portal
             </button>
@@ -1066,7 +1072,7 @@ export default function StitchNewWebsite({ onOpenClientLogin, onOpenStaffLogin, 
             <button className="hover:text-[#2563EB]" onClick={() => navigateTo('pricing')}>Pricing</button>
             <button className="hover:text-[#2563EB]" onClick={() => navigateTo('resources')}>Resources</button>
             <button className="hover:text-[#2563EB]" onClick={() => navigateTo('contact')}>Contact</button>
-            <button className="hover:text-[#2563EB] font-medium" onClick={() => navigateTo('client-login')}>Client Login</button>
+            <button className="hover:text-[#2563EB] font-medium" onClick={() => onOpenClientLogin ? onOpenClientLogin() : navigateTo('client-login')}>Client Login</button>
           </div>
         </div>
       </footer>
