@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { submitCallbackLead } from '../services/leadService';
-import { supabase } from '../services/supabaseAuth';
+import { supabase, authService } from '../services/supabaseAuth';
 
-export default function StitchNewWebsite({ onOpenClientLogin, onOpenStaffLogin, onOpenOS }) {
+export default function StitchNewWebsite({ onOpenOS }) {
   const [activeView, setActiveView] = useState('home');
   const [billingCycle, setBillingCycle] = useState('monthly');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -27,10 +27,6 @@ export default function StitchNewWebsite({ onOpenClientLogin, onOpenStaffLogin, 
 
   // Scroll to top on view navigation
   const navigateTo = (viewId) => {
-    if (viewId === 'client-login' || viewId === 'client') {
-      if (onOpenClientLogin) onOpenClientLogin();
-      return;
-    }
     setActiveView(viewId);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -39,12 +35,14 @@ export default function StitchNewWebsite({ onOpenClientLogin, onOpenStaffLogin, 
     // Handle hash or initial query params if present
     const params = new URLSearchParams(window.location.search);
     const viewParam = params.get('view') || params.get('login');
-    if (viewParam === 'client-login' || viewParam === 'client' || viewParam === 'login' || viewParam === 'customer') {
-      if (onOpenClientLogin) onOpenClientLogin();
+    if (viewParam === 'client-login' || viewParam === 'client') {
+      setActiveView('client-login');
+    } else if (viewParam === 'kiosk-login' || viewParam === 'kiosk' || viewParam === 'staff') {
+      setActiveView('kiosk-login');
     } else if (viewParam) {
       setActiveView(viewParam);
     }
-  }, [onOpenClientLogin]);
+  }, []);
 
   // Handle Contact Form Submission -> System Lead Pipeline
   const handleContactSubmit = async (e) => {
@@ -67,82 +65,57 @@ export default function StitchNewWebsite({ onOpenClientLogin, onOpenStaffLogin, 
     }
   };
 
-  // Handle Client Portal Login Submission
+  // Handle Client Portal Login Submission directly on stitch auth box
   const handleClientLoginSubmit = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
     setClientAuthStatus(null);
     try {
-      // Check Supabase Auth or direct portal hook
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const res = await authService.signIn({
         email: clientAuth.emailOrPhone,
         password: clientAuth.password,
+        roleHint: 'CUSTOMER'
       });
 
-      if (error) {
-        // Fallback: If modal callback provided or manual check
-        if (onOpenClientLogin) {
-          onOpenClientLogin();
-          return;
-        }
-        setClientAuthStatus({ type: 'error', msg: error.message || 'Invalid client credentials.' });
+      if (!res.success) {
+        setClientAuthStatus({ type: 'error', msg: res.error || 'Invalid client credentials.' });
       } else {
-        setClientAuthStatus({ type: 'success', msg: 'Login successful! Redirecting to client portal...' });
+        setClientAuthStatus({ type: 'success', msg: 'Authentication successful! Redirecting to client portal dashboard...' });
         setTimeout(() => {
-          window.location.href = '/dashboard/';
-        }, 1000);
+          window.location.href = '/dashboard.html?role=CUSTOMER';
+        }, 500);
       }
     } catch (err) {
-      if (onOpenClientLogin) {
-        onOpenClientLogin();
-      } else {
-        setClientAuthStatus({ type: 'error', msg: 'Authentication failed. Please check your credentials.' });
-      }
+      setClientAuthStatus({ type: 'error', msg: 'Authentication failed. Please check your credentials.' });
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Handle Kiosk / Employee Login Submission
+  // Handle Kiosk / Employee Login Submission directly on stitch auth box
   const handleKioskLoginSubmit = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
     setKioskAuthStatus(null);
     try {
-      const stored = localStorage.getItem('finfit_auth_session');
-      const session = stored ? JSON.parse(stored) : null;
-      if (session?.authenticated) {
-        if (onOpenOS) onOpenOS();
-        else window.location.href = '/dashboard/';
-        return;
-      }
-
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: kioskAuth.employeeId.includes('@') ? kioskAuth.employeeId : `${kioskAuth.employeeId}@vfinfit.com`,
+      const email = kioskAuth.employeeId.includes('@') ? kioskAuth.employeeId : `${kioskAuth.employeeId}@vfinfit.com`;
+      const res = await authService.signIn({
+        email,
         password: kioskAuth.password,
+        roleHint: 'employee'
       });
 
-      if (!error && data?.session) {
-        localStorage.setItem('finfit_auth_session', JSON.stringify({
-          authenticated: true,
-          role: 'EMPLOYEE',
-          user: data.user
-        }));
-        setKioskAuthStatus({ type: 'success', msg: 'Authenticated successfully! Opening employee dashboard...' });
+      if (!res.success) {
+        setKioskAuthStatus({ type: 'error', msg: res.error || 'Invalid employee ID or password.' });
+      } else {
+        setKioskAuthStatus({ type: 'success', msg: 'Authenticated successfully! Opening dashboard...' });
         setTimeout(() => {
           if (onOpenOS) onOpenOS();
-          else window.location.href = '/dashboard/';
-        }, 800);
-      } else {
-        if (onOpenStaffLogin) {
-          onOpenStaffLogin();
-        } else {
-          setKioskAuthStatus({ type: 'error', msg: 'Invalid employee ID or password.' });
-        }
+          else window.location.href = '/dashboard.html?role=ADMIN';
+        }, 500);
       }
     } catch (err) {
-      if (onOpenStaffLogin) onOpenStaffLogin();
-      else setKioskAuthStatus({ type: 'error', msg: 'Authentication error. Please try again.' });
+      setKioskAuthStatus({ type: 'error', msg: 'Authentication error. Please try again.' });
     } finally {
       setIsSubmitting(false);
     }
@@ -238,7 +211,7 @@ export default function StitchNewWebsite({ onOpenClientLogin, onOpenStaffLogin, 
           <div className="flex items-center space-x-3">
             <button
               className="text-xs sm:text-sm font-medium px-4 py-2 rounded-md border border-[#E2E8F0] text-slate-700 hover:bg-slate-50 hover:border-slate-400 transition cursor-pointer"
-              onClick={() => onOpenClientLogin ? onOpenClientLogin() : navigateTo('client-login')}
+              onClick={() => navigateTo('client-login')}
             >
               Client Portal
             </button>
@@ -1072,7 +1045,7 @@ export default function StitchNewWebsite({ onOpenClientLogin, onOpenStaffLogin, 
             <button className="hover:text-[#2563EB]" onClick={() => navigateTo('pricing')}>Pricing</button>
             <button className="hover:text-[#2563EB]" onClick={() => navigateTo('resources')}>Resources</button>
             <button className="hover:text-[#2563EB]" onClick={() => navigateTo('contact')}>Contact</button>
-            <button className="hover:text-[#2563EB] font-medium" onClick={() => onOpenClientLogin ? onOpenClientLogin() : navigateTo('client-login')}>Client Login</button>
+            <button className="hover:text-[#2563EB] font-medium" onClick={() => navigateTo('client-login')}>Client Login</button>
           </div>
         </div>
       </footer>
