@@ -190,7 +190,7 @@ class _ClientServicesScreenState extends State<ClientServicesScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: blueAccent, width: 1.5),
+                    borderSide: const BorderSide(color: Color(0xFF1D24AB), width: 1.5),
                   ),
                 ),
               ),
