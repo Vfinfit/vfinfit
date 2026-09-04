@@ -50,9 +50,9 @@ class _ClientServicesScreenState extends State<ClientServicesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const navy = Color(0xFF0B192C);
-    const blueAccent = Color(0xFF2563EB);
-    const emerald = Color(0xFF00B774);
+    const primaryBlue = Color(0xFF1D24AB);
+    const darkNavy = Color(0xFF0F172A);
+    const emerald = Color(0xFF059669);
 
     final filtered = _services.where((s) {
       final cat = (s['category'] ?? 'VALUE_ADDED').toString().toUpperCase();
@@ -65,10 +65,10 @@ class _ClientServicesScreenState extends State<ClientServicesScreen> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F9),
+      backgroundColor: const Color(0xFFF8FAFC),
       body: RefreshIndicator(
         onRefresh: _loadServices,
-        color: blueAccent,
+        color: primaryBlue,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
@@ -80,14 +80,14 @@ class _ClientServicesScreenState extends State<ClientServicesScreen> {
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF071747), Color(0xFF1E3A8A)],
+                    colors: [Color(0xFF1D24AB), Color(0xFF0F172A)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.12),
+                      color: const Color(0xFF1D24AB).withValues(alpha: 0.18),
                       blurRadius: 16,
                       offset: const Offset(0, 4),
                     ),
@@ -209,12 +209,12 @@ class _ClientServicesScreenState extends State<ClientServicesScreen> {
                     return GestureDetector(
                       onTap: () => setState(() => _selectedCategory = cat['key']!),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                         decoration: BoxDecoration(
-                          color: isSelected ? navy : Colors.white,
+                          color: isSelected ? primaryBlue : Colors.white,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: isSelected ? navy : const Color(0xFFC9D0DA),
+                            color: isSelected ? primaryBlue : const Color(0xFFCBD5E1),
                           ),
                         ),
                         child: Text(
@@ -222,7 +222,7 @@ class _ClientServicesScreenState extends State<ClientServicesScreen> {
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                            color: isSelected ? Colors.white : const Color(0xFF3C4757),
+                            color: isSelected ? Colors.white : const Color(0xFF334155),
                           ),
                         ),
                       ),
@@ -241,7 +241,7 @@ class _ClientServicesScreenState extends State<ClientServicesScreen> {
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFF6B7686),
+                      color: Color(0xFF64748B),
                       letterSpacing: 0.5,
                     ),
                   ),
@@ -253,7 +253,7 @@ class _ClientServicesScreenState extends State<ClientServicesScreen> {
                       }),
                       child: const Text(
                         'Reset Filters',
-                        style: TextStyle(fontSize: 11, color: blueAccent, fontWeight: FontWeight.w600),
+                        style: TextStyle(fontSize: 11, color: primaryBlue, fontWeight: FontWeight.w600),
                       ),
                     ),
                 ],
@@ -264,7 +264,7 @@ class _ClientServicesScreenState extends State<ClientServicesScreen> {
               if (_loading)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 40),
-                  child: Center(child: CircularProgressIndicator(color: blueAccent)),
+                  child: Center(child: CircularProgressIndicator(color: primaryBlue)),
                 )
               else if (filtered.isEmpty)
                 Container(
@@ -326,7 +326,7 @@ class _ClientServicesScreenState extends State<ClientServicesScreen> {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFEDF1F6),
+                                        color: const Color(0xFFEEF2F6),
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Text(
@@ -334,7 +334,7 @@ class _ClientServicesScreenState extends State<ClientServicesScreen> {
                                         style: const TextStyle(
                                           fontSize: 9,
                                           fontWeight: FontWeight.w700,
-                                          color: Color(0xFF3C4757),
+                                          color: Color(0xFF475569),
                                         ),
                                       ),
                                     ),
@@ -344,7 +344,7 @@ class _ClientServicesScreenState extends State<ClientServicesScreen> {
                                       style: const TextStyle(
                                         fontSize: 14,
                                         fontWeight: FontWeight.w700,
-                                        color: navy,
+                                        color: darkNavy,
                                       ),
                                     ),
                                   ],
@@ -355,7 +355,7 @@ class _ClientServicesScreenState extends State<ClientServicesScreen> {
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w800,
-                                  color: price != null ? emerald : const Color(0xFF6B7686),
+                                  color: price != null ? emerald : const Color(0xFF64748B),
                                   fontFamily: 'monospace',
                                 ),
                               ),
@@ -369,7 +369,7 @@ class _ClientServicesScreenState extends State<ClientServicesScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 11.5,
-                                color: Color(0xFF6B7686),
+                                color: Color(0xFF64748B),
                                 height: 1.4,
                               ),
                             ),
@@ -380,11 +380,11 @@ class _ClientServicesScreenState extends State<ClientServicesScreen> {
                             children: [
                               ElevatedButton(
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: navy,
+                                  backgroundColor: primaryBlue,
                                   foregroundColor: Colors.white,
                                   elevation: 0,
                                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                 ),
                                 onPressed: () => _applyForService(item),
                                 child: const Row(

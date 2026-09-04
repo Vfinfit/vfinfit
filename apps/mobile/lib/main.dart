@@ -12,7 +12,7 @@ Future<void> main() async {
 
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
-      statusBarColor: Color(0xFF0B192C),
+      statusBarColor: Color(0xFF1D24AB),
       statusBarIconBrightness: Brightness.light,
       systemNavigationBarColor: Colors.white,
       systemNavigationBarIconBrightness: Brightness.dark,
@@ -53,18 +53,21 @@ class VfinfitMobileApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Vfinfit – Financial Compliance Portal',
+      title: 'Vfinfit – Client Compliance Portal',
       debugShowCheckedModeBanner: false,
       routerConfig: router,
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF0B192C),
+          seedColor: const Color(0xFF1D24AB),
+          primary: const Color(0xFF1D24AB),
+          secondary: const Color(0xFFFFCC00),
+          surface: Colors.white,
           brightness: Brightness.light,
         ),
-        scaffoldBackgroundColor: const Color(0xFFF4F6F9),
+        scaffoldBackgroundColor: const Color(0xFFF8FAFC),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF0B192C),
+          backgroundColor: Color(0xFF1D24AB),
           foregroundColor: Colors.white,
           elevation: 0,
           centerTitle: false,
@@ -85,10 +88,11 @@ class VfinfitMobileApp extends StatelessWidget {
         navigationBarTheme: NavigationBarThemeData(
           backgroundColor: Colors.white,
           elevation: 0,
+          indicatorColor: const Color(0xFFEEF0FF),
           labelTextStyle: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
               return const TextStyle(
-                  fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF0B192C));
+                  fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF1D24AB));
             }
             return const TextStyle(
                 fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFF64748B));
@@ -98,26 +102,26 @@ class VfinfitMobileApp extends StatelessWidget {
           filled: true,
           fillColor: const Color(0xFFF8FAFC),
           contentPadding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-            borderSide: const BorderSide(color: Color(0xFFC9D0DA)),
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-            borderSide: const BorderSide(color: Color(0xFFC9D0DA)),
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(10),
             borderSide:
-                const BorderSide(color: Color(0xFF0B192C), width: 1.5),
+                const BorderSide(color: Color(0xFF1D24AB), width: 1.8),
           ),
         ),
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
             elevation: 0,
             shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8)),
+                borderRadius: BorderRadius.circular(10)),
           ),
         ),
         snackBarTheme: const SnackBarThemeData(

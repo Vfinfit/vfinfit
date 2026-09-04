@@ -539,66 +539,11 @@ class _ClientLoginScreenState extends State<ClientLoginScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 32),
-
-                  // FOOTER AREA: Kiosk / Employee Login
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFC9D0DA)),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Authorized Staff or Kiosk?',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: navy,
-                              ),
-                            ),
-                            SizedBox(height: 2),
-                            Text(
-                              'Counter workstation login',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: Color(0xFF6B7686),
-                              ),
-                            ),
-                          ],
-                        ),
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFEDF1F6),
-                            foregroundColor: navy,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              side: const BorderSide(color: Color(0xFFC9D0DA)),
-                            ),
-                          ),
-                          onPressed: () => context.push('/login/kiosk'),
-                          icon: const Icon(Icons.storefront, size: 16),
-                          label: const Text(
-                            'Kiosk / Employee Login',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 24),
                   const Text(
                     '© 2026 Vfinfit Financial Services Pvt. Ltd. · All rights reserved',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 10.5, color: Color(0xFF8A94A3)),
+                    style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
                   ),
                 ],
               ),

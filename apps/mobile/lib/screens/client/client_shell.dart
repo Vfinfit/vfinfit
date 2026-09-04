@@ -20,29 +20,28 @@ class ClientShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const navy = Color(0xFF0B192C);
-    const blueAccent = Color(0xFF2563EB);
+    const primaryBlue = Color(0xFF1D24AB);
     final user = context.watch<AuthProvider>().profile;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F9),
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        backgroundColor: navy,
+        backgroundColor: primaryBlue,
         elevation: 0,
         titleSpacing: 16,
         title: Row(
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(10),
               child: Image.asset(
                 'assets/icon/icon.png',
                 width: 32,
                 height: 32,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Icon(Icons.shield, color: Colors.white, size: 24),
+                errorBuilder: (_, __, ___) => const Icon(Icons.shield_outlined, color: Colors.white, size: 24),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -59,7 +58,7 @@ class ClientShell extends StatelessWidget {
                 Text(
                   user?.name ?? 'Client Portal',
                   style: const TextStyle(
-                    color: Color(0xFF94A3B8),
+                    color: Color(0xFFCBD5E1),
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
                   ),
@@ -74,7 +73,7 @@ class ClientShell extends StatelessWidget {
             child: IconButton(
               icon: CircleAvatar(
                 radius: 16,
-                backgroundColor: const Color(0xFF1E3A8A),
+                backgroundColor: const Color(0xFF333BD1),
                 child: Text(
                   (user?.name.isNotEmpty == true)
                       ? user!.name.substring(0, 1).toUpperCase()
@@ -101,7 +100,7 @@ class ClientShell extends StatelessWidget {
           child: NavigationBar(
             backgroundColor: Colors.white,
             elevation: 0,
-            indicatorColor: const Color(0xFFEAF0FB),
+            indicatorColor: const Color(0xFFEEF0FF),
             selectedIndex: shell.currentIndex,
             onDestinationSelected: (idx) => shell.goBranch(
               idx,
@@ -109,23 +108,23 @@ class ClientShell extends StatelessWidget {
             ),
             destinations: const [
               NavigationDestination(
-                icon: Icon(Icons.storefront_outlined, color: Color(0xFF64748B)),
-                selectedIcon: Icon(Icons.storefront, color: blueAccent),
+                icon: Icon(Icons.grid_view_outlined, color: Color(0xFF64748B)),
+                selectedIcon: Icon(Icons.grid_view_rounded, color: primaryBlue),
                 label: 'Services',
               ),
               NavigationDestination(
-                icon: Icon(Icons.assignment_outlined, color: Color(0xFF64748B)),
-                selectedIcon: Icon(Icons.assignment, color: blueAccent),
+                icon: Icon(Icons.track_changes_outlined, color: Color(0xFF64748B)),
+                selectedIcon: Icon(Icons.track_changes_rounded, color: primaryBlue),
                 label: 'Applications',
               ),
               NavigationDestination(
-                icon: Icon(Icons.lock_clock_outlined, color: Color(0xFF64748B)),
-                selectedIcon: Icon(Icons.lock_clock, color: blueAccent),
+                icon: Icon(Icons.folder_shared_outlined, color: Color(0xFF64748B)),
+                selectedIcon: Icon(Icons.folder_shared_rounded, color: primaryBlue),
                 label: 'Vault',
               ),
               NavigationDestination(
                 icon: Icon(Icons.receipt_long_outlined, color: Color(0xFF64748B)),
-                selectedIcon: Icon(Icons.receipt_long, color: blueAccent),
+                selectedIcon: Icon(Icons.receipt_long_rounded, color: primaryBlue),
                 label: 'Invoices',
               ),
             ],
