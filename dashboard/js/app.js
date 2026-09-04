@@ -2075,7 +2075,15 @@ const FinfitApp = {
             <div class="op-field"><label>State Name</label><input type="text" id="cust-state-name" placeholder="Bihar" /></div>
           </div>
         </div>
-        <button type="submit" class="op-btn" style="width:100%;padding:11px;margin-top:4px">Create Customer Profile</button>
+        <div class="op-field-section" style="margin-top:4px">
+          <div class="op-field-section-title" style="color:var(--op-navy)"><i class="fa-solid fa-mobile-screen" style="margin-right:5px"></i>App Login Credentials</div>
+          <div class="op-field">
+            <label>App Login Password <span style="color:var(--op-text-faint);font-weight:400">(optional — for Client Portal mobile app)</span></label>
+            <input type="password" id="cust-password" placeholder="Set a password so client can login to the app" autocomplete="new-password" />
+            <div style="font-size:10.5px;color:var(--op-text-faint);margin-top:4px">Leave blank if you want the client to use OTP / magic link login instead. Min 6 characters if set.</div>
+          </div>
+        </div>
+        <button type="submit" class="op-btn" style="width:100%;padding:11px;margin-top:8px"><i class="fa-solid fa-user-check" style="margin-right:6px"></i>Create Customer Profile</button>
       </form>
     `;
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
@@ -2094,6 +2102,7 @@ const FinfitApp = {
     const pincodeEl = document.getElementById("cust-pincode");
     const stateCodeEl = document.getElementById("cust-state-code");
     const stateNameEl = document.getElementById("cust-state-name");
+    const passwordEl = document.getElementById("cust-password");
 
     const email = emailEl ? emailEl.value.trim() : "";
     const name = nameEl ? nameEl.value.trim() : (email ? email.split('@')[0] : "New Client");
@@ -2105,10 +2114,21 @@ const FinfitApp = {
     const pincode = pincodeEl ? pincodeEl.value : "";
     const stateCode = stateCodeEl ? stateCodeEl.value : "";
     const stateName = stateNameEl ? stateNameEl.value : "";
+    const password = passwordEl ? passwordEl.value.trim() : "";
 
-    const res = await FinfitAPI.createCustomer({ name, email, phone, referralSource, serviceId, address, city, pincode, stateCode, stateName });
+    if (!email) { this.showToast("Email address is required.", "danger"); return; }
+    if (!name) { this.showToast("Customer name is required.", "danger"); return; }
+
+    const submitBtn = e?.target?.querySelector('[type="submit"]');
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Creating..."; }
+
+    const res = await FinfitAPI.createCustomer({ name, email, phone, referralSource, serviceId, address, city, pincode, stateCode, stateName, password });
     this.closeModal();
-    this.showToast(`Customer ${name} added to directory!`, "success");
+    if (password) {
+      this.showToast(`✅ ${name} registered! They can now login to the mobile app with their email and password.`, "success");
+    } else {
+      this.showToast(`✅ ${name} added to directory! They can login via Email OTP on the mobile app.`, "success");
+    }
     await this.renderAdminCustomers();
   },
 

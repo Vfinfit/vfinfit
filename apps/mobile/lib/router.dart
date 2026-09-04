@@ -46,8 +46,8 @@ GoRouter buildRouter(AuthProvider auth) {
       // Still loading — show nothing yet
       if (loading) return null;
 
-      // Not authenticated → always go to login
-      if (session == null) {
+      // Not authenticated and no fallback profile → go to login
+      if (session == null && profile == null) {
         if (path.startsWith('/login')) return null;
         return '/login';
       }

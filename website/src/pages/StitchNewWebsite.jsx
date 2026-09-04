@@ -1,0 +1,1077 @@
+import React, { useState, useEffect } from 'react';
+import { submitCallbackLead } from '../services/leadService';
+import { supabase } from '../services/supabaseAuth';
+
+export default function StitchNewWebsite({ onOpenClientLogin, onOpenStaffLogin, onOpenOS }) {
+  const [activeView, setActiveView] = useState('home');
+  const [billingCycle, setBillingCycle] = useState('monthly');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [contactStatus, setContactStatus] = useState(null);
+
+  // Form states for contact page
+  const [contactForm, setContactForm] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    subject: '',
+    message: ''
+  });
+
+  // Client Login form state
+  const [clientAuth, setClientAuth] = useState({ emailOrPhone: '', password: '' });
+  const [clientAuthStatus, setClientAuthStatus] = useState(null);
+
+  // Kiosk/Employee Login form state
+  const [kioskAuth, setKioskAuth] = useState({ employeeId: '', password: '' });
+  const [kioskAuthStatus, setKioskAuthStatus] = useState(null);
+
+  // Scroll to top on view navigation
+  const navigateTo = (viewId) => {
+    setActiveView(viewId);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    // Handle hash or initial query params if present
+    const params = new URLSearchParams(window.location.search);
+    const viewParam = params.get('view');
+    if (viewParam) {
+      setActiveView(viewParam);
+    }
+  }, []);
+
+  // Handle Contact Form Submission -> System Lead Pipeline
+  const handleContactSubmit = async (e) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    setContactStatus(null);
+    try {
+      await submitCallbackLead({
+        name: contactForm.name + (contactForm.email ? ` (${contactForm.email})` : ''),
+        phone: contactForm.phone || 'N/A',
+        topic: contactForm.subject || 'Website Inquiry',
+        preferredTime: contactForm.message ? `Message: ${contactForm.message}` : 'Immediate'
+      });
+      setContactStatus({ type: 'success', msg: 'Thank you! Your message has been received by our team and dispatched to the dashboard.' });
+      setContactForm({ name: '', email: '', phone: '', subject: '', message: '' });
+    } catch (err) {
+      setContactStatus({ type: 'error', msg: 'Failed to send message. Please try again or call us directly.' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Handle Client Portal Login Submission
+  const handleClientLoginSubmit = async (e) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    setClientAuthStatus(null);
+    try {
+      // Check Supabase Auth or direct portal hook
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: clientAuth.emailOrPhone,
+        password: clientAuth.password,
+      });
+
+      if (error) {
+        // Fallback: If modal callback provided or manual check
+        if (onOpenClientLogin) {
+          onOpenClientLogin();
+          return;
+        }
+        setClientAuthStatus({ type: 'error', msg: error.message || 'Invalid client credentials.' });
+      } else {
+        setClientAuthStatus({ type: 'success', msg: 'Login successful! Redirecting to client portal...' });
+        setTimeout(() => {
+          window.location.href = '/dashboard/';
+        }, 1000);
+      }
+    } catch (err) {
+      if (onOpenClientLogin) {
+        onOpenClientLogin();
+      } else {
+        setClientAuthStatus({ type: 'error', msg: 'Authentication failed. Please check your credentials.' });
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Handle Kiosk / Employee Login Submission
+  const handleKioskLoginSubmit = async (e) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    setKioskAuthStatus(null);
+    try {
+      const stored = localStorage.getItem('finfit_auth_session');
+      const session = stored ? JSON.parse(stored) : null;
+      if (session?.authenticated) {
+        if (onOpenOS) onOpenOS();
+        else window.location.href = '/dashboard/';
+        return;
+      }
+
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: kioskAuth.employeeId.includes('@') ? kioskAuth.employeeId : `${kioskAuth.employeeId}@vfinfit.com`,
+        password: kioskAuth.password,
+      });
+
+      if (!error && data?.session) {
+        localStorage.setItem('finfit_auth_session', JSON.stringify({
+          authenticated: true,
+          role: 'EMPLOYEE',
+          user: data.user
+        }));
+        setKioskAuthStatus({ type: 'success', msg: 'Authenticated successfully! Opening employee dashboard...' });
+        setTimeout(() => {
+          if (onOpenOS) onOpenOS();
+          else window.location.href = '/dashboard/';
+        }, 800);
+      } else {
+        if (onOpenStaffLogin) {
+          onOpenStaffLogin();
+        } else {
+          setKioskAuthStatus({ type: 'error', msg: 'Invalid employee ID or password.' });
+        }
+      }
+    } catch (err) {
+      if (onOpenStaffLogin) onOpenStaffLogin();
+      else setKioskAuthStatus({ type: 'error', msg: 'Authentication error. Please try again.' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const mainNavIds = ['home', 'services', 'pricing', 'about', 'resources', 'contact'];
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50/30 text-slate-800 antialiased font-sans">
+      
+      {/* BEGIN: MainHeader */}
+      <header className="bg-white border-b border-[#E2E8F0] sticky top-0 z-40">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+          
+          {/* Brand Logo */}
+          <button className="flex flex-col group text-left focus:outline-none" onClick={() => navigateTo('home')}>
+            <div className="flex items-center gap-1.5">
+              <span className="text-2xl font-bold tracking-tight text-[#0B1528] group-hover:text-[#2563EB] transition">
+                VFinFit
+              </span>
+            </div>
+            <span className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold -mt-1">
+              Tax Consultancy
+            </span>
+          </button>
+
+          {/* Desktop Navigation Links */}
+          <nav className="hidden md:flex items-center space-x-8 text-sm font-medium text-slate-700">
+            <button
+              className={`hover:text-[#2563EB] transition ${activeView === 'home' ? 'text-[#2563EB] font-semibold' : ''}`}
+              onClick={() => navigateTo('home')}
+            >
+              Home
+            </button>
+
+            {/* Services Dropdown Anchor */}
+            <div className="relative group py-2">
+              <button
+                className={`flex items-center gap-1 hover:text-[#2563EB] focus:outline-none transition ${
+                  ['services', 'gst', 'income-tax', 'business-comp', 'audit', 'payroll', 'startup', 'intl-tax', 'other-services'].includes(activeView)
+                    ? 'text-[#2563EB] font-semibold'
+                    : ''
+                }`}
+                onClick={() => navigateTo('services')}
+              >
+                <span>Services</span>
+                <svg className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#2563EB] transition-transform duration-200 group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path d="M19 9l-7 7-7-7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path>
+                </svg>
+              </button>
+
+              {/* Hover Dropdown Menu */}
+              <div className="absolute left-0 top-full pt-1 hidden group-hover:block w-56 bg-white border border-[#E2E8F0] rounded-lg shadow-xl py-2 z-50">
+                <button className="block w-full text-left px-4 py-2 text-xs font-semibold text-[#2563EB] uppercase tracking-wider border-b border-slate-100 hover:bg-slate-50" onClick={() => navigateTo('services')}>All Services Overview</button>
+                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#2563EB]" onClick={() => navigateTo('gst')}>GST Compliance</button>
+                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#2563EB]" onClick={() => navigateTo('income-tax')}>Income Tax Services</button>
+                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#2563EB]" onClick={() => navigateTo('business-comp')}>Business Compliance</button>
+                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#2563EB]" onClick={() => navigateTo('audit')}>Audit &amp; Assurance</button>
+                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#2563EB]" onClick={() => navigateTo('payroll')}>Payroll Services</button>
+                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#2563EB]" onClick={() => navigateTo('startup')}>Startup Services</button>
+                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#2563EB]" onClick={() => navigateTo('intl-tax')}>International Taxation</button>
+                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#2563EB]" onClick={() => navigateTo('other-services')}>Other Services</button>
+              </div>
+            </div>
+
+            <button
+              className={`hover:text-[#2563EB] transition ${activeView === 'pricing' ? 'text-[#2563EB] font-semibold' : ''}`}
+              onClick={() => navigateTo('pricing')}
+            >
+              Pricing
+            </button>
+            <button
+              className={`hover:text-[#2563EB] transition ${activeView === 'about' ? 'text-[#2563EB] font-semibold' : ''}`}
+              onClick={() => navigateTo('about')}
+            >
+              About Us
+            </button>
+            <button
+              className={`hover:text-[#2563EB] transition ${activeView === 'resources' ? 'text-[#2563EB] font-semibold' : ''}`}
+              onClick={() => navigateTo('resources')}
+            >
+              Resources
+            </button>
+            <button
+              className={`hover:text-[#2563EB] transition ${activeView === 'contact' ? 'text-[#2563EB] font-semibold' : ''}`}
+              onClick={() => navigateTo('contact')}
+            >
+              Contact
+            </button>
+          </nav>
+
+          {/* System Action Buttons */}
+          <div className="flex items-center space-x-3">
+            <button
+              className="text-xs sm:text-sm font-medium px-4 py-2 rounded-md border border-[#E2E8F0] text-slate-700 hover:bg-slate-50 hover:border-slate-400 transition"
+              onClick={() => navigateTo('client-login')}
+            >
+              Client Portal
+            </button>
+            <button
+              className="text-xs sm:text-sm font-medium px-4 py-2 rounded-md bg-[#0B1528] text-white hover:bg-slate-900 transition flex items-center gap-1.5 shadow-sm"
+              onClick={() => navigateTo('kiosk-login')}
+            >
+              <span>Kiosk / Employee Login</span>
+            </button>
+          </div>
+
+        </div>
+      </header>
+      {/* END: MainHeader */}
+
+      {/* MAIN CONTAINER WITH ALL PAGE VIEWS */}
+      <main className="flex-grow">
+        
+        {/* VIEW 1: HOME PAGE */}
+        {activeView === 'home' && (
+          <div className="page-view active" id="view-home">
+            {/* Hero Section */}
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-20">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+                {/* Left Column Content */}
+                <div className="lg:col-span-7 space-y-6">
+                  <span className="inline-block text-xs font-bold uppercase tracking-wider text-[#2563EB] bg-blue-50 px-3 py-1 rounded-full">
+                    TAX CONSULTANCY &amp; COMPLIANCE SERVICES
+                  </span>
+                  <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold font-serif text-[#0B1528] tracking-tight leading-[1.15]">
+                    Tax Compliance.<br />
+                    <span className="text-[#0B1528]">Simplified. Reliable. Trusted.</span>
+                  </h1>
+                  <p className="text-base sm:text-lg text-[#64748B] leading-relaxed max-w-xl">
+                    VFinFit helps businesses and individuals stay compliant, minimize taxes, and focus on what matters most — growth.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-4 pt-2">
+                    <button
+                      className="px-6 py-3 bg-[#0B1528] text-white text-sm font-semibold rounded shadow-sm hover:bg-slate-900 transition"
+                      onClick={() => navigateTo('services')}
+                    >
+                      Explore Services
+                    </button>
+                    <button
+                      className="px-6 py-3 border border-[#E2E8F0] text-[#0B1528] text-sm font-semibold rounded bg-white hover:bg-slate-50 transition shadow-sm"
+                      onClick={() => navigateTo('contact')}
+                    >
+                      Contact Us
+                    </button>
+                  </div>
+                  {/* Trust Badges Row */}
+                  <div className="grid grid-cols-3 gap-6 pt-10 border-t border-[#E2E8F0]">
+                    <div className="flex items-center space-x-3">
+                      <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-[#2563EB] flex-shrink-0">
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path></svg>
+                      </div>
+                      <div>
+                        <div className="font-bold text-base text-[#0B1528]">100%</div>
+                        <div className="text-xs text-[#64748B]">Compliance Focused</div>
+                      </div>
+                    </div>
+                    <div className="flex items-center space-x-3">
+                      <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-[#2563EB] flex-shrink-0">
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path></svg>
+                      </div>
+                      <div>
+                        <div className="font-bold text-base text-[#0B1528]">10K+</div>
+                        <div className="text-xs text-[#64748B]">Clients Served</div>
+                      </div>
+                    </div>
+                    <div className="flex items-center space-x-3">
+                      <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-[#2563EB] flex-shrink-0">
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 14l9-5-9-5-9 5 9 5zm0 7l9-5-9-5-9 5 9 5z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path></svg>
+                      </div>
+                      <div>
+                        <div className="font-bold text-base text-[#0B1528]">Expert</div>
+                        <div className="text-xs text-[#64748B]">Tax Professionals</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right Column Hero Imagery */}
+                <div className="lg:col-span-5 relative">
+                  <div className="relative rounded-2xl overflow-hidden shadow-2xl bg-slate-100 aspect-[4/5] border border-slate-200">
+                    <img
+                      alt="Corporate office desk overlooking financial city center skyline"
+                      className="w-full h-full object-cover object-center"
+                      src="https://lh3.googleusercontent.com/aida-public/AB6AXuDD9Kmbwuv7eWAlmAu26Y0IbZNCa016OuyI0nhBHAwttVtZEc-haPICk3n0XYwZa8mV1zioE7skOqw_X0tK7Xi0RrE9U31LZPVAEXCBz_XLlowYvKDMe1SSO9o6wM5BGBch_wGjtAQqdGTl3Fp1y_3ZVHN_E96UqDqVaIV8a0DZ9WVRsp_9AYnIQLyaNh_Er7uW71fMGzDSOSIq6VX2LMOPKxA_XPW0_EtQN8B7PTJ2J1xNUcLk92BN"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#0B1528]/30 to-transparent"></div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Section: Our Core Services */}
+            <section className="bg-white py-16 border-t border-[#E2E8F0]">
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div className="text-center max-w-2xl mx-auto mb-12">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#2563EB]">WHAT WE DO</span>
+                  <h2 className="text-3xl font-bold font-serif text-[#0B1528] mt-1">Our Core Services</h2>
+                  <p class="text-sm text-[#64748B] mt-2">End-to-end tax, compliance, and business support services tailored for you.</p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                  {/* Core 1 */}
+                  <div className="cursor-pointer bg-white border border-[#E2E8F0] hover:border-[#2563EB] hover:shadow-lg transition rounded-xl p-6 flex flex-col items-center text-center group" onClick={() => navigateTo('gst')}>
+                    <div className="w-12 h-12 rounded-lg bg-blue-50 text-[#2563EB] flex items-center justify-center mb-4 group-hover:bg-[#2563EB] group-hover:text-white transition">
+                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                    </div>
+                    <h3 className="font-bold text-base text-[#0B1528] mb-2">GST Compliance</h3>
+                    <p className="text-xs text-[#64748B] leading-relaxed">Registration, filing, return reconciliation, and advisory.</p>
+                  </div>
+                  {/* Core 2 */}
+                  <div className="cursor-pointer bg-white border border-[#E2E8F0] hover:border-[#2563EB] hover:shadow-lg transition rounded-xl p-6 flex flex-col items-center text-center group" onClick={() => navigateTo('income-tax')}>
+                    <div className="w-12 h-12 rounded-lg bg-blue-50 text-[#2563EB] flex items-center justify-center mb-4 group-hover:bg-[#2563EB] group-hover:text-white transition">
+                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                    </div>
+                    <h3 className="font-bold text-base text-[#0B1528] mb-2">Income Tax Services</h3>
+                    <p className="text-xs text-[#64748B] leading-relaxed">ITR filing, tax planning, TDS, and representation.</p>
+                  </div>
+                  {/* Core 3 */}
+                  <div className="cursor-pointer bg-white border border-[#E2E8F0] hover:border-[#2563EB] hover:shadow-lg transition rounded-xl p-6 flex flex-col items-center text-center group" onClick={() => navigateTo('business-comp')}>
+                    <div className="w-12 h-12 rounded-lg bg-blue-50 text-[#2563EB] flex items-center justify-center mb-4 group-hover:bg-[#2563EB] group-hover:text-white transition">
+                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                    </div>
+                    <h3 className="font-bold text-base text-[#0B1528] mb-2">Business Compliance</h3>
+                    <p className="text-xs text-[#64748B] leading-relaxed">ROC filings, incorporation, annual compliance, and more.</p>
+                  </div>
+                  {/* Core 4 */}
+                  <div className="cursor-pointer bg-white border border-[#E2E8F0] hover:border-[#2563EB] hover:shadow-lg transition rounded-xl p-6 flex flex-col items-center text-center group" onClick={() => navigateTo('audit')}>
+                    <div className="w-12 h-12 rounded-lg bg-blue-50 text-[#2563EB] flex items-center justify-center mb-4 group-hover:bg-[#2563EB] group-hover:text-white transition">
+                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                    </div>
+                    <h3 className="font-bold text-base text-[#0B1528] mb-2">Audit &amp; Assurance</h3>
+                    <p className="text-xs text-[#64748B] leading-relaxed">Statutory audits, tax audits, and financial due diligence.</p>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* VIEW 2: SERVICES HUB VIEW */}
+        {activeView === 'services' && (
+          <div className="page-view active" id="view-services">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+              <div className="text-center max-w-2xl mx-auto mb-10">
+                <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Our Services</h1>
+                <p className="text-sm text-[#64748B] mt-2">Comprehensive tax, compliance, and advisory services to keep you compliant and your business growing.</p>
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                {/* Sidebar Navigation */}
+                <div className="lg:col-span-3">
+                  <div className="bg-white border border-[#E2E8F0] rounded-lg p-3 shadow-sm sticky top-28 space-y-1 text-xs font-medium text-slate-700">
+                    <div className="px-3 py-2 uppercase tracking-wider font-bold text-[10px] text-slate-400">ALL SERVICES</div>
+                    <button className="w-full text-left px-3 py-2.5 rounded hover:bg-slate-50 transition" onClick={() => navigateTo('gst')}>GST Compliance</button>
+                    <button className="w-full text-left px-3 py-2.5 rounded hover:bg-slate-50 transition" onClick={() => navigateTo('income-tax')}>Income Tax Services</button>
+                    <button className="w-full text-left px-3 py-2.5 rounded hover:bg-slate-50 transition" onClick={() => navigateTo('business-comp')}>Business Compliance</button>
+                    <button className="w-full text-left px-3 py-2.5 rounded hover:bg-slate-50 transition" onClick={() => navigateTo('audit')}>Audit &amp; Assurance</button>
+                    <button className="w-full text-left px-3 py-2.5 rounded hover:bg-slate-50 transition" onClick={() => navigateTo('payroll')}>Payroll Services</button>
+                    <button className="w-full text-left px-3 py-2.5 rounded hover:bg-slate-50 transition" onClick={() => navigateTo('startup')}>Startup Services</button>
+                    <button className="w-full text-left px-3 py-2.5 rounded hover:bg-slate-50 transition" onClick={() => navigateTo('intl-tax')}>International Taxation</button>
+                    <button className="w-full text-left px-3 py-2.5 rounded hover:bg-slate-50 transition" onClick={() => navigateTo('other-services')}>Other Services</button>
+                  </div>
+                </div>
+                {/* Services List Cards */}
+                <div className="lg:col-span-9 space-y-4">
+                  {[
+                    { id: 'gst', title: 'GST Compliance', desc: 'GST registration, return filing, reconciliation, and advisory services.' },
+                    { id: 'income-tax', title: 'Income Tax Services', desc: 'ITR filing, tax planning, tax savings, TDS, and representation before authorities.' },
+                    { id: 'business-comp', title: 'Business Compliance', desc: 'Company incorporation, ROC filings, annual compliance, and more.' },
+                    { id: 'audit', title: 'Audit & Assurance', desc: 'Statutory audits, tax audits, internal audits, and financial due diligence.' },
+                    { id: 'payroll', title: 'Payroll Services', desc: 'End-to-end payroll processing, PF, ESI, and labour law compliance.' },
+                    { id: 'startup', title: 'Startup Services', desc: 'End-to-end support for startups including registration, compliance, and funding.' }
+                  ].map((s) => (
+                    <div key={s.id} className="bg-white border border-[#E2E8F0] rounded-xl p-5 hover:border-[#2563EB] transition flex items-center justify-between shadow-sm group">
+                      <div className="flex items-center space-x-4">
+                        <div className="w-10 h-10 rounded-lg bg-blue-50 text-[#2563EB] flex items-center justify-center flex-shrink-0">
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path></svg>
+                        </div>
+                        <div>
+                          <h3 className="font-bold text-sm sm:text-base text-[#0B1528]">{s.title}</h3>
+                          <p className="text-xs text-[#64748B]">{s.desc}</p>
+                        </div>
+                      </div>
+                      <button className="text-xs font-semibold text-[#0B1528] group-hover:text-[#2563EB] flex items-center gap-1 transition" onClick={() => navigateTo(s.id)}>
+                        Learn More <span>→</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Custom Solutions Callout */}
+              <div className="mt-12 bg-white border border-[#E2E8F0] rounded-xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
+                <div>
+                  <h4 className="text-lg font-bold text-[#0B1528]">Need a custom solution for your business?</h4>
+                  <p className="text-xs text-[#64748B] mt-1">Talk to our experts and get personalized support.</p>
+                </div>
+                <button className="px-6 py-2.5 bg-[#0B1528] text-white rounded text-xs font-semibold hover:bg-slate-900 transition whitespace-nowrap" onClick={() => navigateTo('contact')}>
+                  Contact Us
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* SUB-PAGE 1: GST COMPLIANCE */}
+        {activeView === 'gst' && (
+          <div className="page-view active" id="view-gst">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+              <div className="text-xs text-[#64748B] mb-6 flex items-center gap-2">
+                <button className="hover:text-[#2563EB]" onClick={() => navigateTo('home')}>Home</button>
+                <span>›</span>
+                <button className="hover:text-[#2563EB]" onClick={() => navigateTo('services')}>Services</button>
+                <span>›</span>
+                <span className="text-[#0B1528] font-semibold">GST Compliance</span>
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <div className="lg:col-span-7 space-y-4">
+                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">GST Compliance</h1>
+                  <p className="text-sm text-[#64748B]">End-to-end GST solutions to help your business stay compliant and stress-free.</p>
+                  <ul className="space-y-2 text-xs sm:text-sm text-slate-700 pt-2">
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> GST Registration</li>
+                    <li className="flex items-center gap-2"><svg class="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> GST Return Filing</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> GST Reconciliation</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> GST Advisory &amp; Consultancy</li>
+                  </ul>
+                </div>
+                <div className="lg:col-span-5">
+                  <div className="rounded-xl overflow-hidden border border-[#E2E8F0] shadow-md aspect-[16/10]">
+                    <img alt="Tax and GST documents calculation" className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBmuSCsEGYB5mWyn43x8NThAqphd3XPA42lurN0DIuDu--XGMfHrgPlFWjkOrjCU2l_Mml4a25IhVMo8_G2r4GcrfJ4u-qeSFE6yutpIOjiCGrBv5sCRBTLLoobiGmyseLnPQs_Uh5eGGA_biJCDaY8wJks2uOwQM5d7p0ql6J-8p9lBYSaR5rcfVI3z3ZJBcbiGbpBtKdFvBQRWA18K9pharqYC-IdBoljZrN7dIZfVQ7pcb0kn7lV" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* SUB-PAGE 2: INCOME TAX SERVICES */}
+        {activeView === 'income-tax' && (
+          <div className="page-view active" id="view-income-tax">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+              <div className="text-xs text-[#64748B] mb-6 flex items-center gap-2">
+                <button className="hover:text-[#2563EB]" onClick={() => navigateTo('home')}>Home</button>
+                <span>›</span>
+                <button className="hover:text-[#2563EB]" onClick={() => navigateTo('services')}>Services</button>
+                <span>›</span>
+                <span className="text-[#0B1528] font-semibold">Income Tax Services</span>
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <div className="lg:col-span-7 space-y-4">
+                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Income Tax Services</h1>
+                  <p className="text-sm text-[#64748B]">Smart tax planning, accurate filing, and expert representation to save your taxes.</p>
+                  <ul className="space-y-2 text-xs sm:text-sm text-slate-700 pt-2">
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> ITR Filing</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Tax Planning &amp; Savings</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> TDS &amp; TCS Compliance</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Representation Services</li>
+                  </ul>
+                </div>
+                <div className="lg:col-span-5">
+                  <div className="rounded-xl overflow-hidden border border-[#E2E8F0] shadow-md aspect-[16/10]">
+                    <img alt="Income tax calculating and papers" className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDTv4HcuF6xNWc2Fb6-d48rFWOAhRgXMEWdxAF-p2_x-szcxMwQTwC93BDb5xzrYUN93LtmPEaYLPtv_h8HFLyrppdlTgGZ6OlfBmZ2nFelTnXeMJIqgbDd4dHaippinwSMnez4uEG3MFKnStr2gEJ4tVOp4164aJtfTZLaNdnHDPdjago4VAcLrHvakuV2ftYGqTeprD9zq6bXh_mc7VCVIrDNdmkx9iry5uBfDDevr4X24id4ktPp" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* SUB-PAGE 3: BUSINESS COMPLIANCE */}
+        {activeView === 'business-comp' && (
+          <div className="page-view active" id="view-business-comp">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+              <div className="text-xs text-[#64748B] mb-6 flex items-center gap-2">
+                <button className="hover:text-[#2563EB]" onClick={() => navigateTo('home')}>Home</button>
+                <span>›</span>
+                <button className="hover:text-[#2563EB]" onClick={() => navigateTo('services')}>Services</button>
+                <span>›</span>
+                <span className="text-[#0B1528] font-semibold">Business Compliance</span>
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <div className="lg:col-span-7 space-y-4">
+                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Business Compliance</h1>
+                  <p className="text-sm text-[#64748B]">We handle your statutory compliance so you can focus on growing your business.</p>
+                  <ul className="space-y-2 text-xs sm:text-sm text-slate-700 pt-2">
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> ROC Filings</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Company Incorporation</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Annual Compliance</li>
+                  </ul>
+                </div>
+                <div className="lg:col-span-5">
+                  <div className="rounded-xl overflow-hidden border border-[#E2E8F0] shadow-md aspect-[16/10]">
+                    <img alt="Corporate conference room meeting" className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAmiH9i8fsEBMK-t1w1nT-N0kOSnoaI8mqKuDOZs5q7Tqmgfs6ozYV5Sqhg31jWCpCX7vDFHECsCtdvE101CO3yoSCicHsBkPEsijlvWJ3_XPdcC90rY-ruWgGX3yfPqQvXcv2o2H97HF3j_CYgWUPX-Ikx2lD45CqVKLGqEdyx7PJKZQSE2snlKc5ls1SGq2rCR1Dl-fQBqvsgfVmpuBuK3-wUq97Gv68Aa8fzh090fHoKygc3-Rlw" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* SUB-PAGE 4: AUDIT & ASSURANCE */}
+        {activeView === 'audit' && (
+          <div className="page-view active" id="view-audit">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+              <div className="text-xs text-[#64748B] mb-6 flex items-center gap-2">
+                <button className="hover:text-[#2563EB]" onClick={() => navigateTo('home')}>Home</button>
+                <span>›</span>
+                <button className="hover:text-[#2563EB]" onClick={() => navigateTo('services')}>Services</button>
+                <span>›</span>
+                <span className="text-[#0B1528] font-semibold">Audit &amp; Assurance</span>
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <div className="lg:col-span-7 space-y-4">
+                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Audit &amp; Assurance</h1>
+                  <p className="text-sm text-[#64748B]">Independent audits and assurance services you can rely on.</p>
+                  <ul className="space-y-2 text-xs sm:text-sm text-slate-700 pt-2">
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Statutory Audit</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Tax Audit</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Internal Audit</li>
+                  </ul>
+                </div>
+                <div className="lg:col-span-5">
+                  <div className="rounded-xl overflow-hidden border border-[#E2E8F0] shadow-md aspect-[16/10]">
+                    <img alt="Audit review handshake and documents" className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDBAsmVKxxA63JkM7_a5L8g9PyMfPm-k3SLYRiUo6881qGfphtIrpm2YFbfloTuMoJndWV-A08efcer1o-WV30rN821q7osW8jmtTo6RCuQlV8cfXDZBlK9dYXRfd1XtVRQz-DS315zCblokZr23knR_PCD9kjHAJBoIf_EVExI7rxsjFu2Q_htvTJQN3z5amCvDNroFhVmtNImYyDL3mFSaxPM0wp_XyfvRiaHZS8ZvULYDdlqBp8b" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* SUB-PAGE 5: PAYROLL SERVICES */}
+        {activeView === 'payroll' && (
+          <div className="page-view active" id="view-payroll">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+              <div className="text-xs text-[#64748B] mb-6 flex items-center gap-2">
+                <button className="hover:text-[#2563EB]" onClick={() => navigateTo('home')}>Home</button>
+                <span>›</span>
+                <button className="hover:text-[#2563EB]" onClick={() => navigateTo('services')}>Services</button>
+                <span>›</span>
+                <span className="text-[#0B1528] font-semibold">Payroll Services</span>
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <div className="lg:col-span-7 space-y-4">
+                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Payroll Services</h1>
+                  <p className="text-sm text-[#64748B]">Complete payroll processing with compliance and confidentiality.</p>
+                </div>
+                <div className="lg:col-span-5">
+                  <div className="rounded-xl overflow-hidden border border-[#E2E8F0] shadow-md aspect-[16/10]">
+                    <img alt="Payroll calculation and team meeting" className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDhOflZWcQx3ezEmfSxbQ1OxfoT4zXvl5WRXK-2M_9LeGzPYligKElf0cW3505Ffm9QEbimXsVnstI461PJOVshnWZ9dA-avWtHjEgxpGVG0EZNWMWgBWsK9SG1PpfmfcYZqX8xdR9qRQH0PsrhX5Gl0sYev3AMEBs-bW6i7qbPrLZykxKVEcf_nakU3Otrfzoi5XB32kurq1xlbjqwbgOu4WqGqc6p-wRpZeumklGETuDLih6FnqwQ" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* SUB-PAGE 6: STARTUP SERVICES */}
+        {activeView === 'startup' && (
+          <div className="page-view active" id="view-startup">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+              <div className="text-xs text-[#64748B] mb-6 flex items-center gap-2">
+                <button className="hover:text-[#2563EB]" onClick={() => navigateTo('home')}>Home</button>
+                <span>›</span>
+                <button className="hover:text-[#2563EB]" onClick={() => navigateTo('services')}>Services</button>
+                <span>›</span>
+                <span className="text-[#0B1528] font-semibold">Startup Services</span>
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <div className="lg:col-span-7 space-y-4">
+                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Startup Services</h1>
+                  <p className="text-sm text-[#64748B]">Everything a startup needs to launch, comply, and grow.</p>
+                </div>
+                <div className="lg:col-span-5">
+                  <div className="rounded-xl overflow-hidden border border-[#E2E8F0] shadow-md aspect-[16/10]">
+                    <img alt="Startup team collaborating around computer" className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDkv2E09EuFNtR0vEZB4uej5BGyZQQzSeAXqsB4FtL8gqmDZPFPJoNBFCoTY99vKEbSXXr5Kg57pu3EML247lJLR10d1kREBmQJi2LsfqopzyWF8diElDodAz1BiEWcbGwYmkHbByOtpEwfcytNNOhaZOO3e6ELAvJPgNt-uK7EzIV4-vm-KqBOx04xhReocoJj-mdoWDb4qXobY-nse-UnhRhjaRzHKsvU-qdBm_FXCbpmYvFK686s" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* SUB-PAGE 7: INTERNATIONAL TAXATION */}
+        {activeView === 'intl-tax' && (
+          <div className="page-view active" id="view-intl-tax">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+              <div className="text-xs text-[#64748B] mb-6 flex items-center gap-2">
+                <button className="hover:text-[#2563EB]" onClick={() => navigateTo('home')}>Home</button>
+                <span>›</span>
+                <button className="hover:text-[#2563EB]" onClick={() => navigateTo('services')}>Services</button>
+                <span>›</span>
+                <span className="text-[#0B1528] font-semibold">International Taxation</span>
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <div className="lg:col-span-7 space-y-4">
+                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">International Taxation</h1>
+                  <p className="text-sm text-[#64748B]">Global tax solutions for individuals and businesses.</p>
+                </div>
+                <div className="lg:col-span-5">
+                  <div className="rounded-xl overflow-hidden border border-[#E2E8F0] shadow-md aspect-[16/10]">
+                    <img alt="World globe on desk representing international taxation" className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBlWipI3YaFZ-9W1RCsz2W1MWq4kzFcNoIo5b7mJ2Fcl2Lbiv5z9H9MLY6TSTjk58TfKaWe1Awuf7wR0hqPAZ57exlxzo4GnyIQCz68uKgcLxZOTgIoEYVJgRwNXQ7AfeNu8TwVSiKJfpiBluHSgy7amWZIwqIXzFYEckA_dM9T58v_rP7J-8teaVW1n2NyoPHz1ZAYXzmFD59HTdLkbUw4YbLU3sGsGrrsp0j45QMtl5zXpQSWBPNi" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* SUB-PAGE 8: OTHER SERVICES */}
+        {activeView === 'other-services' && (
+          <div className="page-view active" id="view-other-services">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+              <div className="text-xs text-[#64748B] mb-6 flex items-center gap-2">
+                <button className="hover:text-[#2563EB]" onClick={() => navigateTo('home')}>Home</button>
+                <span>›</span>
+                <button className="hover:text-[#2563EB]" onClick={() => navigateTo('services')}>Services</button>
+                <span>›</span>
+                <span className="text-[#0B1528] font-semibold">Other Services</span>
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <div className="lg:col-span-7 space-y-4">
+                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Other Services</h1>
+                  <p className="text-sm text-[#64748B]">Other professional services to support your business needs.</p>
+                </div>
+                <div className="lg:col-span-5">
+                  <div className="rounded-xl overflow-hidden border border-[#E2E8F0] shadow-md aspect-[16/10]">
+                    <img alt="Consultants discussing contract document" className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB3U6--hQtVA7gg5zF2BUPY8b8qDkZN9qWvx6xlAhwbS1_YJG1gbYfxdDTDB_mCSzUO-Oq9AWhQhoyN_rC8SxHkawog9p500dPbBwziCk77YjItyYCsAPxgGizrShHaT9euxqB3Rp9OSzt8ZoXS4WGtoNGzZXtHmSD78kDYe4YoFplEkmuWU-h1ydceJ85c7tpurymff6mvYsMyKbXNp1F78y3FdeL3YU9Bbz6zrpLJ-k-Y_B10EDc0" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* VIEW 3: PRICING PLANS */}
+        {activeView === 'pricing' && (
+          <div className="page-view active" id="view-pricing">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+              <div className="text-center max-w-xl mx-auto mb-8">
+                <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Pricing Plans</h1>
+                <p className="text-xs sm:text-sm text-[#64748B] mt-2">Transparent pricing. No hidden fees. Choose a plan that suits your needs.</p>
+                {/* Monthly / Yearly Billing Toggle */}
+                <div className="flex items-center justify-center mt-6">
+                  <div className="bg-slate-100 p-1 rounded-lg inline-flex items-center border border-slate-200">
+                    <button
+                      className={`px-4 py-1.5 rounded-md text-xs font-semibold transition ${billingCycle === 'monthly' ? 'bg-[#0B1528] text-white shadow-sm' : 'text-slate-600 hover:text-[#0B1528]'}`}
+                      onClick={() => setBillingCycle('monthly')}
+                    >
+                      Monthly
+                    </button>
+                    <button
+                      className={`px-4 py-1.5 rounded-md text-xs font-semibold transition ${billingCycle === 'yearly' ? 'bg-[#0B1528] text-white shadow-sm' : 'text-slate-600 hover:text-[#0B1528]'}`}
+                      onClick={() => setBillingCycle('yearly')}
+                    >
+                      Yearly <span className="text-[10px] text-emerald-600 font-bold">(Save 20%)</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* 3 Tier Pricing Cards Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto items-stretch">
+                {/* Basic Plan */}
+                <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-sm">
+                  <div>
+                    <div className="text-base font-bold text-[#0B1528]">Basic</div>
+                    <div className="text-xs text-[#64748B] mt-0.5">For Individuals</div>
+                    <div className="mt-5 mb-6">
+                      <span className="text-3xl sm:text-4xl font-extrabold text-[#0B1528]">{billingCycle === 'yearly' ? '₹799' : '₹999'}</span>
+                      <span className="text-xs text-[#64748B]">/month</span>
+                    </div>
+                    <div className="border-t border-[#E2E8F0] pt-5 space-y-3 text-xs text-slate-700">
+                      <div className="flex items-center gap-2"><svg className="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> ITR Filing (1 Return)</div>
+                      <div className="flex items-center gap-2"><svg className="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Basic Tax Planning</div>
+                      <div className="flex items-center gap-2"><svg className="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Email Support</div>
+                    </div>
+                  </div>
+                  <button className="mt-8 w-full py-2.5 bg-[#0B1528] text-white rounded-lg text-xs font-semibold hover:bg-slate-900 transition" onClick={() => navigateTo('contact')}>
+                    Get Started
+                  </button>
+                </div>
+
+                {/* Growth Plan */}
+                <div className="bg-white border-2 border-[#2563EB] rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-lg relative -translate-y-1">
+                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-[#2563EB] text-white text-[10px] uppercase font-bold tracking-wider px-3 py-1 rounded-full shadow-sm">
+                    Most Popular
+                  </div>
+                  <div>
+                    <div className="text-base font-bold text-[#0B1528]">Growth</div>
+                    <div className="text-xs text-[#64748B] mt-0.5">For Small Businesses</div>
+                    <div className="mt-5 mb-6">
+                      <span className="text-3xl sm:text-4xl font-extrabold text-[#0B1528]">{billingCycle === 'yearly' ? '₹2,399' : '₹2,999'}</span>
+                      <span className="text-xs text-[#64748B]">/month</span>
+                    </div>
+                    <div className="border-t border-[#E2E8F0] pt-5 space-y-3 text-xs text-slate-700">
+                      <div className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> GST Compliance</div>
+                      <div className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> ITR Filing</div>
+                      <div className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> TDS Returns</div>
+                    </div>
+                  </div>
+                  <button className="mt-8 w-full py-2.5 bg-[#0B1528] text-white rounded-lg text-xs font-semibold hover:bg-slate-900 transition shadow" onClick={() => navigateTo('contact')}>
+                    Get Started
+                  </button>
+                </div>
+
+                {/* Enterprise Plan */}
+                <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-sm">
+                  <div>
+                    <div className="text-base font-bold text-[#0B1528]">Enterprise</div>
+                    <div className="text-xs text-[#64748B] mt-0.5">For Enterprises</div>
+                    <div className="mt-5 mb-6">
+                      <span className="text-3xl sm:text-4xl font-extrabold text-[#0B1528]">Custom</span>
+                    </div>
+                    <div className="border-t border-[#E2E8F0] pt-5 space-y-3 text-xs text-slate-700">
+                      <div className="flex items-center gap-2"><svg className="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Dedicated Account Manager</div>
+                      <div className="flex items-center gap-2"><svg className="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> All Compliance Services</div>
+                    </div>
+                  </div>
+                  <button className="mt-8 w-full py-2.5 border border-[#E2E8F0] bg-white text-[#0B1528] rounded-lg text-xs font-semibold hover:bg-slate-50 transition" onClick={() => navigateTo('contact')}>
+                    Contact Us
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* VIEW 4: ABOUT US */}
+        {activeView === 'about' && (
+          <div className="page-view active" id="view-about">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-16">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+                <div className="lg:col-span-7 space-y-4">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#2563EB]">ABOUT VFINFIT</span>
+                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">About Us</h1>
+                  <p className="text-sm text-[#64748B] leading-relaxed">
+                    VFinFit is a team of qualified tax professionals, consultants, and compliance experts dedicated to simplifying taxation and regulatory complexities for businesses and individuals.
+                  </p>
+                  <p className="text-sm text-[#64748B] leading-relaxed">
+                    We combine expertise with technology to deliver accurate, timely, and reliable solutions.
+                  </p>
+                </div>
+                <div className="lg:col-span-5">
+                  <div className="rounded-xl overflow-hidden border border-[#E2E8F0] shadow-lg aspect-[4/3]">
+                    <img alt="Professional modern executive headquarters" className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuANgObBCStCNZ7qwZwhZziCaeYn3QuMiGunjIIVovjZnBAWxeLsmgKBNkDH3lHW_W6ZsJBTxadZh7RKYASlzdQ8IVvL6sR68rq5ay9DzsuxXh3kUt0dFYCCcel7SXUH2676CGSnbUNQad3xFzhMO60RKt8NTThzjjNCvb0_b-076JfKA3CsMYJfOMGJxjrlwKZqtLD1v0RzmWKGxWWYTCVeLNpc8_ANl2auJgT-WcfP01Hduc5tebes" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* VIEW 5: RESOURCES */}
+        {activeView === 'resources' && (
+          <div className="page-view active" id="view-resources">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+              <div className="max-w-2xl mb-8">
+                <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Resources</h1>
+                <p className="text-xs sm:text-sm text-[#64748B] mt-2">Stay updated with the latest tax news, updates, and useful resources.</p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mt-8">
+                <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 flex flex-col justify-between hover:shadow-md transition">
+                  <div>
+                    <span className="font-bold text-[#2563EB] uppercase tracking-wider text-[10px] bg-blue-50 px-2 py-0.5 rounded">TAX UPDATE</span>
+                    <h3 className="font-bold text-sm text-[#0B1528] mt-3">GST Return Filing Due Dates</h3>
+                    <p className="text-xs text-[#64748B] mt-2">Stay updated with the latest GST filing deadlines and compliance requirements.</p>
+                  </div>
+                </div>
+                <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 flex flex-col justify-between hover:shadow-md transition">
+                  <div>
+                    <span className="font-bold text-emerald-600 uppercase tracking-wider text-[10px] bg-emerald-50 px-2 py-0.5 rounded">GUIDE</span>
+                    <h3 className="font-bold text-sm text-[#0B1528] mt-3">How to Save Tax on Salary</h3>
+                    <p className="text-xs text-[#64748B] mt-2">Simple ways to maximize your tax savings effectively this assessment year.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* VIEW 6: CONTACT US */}
+        {activeView === 'contact' && (
+          <div className="page-view active" id="view-contact">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+              <div className="max-w-xl mb-10">
+                <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Contact Us</h1>
+                <p className="text-xs sm:text-sm text-[#64748B] mt-2">We're here to help. Reach out to us for any queries or support.</p>
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+                {/* Contact Information */}
+                <div className="lg:col-span-5 space-y-6">
+                  <div className="flex items-start space-x-3.5">
+                    <div className="w-9 h-9 rounded-lg bg-blue-50 text-[#2563EB] flex items-center justify-center flex-shrink-0 mt-0.5">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path></svg>
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold text-[#0B1528]">Phone</div>
+                      <div className="text-xs text-[#64748B] mt-0.5">+91 99053 58035</div>
+                    </div>
+                  </div>
+                  <div className="flex items-start space-x-3.5">
+                    <div className="w-9 h-9 rounded-lg bg-blue-50 text-[#2563EB] flex items-center justify-center flex-shrink-0 mt-0.5">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path></svg>
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold text-[#0B1528]">Email</div>
+                      <div className="text-xs text-[#64748B] mt-0.5">support@vfinfit.com</div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right Message Form Column (Connected to Supabase/n8n/WhatsApp/Google Sheets) */}
+                <div className="lg:col-span-7">
+                  <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 sm:p-8 shadow-sm">
+                    <h3 className="text-base font-bold text-[#0B1528] mb-5">Send us a message</h3>
+
+                    {contactStatus && (
+                      <div className={`p-3.5 mb-4 rounded-lg text-xs font-medium ${contactStatus.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'}`}>
+                        {contactStatus.msg}
+                      </div>
+                    )}
+
+                    <form className="space-y-4 text-xs" onSubmit={handleContactSubmit}>
+                      <div>
+                        <input
+                          className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs"
+                          placeholder="Your Name"
+                          required
+                          type="text"
+                          value={contactForm.name}
+                          onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <input
+                          className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs"
+                          placeholder="Email Address"
+                          required
+                          type="email"
+                          value={contactForm.email}
+                          onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <input
+                          className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs"
+                          placeholder="Phone Number"
+                          type="tel"
+                          value={contactForm.phone}
+                          onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <select
+                          className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs text-slate-600"
+                          value={contactForm.subject}
+                          onChange={(e) => setContactForm({ ...contactForm, subject: e.target.value })}
+                        >
+                          <option value="">Select Subject</option>
+                          <option>GST Consultation</option>
+                          <option>Income Tax Filing</option>
+                          <option>Company Incorporation</option>
+                          <option>Audit &amp; Assurance</option>
+                          <option>Other Services</option>
+                        </select>
+                      </div>
+                      <div>
+                        <textarea
+                          className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs"
+                          placeholder="Your Message"
+                          required
+                          rows="4"
+                          value={contactForm.message}
+                          onChange={(e) => setContactForm({ ...contactForm, message: e.target.value })}
+                        ></textarea>
+                      </div>
+                      <button
+                        className="w-full py-2.5 bg-[#0B1528] text-white font-semibold rounded-lg hover:bg-slate-900 transition disabled:opacity-50"
+                        type="submit"
+                        disabled={isSubmitting}
+                      >
+                        {isSubmitting ? 'Sending Message...' : 'Send Message'}
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* VIEW 7: CLIENT PORTAL LOGIN */}
+        {activeView === 'client-login' && (
+          <div className="page-view active" id="view-client-login">
+            <div className="min-h-[70vh] flex flex-col items-center justify-center px-4 py-12">
+              <div className="w-full max-w-md bg-white border border-[#E2E8F0] rounded-2xl shadow-xl p-8">
+                <div className="text-center mb-6">
+                  <h1 className="text-2xl font-bold font-serif text-[#0B1528]">Client Portal Login</h1>
+                  <p className="text-xs text-[#64748B] mt-1">Access your account to manage your services.</p>
+                </div>
+
+                {clientAuthStatus && (
+                  <div className={`p-3 mb-4 rounded-lg text-xs font-medium ${clientAuthStatus.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'}`}>
+                    {clientAuthStatus.msg}
+                  </div>
+                )}
+
+                <form className="space-y-4 text-xs" onSubmit={handleClientLoginSubmit}>
+                  <div>
+                    <label className="block text-slate-700 font-medium mb-1">Email / Mobile Number</label>
+                    <input
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs"
+                      placeholder="Enter your email or mobile number"
+                      required
+                      type="text"
+                      value={clientAuth.emailOrPhone}
+                      onChange={(e) => setClientAuth({ ...clientAuth, emailOrPhone: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-slate-700 font-medium">Password</label>
+                      <button type="button" className="text-[11px] text-[#2563EB] hover:underline" onClick={() => onOpenClientLogin && onOpenClientLogin()}>Forgot Password?</button>
+                    </div>
+                    <input
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs"
+                      placeholder="Enter your password"
+                      required
+                      type="password"
+                      value={clientAuth.password}
+                      onChange={(e) => setClientAuth({ ...clientAuth, password: e.target.value })}
+                    />
+                  </div>
+                  <button
+                    className="w-full py-2.5 bg-[#0B1528] text-white font-semibold rounded-lg hover:bg-slate-900 transition mt-2 disabled:opacity-50"
+                    type="submit"
+                    disabled={isSubmitting}
+                  >
+                    {isSubmitting ? 'Authenticating...' : 'Login'}
+                  </button>
+                </form>
+
+                <div className="text-center text-xs text-[#64748B] mt-5">
+                  Don't have an account? <button className="text-[#2563EB] font-medium hover:underline" onClick={() => navigateTo('contact')}>Contact our team.</button>
+                </div>
+
+                <div className="mt-8 pt-6 border-t border-[#E2E8F0] text-center">
+                  <div className="text-xs font-bold text-[#0B1528]">Kiosk / Employee Login</div>
+                  <div className="text-xs text-[#64748B] mt-0.5">Are you a Kiosk or Employee? <button className="text-[#2563EB] font-semibold hover:underline" onClick={() => navigateTo('kiosk-login')}>Login here.</button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* VIEW 8: KIOSK / EMPLOYEE LOGIN */}
+        {activeView === 'kiosk-login' && (
+          <div className="page-view active" id="view-kiosk-login">
+            <div className="min-h-[70vh] flex flex-col items-center justify-center px-4 py-12">
+              <div className="w-full max-w-md bg-white border border-[#E2E8F0] rounded-2xl shadow-xl p-8">
+                <div className="text-center mb-6">
+                  <h1 className="text-2xl font-bold font-serif text-[#0B1528]">Kiosk / Employee Login</h1>
+                  <p className="text-xs text-[#64748B] mt-1">Access your dashboard to manage clients and requests.</p>
+                </div>
+
+                {kioskAuthStatus && (
+                  <div className={`p-3 mb-4 rounded-lg text-xs font-medium ${kioskAuthStatus.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'}`}>
+                    {kioskAuthStatus.msg}
+                  </div>
+                )}
+
+                <form className="space-y-4 text-xs" onSubmit={handleKioskLoginSubmit}>
+                  <div>
+                    <label className="block text-slate-700 font-medium mb-1">Employee ID / Email</label>
+                    <input
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs"
+                      placeholder="Enter your employee ID"
+                      required
+                      type="text"
+                      value={kioskAuth.employeeId}
+                      onChange={(e) => setKioskAuth({ ...kioskAuth, employeeId: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-slate-700 font-medium">Password</label>
+                    </div>
+                    <input
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs"
+                      placeholder="Enter your password"
+                      required
+                      type="password"
+                      value={kioskAuth.password}
+                      onChange={(e) => setKioskAuth({ ...kioskAuth, password: e.target.value })}
+                    />
+                  </div>
+                  <button
+                    className="w-full py-2.5 bg-[#0B1528] text-white font-semibold rounded-lg hover:bg-slate-900 transition mt-2 disabled:opacity-50"
+                    type="submit"
+                    disabled={isSubmitting}
+                  >
+                    {isSubmitting ? 'Logging in...' : 'Login'}
+                  </button>
+                </form>
+
+                <div className="mt-6 pt-4 border-t border-[#E2E8F0] text-center">
+                  <button className="text-xs text-[#0B1528] hover:text-[#2563EB] font-medium inline-flex items-center gap-1.5 transition" onClick={() => navigateTo('client-login')}>
+                    <span>←</span> Back to Client Login
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+      </main>
+
+      {/* BEGIN: MainFooter */}
+      <footer className="bg-white border-t border-[#E2E8F0] py-8 text-xs text-[#64748B] mt-auto">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div>
+            <p>© 2024 VFinFit Tax Consultancy. All rights reserved.</p>
+          </div>
+          <div className="flex items-center space-x-6 text-slate-600">
+            <button className="hover:text-[#2563EB]" onClick={() => navigateTo('about')}>About</button>
+            <button className="hover:text-[#2563EB]" onClick={() => navigateTo('services')}>Services</button>
+            <button className="hover:text-[#2563EB]" onClick={() => navigateTo('pricing')}>Pricing</button>
+            <button className="hover:text-[#2563EB]" onClick={() => navigateTo('resources')}>Resources</button>
+            <button className="hover:text-[#2563EB]" onClick={() => navigateTo('contact')}>Contact</button>
+            <button className="hover:text-[#2563EB] font-medium" onClick={() => navigateTo('client-login')}>Client Login</button>
+          </div>
+        </div>
+      </footer>
+      {/* END: MainFooter */}
+
+    </div>
+  );
+}
