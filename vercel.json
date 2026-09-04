@@ -2,7 +2,21 @@
   "version": 2,
   "buildCommand": "node build.js",
   "outputDirectory": "website/dist",
+  "crons": [
+    {
+      "path": "/api/tax-news?refresh=true",
+      "schedule": "30 2 * * *"
+    }
+  ],
   "routes": [
+    {
+      "src": "/api/tax-news",
+      "dest": "/api/tax-news.js"
+    },
+    {
+      "src": "/api/callback",
+      "dest": "/api/callback.js"
+    },
     {
       "src": "/api/(.*)",
       "dest": "/api/index.js"

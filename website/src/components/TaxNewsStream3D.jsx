@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Key, RefreshCw, Sun, Pause, Play, Clock, ChevronRight, CheckCircle, X, ShieldAlert, Sparkles } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Clock, ChevronRight } from 'lucide-react';
 
 const INITIAL_TAX_NEWS = [
   {
@@ -72,35 +72,37 @@ export default function TaxNewsStream3D({ isPausedExternal = false, onTogglePaus
   const [news, setNews] = useState(INITIAL_TAX_NEWS);
   const [isPaused, setIsPaused] = useState(isPausedExternal);
   const [isLoading, setIsLoading] = useState(false);
-  const [apiKeyModalOpen, setApiKeyModalOpen] = useState(false);
-  const [apiKeyInput, setApiKeyInput] = useState('');
-  const [toastMsg, setToastMsg] = useState('');
   const [lastUpdated, setLastUpdated] = useState('Today, 08:00 AM');
   const [nextRunStr, setNextRunStr] = useState('Tomorrow, 08:00 AM IST');
-  const [hasApiKey, setHasApiKey] = useState(false);
 
-  const toastTimerRef = useRef(null);
-
-  const showToast = (msg) => {
-    setToastMsg(msg);
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => {
-      setToastMsg('');
-    }, 3800);
+  // Automatically fetch fresh tax circulars from backend /api/tax-news
+  const fetchAutomatedNews = async (force = false) => {
+    try {
+      setIsLoading(true);
+      const url = force ? '/api/tax-news?refresh=true' : '/api/tax-news';
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.news && Array.isArray(data.news) && data.news.length > 0) {
+          setNews(data.news);
+          if (data.updated_at) {
+            const d = new Date(data.updated_at);
+            setLastUpdated(`Today, ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("Backend tax news fetch notice:", err);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   useEffect(() => {
-    const key = localStorage.getItem('finfit_gemini_api_key') || '';
-    setApiKeyInput(key);
-    setHasApiKey(!!key.trim());
+    // Initial fetch from automated backend
+    fetchAutomatedNews();
 
-    const last = localStorage.getItem('finfit_last_morning_update');
-    if (last) {
-      const d = new Date(last);
-      setLastUpdated(`Today, ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
-    }
-
-    // Next run calculation
+    // Next run calculation (8:00 AM IST daily)
     const now = new Date();
     const target = new Date();
     target.setHours(8, 0, 0, 0);
@@ -114,92 +116,6 @@ export default function TaxNewsStream3D({ isPausedExternal = false, onTogglePaus
     const next = !isPaused;
     setIsPaused(next);
     if (onTogglePause) onTogglePause(next);
-    showToast(next ? "3D News Stream paused" : "3D News Stream running");
-  };
-
-  const handleSaveApiKey = async () => {
-    const trimmed = apiKeyInput.trim();
-    localStorage.setItem('finfit_gemini_api_key', trimmed);
-    setHasApiKey(!!trimmed);
-    setApiKeyModalOpen(false);
-    showToast(trimmed ? "Gemini API Key saved successfully!" : "API Key cleared.");
-    if (trimmed) {
-      await fetchGeminiNews(trimmed);
-    }
-  };
-
-  const fetchGeminiNews = async (keyOverride) => {
-    const key = keyOverride || localStorage.getItem('finfit_gemini_api_key') || '';
-    if (!key) {
-      setApiKeyModalOpen(true);
-      showToast("Please provide your Gemini API key to update with live search.");
-      return;
-    }
-
-    setIsLoading(true);
-    showToast("Searching real-time CBDT, GST & MCA circulars via Gemini...");
-
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`;
-    const prompt = `Perform a real-time Google Search for today's Indian income tax updates, CBDT circulars, GST advisories, advance tax notifications, and MCA ROC compliances.
-Return a valid JSON array of 8 distinct compliance items for corporate finance leaders.
-Each item must have:
-- "source": short authority name (e.g., "CBDT Circular", "GSTN Advisory", "MCA Notification")
-- "tag": 2-3 word uppercase category (e.g., "DIRECT TAX", "GST COMPLIANCE", "ROC ANNUAL")
-- "headline": punchy headline under 14 words
-- "detail": 1-2 sentence actionable detail
-- "time": relative time string (e.g., "Today 8:00 AM", "30m ago")
-
-Return ONLY the JSON array.`;
-
-    const payload = {
-      contents: [{ parts: [{ text: prompt }] }],
-      tools: [{ google_search: {} }],
-      generationConfig: { responseMimeType: "application/json" },
-      systemInstruction: {
-        parts: [{ text: "You are FINFIT's automated Chief Compliance Intelligence crawler. Deliver verified, high-accuracy Indian corporate tax and compliance news in strict JSON format." }]
-      }
-    };
-
-    try {
-      const resp = await fetch(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-
-      const data = await resp.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (rawText) {
-        const parsed = JSON.parse(rawText);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const formatted = parsed.map((item, index) => ({
-            id: Date.now() + index,
-            source: item.source || "Statutory Circular",
-            tag: (item.tag || "COMPLIANCE").toUpperCase(),
-            headline: item.headline || "Statutory advisory notified.",
-            detail: item.detail || "Refer to filing portal for details.",
-            time: item.time || "Morning Wire"
-          }));
-
-          setNews(formatted);
-          const now = new Date();
-          const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-          setLastUpdated(`Today, ${timeStr}`);
-          localStorage.setItem('finfit_last_morning_update', now.toISOString());
-          showToast("Successfully updated tax news with live Google Search!");
-          setIsLoading(false);
-          return;
-        }
-      }
-      throw new Error("Invalid format received");
-    } catch (err) {
-      console.warn("Gemini fetch fallback:", err);
-      showToast("Notice: Displaying verified morning tax bulletin.");
-    } finally {
-      setIsLoading(false);
-    }
   };
 
   const mid = Math.ceil(news.length / 2);
@@ -332,87 +248,6 @@ Return ONLY the JSON array.`;
         <div className="absolute bottom-0 left-0 right-0 h-20 pointer-events-none bg-gradient-to-t from-white to-transparent z-10"></div>
         <div className="absolute top-0 bottom-0 right-0 w-12 pointer-events-none bg-gradient-to-l from-white to-transparent z-10"></div>
       </div>
-
-      {/* Gemini API Key Modal */}
-      {apiKeyModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 relative">
-            <button
-              onClick={() => setApiKeyModalOpen(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="flex items-center gap-2.5 mb-3">
-              <div className="w-9 h-9 rounded-lg bg-[#1D24AB] text-white flex items-center justify-center font-bold">
-                <Key className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold font-bai text-[#1D24AB]">Gemini API Key Setup</h3>
-                <p className="text-xs text-slate-500">Live morning tax wire automation</p>
-              </div>
-            </div>
-
-            <p className="text-xs text-slate-600 mb-4 leading-relaxed">
-              Input your Gemini API key. The component calls <strong>Gemini 2.5 Flash</strong> with real-time <strong>Google Search Grounding</strong> to discover and update Indian tax advisories (GST, CBDT, MCA) automatically every morning at 8:00 AM IST.
-            </p>
-
-            <div className="space-y-3.5 mb-5">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Your Gemini API Key</label>
-                <input 
-                  type="password" 
-                  value={apiKeyInput}
-                  onChange={(e) => setApiKeyInput(e.target.value)}
-                  placeholder="AIzaSy..." 
-                  className="w-full bg-slate-50 text-slate-900 text-xs px-3.5 py-2.5 rounded-lg border border-slate-200 focus:border-[#1D24AB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1D24AB]/20 font-mono"
-                />
-                <p className="text-[10px] text-slate-400 mt-1">Saved securely in browser memory (localStorage).</p>
-              </div>
-
-              <div className="bg-slate-50 p-3 rounded-lg border border-slate-200/80 text-xs text-slate-600 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-medium text-slate-700">Scheduled Trigger:</span>
-                  <span className="font-bold text-[#1D24AB]">Daily at 8:00 AM IST</span>
-                </div>
-                <div className="flex items-center justify-between text-[11px]">
-                  <span>Last Updated:</span>
-                  <span className="font-mono text-slate-500">{lastUpdated}</span>
-                </div>
-                <div className="flex items-center justify-between text-[11px]">
-                  <span>Next Automatic Run:</span>
-                  <span className="font-mono text-emerald-700 font-semibold">{nextRunStr}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
-              <button
-                onClick={() => setApiKeyModalOpen(false)}
-                className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSaveApiKey}
-                className="bg-[#FFFF00] hover:bg-yellow-300 text-slate-900 px-4 py-2 text-xs font-bold rounded-lg flex items-center gap-1.5 shadow-xs cursor-pointer"
-              >
-                <CheckCircle className="w-3.5 h-3.5" />
-                <span>Save &amp; Update Now</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Toast Notification */}
-      {toastMsg && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2 animate-fadeIn border border-slate-700">
-          <Sparkles className="w-4 h-4 text-[#FFFF00]" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
     </>
   );
 }
