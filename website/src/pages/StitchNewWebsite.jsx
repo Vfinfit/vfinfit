@@ -101,19 +101,20 @@ export default function StitchNewWebsite({ onOpenOS }) {
     try {
       const inputId = kioskAuth.employeeId.trim();
       const email = inputId.includes('@') ? inputId : `${inputId}@vfinfit.com`;
+      const targetRole = staffMode === 'employee' ? 'ADMIN' : 'AGENT';
+      
       const res = await authService.signIn({
         email,
         password: kioskAuth.password,
-        roleHint: staffMode === 'employee' ? 'employee' : 'kiosk'
+        roleHint: targetRole
       });
 
       if (!res.success) {
         setKioskAuthStatus({ type: 'error', msg: res.error || `Invalid ${staffMode === 'employee' ? 'Employee ID' : 'Kiosk ID'} or password.` });
       } else {
-        setKioskAuthStatus({ type: 'success', msg: `Authenticated successfully! Opening ${staffMode === 'employee' ? 'Employee Portal' : 'Kiosk Portal'}...` });
+        setKioskAuthStatus({ type: 'success', msg: `Authenticated successfully! Redirecting to ${staffMode === 'employee' ? 'Admin Portal' : 'Kiosk Workspace'}...` });
         setTimeout(() => {
-          if (onOpenOS && staffMode === 'employee') onOpenOS();
-          else window.location.href = `/dashboard.html?role=${staffMode === 'employee' ? 'ADMIN' : 'AGENT'}`;
+          window.location.href = `/dashboard.html?role=${targetRole}`;
         }, 500);
       }
     } catch (err) {
