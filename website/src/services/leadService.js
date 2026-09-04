@@ -35,10 +35,11 @@ export const getN8nEndpoints = () => {
  * 2. n8n Automation Webhooks (both Test Mode & Production Mode)
  * 3. Serverless API Relay (/api/callback for HTTPS production compatibility)
  */
-export async function submitCallbackLead({ name, phone, topic, preferredTime }) {
+export async function submitCallbackLead({ name, email, phone, topic, preferredTime }) {
   const timestamp = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
   const payload = {
     Name: name,
+    Email: email || 'N/A',
     Phone: phone,
     Topic: topic,
     PreferredTime: preferredTime || 'Immediate (Within 15 mins)',
@@ -49,6 +50,7 @@ export async function submitCallbackLead({ name, phone, topic, preferredTime }) 
   const leadData = {
     id: crypto.randomUUID(),
     name,
+    email: email || null,
     phone,
     topic,
     preferred_time: preferredTime || 'Immediate',
@@ -63,7 +65,7 @@ export async function submitCallbackLead({ name, phone, topic, preferredTime }) 
     await supabase.from("notification").insert({
       id: leadData.id,
       title: "New Call Back Request",
-      message: `${name} (${phone}) requested a call back regarding "${topic}". Preference: ${preferredTime}.`,
+      message: `${name} (${phone}${email ? ' | ' + email : ''}) requested a call back regarding "${topic}". Preference: ${preferredTime}.`,
       type: "CALLBACK_REQUEST",
       is_read: false,
       updated_at: leadData.created_at

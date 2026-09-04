@@ -10,15 +10,15 @@ const reviewerAvatars = [
 export default function GoogleReviewsBadge({ className = '' }) {
   return (
     <div
-      className={`inline-flex items-center gap-3 sm:gap-3.5 px-3.5 py-1.5 sm:px-4 sm:py-2 bg-[#071747] text-white rounded-full shadow-lg shadow-[#071747]/20 border border-white/15 select-none backdrop-blur-md hover:scale-[1.02] transition-transform duration-200 ${className}`}
-      title="Google Verified Rating: 4.5/5 based on 20,000+ client reviews"
+      className={`inline-flex items-center gap-2 sm:gap-2.5 px-3 py-1 sm:px-3.5 sm:py-1.5 bg-[#1D24AB] text-white rounded-full shadow-md shadow-[#1D24AB]/20 border border-white/20 select-none backdrop-blur-md hover:scale-[1.02] transition-transform duration-200 ${className}`}
+      title="Google Verified Rating: 4.5/5 based on 500+ client reviews"
     >
       {/* 1. Overlapping Circular Avatar Cluster */}
-      <div className="flex items-center -space-x-2 sm:-space-x-2.5">
+      <div className="flex items-center -space-x-1.5 sm:-space-x-2">
         
         {/* Google Official Emblem Circle */}
-        <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white border-2 border-white shadow-md flex items-center justify-center relative z-20 flex-shrink-0">
-          <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-4.5 sm:h-4.5">
+        <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white border border-white shadow-sm flex items-center justify-center relative z-20 flex-shrink-0">
+          <svg viewBox="0 0 24 24" className="w-3 h-3 sm:w-3.5 sm:h-3.5">
             <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
             <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z" />
             <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.98 0 12s.45 3.82 1.25 5.42l4.03-3.15z" />
@@ -32,23 +32,23 @@ export default function GoogleReviewsBadge({ className = '' }) {
             key={idx}
             src={src}
             alt={`Google Reviewer ${idx + 1}`}
-            className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border-2 border-white object-cover shadow-sm flex-shrink-0"
+            className="w-5 h-5 sm:w-6 sm:h-6 rounded-full border border-white object-cover shadow-sm flex-shrink-0"
             style={{ zIndex: 15 - idx }}
           />
         ))}
       </div>
 
       {/* 2. Golden Star Rating (4.5 Stars) */}
-      <div className="flex items-center gap-0.5 sm:gap-1 text-[#FBBF24]">
+      <div className="flex items-center gap-0.5 text-[#FBBF24]">
         {/* 4 Full Golden Stars */}
         {[...Array(4)].map((_, i) => (
-          <svg key={i} className="w-4 h-4 sm:w-4.5 sm:h-4.5 fill-[#FBBF24]" viewBox="0 0 20 20">
+          <svg key={i} className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-[#FBBF24]" viewBox="0 0 20 20">
             <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
           </svg>
         ))}
 
         {/* 1 Half Star (Exact Outline & 50% Fill) */}
-        <svg className="w-4 h-4 sm:w-4.5 sm:h-4.5" viewBox="0 0 20 20">
+        <svg className="w-3 h-3 sm:w-3.5 sm:h-3.5" viewBox="0 0 20 20">
           <defs>
             <linearGradient id="googleReviewHalfStar" x1="0%" y1="0%" x2="100%" y2="0%">
               <stop offset="50%" stopColor="#FBBF24" />
@@ -66,9 +66,9 @@ export default function GoogleReviewsBadge({ className = '' }) {
       </div>
 
       {/* 3. Rating Score & Count Typography */}
-      <div className="flex items-center gap-1 text-xs sm:text-sm tracking-tight whitespace-nowrap">
-        <span className="font-bold text-white font-sans text-sm sm:text-[15px]">4.5/5</span>
-        <span className="font-medium text-slate-200 text-xs sm:text-[13px]">(500+ Reviews)</span>
+      <div className="flex items-center gap-1 text-[11px] sm:text-xs tracking-tight whitespace-nowrap">
+        <span className="font-bold text-white font-sans text-xs sm:text-[13px]">4.5/5</span>
+        <span className="font-medium text-slate-200 text-[10px] sm:text-[11px]">(500+ Reviews)</span>
       </div>
     </div>
   );

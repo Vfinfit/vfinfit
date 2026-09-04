@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { submitCallbackLead } from '../services/leadService';
 import { supabase, authService } from '../services/supabaseAuth';
+import GoogleReviewsBadge from '../components/GoogleReviewsBadge';
+import AppDownloadSection from '../components/AppDownloadSection';
+import TaxNewsStream3D from '../components/TaxNewsStream3D';
 
-export default function StitchNewWebsite({ onOpenOS }) {
+export default function StitchNewWebsite({ onOpenOS, onOpenClientLogin, onOpenStaffLogin, onOpenCallback }) {
   const [activeView, setActiveView] = useState('home');
   const [billingCycle, setBillingCycle] = useState('monthly');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -130,25 +133,22 @@ export default function StitchNewWebsite({ onOpenOS }) {
     <div className="min-h-screen flex flex-col bg-slate-50/30 text-slate-800 antialiased font-sans">
       
       {/* BEGIN: MainHeader */}
-      <header className="bg-white border-b border-[#E2E8F0] sticky top-0 z-40">
+      <header className="bg-white border-b border-[#E2E8F0] sticky top-0 z-40 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
           
-          {/* Brand Logo */}
-          <button className="flex flex-col group text-left focus:outline-none" onClick={() => navigateTo('home')}>
-            <div className="flex items-center gap-1.5">
-              <span className="text-2xl font-bold tracking-tight text-[#0B1528] group-hover:text-[#2563EB] transition">
-                VFinFit
-              </span>
-            </div>
-            <span className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold -mt-1">
-              Tax Consultancy
-            </span>
+          {/* Official Brand Logo */}
+          <button className="flex items-center gap-3 group text-left focus:outline-none" onClick={() => navigateTo('home')}>
+            <img 
+              src="/vfinfit-logo-blue.png" 
+              alt="vFINFIT" 
+              className="h-10 w-auto object-contain transition group-hover:scale-105"
+            />
           </button>
 
           {/* Desktop Navigation Links */}
           <nav className="hidden md:flex items-center space-x-8 text-sm font-medium text-slate-700">
             <button
-              className={`hover:text-[#2563EB] transition ${activeView === 'home' ? 'text-[#2563EB] font-semibold' : ''}`}
+              className={`hover:text-[#1D24AB] transition ${activeView === 'home' ? 'text-[#1D24AB] font-bold' : ''}`}
               onClick={() => navigateTo('home')}
             >
               Home
@@ -157,53 +157,53 @@ export default function StitchNewWebsite({ onOpenOS }) {
             {/* Services Dropdown Anchor */}
             <div className="relative group py-2">
               <button
-                className={`flex items-center gap-1 hover:text-[#2563EB] focus:outline-none transition ${
+                className={`flex items-center gap-1 hover:text-[#1D24AB] focus:outline-none transition ${
                   ['services', 'gst', 'income-tax', 'business-comp', 'audit', 'payroll', 'startup', 'intl-tax', 'other-services'].includes(activeView)
-                    ? 'text-[#2563EB] font-semibold'
+                    ? 'text-[#1D24AB] font-bold'
                     : ''
                 }`}
                 onClick={() => navigateTo('services')}
               >
                 <span>Services</span>
-                <svg className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#2563EB] transition-transform duration-200 group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#1D24AB] transition-transform duration-200 group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path d="M19 9l-7 7-7-7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path>
                 </svg>
               </button>
 
               {/* Hover Dropdown Menu */}
               <div className="absolute left-0 top-full pt-1 hidden group-hover:block w-56 bg-white border border-[#E2E8F0] rounded-lg shadow-xl py-2 z-50">
-                <button className="block w-full text-left px-4 py-2 text-xs font-semibold text-[#2563EB] uppercase tracking-wider border-b border-slate-100 hover:bg-slate-50" onClick={() => navigateTo('services')}>All Services Overview</button>
-                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#2563EB]" onClick={() => navigateTo('gst')}>GST Compliance</button>
-                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#2563EB]" onClick={() => navigateTo('income-tax')}>Income Tax Services</button>
-                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#2563EB]" onClick={() => navigateTo('business-comp')}>Business Compliance</button>
-                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#2563EB]" onClick={() => navigateTo('audit')}>Audit &amp; Assurance</button>
-                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#2563EB]" onClick={() => navigateTo('payroll')}>Payroll Services</button>
-                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#2563EB]" onClick={() => navigateTo('startup')}>Startup Services</button>
-                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#2563EB]" onClick={() => navigateTo('intl-tax')}>International Taxation</button>
-                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#2563EB]" onClick={() => navigateTo('other-services')}>Other Services</button>
+                <button className="block w-full text-left px-4 py-2 text-xs font-semibold text-[#1D24AB] uppercase tracking-wider border-b border-slate-100 hover:bg-slate-50" onClick={() => navigateTo('services')}>All Services Overview</button>
+                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#1D24AB]" onClick={() => navigateTo('gst')}>GST Compliance</button>
+                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#1D24AB]" onClick={() => navigateTo('income-tax')}>Income Tax Services</button>
+                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#1D24AB]" onClick={() => navigateTo('business-comp')}>Business Compliance</button>
+                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#1D24AB]" onClick={() => navigateTo('audit')}>Audit &amp; Assurance</button>
+                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#1D24AB]" onClick={() => navigateTo('payroll')}>Payroll Services</button>
+                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#1D24AB]" onClick={() => navigateTo('startup')}>Startup Services</button>
+                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#1D24AB]" onClick={() => navigateTo('intl-tax')}>International Taxation</button>
+                <button className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#1D24AB]" onClick={() => navigateTo('other-services')}>Other Services</button>
               </div>
             </div>
 
             <button
-              className={`hover:text-[#2563EB] transition ${activeView === 'pricing' ? 'text-[#2563EB] font-semibold' : ''}`}
+              className={`hover:text-[#1D24AB] transition ${activeView === 'pricing' ? 'text-[#1D24AB] font-bold' : ''}`}
               onClick={() => navigateTo('pricing')}
             >
               Pricing
             </button>
             <button
-              className={`hover:text-[#2563EB] transition ${activeView === 'about' ? 'text-[#2563EB] font-semibold' : ''}`}
+              className={`hover:text-[#1D24AB] transition ${activeView === 'about' ? 'text-[#1D24AB] font-bold' : ''}`}
               onClick={() => navigateTo('about')}
             >
               About Us
             </button>
             <button
-              className={`hover:text-[#2563EB] transition ${activeView === 'resources' ? 'text-[#2563EB] font-semibold' : ''}`}
+              className={`hover:text-[#1D24AB] transition ${activeView === 'resources' ? 'text-[#1D24AB] font-bold' : ''}`}
               onClick={() => navigateTo('resources')}
             >
               Resources
             </button>
             <button
-              className={`hover:text-[#2563EB] transition ${activeView === 'contact' ? 'text-[#2563EB] font-semibold' : ''}`}
+              className={`hover:text-[#1D24AB] transition ${activeView === 'contact' ? 'text-[#1D24AB] font-bold' : ''}`}
               onClick={() => navigateTo('contact')}
             >
               Contact
@@ -213,16 +213,20 @@ export default function StitchNewWebsite({ onOpenOS }) {
           {/* System Action Buttons */}
           <div className="flex items-center space-x-3">
             <button
-              className="text-xs sm:text-sm font-medium px-4 py-2 rounded-md border border-[#E2E8F0] text-slate-700 hover:bg-slate-50 hover:border-slate-400 transition cursor-pointer"
+              className="text-xs sm:text-sm font-semibold px-4 py-2 rounded-md border border-[#1D24AB] text-[#1D24AB] hover:bg-blue-50 transition cursor-pointer"
               onClick={() => navigateTo('client-login')}
             >
-              Client Portal
+              Customer Portal
             </button>
             <button
-              className="text-xs sm:text-sm font-medium px-4 py-2 rounded-md bg-[#0B1528] text-white hover:bg-slate-900 transition flex items-center gap-1.5 shadow-sm"
-              onClick={() => navigateTo('kiosk-login')}
+              className="text-xs sm:text-sm font-bold px-4 py-2 rounded-md bg-[#FFFF00] text-[#1D24AB] hover:bg-yellow-300 transition flex items-center gap-1.5 shadow-sm cursor-pointer"
+              onClick={() => {
+                if (onOpenCallback) onOpenCallback();
+                else navigateTo('contact');
+              }}
             >
-              <span>Kiosk / Employee Login</span>
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
+              <span>Get a Call Back</span>
             </button>
           </div>
 
@@ -236,27 +240,32 @@ export default function StitchNewWebsite({ onOpenOS }) {
         {/* VIEW 1: HOME PAGE */}
         {activeView === 'home' && (
           <div className="page-view active" id="view-home">
-            {/* Hero Section */}
-            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-20">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-                {/* Left Column Content */}
-                <div className="lg:col-span-7 space-y-6">
-                  <span className="inline-block text-xs font-bold uppercase tracking-wider text-[#2563EB] bg-blue-50 px-3 py-1 rounded-full">
-                    TAX CONSULTANCY &amp; COMPLIANCE SERVICES
-                  </span>
-                  <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold font-serif text-[#0B1528] tracking-tight leading-[1.15]">
-                    Tax Compliance.<br />
-                    <span className="text-[#0B1528]">Simplified. Reliable. Trusted.</span>
+            {/* Hero Section with Full-Height Right 3D Dual-Flow Stream */}
+            <section className="relative w-full overflow-hidden bg-white min-h-[660px] lg:min-h-[740px] flex items-center border-b border-slate-100">
+              
+              {/* Foreground Content Container */}
+              <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-20 w-full pointer-events-none">
+                <div className="max-w-xl lg:max-w-2xl space-y-6 pointer-events-auto">
+                  <div>
+                    <GoogleReviewsBadge />
+                  </div>
+                  <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold font-bai text-[#1D24AB] tracking-[-0.02em] leading-[1.08]">
+                    Finance Fit.<br />
+                    <span className="text-[#0B1528]">Business Hit.</span>
                   </h1>
+                  <p className="text-lg sm:text-xl font-medium text-slate-700">
+                    Simple processes. Transparent communication. Reliable compliance.
+                  </p>
                   <p className="text-base sm:text-lg text-[#64748B] leading-relaxed max-w-xl">
-                    VFinFit helps businesses and individuals stay compliant, minimize taxes, and focus on what matters most — growth.
+                    You focus on your business. We help you stay compliant. Professional tax, finance, and compliance support for startups, entrepreneurs, and growing businesses.
                   </p>
                   <div className="flex flex-wrap items-center gap-4 pt-2">
                     <button
-                      className="px-6 py-3 bg-[#0B1528] text-white text-sm font-semibold rounded shadow-sm hover:bg-slate-900 transition"
+                      className="px-6 py-3 bg-[#FFFF00] text-[#1D24AB] text-sm font-bold rounded shadow-md hover:bg-yellow-300 transition flex items-center gap-2"
                       onClick={() => navigateTo('services')}
                     >
-                      Explore Services
+                      <span>Explore Services</span>
+                      <span>→</span>
                     </button>
                     <button
                       className="px-6 py-3 border border-[#E2E8F0] text-[#0B1528] text-sm font-semibold rounded bg-white hover:bg-slate-50 transition shadow-sm"
@@ -268,25 +277,25 @@ export default function StitchNewWebsite({ onOpenOS }) {
                   {/* Trust Badges Row */}
                   <div className="grid grid-cols-3 gap-6 pt-10 border-t border-[#E2E8F0]">
                     <div className="flex items-center space-x-3">
-                      <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-[#2563EB] flex-shrink-0">
+                      <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-[#1D24AB] flex-shrink-0">
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path></svg>
                       </div>
                       <div>
-                        <div className="font-bold text-base text-[#0B1528]">100%</div>
+                        <div className="font-bold text-base text-[#1D24AB]">100%</div>
                         <div className="text-xs text-[#64748B]">Compliance Focused</div>
                       </div>
                     </div>
                     <div className="flex items-center space-x-3">
-                      <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-[#2563EB] flex-shrink-0">
+                      <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-[#1D24AB] flex-shrink-0">
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path></svg>
                       </div>
                       <div>
-                        <div className="font-bold text-base text-[#0B1528]">10K+</div>
+                        <div className="font-bold text-base text-[#1D24AB]">500+</div>
                         <div className="text-xs text-[#64748B]">Clients Served</div>
                       </div>
                     </div>
                     <div className="flex items-center space-x-3">
-                      <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-[#2563EB] flex-shrink-0">
+                      <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-[#1D24AB] flex-shrink-0">
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 14l9-5-9-5-9 5 9 5zm0 7l9-5-9-5-9 5 9 5z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path></svg>
                       </div>
                       <div>
@@ -296,19 +305,13 @@ export default function StitchNewWebsite({ onOpenOS }) {
                     </div>
                   </div>
                 </div>
-
-                {/* Right Column Hero Imagery */}
-                <div className="lg:col-span-5 relative">
-                  <div className="relative rounded-2xl overflow-hidden shadow-2xl bg-slate-100 aspect-[4/5] border border-slate-200">
-                    <img
-                      alt="Corporate office desk overlooking financial city center skyline"
-                      className="w-full h-full object-cover object-center"
-                      src="https://lh3.googleusercontent.com/aida-public/AB6AXuDD9Kmbwuv7eWAlmAu26Y0IbZNCa016OuyI0nhBHAwttVtZEc-haPICk3n0XYwZa8mV1zioE7skOqw_X0tK7Xi0RrE9U31LZPVAEXCBz_XLlowYvKDMe1SSO9o6wM5BGBch_wGjtAQqdGTl3Fp1y_3ZVHN_E96UqDqVaIV8a0DZ9WVRsp_9AYnIQLyaNh_Er7uW71fMGzDSOSIq6VX2LMOPKxA_XPW0_EtQN8B7PTJ2J1xNUcLk92BN"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#0B1528]/30 to-transparent"></div>
-                  </div>
-                </div>
               </div>
+
+              {/* 3D Dual-Flow Stream: Spans entire right half of the hero area */}
+              <div className="absolute top-0 bottom-0 right-0 w-full lg:w-[55%] xl:w-[58%] h-full pointer-events-auto select-none z-10 overflow-hidden">
+                <TaxNewsStream3D />
+              </div>
+
             </section>
 
             {/* Section: Our Core Services */}
@@ -910,14 +913,15 @@ export default function StitchNewWebsite({ onOpenOS }) {
           </div>
         )}
 
-        {/* VIEW 7: CLIENT PORTAL LOGIN */}
+        {/* VIEW 7: CUSTOMER PORTAL LOGIN */}
         {activeView === 'client-login' && (
           <div className="page-view active" id="view-client-login">
             <div className="min-h-[70vh] flex flex-col items-center justify-center px-4 py-12">
               <div className="w-full max-w-md bg-white border border-[#E2E8F0] rounded-2xl shadow-xl p-8">
                 <div className="text-center mb-6">
-                  <h1 className="text-2xl font-bold font-serif text-[#0B1528]">Client Portal Login</h1>
-                  <p className="text-xs text-[#64748B] mt-1">Access your account to manage your services.</p>
+                  <img src="/vfinfit-mark-blue.png" alt="vFINFIT" className="h-12 w-auto mx-auto mb-3 object-contain" />
+                  <h1 className="text-2xl font-bold font-bai text-[#1D24AB] tracking-[-0.02em]">Customer Portal Login</h1>
+                  <p className="text-xs text-[#64748B] mt-1">Access your account to manage your compliance and filings.</p>
                 </div>
 
                 {clientAuthStatus && (
@@ -930,7 +934,7 @@ export default function StitchNewWebsite({ onOpenOS }) {
                   <div>
                     <label className="block text-slate-700 font-medium mb-1">Email / Mobile Number</label>
                     <input
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs"
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#1D24AB] focus:border-[#1D24AB] text-xs"
                       placeholder="Enter your email or mobile number"
                       required
                       type="text"
@@ -941,10 +945,10 @@ export default function StitchNewWebsite({ onOpenOS }) {
                   <div>
                     <div className="flex items-center justify-between mb-1">
                       <label className="block text-slate-700 font-medium">Password</label>
-                      <button type="button" className="text-[11px] text-[#2563EB] hover:underline" onClick={() => onOpenClientLogin && onOpenClientLogin()}>Forgot Password?</button>
+                      <button type="button" className="text-[11px] text-[#1D24AB] hover:underline" onClick={() => onOpenClientLogin && onOpenClientLogin()}>Forgot Password?</button>
                     </div>
                     <input
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs"
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#1D24AB] focus:border-[#1D24AB] text-xs"
                       placeholder="Enter your password"
                       required
                       type="password"
@@ -953,21 +957,21 @@ export default function StitchNewWebsite({ onOpenOS }) {
                     />
                   </div>
                   <button
-                    className="w-full py-2.5 bg-[#0B1528] text-white font-semibold rounded-lg hover:bg-slate-900 transition mt-2 disabled:opacity-50"
+                    className="w-full py-2.5 bg-[#1D24AB] text-white font-semibold rounded-lg hover:bg-[#151a82] transition mt-2 disabled:opacity-50 shadow-sm"
                     type="submit"
                     disabled={isSubmitting}
                   >
-                    {isSubmitting ? 'Authenticating...' : 'Login'}
+                    {isSubmitting ? 'Authenticating...' : 'Login to Customer Portal'}
                   </button>
                 </form>
 
                 <div className="text-center text-xs text-[#64748B] mt-5">
-                  Don't have an account? <button className="text-[#2563EB] font-medium hover:underline" onClick={() => navigateTo('contact')}>Contact our team.</button>
+                  Don't have an account? <button className="text-[#1D24AB] font-semibold hover:underline" onClick={() => navigateTo('contact')}>Contact our team.</button>
                 </div>
 
                 <div className="mt-8 pt-6 border-t border-[#E2E8F0] text-center">
-                  <div className="text-xs font-bold text-[#0B1528]">Kiosk / Employee Login</div>
-                  <div className="text-xs text-[#64748B] mt-0.5">Are you a Kiosk or Employee? <button className="text-[#2563EB] font-semibold hover:underline" onClick={() => navigateTo('kiosk-login')}>Login here.</button></div>
+                  <div className="text-xs font-bold text-[#1D24AB]">Kiosk / Employee Login</div>
+                  <div className="text-xs text-[#64748B] mt-0.5">Are you a Kiosk or Staff Member? <button className="text-[#1D24AB] font-bold hover:underline" onClick={() => navigateTo('kiosk-login')}>Login here.</button></div>
                 </div>
               </div>
             </div>
@@ -981,24 +985,25 @@ export default function StitchNewWebsite({ onOpenOS }) {
               <div className="w-full max-w-md bg-white border border-[#E2E8F0] rounded-2xl shadow-xl p-8">
                 
                 <div className="text-center mb-6">
-                  <h1 className="text-2xl font-bold font-serif text-[#0B1528]">
+                  <img src="/vfinfit-mark-blue.png" alt="vFINFIT" className="h-12 w-auto mx-auto mb-3 object-contain" />
+                  <h1 className="text-2xl font-bold font-bai text-[#1D24AB] tracking-[-0.02em]">
                     {staffMode === 'employee' ? 'Employee Login' : 'Kiosk Login'}
                   </h1>
                   <p className="text-xs text-[#64748B] mt-1">
                     {staffMode === 'employee'
-                      ? 'Access your staff portal to review cases, filings, and schedules.'
+                      ? 'Access staff portal to review cases, filings, and client tasks.'
                       : 'Access terminal dashboard to manage on-premise client check-ins.'}
                   </p>
                 </div>
 
-                {/* Elegant Corporate Segmented Toggle */}
+                {/* Segmented Toggle */}
                 <div className="mb-6 p-1 bg-slate-100 rounded-lg flex items-center border border-slate-200 text-xs font-medium">
                   <button
                     type="button"
                     className={`flex-1 py-2 px-3 rounded-md font-semibold text-xs transition duration-200 ${
                       staffMode === 'kiosk'
-                        ? 'bg-[#0B1528] text-white shadow-sm'
-                        : 'text-slate-600 hover:text-[#0B1528]'
+                        ? 'bg-[#1D24AB] text-white shadow-sm'
+                        : 'text-slate-600 hover:text-[#1D24AB]'
                     }`}
                     onClick={() => setStaffMode('kiosk')}
                   >
@@ -1008,8 +1013,8 @@ export default function StitchNewWebsite({ onOpenOS }) {
                     type="button"
                     className={`flex-1 py-2 px-3 rounded-md font-semibold text-xs transition duration-200 ${
                       staffMode === 'employee'
-                        ? 'bg-[#0B1528] text-white shadow-sm'
-                        : 'text-slate-600 hover:text-[#0B1528]'
+                        ? 'bg-[#1D24AB] text-white shadow-sm'
+                        : 'text-slate-600 hover:text-[#1D24AB]'
                     }`}
                     onClick={() => setStaffMode('employee')}
                   >
@@ -1026,11 +1031,11 @@ export default function StitchNewWebsite({ onOpenOS }) {
                 <form className="space-y-4 text-xs" onSubmit={handleKioskLoginSubmit}>
                   <div>
                     <label className="block text-slate-700 font-medium mb-1">
-                      {staffMode === 'employee' ? 'Employee ID' : 'Kiosk ID'}
+                      {staffMode === 'employee' ? 'Employee ID / Email' : 'Kiosk ID'}
                     </label>
                     <input
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs"
-                      placeholder={staffMode === 'employee' ? 'Enter your employee ID' : 'Enter your Kiosk ID'}
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#1D24AB] focus:border-[#1D24AB] text-xs"
+                      placeholder={staffMode === 'employee' ? 'Enter your employee ID or email' : 'Enter your Kiosk ID'}
                       required
                       type="text"
                       value={kioskAuth.employeeId}
@@ -1044,14 +1049,14 @@ export default function StitchNewWebsite({ onOpenOS }) {
                       </label>
                       <button
                         type="button"
-                        className="text-[11px] text-[#2563EB] hover:underline"
+                        className="text-[11px] text-[#1D24AB] hover:underline"
                         onClick={() => alert('Please contact administrator for staff password reset.')}
                       >
                         Forgot Password?
                       </button>
                     </div>
                     <input
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs"
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#1D24AB] focus:border-[#1D24AB] text-xs"
                       placeholder={staffMode === 'employee' ? 'Enter your password' : 'Enter your Kiosk PIN'}
                       required
                       type="password"
@@ -1060,7 +1065,7 @@ export default function StitchNewWebsite({ onOpenOS }) {
                     />
                   </div>
                   <button
-                    className="w-full py-2.5 bg-[#0B1528] text-white font-semibold rounded-lg hover:bg-slate-900 transition mt-2 disabled:opacity-50"
+                    className="w-full py-2.5 bg-[#1D24AB] text-white font-semibold rounded-lg hover:bg-[#151a82] transition mt-2 disabled:opacity-50 shadow-sm"
                     type="submit"
                     disabled={isSubmitting}
                   >
@@ -1071,8 +1076,8 @@ export default function StitchNewWebsite({ onOpenOS }) {
                 </form>
 
                 <div className="mt-6 pt-4 border-t border-[#E2E8F0] text-center">
-                  <button className="text-xs text-[#0B1528] hover:text-[#2563EB] font-medium inline-flex items-center gap-1.5 transition" onClick={() => navigateTo('client-login')}>
-                    <span>←</span> Back to Client Login
+                  <button className="text-xs text-[#1D24AB] hover:underline font-medium inline-flex items-center gap-1.5 transition" onClick={() => navigateTo('client-login')}>
+                    <span>←</span> Back to Customer Login
                   </button>
                 </div>
               </div>
@@ -1080,21 +1085,43 @@ export default function StitchNewWebsite({ onOpenOS }) {
           </div>
         )}
 
+        {/* APP DOWNLOAD BOX SECTION - APP STORE, PLAY STORE & DIRECT APK */}
+        {!['client-login', 'kiosk-login'].includes(activeView) && (
+          <div className="pt-8 pb-16 sm:pb-24 lg:pb-32">
+            <AppDownloadSection />
+          </div>
+        )}
+
       </main>
 
-      {/* BEGIN: MainFooter */}
-      <footer className="bg-white border-t border-[#E2E8F0] py-8 text-xs text-[#64748B] mt-auto">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div>
-            <p>© 2024 VFinFit Tax Consultancy. All rights reserved.</p>
+      {/* BEGIN: MainFooter (Pushed lower with generous padding) */}
+      <footer className="bg-white border-t border-[#E2E8F0] py-12 sm:py-16 text-xs text-[#64748B] mt-auto">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-6 pb-10 border-b border-slate-100">
+            <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+              <img src="/vfinfit-logo-blue.png" alt="vFINFIT" className="h-8 w-auto object-contain" />
+              <div className="text-xs text-slate-500 max-w-sm">
+                <span className="font-semibold text-[#1D24AB]">Finance Fit, Business Hit.</span> Simple processes. Transparent communication. Reliable compliance.
+              </div>
+            </div>
+            <div className="flex flex-wrap justify-center items-center gap-6 text-slate-700 font-medium">
+              <button className="hover:text-[#1D24AB] transition" onClick={() => navigateTo('about')}>About</button>
+              <button className="hover:text-[#1D24AB] transition" onClick={() => navigateTo('services')}>Services</button>
+              <button className="hover:text-[#1D24AB] transition" onClick={() => navigateTo('pricing')}>Pricing</button>
+              <button className="hover:text-[#1D24AB] transition" onClick={() => navigateTo('resources')}>Resources</button>
+              <button className="hover:text-[#1D24AB] transition" onClick={() => navigateTo('contact')}>Contact</button>
+              <button className="text-[#1D24AB] font-bold hover:underline" onClick={() => navigateTo('client-login')}>Customer Login</button>
+            </div>
           </div>
-          <div className="flex items-center space-x-6 text-slate-600">
-            <button className="hover:text-[#2563EB]" onClick={() => navigateTo('about')}>About</button>
-            <button className="hover:text-[#2563EB]" onClick={() => navigateTo('services')}>Services</button>
-            <button className="hover:text-[#2563EB]" onClick={() => navigateTo('pricing')}>Pricing</button>
-            <button className="hover:text-[#2563EB]" onClick={() => navigateTo('resources')}>Resources</button>
-            <button className="hover:text-[#2563EB]" onClick={() => navigateTo('contact')}>Contact</button>
-            <button className="hover:text-[#2563EB] font-medium" onClick={() => navigateTo('client-login')}>Client Login</button>
+          <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-slate-400 text-[11px]">
+            <p>© {new Date().getFullYear()} vFINFIT. All rights reserved. Registered Indian Tax & Compliance Support Partner.</p>
+            <div className="flex items-center gap-4">
+              <span>Privacy Policy</span>
+              <span>•</span>
+              <span>Terms of Service</span>
+              <span>•</span>
+              <span>Security</span>
+            </div>
           </div>
         </div>
       </footer>

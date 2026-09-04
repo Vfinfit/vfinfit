@@ -1,4 +1,5 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
+import { Agentation } from 'agentation';
 
 // New Active Website Page (CEO approved overhaul)
 import StitchNewWebsite from './pages/StitchNewWebsite';
@@ -86,6 +87,7 @@ export default function App() {
       <StitchNewWebsite
         onOpenClientLogin={() => { closeAllModals(); setIsClientLoginOpen(true); }}
         onOpenStaffLogin={() => { closeAllModals(); setIsStaffLoginOpen(true); }}
+        onOpenCallback={() => { closeAllModals(); setIsCallbackOpen(true); }}
         onOpenOS={() => setActivePage('os')}
       />
 
@@ -130,6 +132,9 @@ export default function App() {
           />
         )}
       </Suspense>
+
+      {/* Agentation Visual Feedback & Element Annotation Tool */}
+      <Agentation />
     </div>
   );
 }
