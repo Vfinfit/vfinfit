@@ -10,14 +10,14 @@ const reviewerAvatars = [
 export default function GoogleReviewsBadge({ className = '' }) {
   return (
     <div
-      className={`inline-flex items-center gap-2 sm:gap-2.5 px-3 py-1 sm:px-3.5 sm:py-1.5 bg-[#1D24AB] text-white rounded-full shadow-md shadow-[#1D24AB]/20 border border-white/20 select-none backdrop-blur-md hover:scale-[1.02] transition-transform duration-200 ${className}`}
+      className={`inline-flex items-center gap-2 sm:gap-2.5 px-3 py-1 sm:px-3.5 sm:py-1.5 bg-[#FFFF00] text-[#1D24AB] rounded-full shadow-md shadow-yellow-500/20 border border-[#1D24AB]/25 select-none backdrop-blur-md hover:scale-[1.02] transition-transform duration-200 ${className}`}
       title="Google Verified Rating: 4.5/5 based on 500+ client reviews"
     >
       {/* 1. Overlapping Circular Avatar Cluster */}
       <div className="flex items-center -space-x-1.5 sm:-space-x-2">
         
         {/* Google Official Emblem Circle */}
-        <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white border border-white shadow-sm flex items-center justify-center relative z-20 flex-shrink-0">
+        <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white border border-slate-200 shadow-sm flex items-center justify-center relative z-20 flex-shrink-0">
           <svg viewBox="0 0 24 24" className="w-3 h-3 sm:w-3.5 sm:h-3.5">
             <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
             <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z" />
@@ -39,10 +39,10 @@ export default function GoogleReviewsBadge({ className = '' }) {
       </div>
 
       {/* 2. Golden Star Rating (4.5 Stars) */}
-      <div className="flex items-center gap-0.5 text-[#FBBF24]">
+      <div className="flex items-center gap-0.5 text-[#B45309]">
         {/* 4 Full Golden Stars */}
         {[...Array(4)].map((_, i) => (
-          <svg key={i} className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-[#FBBF24]" viewBox="0 0 20 20">
+          <svg key={i} className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-[#B45309]" viewBox="0 0 20 20">
             <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
           </svg>
         ))}
@@ -51,13 +51,13 @@ export default function GoogleReviewsBadge({ className = '' }) {
         <svg className="w-3 h-3 sm:w-3.5 sm:h-3.5" viewBox="0 0 20 20">
           <defs>
             <linearGradient id="googleReviewHalfStar" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="50%" stopColor="#FBBF24" />
+              <stop offset="50%" stopColor="#B45309" />
               <stop offset="50%" stopColor="transparent" />
             </linearGradient>
           </defs>
           <path
             fill="url(#googleReviewHalfStar)"
-            stroke="#FBBF24"
+            stroke="#B45309"
             strokeWidth="1.2"
             strokeLinejoin="round"
             d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"
@@ -67,8 +67,8 @@ export default function GoogleReviewsBadge({ className = '' }) {
 
       {/* 3. Rating Score & Count Typography */}
       <div className="flex items-center gap-1 text-[11px] sm:text-xs tracking-tight whitespace-nowrap">
-        <span className="font-bold text-white font-sans text-xs sm:text-[13px]">4.5/5</span>
-        <span className="font-medium text-slate-200 text-[10px] sm:text-[11px]">(500+ Reviews)</span>
+        <span className="font-extrabold text-[#1D24AB] font-sans text-xs sm:text-[13px]">4.5/5</span>
+        <span className="font-bold text-[#1D24AB] text-[10px] sm:text-[11px]">(500+ Reviews)</span>
       </div>
     </div>
   );

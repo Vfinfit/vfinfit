@@ -180,7 +180,7 @@ export default function TestimonialsMarquee({ onNavigate }) {
           
           <div className="relative z-10 max-w-3xl mx-auto space-y-6">
             <h3 className="font-bai text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight">
-              Join 50,000+ satisfied clients
+              Join 500+ satisfied clients
             </h3>
             <p className="text-blue-100/90 text-base sm:text-lg max-w-2xl mx-auto font-medium leading-relaxed">
               Start your journey towards stress-free financial compliance today. Our Chartered Accountants and compliance engineers are ready to help you grow.

@@ -425,14 +425,6 @@ export function CinematicFooter({ onNavigate }) {
               © {new Date().getFullYear()} FINT FIT TAXEX TAX SOLUTION OPC PVT LTD. All rights reserved.
             </div>
 
-            {/* "Crafted with Love" Badge */}
-            <div className="footer-glass-pill px-6 py-2.5 rounded-full flex items-center gap-2 order-1 md:order-2 cursor-default border-white/10">
-              <span className="text-slate-400 text-[10px] md:text-xs font-bold uppercase tracking-widest">Crafted with</span>
-              <span className="animate-footer-heartbeat text-sm md:text-base text-red-500">❤</span>
-              <span className="text-slate-400 text-[10px] md:text-xs font-bold uppercase tracking-widest">by</span>
-              <span className="text-white font-black text-xs md:text-sm tracking-normal ml-1">vFINFIT</span>
-            </div>
-
             {/* Back to top */}
             <MagneticButton
               as="button"
