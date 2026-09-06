@@ -6,7 +6,8 @@ import GoogleReviewsBadge from '../components/GoogleReviewsBadge';
 import AppDownloadSection from '../components/AppDownloadSection';
 import TaxNewsStream3D from '../components/TaxNewsStream3D';
 import Pricing from '../components/Pricing';
-import { Button, LiquidButton, MetalButton } from '../components/ui/button';
+import { Button, LiquidButton, MetalButton, CTAButton } from '../components/ui/button';
+import CinematicFooter from '../components/ui/motion-footer';
 
 export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLogin, onOpenStaffLogin, onOpenCallback }) {
   const [activeView, setActiveView] = useState('home');
@@ -277,17 +278,17 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
             >
               Customer Portal
             </LiquidButton>
-            <MetalButton
-              variant="gold"
-              className="h-9 px-4 text-xs sm:text-sm font-bold tracking-tight"
+            <CTAButton
+              variant="emerald"
+              size="sm"
+              className="h-9 px-4 text-xs sm:text-sm font-bold tracking-tight shadow-md"
               onClick={() => {
                 if (onOpenCallback) onOpenCallback();
                 else navigateTo('contact');
               }}
             >
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
-              <span>Get a Call Back</span>
-            </MetalButton>
+              Get a Call Back
+            </CTAButton>
           </div>
 
         </div>
@@ -320,22 +321,25 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                     You focus on your business. We help you stay compliant. Professional tax, finance, and compliance support for startups, entrepreneurs, and growing businesses.
                   </p>
                   <div className="flex flex-wrap items-center gap-4 pt-2">
-                    <MetalButton
-                      variant="gold"
+                    <CTAButton
+                      variant="primary"
+                      size="xl"
                       className="px-8 py-3.5 text-sm font-bold tracking-tight shadow-lg"
                       onClick={() => navigateTo('services')}
                     >
-                      <span>Explore Services</span>
-                      <span className="ml-1">→</span>
-                    </MetalButton>
-                    <LiquidButton
-                      size="lg"
+                      Explore Services
+                    </CTAButton>
+                    <CTAButton
+                      variant="glass"
+                      size="xl"
+                      icon={false}
                       className="px-8 py-3 text-sm font-bold text-slate-800 border-slate-300"
                       onClick={() => navigateTo('contact')}
                     >
-                      Contact Us
-                    </LiquidButton>
+                      Book a Free Consultation
+                    </CTAButton>
                   </div>
+
                   {/* Trust Badges Row */}
                   <div className="grid grid-cols-3 gap-6 pt-10 border-t border-[#E2E8F0]">
                     <div className="flex items-center space-x-3">
@@ -652,7 +656,7 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
 
         {/* VIEW 2: SERVICES HUB VIEW */}
         {activeView === 'services' && (
-          <div className="page-view active" id="view-services">
+          <div className="page-view active dreamy-pastel-bg min-h-screen" id="view-services">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
               <div className="text-center max-w-2xl mx-auto mb-10">
                 <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Our Services</h1>
@@ -661,16 +665,16 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                 {/* Sidebar Navigation */}
                 <div className="lg:col-span-3">
-                  <div className="bg-white border border-[#E2E8F0] rounded-lg p-3 shadow-sm sticky top-28 space-y-1 text-xs font-medium text-slate-700">
+                  <div className="bg-white/90 backdrop-blur-md border border-[#E2E8F0] rounded-xl p-3 shadow-sm sticky top-28 space-y-1 text-xs font-medium text-slate-700">
                     <div className="px-3 py-2 uppercase tracking-wider font-bold text-[10px] text-slate-400">ALL SERVICES</div>
-                    <button className="w-full text-left px-3 py-2.5 rounded hover:bg-slate-50 transition" onClick={() => navigateTo('gst')}>GST Compliance</button>
-                    <button className="w-full text-left px-3 py-2.5 rounded hover:bg-slate-50 transition" onClick={() => navigateTo('income-tax')}>Income Tax Services</button>
-                    <button className="w-full text-left px-3 py-2.5 rounded hover:bg-slate-50 transition" onClick={() => navigateTo('business-comp')}>Business Compliance</button>
-                    <button className="w-full text-left px-3 py-2.5 rounded hover:bg-slate-50 transition" onClick={() => navigateTo('audit')}>Audit &amp; Assurance</button>
-                    <button className="w-full text-left px-3 py-2.5 rounded hover:bg-slate-50 transition" onClick={() => navigateTo('payroll')}>Payroll Services</button>
-                    <button className="w-full text-left px-3 py-2.5 rounded hover:bg-slate-50 transition" onClick={() => navigateTo('startup')}>Startup Services</button>
-                    <button className="w-full text-left px-3 py-2.5 rounded hover:bg-slate-50 transition" onClick={() => navigateTo('intl-tax')}>International Taxation</button>
-                    <button className="w-full text-left px-3 py-2.5 rounded hover:bg-slate-50 transition" onClick={() => navigateTo('other-services')}>Other Services</button>
+                    <button className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-blue-50/80 transition" onClick={() => navigateTo('gst')}>GST Compliance</button>
+                    <button className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-blue-50/80 transition" onClick={() => navigateTo('income-tax')}>Income Tax Services</button>
+                    <button className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-blue-50/80 transition" onClick={() => navigateTo('business-comp')}>Business Compliance</button>
+                    <button className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-blue-50/80 transition" onClick={() => navigateTo('audit')}>Audit &amp; Assurance</button>
+                    <button className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-blue-50/80 transition" onClick={() => navigateTo('payroll')}>Payroll Services</button>
+                    <button className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-blue-50/80 transition" onClick={() => navigateTo('startup')}>Startup Services</button>
+                    <button className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-blue-50/80 transition" onClick={() => navigateTo('intl-tax')}>International Taxation</button>
+                    <button className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-blue-50/80 transition" onClick={() => navigateTo('other-services')}>Other Services</button>
                   </div>
                 </div>
                 {/* Services List Cards */}
@@ -683,7 +687,7 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                     { id: 'payroll', title: 'Payroll Services', desc: 'End-to-end payroll processing, PF, ESI, and labour law compliance.' },
                     { id: 'startup', title: 'Startup Services', desc: 'End-to-end support for startups including registration, compliance, and funding.' }
                   ].map((s) => (
-                    <div key={s.id} className="bg-white border border-[#E2E8F0] rounded-xl p-5 hover:border-[#2563EB] transition flex items-center justify-between shadow-sm group">
+                    <div key={s.id} className="bg-white/90 backdrop-blur-md border border-[#E2E8F0] rounded-xl p-5 hover:border-[#2563EB] hover:shadow-md transition flex items-center justify-between shadow-xs group">
                       <div className="flex items-center space-x-4">
                         <div className="w-10 h-10 rounded-lg bg-blue-50 text-[#2563EB] flex items-center justify-center flex-shrink-0">
                           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path></svg>
@@ -702,22 +706,27 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
               </div>
 
               {/* Custom Solutions Callout */}
-              <div className="mt-12 bg-white border border-[#E2E8F0] rounded-xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
+              <div className="mt-12 bg-white/90 backdrop-blur-md border border-[#E2E8F0] rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
                 <div>
                   <h4 className="text-lg font-bold text-[#0B1528]">Need a custom solution for your business?</h4>
                   <p className="text-xs text-[#64748B] mt-1">Talk to our experts and get personalized support.</p>
                 </div>
-                <button className="px-6 py-2.5 bg-[#0B1528] text-white rounded text-xs font-semibold hover:bg-slate-900 transition whitespace-nowrap" onClick={() => navigateTo('contact')}>
+                <CTAButton
+                  variant="dark"
+                  size="default"
+                  onClick={() => navigateTo('contact')}
+                >
                   Contact Us
-                </button>
+                </CTAButton>
               </div>
             </div>
           </div>
         )}
 
+
         {/* SUB-PAGE 1: GST COMPLIANCE */}
         {activeView === 'gst' && (
-          <div className="page-view active" id="view-gst">
+          <div className="page-view active dreamy-pastel-bg min-h-screen" id="view-gst">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
               <div className="text-xs text-[#64748B] mb-6 flex items-center gap-2">
                 <button className="hover:text-[#2563EB]" onClick={() => navigateTo('home')}>Home</button>
@@ -728,17 +737,22 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                 <div className="lg:col-span-7 space-y-4">
-                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">GST Compliance</h1>
-                  <p className="text-sm text-[#64748B]">End-to-end GST solutions to help your business stay compliant and stress-free.</p>
+                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">GST Compliance &amp; Returns</h1>
+                  <p className="text-sm text-[#64748B]">End-to-end GST solutions (GSTR-1, GSTR-3B, GSTR-9/9C audit, LUT filing, E-Invoicing &amp; DRC-01 notices) to keep your business 100% compliant and penalty-free.</p>
                   <ul className="space-y-2 text-xs sm:text-sm text-slate-700 pt-2">
-                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> GST Registration</li>
-                    <li className="flex items-center gap-2"><svg class="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> GST Return Filing</li>
-                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> GST Reconciliation</li>
-                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> GST Advisory &amp; Consultancy</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Instant GST Registration &amp; State Jurisdiction Approval</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Monthly/Quarterly GSTR-1, GSTR-3B, QRMP Filing</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> 2B vs Purchase Register AI Input Tax Credit (ITC) Matching</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Section 73/74 Show Cause Notice &amp; DRC-01 Legal Defense</li>
                   </ul>
+                  <div className="pt-3">
+                    <CTAButton variant="primary" size="default" onClick={() => navigateTo('contact')}>
+                      File GST Returns with CA
+                    </CTAButton>
+                  </div>
                 </div>
                 <div className="lg:col-span-5">
-                  <div className="rounded-xl overflow-hidden border border-[#E2E8F0] shadow-md aspect-[16/10]">
+                  <div className="rounded-2xl overflow-hidden border border-white/80 shadow-lg aspect-[16/10] backdrop-blur-md">
                     <img alt="Tax and GST documents calculation" className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBmuSCsEGYB5mWyn43x8NThAqphd3XPA42lurN0DIuDu--XGMfHrgPlFWjkOrjCU2l_Mml4a25IhVMo8_G2r4GcrfJ4u-qeSFE6yutpIOjiCGrBv5sCRBTLLoobiGmyseLnPQs_Uh5eGGA_biJCDaY8wJks2uOwQM5d7p0ql6J-8p9lBYSaR5rcfVI3z3ZJBcbiGbpBtKdFvBQRWA18K9pharqYC-IdBoljZrN7dIZfVQ7pcb0kn7lV" />
                   </div>
                 </div>
@@ -749,7 +763,7 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
 
         {/* SUB-PAGE 2: INCOME TAX SERVICES */}
         {activeView === 'income-tax' && (
-          <div className="page-view active" id="view-income-tax">
+          <div className="page-view active dreamy-pastel-bg min-h-screen" id="view-income-tax">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
               <div className="text-xs text-[#64748B] mb-6 flex items-center gap-2">
                 <button className="hover:text-[#2563EB]" onClick={() => navigateTo('home')}>Home</button>
@@ -760,17 +774,22 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                 <div className="lg:col-span-7 space-y-4">
-                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Income Tax Services</h1>
-                  <p className="text-sm text-[#64748B]">Smart tax planning, accurate filing, and expert representation to save your taxes.</p>
+                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Income Tax &amp; ITR E-Filing</h1>
+                  <p className="text-sm text-[#64748B]">Smart tax optimization for Salaried, Professionals, Traders &amp; Corporates under Old &amp; New Tax Regimes (Sec 115BAC) with ₹75,000 standard deduction.</p>
                   <ul className="space-y-2 text-xs sm:text-sm text-slate-700 pt-2">
-                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> ITR Filing</li>
-                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Tax Planning &amp; Savings</li>
-                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> TDS &amp; TCS Compliance</li>
-                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Representation Services</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> ITR-1, ITR-2, ITR-3, ITR-4 (Presumptive 44AD/ADA) &amp; ITR-5/6</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Section 80C, 80D, 80CCD (NPS) &amp; Capital Gains Harvest Planning</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> TDS &amp; TCS 26AS / AIS / TIS Verification &amp; Fast Refund Tracking</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Section 143(1) Intimation &amp; 139(9) Defective Return Rectification</li>
                   </ul>
+                  <div className="pt-3">
+                    <CTAButton variant="primary" size="default" onClick={() => navigateTo('contact')}>
+                      File ITR with Chartered Accountant
+                    </CTAButton>
+                  </div>
                 </div>
                 <div className="lg:col-span-5">
-                  <div className="rounded-xl overflow-hidden border border-[#E2E8F0] shadow-md aspect-[16/10]">
+                  <div className="rounded-2xl overflow-hidden border border-white/80 shadow-lg aspect-[16/10] backdrop-blur-md">
                     <img alt="Income tax calculating and papers" className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDTv4HcuF6xNWc2Fb6-d48rFWOAhRgXMEWdxAF-p2_x-szcxMwQTwC93BDb5xzrYUN93LtmPEaYLPtv_h8HFLyrppdlTgGZ6OlfBmZ2nFelTnXeMJIqgbDd4dHaippinwSMnez4uEG3MFKnStr2gEJ4tVOp4164aJtfTZLaNdnHDPdjago4VAcLrHvakuV2ftYGqTeprD9zq6bXh_mc7VCVIrDNdmkx9iry5uBfDDevr4X24id4ktPp" />
                   </div>
                 </div>
@@ -781,7 +800,7 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
 
         {/* SUB-PAGE 3: BUSINESS COMPLIANCE */}
         {activeView === 'business-comp' && (
-          <div className="page-view active" id="view-business-comp">
+          <div className="page-view active dreamy-pastel-bg min-h-screen" id="view-business-comp">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
               <div className="text-xs text-[#64748B] mb-6 flex items-center gap-2">
                 <button className="hover:text-[#2563EB]" onClick={() => navigateTo('home')}>Home</button>
@@ -792,16 +811,21 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                 <div className="lg:col-span-7 space-y-4">
-                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Business Compliance</h1>
-                  <p className="text-sm text-[#64748B]">We handle your statutory compliance so you can focus on growing your business.</p>
+                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">MCA ROC &amp; Corporate Governance</h1>
+                  <p className="text-sm text-[#64748B]">Complete company lifecycle management: Pvt Ltd / LLP / OPC incorporation, annual statutory filings, board resolutions &amp; secretarial compliance.</p>
                   <ul className="space-y-2 text-xs sm:text-sm text-slate-700 pt-2">
-                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> ROC Filings</li>
-                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Company Incorporation</li>
-                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Annual Compliance</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Form AOC-4 (Financials), MGT-7 (Annual Return) &amp; Form 11</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> SPICe+ Company &amp; FiLLiP LLP Incorporation within 48 Hours</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Director KYC (DIR-3 KYC), DPT-3 Return of Deposits &amp; MSME-1</li>
                   </ul>
+                  <div className="pt-3">
+                    <CTAButton variant="primary" size="default" onClick={() => navigateTo('contact')}>
+                      Consult Corporate Secretary
+                    </CTAButton>
+                  </div>
                 </div>
                 <div className="lg:col-span-5">
-                  <div className="rounded-xl overflow-hidden border border-[#E2E8F0] shadow-md aspect-[16/10]">
+                  <div className="rounded-2xl overflow-hidden border border-white/80 shadow-lg aspect-[16/10] backdrop-blur-md">
                     <img alt="Corporate conference room meeting" className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAmiH9i8fsEBMK-t1w1nT-N0kOSnoaI8mqKuDOZs5q7Tqmgfs6ozYV5Sqhg31jWCpCX7vDFHECsCtdvE101CO3yoSCicHsBkPEsijlvWJ3_XPdcC90rY-ruWgGX3yfPqQvXcv2o2H97HF3j_CYgWUPX-Ikx2lD45CqVKLGqEdyx7PJKZQSE2snlKc5ls1SGq2rCR1Dl-fQBqvsgfVmpuBuK3-wUq97Gv68Aa8fzh090fHoKygc3-Rlw" />
                   </div>
                 </div>
@@ -812,7 +836,7 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
 
         {/* SUB-PAGE 4: AUDIT & ASSURANCE */}
         {activeView === 'audit' && (
-          <div className="page-view active" id="view-audit">
+          <div className="page-view active dreamy-pastel-bg min-h-screen" id="view-audit">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
               <div className="text-xs text-[#64748B] mb-6 flex items-center gap-2">
                 <button className="hover:text-[#2563EB]" onClick={() => navigateTo('home')}>Home</button>
@@ -823,16 +847,21 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                 <div className="lg:col-span-7 space-y-4">
-                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Audit &amp; Assurance</h1>
-                  <p className="text-sm text-[#64748B]">Independent audits and assurance services you can rely on.</p>
+                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Statutory Audit &amp; Assurance</h1>
+                  <p className="text-sm text-[#64748B]">Rigorous audit mechanisms complying with ICAI Standards on Auditing (SAs) and Companies (Auditor's Report) Order (CARO 2020).</p>
                   <ul className="space-y-2 text-xs sm:text-sm text-slate-700 pt-2">
-                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Statutory Audit</li>
-                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Tax Audit</li>
-                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Internal Audit</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Section 44AB Income Tax Audit &amp; Form 3CA/3CB-3CD Filing</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Section 139 Companies Act Statutory Financial Audit</li>
+                    <li className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Internal Financial Controls (IFC) &amp; Forensic Review</li>
                   </ul>
+                  <div className="pt-3">
+                    <CTAButton variant="primary" size="default" onClick={() => navigateTo('contact')}>
+                      Request Audit Engagement
+                    </CTAButton>
+                  </div>
                 </div>
                 <div className="lg:col-span-5">
-                  <div className="rounded-xl overflow-hidden border border-[#E2E8F0] shadow-md aspect-[16/10]">
+                  <div className="rounded-2xl overflow-hidden border border-white/80 shadow-lg aspect-[16/10] backdrop-blur-md">
                     <img alt="Audit review handshake and documents" className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDBAsmVKxxA63JkM7_a5L8g9PyMfPm-k3SLYRiUo6881qGfphtIrpm2YFbfloTuMoJndWV-A08efcer1o-WV30rN821q7osW8jmtTo6RCuQlV8cfXDZBlK9dYXRfd1XtVRQz-DS315zCblokZr23knR_PCD9kjHAJBoIf_EVExI7rxsjFu2Q_htvTJQN3z5amCvDNroFhVmtNImYyDL3mFSaxPM0wp_XyfvRiaHZS8ZvULYDdlqBp8b" />
                   </div>
                 </div>
@@ -843,22 +872,27 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
 
         {/* SUB-PAGE 5: PAYROLL SERVICES */}
         {activeView === 'payroll' && (
-          <div className="page-view active" id="view-payroll">
+          <div className="page-view active dreamy-pastel-bg min-h-screen" id="view-payroll">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
               <div className="text-xs text-[#64748B] mb-6 flex items-center gap-2">
                 <button className="hover:text-[#2563EB]" onClick={() => navigateTo('home')}>Home</button>
                 <span>›</span>
                 <button className="hover:text-[#2563EB]" onClick={() => navigateTo('services')}>Services</button>
                 <span>›</span>
-                <span className="text-[#0B1528] font-semibold">Payroll Services</span>
+                <span className="text-[#0B1528] font-semibold">Payroll &amp; Labour Compliance</span>
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                 <div className="lg:col-span-7 space-y-4">
-                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Payroll Services</h1>
-                  <p className="text-sm text-[#64748B]">Complete payroll processing with compliance and confidentiality.</p>
+                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Payroll, EPF, ESIC &amp; TDS 24Q</h1>
+                  <p className="text-sm text-[#64748B]">Complete payroll automation: salary slips generation, EPF Electronic Challan-cum-Return (ECR), ESIC monthly returns, and Form 16 Part A &amp; B issuance.</p>
+                  <div className="pt-3">
+                    <CTAButton variant="primary" size="default" onClick={() => navigateTo('contact')}>
+                      Automate Business Payroll
+                    </CTAButton>
+                  </div>
                 </div>
                 <div className="lg:col-span-5">
-                  <div className="rounded-xl overflow-hidden border border-[#E2E8F0] shadow-md aspect-[16/10]">
+                  <div className="rounded-2xl overflow-hidden border border-white/80 shadow-lg aspect-[16/10] backdrop-blur-md">
                     <img alt="Payroll calculation and team meeting" className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDhOflZWcQx3ezEmfSxbQ1OxfoT4zXvl5WRXK-2M_9LeGzPYligKElf0cW3505Ffm9QEbimXsVnstI461PJOVshnWZ9dA-avWtHjEgxpGVG0EZNWMWgBWsK9SG1PpfmfcYZqX8xdR9qRQH0PsrhX5Gl0sYev3AMEBs-bW6i7qbPrLZykxKVEcf_nakU3Otrfzoi5XB32kurq1xlbjqwbgOu4WqGqc6p-wRpZeumklGETuDLih6FnqwQ" />
                   </div>
                 </div>
@@ -869,22 +903,27 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
 
         {/* SUB-PAGE 6: STARTUP SERVICES */}
         {activeView === 'startup' && (
-          <div className="page-view active" id="view-startup">
+          <div className="page-view active dreamy-pastel-bg min-h-screen" id="view-startup">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
               <div className="text-xs text-[#64748B] mb-6 flex items-center gap-2">
                 <button className="hover:text-[#2563EB]" onClick={() => navigateTo('home')}>Home</button>
                 <span>›</span>
                 <button className="hover:text-[#2563EB]" onClick={() => navigateTo('services')}>Services</button>
                 <span>›</span>
-                <span className="text-[#0B1528] font-semibold">Startup Services</span>
+                <span className="text-[#0B1528] font-semibold">Startup India Advisory</span>
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                 <div className="lg:col-span-7 space-y-4">
-                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Startup Services</h1>
-                  <p className="text-sm text-[#64748B]">Everything a startup needs to launch, comply, and grow.</p>
+                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Startup India DPIIT &amp; Section 80-IAC</h1>
+                  <p className="text-sm text-[#64748B]">Assistance with DPIIT recognition, 3-year 100% tax holiday under Section 80-IAC of the IT Act, Seed Fund Scheme (SISFS), and intellectual property fast-tracking.</p>
+                  <div className="pt-3">
+                    <CTAButton variant="primary" size="default" onClick={() => navigateTo('contact')}>
+                      Register Startup India
+                    </CTAButton>
+                  </div>
                 </div>
                 <div className="lg:col-span-5">
-                  <div className="rounded-xl overflow-hidden border border-[#E2E8F0] shadow-md aspect-[16/10]">
+                  <div className="rounded-2xl overflow-hidden border border-white/80 shadow-lg aspect-[16/10] backdrop-blur-md">
                     <img alt="Startup team collaborating around computer" className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDkv2E09EuFNtR0vEZB4uej5BGyZQQzSeAXqsB4FtL8gqmDZPFPJoNBFCoTY99vKEbSXXr5Kg57pu3EML247lJLR10d1kREBmQJi2LsfqopzyWF8diElDodAz1BiEWcbGwYmkHbByOtpEwfcytNNOhaZOO3e6ELAvJPgNt-uK7EzIV4-vm-KqBOx04xhReocoJj-mdoWDb4qXobY-nse-UnhRhjaRzHKsvU-qdBm_FXCbpmYvFK686s" />
                   </div>
                 </div>
@@ -895,7 +934,7 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
 
         {/* SUB-PAGE 7: INTERNATIONAL TAXATION */}
         {activeView === 'intl-tax' && (
-          <div className="page-view active" id="view-intl-tax">
+          <div className="page-view active dreamy-pastel-bg min-h-screen" id="view-intl-tax">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
               <div className="text-xs text-[#64748B] mb-6 flex items-center gap-2">
                 <button className="hover:text-[#2563EB]" onClick={() => navigateTo('home')}>Home</button>
@@ -906,11 +945,16 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                 <div className="lg:col-span-7 space-y-4">
-                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">International Taxation</h1>
-                  <p className="text-sm text-[#64748B]">Global tax solutions for individuals and businesses.</p>
+                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Cross-Border Tax &amp; Form 15CA/CB</h1>
+                  <p className="text-sm text-[#64748B]">Double Taxation Avoidance Agreement (DTAA) tax credits, NRI property sale 195 Lower TDS certificates, and RBI FEMA compliances.</p>
+                  <div className="pt-3">
+                    <CTAButton variant="primary" size="default" onClick={() => navigateTo('contact')}>
+                      Get Cross-Border Tax Plan
+                    </CTAButton>
+                  </div>
                 </div>
                 <div className="lg:col-span-5">
-                  <div className="rounded-xl overflow-hidden border border-[#E2E8F0] shadow-md aspect-[16/10]">
+                  <div className="rounded-2xl overflow-hidden border border-white/80 shadow-lg aspect-[16/10] backdrop-blur-md">
                     <img alt="World globe on desk representing international taxation" className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBlWipI3YaFZ-9W1RCsz2W1MWq4kzFcNoIo5b7mJ2Fcl2Lbiv5z9H9MLY6TSTjk58TfKaWe1Awuf7wR0hqPAZ57exlxzo4GnyIQCz68uKgcLxZOTgIoEYVJgRwNXQ7AfeNu8TwVSiKJfpiBluHSgy7amWZIwqIXzFYEckA_dM9T58v_rP7J-8teaVW1n2NyoPHz1ZAYXzmFD59HTdLkbUw4YbLU3sGsGrrsp0j45QMtl5zXpQSWBPNi" />
                   </div>
                 </div>
@@ -921,22 +965,27 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
 
         {/* SUB-PAGE 8: OTHER SERVICES */}
         {activeView === 'other-services' && (
-          <div className="page-view active" id="view-other-services">
+          <div className="page-view active dreamy-pastel-bg min-h-screen" id="view-other-services">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
               <div className="text-xs text-[#64748B] mb-6 flex items-center gap-2">
                 <button className="hover:text-[#2563EB]" onClick={() => navigateTo('home')}>Home</button>
                 <span>›</span>
                 <button className="hover:text-[#2563EB]" onClick={() => navigateTo('services')}>Services</button>
                 <span>›</span>
-                <span className="text-[#0B1528] font-semibold">Other Services</span>
+                <span className="text-[#0B1528] font-semibold">Other Statutory Services</span>
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                 <div className="lg:col-span-7 space-y-4">
-                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Other Services</h1>
-                  <p className="text-sm text-[#64748B]">Other professional services to support your business needs.</p>
+                  <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Trademark, FSSAI, MSME &amp; 12A/80G</h1>
+                  <p className="text-sm text-[#64748B]">Complete IP protection, food safety licensing, Udyam MSME priority sector lending registration, and NGO trust exemptions.</p>
+                  <div className="pt-3">
+                    <CTAButton variant="primary" size="default" onClick={() => navigateTo('contact')}>
+                      Consult on Licenses
+                    </CTAButton>
+                  </div>
                 </div>
                 <div className="lg:col-span-5">
-                  <div className="rounded-xl overflow-hidden border border-[#E2E8F0] shadow-md aspect-[16/10]">
+                  <div className="rounded-2xl overflow-hidden border border-white/80 shadow-lg aspect-[16/10] backdrop-blur-md">
                     <img alt="Consultants discussing contract document" className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB3U6--hQtVA7gg5zF2BUPY8b8qDkZN9qWvx6xlAhwbS1_YJG1gbYfxdDTDB_mCSzUO-Oq9AWhQhoyN_rC8SxHkawog9p500dPbBwziCk77YjItyYCsAPxgGizrShHaT9euxqB3Rp9OSzt8ZoXS4WGtoNGzZXtHmSD78kDYe4YoFplEkmuWU-h1ydceJ85c7tpurymff6mvYsMyKbXNp1F78y3FdeL3YU9Bbz6zrpLJ-k-Y_B10EDc0" />
                   </div>
                 </div>
@@ -945,30 +994,40 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
           </div>
         )}
 
+
         {/* VIEW 3: PRICING PLANS */}
         {activeView === 'pricing' && (
-          <div className="page-view active" id="view-pricing">
+          <div className="page-view active dreamy-pastel-bg min-h-screen" id="view-pricing">
             <Pricing onSelectPlan={() => navigateTo('contact')} />
           </div>
         )}
 
         {/* VIEW 4: ABOUT US */}
         {activeView === 'about' && (
-          <div className="page-view active" id="view-about">
+          <div className="page-view active dreamy-pastel-bg min-h-screen" id="view-about">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-16">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
                 <div className="lg:col-span-7 space-y-4">
                   <span className="text-xs font-bold uppercase tracking-wider text-[#2563EB]">ABOUT VFINFIT</span>
                   <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">About Us</h1>
-                  <p className="text-sm text-[#64748B] leading-relaxed">
-                    VFinFit is a team of qualified tax professionals, consultants, and compliance experts dedicated to simplifying taxation and regulatory complexities for businesses and individuals.
+                  <p className="text-sm text-slate-700 leading-relaxed">
+                    vFINFIT (operated by FINT FIT TAXEX TAX SOLUTION OPC PVT LTD) is a team of qualified Chartered Accountants, legal advocates, and tax compliance engineers dedicated to simplifying taxation and corporate governance for businesses across India.
                   </p>
-                  <p className="text-sm text-[#64748B] leading-relaxed">
-                    We combine expertise with technology to deliver accurate, timely, and reliable solutions.
+                  <p className="text-sm text-slate-700 leading-relaxed">
+                    We combine algorithmic tax computation with human CA verification to deliver accurate, timely, and compliant solutions.
                   </p>
+                  <div className="pt-2">
+                    <CTAButton
+                      variant="primary"
+                      size="default"
+                      onClick={() => navigateTo('contact')}
+                    >
+                      Speak with a Tax Expert
+                    </CTAButton>
+                  </div>
                 </div>
                 <div className="lg:col-span-5">
-                  <div className="rounded-xl overflow-hidden border border-[#E2E8F0] shadow-lg aspect-[4/3]">
+                  <div className="rounded-2xl overflow-hidden border border-white/60 shadow-xl backdrop-blur-md aspect-[4/3]">
                     <img alt="Professional modern executive headquarters" className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuANgObBCStCNZ7qwZwhZziCaeYn3QuMiGunjIIVovjZnBAWxeLsmgKBNkDH3lHW_W6ZsJBTxadZh7RKYASlzdQ8IVvL6sR68rq5ay9DzsuxXh3kUt0dFYCCcel7SXUH2676CGSnbUNQad3xFzhMO60RKt8NTThzjjNCvb0_b-076JfKA3CsMYJfOMGJxjrlwKZqtLD1v0RzmWKGxWWYTCVeLNpc8_ANl2auJgT-WcfP01Hduc5tebes" />
                   </div>
                 </div>
@@ -979,25 +1038,39 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
 
         {/* VIEW 5: RESOURCES */}
         {activeView === 'resources' && (
-          <div className="page-view active" id="view-resources">
+          <div className="page-view active dreamy-pastel-bg min-h-screen" id="view-resources">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
               <div className="max-w-2xl mb-8">
-                <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Resources</h1>
-                <p className="text-xs sm:text-sm text-[#64748B] mt-2">Stay updated with the latest tax news, updates, and useful resources.</p>
+                <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Tax Knowledge &amp; Regulatory Tools</h1>
+                <p className="text-xs sm:text-sm text-[#64748B] mt-2">Real-time statutory updates, income tax slab tables (FY 2024-25 / FY 2025-26), and corporate filing calculators.</p>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mt-8">
-                <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 flex flex-col justify-between hover:shadow-md transition">
+                <div className="bg-white/90 backdrop-blur-md border border-[#E2E8F0] rounded-xl p-5 flex flex-col justify-between hover:shadow-md transition">
                   <div>
                     <span className="font-bold text-[#2563EB] uppercase tracking-wider text-[10px] bg-blue-50 px-2 py-0.5 rounded">TAX UPDATE</span>
                     <h3 className="font-bold text-sm text-[#0B1528] mt-3">GST Return Filing Due Dates</h3>
-                    <p className="text-xs text-[#64748B] mt-2">Stay updated with the latest GST filing deadlines and compliance requirements.</p>
+                    <p className="text-xs text-[#64748B] mt-2">Stay updated with the latest GSTR-1, GSTR-3B &amp; GSTR-9 annual filing deadlines.</p>
                   </div>
                 </div>
-                <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 flex flex-col justify-between hover:shadow-md transition">
+                <div className="bg-white/90 backdrop-blur-md border border-[#E2E8F0] rounded-xl p-5 flex flex-col justify-between hover:shadow-md transition">
                   <div>
                     <span className="font-bold text-emerald-600 uppercase tracking-wider text-[10px] bg-emerald-50 px-2 py-0.5 rounded">GUIDE</span>
-                    <h3 className="font-bold text-sm text-[#0B1528] mt-3">How to Save Tax on Salary</h3>
-                    <p className="text-xs text-[#64748B] mt-2">Simple ways to maximize your tax savings effectively this assessment year.</p>
+                    <h3 className="font-bold text-sm text-[#0B1528] mt-3">New vs Old Tax Regime Slabs</h3>
+                    <p className="text-xs text-[#64748B] mt-2">Compare Section 115BAC slabs and calculate ₹75,000 standard deduction benefits.</p>
+                  </div>
+                </div>
+                <div className="bg-white/90 backdrop-blur-md border border-[#E2E8F0] rounded-xl p-5 flex flex-col justify-between hover:shadow-md transition">
+                  <div>
+                    <span className="font-bold text-purple-600 uppercase tracking-wider text-[10px] bg-purple-50 px-2 py-0.5 rounded">CORPORATE</span>
+                    <h3 className="font-bold text-sm text-[#0B1528] mt-3">MCA ROC Annual Compliance</h3>
+                    <p className="text-xs text-[#64748B] mt-2">Complete checklist for AOC-4, MGT-7, DIR-3 KYC, and DPT-3 statutory filings.</p>
+                  </div>
+                </div>
+                <div className="bg-white/90 backdrop-blur-md border border-[#E2E8F0] rounded-xl p-5 flex flex-col justify-between hover:shadow-md transition">
+                  <div>
+                    <span className="font-bold text-amber-600 uppercase tracking-wider text-[10px] bg-amber-50 px-2 py-0.5 rounded">STARTUP</span>
+                    <h3 className="font-bold text-sm text-[#0B1528] mt-3">DPIIT &amp; 80-IAC Tax Exemption</h3>
+                    <p className="text-xs text-[#64748B] mt-2">Unlock 3-year 100% income tax exemption and angel tax exemptions under Section 56(2)(viib).</p>
                   </div>
                 </div>
               </div>
@@ -1007,38 +1080,48 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
 
         {/* VIEW 6: CONTACT US */}
         {activeView === 'contact' && (
-          <div className="page-view active" id="view-contact">
+          <div className="page-view active dreamy-pastel-bg min-h-screen" id="view-contact">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
               <div className="max-w-xl mb-10">
                 <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Contact Us</h1>
-                <p className="text-xs sm:text-sm text-[#64748B] mt-2">We're here to help. Reach out to us for any queries or support.</p>
+                <p className="text-xs sm:text-sm text-[#64748B] mt-2">Connect with our CA team in Patna or schedule a 1-on-1 virtual compliance consult.</p>
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
                 {/* Contact Information */}
                 <div className="lg:col-span-5 space-y-6">
-                  <div className="flex items-start space-x-3.5">
+                  <div className="flex items-start space-x-3.5 bg-white/80 backdrop-blur-md p-4 rounded-xl border border-white/60 shadow-xs">
                     <div className="w-9 h-9 rounded-lg bg-blue-50 text-[#2563EB] flex items-center justify-center flex-shrink-0 mt-0.5">
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path></svg>
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-[#0B1528]">Phone</div>
-                      <div className="text-xs text-[#64748B] mt-0.5">+91 99053 58035</div>
+                      <div className="text-xs font-bold text-[#0B1528]">Phone &amp; Toll-Free</div>
+                      <div className="text-xs text-[#64748B] mt-0.5 font-semibold text-blue-700">1800-266-3456 (Toll Free)</div>
+                      <div className="text-xs text-[#64748B] mt-0.5">+91 9155790532 / +91 9905358035</div>
                     </div>
                   </div>
-                  <div className="flex items-start space-x-3.5">
+                  <div className="flex items-start space-x-3.5 bg-white/80 backdrop-blur-md p-4 rounded-xl border border-white/60 shadow-xs">
                     <div className="w-9 h-9 rounded-lg bg-blue-50 text-[#2563EB] flex items-center justify-center flex-shrink-0 mt-0.5">
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path></svg>
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-[#0B1528]">Email</div>
-                      <div className="text-xs text-[#64748B] mt-0.5">support@vfinfit.com</div>
+                      <div className="text-xs font-bold text-[#0B1528]">Email &amp; Support</div>
+                      <div className="text-xs text-[#64748B] mt-0.5">support@finfit.in / finfitmr@gmail.com</div>
+                    </div>
+                  </div>
+                  <div className="flex items-start space-x-3.5 bg-white/80 backdrop-blur-md p-4 rounded-xl border border-white/60 shadow-xs">
+                    <div className="w-9 h-9 rounded-lg bg-pink-50 text-pink-600 flex items-center justify-center flex-shrink-0 mt-0.5">
+                      <MapPin className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold text-[#0B1528]">Patna HQ Office</div>
+                      <div className="text-xs text-[#64748B] mt-0.5">54/Bhub, 5th Floor, Maurya Lok Complex, Block C, Patna, Bihar — 800001, India</div>
                     </div>
                   </div>
                 </div>
 
-                {/* Right Message Form Column (Connected to Supabase/n8n/WhatsApp/Google Sheets) */}
+                {/* Right Message Form Column */}
                 <div className="lg:col-span-7">
-                  <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 sm:p-8 shadow-sm">
+                  <div className="bg-white/95 backdrop-blur-md border border-white/80 rounded-2xl p-6 sm:p-8 shadow-md">
                     <h3 className="text-base font-bold text-[#0B1528] mb-5">Send us a message</h3>
 
                     {contactStatus && (
@@ -1047,53 +1130,59 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                       </div>
                     )}
 
-                    <form className="space-y-4 text-xs" onSubmit={handleContactSubmit}>
-                      <div>
-                        <input
-                          className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs"
-                          placeholder="Your Name"
-                          required
-                          type="text"
-                          value={contactForm.name}
-                          onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })}
-                        />
+                    <form onSubmit={handleContactSubmit} className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <input
+                            className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs bg-white"
+                            placeholder="Your Name"
+                            required
+                            type="text"
+                            value={contactForm.name}
+                            onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })}
+                          />
+                        </div>
+                        <div>
+                          <input
+                            className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs bg-white"
+                            placeholder="Email Address"
+                            type="email"
+                            value={contactForm.email}
+                            onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
+                          />
+                        </div>
                       </div>
-                      <div>
-                        <input
-                          className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs"
-                          placeholder="Email Address"
-                          required
-                          type="email"
-                          value={contactForm.email}
-                          onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
-                        />
-                      </div>
-                      <div>
-                        <input
-                          className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs"
-                          placeholder="Phone Number"
-                          type="tel"
-                          value={contactForm.phone}
-                          onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })}
-                        />
-                      </div>
-                      <div>
-                        <select
-                          className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs text-slate-600"
-                          value={contactForm.subject}
-                          onChange={(e) => setContactForm({ ...contactForm, subject: e.target.value })}
-                        >
-                          <option value="">Select Subject</option>
-                          <option>GST Consultation</option>
-                          <option>Income Tax Filing</option>
-                          <option>Company Incorporation</option>
-                          <option>Audit &amp; Assurance</option>
-                          <option>Other Services</option>
-                        </select>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <input
+                            className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs bg-white"
+                            placeholder="Phone Number"
+                            required
+                            type="tel"
+                            value={contactForm.phone}
+                            onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })}
+                          />
+                        </div>
+                        <div>
+                          <select
+                            className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs bg-white"
+                            value={contactForm.subject}
+                            onChange={(e) => setContactForm({ ...contactForm, subject: e.target.value })}
+                          >
+                            <option value="">Select Subject</option>
+                            <option>GST Registration &amp; Returns</option>
+                            <option>Income Tax Filing &amp; Planning</option>
+                            <option>Company Incorporation &amp; ROC</option>
+                            <option>Audit &amp; Assurance</option>
+                            <option>TDS &amp; Payroll Structuring</option>
+                            <option>Virtual CFO Services</option>
+                            <option>Other Services</option>
+                          </select>
+                        </div>
                       </div>
                       <div>
                         <textarea
-                          className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs"
+                          className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] focus:ring-1 focus:ring-[#2563EB] focus:border-[#2563EB] text-xs bg-white"
                           placeholder="Your Message"
                           required
                           rows="4"
@@ -1102,14 +1191,15 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                         ></textarea>
                       </div>
                       <div className="pt-2">
-                        <MetalButton
+                        <CTAButton
                           variant="primary"
-                          className="w-full h-11 text-xs font-bold tracking-tight"
+                          size="lg"
+                          className="w-full h-12 text-sm font-bold tracking-tight shadow-md"
                           type="submit"
                           disabled={isSubmitting}
                         >
-                          {isSubmitting ? 'Sending Message...' : 'Send Message'}
-                        </MetalButton>
+                          {isSubmitting ? 'Transmitting to Dashboard...' : 'Send Message'}
+                        </CTAButton>
                       </div>
                     </form>
                   </div>
@@ -1121,9 +1211,9 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
 
         {/* VIEW 7: CUSTOMER PORTAL LOGIN & SIGNUP */}
         {activeView === 'client-login' && (
-          <div className="page-view active" id="view-client-login">
-            <div className="min-h-[70vh] flex flex-col items-center justify-center px-4 py-12">
-              <div className="w-full max-w-md bg-[#1D24AB] border border-[#151a82] rounded-2xl shadow-2xl p-8 text-white">
+          <div className="page-view active dreamy-pastel-bg min-h-screen" id="view-client-login">
+            <div className="min-h-[75vh] flex flex-col items-center justify-center px-4 py-12">
+              <div className="w-full max-w-md bg-slate-900/95 backdrop-blur-2xl border border-white/25 rounded-3xl shadow-2xl p-8 text-white ring-1 ring-white/10 animate-slide-in-blur">
                 
                 {/* Header with White Logo */}
                 <div className="text-center mb-6">
@@ -1139,10 +1229,10 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                 </div>
 
                 {/* Mode Segmented Toggle: Sign In / Create Account */}
-                <div className="mb-6 p-1 bg-white/10 rounded-lg flex items-center border border-white/20 text-xs font-medium">
+                <div className="mb-6 p-1 bg-white/10 rounded-xl flex items-center border border-white/20 text-xs font-medium">
                   <button
                     type="button"
-                    className={`flex-1 py-2 px-3 rounded-md font-semibold text-xs transition duration-200 cursor-pointer ${
+                    className={`flex-1 py-2 px-3 rounded-lg font-semibold text-xs transition duration-200 cursor-pointer ${
                       clientMode === 'login'
                         ? 'bg-[#FFFF00] text-[#1D24AB] shadow-sm font-bold'
                         : 'text-white/80 hover:text-white'
@@ -1153,7 +1243,7 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                   </button>
                   <button
                     type="button"
-                    className={`flex-1 py-2 px-3 rounded-md font-semibold text-xs transition duration-200 cursor-pointer ${
+                    className={`flex-1 py-2 px-3 rounded-lg font-semibold text-xs transition duration-200 cursor-pointer ${
                       clientMode === 'signup'
                         ? 'bg-[#FFFF00] text-[#1D24AB] shadow-sm font-bold'
                         : 'text-white/80 hover:text-white'
@@ -1269,9 +1359,10 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                   </div>
 
                   <div className="pt-2">
-                    <MetalButton
-                      variant="gold"
-                      className="w-full h-11 text-xs font-bold tracking-tight"
+                    <CTAButton
+                      variant="primary"
+                      size="lg"
+                      className="w-full h-12 text-sm font-bold tracking-tight shadow-md"
                       type="submit"
                       disabled={isSubmitting}
                     >
@@ -1280,7 +1371,7 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                       ) : (
                         <span>{clientMode === 'login' ? 'Sign In to Customer Portal' : 'Create Vault Account'}</span>
                       )}
-                    </MetalButton>
+                    </CTAButton>
                   </div>
                 </form>
 
@@ -1326,9 +1417,9 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
 
         {/* VIEW 8: KIOSK / EMPLOYEE LOGIN */}
         {activeView === 'kiosk-login' && (
-          <div className="page-view active" id="view-kiosk-login">
-            <div className="min-h-[70vh] flex flex-col items-center justify-center px-4 py-12">
-              <div className="w-full max-w-md bg-[#1D24AB] border border-[#151a82] rounded-2xl shadow-2xl p-8 text-white">
+          <div className="page-view active dreamy-pastel-bg min-h-screen" id="view-kiosk-login">
+            <div className="min-h-[75vh] flex flex-col items-center justify-center px-4 py-12">
+              <div className="w-full max-w-md bg-slate-900/95 backdrop-blur-2xl border border-white/25 rounded-3xl shadow-2xl p-8 text-white ring-1 ring-white/10 animate-slide-in-blur">
                 
                 <div className="text-center mb-6">
                   <img src="/vfinfit-logo-white.png" alt="vFINFIT" className="h-12 w-auto mx-auto mb-3 object-contain" />
@@ -1343,10 +1434,10 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                 </div>
 
                 {/* Segmented Toggle */}
-                <div className="mb-6 p-1 bg-white/10 rounded-lg flex items-center border border-white/20 text-xs font-medium">
+                <div className="mb-6 p-1 bg-white/10 rounded-xl flex items-center border border-white/20 text-xs font-medium">
                   <button
                     type="button"
-                    className={`flex-1 py-2 px-3 rounded-md font-semibold text-xs transition duration-200 cursor-pointer ${
+                    className={`flex-1 py-2 px-3 rounded-lg font-semibold text-xs transition duration-200 cursor-pointer ${
                       staffMode === 'kiosk'
                         ? 'bg-[#FFFF00] text-[#1D24AB] shadow-sm font-bold'
                         : 'text-white/80 hover:text-white'
@@ -1357,7 +1448,7 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                   </button>
                   <button
                     type="button"
-                    className={`flex-1 py-2 px-3 rounded-md font-semibold text-xs transition duration-200 cursor-pointer ${
+                    className={`flex-1 py-2 px-3 rounded-lg font-semibold text-xs transition duration-200 cursor-pointer ${
                       staffMode === 'employee'
                         ? 'bg-[#FFFF00] text-[#1D24AB] shadow-sm font-bold'
                         : 'text-white/80 hover:text-white'
@@ -1411,16 +1502,17 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                     />
                   </div>
                   <div className="pt-2">
-                    <MetalButton
-                      variant="gold"
-                      className="w-full h-11 text-xs font-bold tracking-tight"
+                    <CTAButton
+                      variant="primary"
+                      size="lg"
+                      className="w-full h-12 text-sm font-bold tracking-tight shadow-md"
                       type="submit"
                       disabled={isSubmitting}
                     >
                       {isSubmitting
                         ? 'Authenticating...'
                         : (staffMode === 'employee' ? 'Login to Employee Portal' : 'Login to Kiosk Portal')}
-                    </MetalButton>
+                    </CTAButton>
                   </div>
                 </form>
 
@@ -1434,310 +1526,12 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
           </div>
         )}
 
+
       </main>
 
-      {/* BEGIN: MainFooter (Comprehensive Enterprise & Compliance Footer) */}
-      <footer className="bg-slate-900 text-slate-300 border-t border-slate-800 pt-16 pb-12 mt-auto text-xs relative z-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          
-          {/* Top Trust Highlights Bar */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pb-12 mb-12 border-b border-slate-800">
-            <div className="flex items-center gap-3.5 p-4 rounded-xl bg-slate-800/60 border border-slate-700/50">
-              <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="font-semibold text-white text-sm">100% Tax Accuracy</div>
-                <div className="text-slate-400 text-[11px]">Guaranteed compliant filings</div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3.5 p-4 rounded-xl bg-slate-800/60 border border-slate-700/50">
-              <div className="w-10 h-10 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0">
-                <Building className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="font-semibold text-white text-sm">MCA & GST Verified</div>
-                <div className="text-slate-400 text-[11px]">Authorized Indian tax partner</div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3.5 p-4 rounded-xl bg-slate-800/60 border border-slate-700/50">
-              <div className="w-10 h-10 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
-                <Clock className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="font-semibold text-white text-sm">Rapid Turnaround</div>
-                <div className="text-slate-400 text-[11px]">24-hour statutory response</div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3.5 p-4 rounded-xl bg-slate-800/60 border border-slate-700/50">
-              <div className="w-10 h-10 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 shrink-0">
-                <Phone className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="font-semibold text-white text-sm">Toll-Free Helpline</div>
-                <div className="text-slate-400 text-[11px]">1800-266-3456 (Mon–Sat)</div>
-              </div>
-            </div>
-          </div>
-
-          {/* 4-Column Main Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8 pb-12 border-b border-slate-800">
-            
-            {/* Column 1: Brand & Corporate Info (4 cols) */}
-            <div className="lg:col-span-4 space-y-4">
-              <div className="flex items-center gap-3">
-                <img 
-                  src="/vfinfit-official-small-logo.png" 
-                  alt="vFINFIT" 
-                  className="w-10 h-10 rounded-xl object-contain bg-white p-1 border border-slate-700 shadow-md"
-                />
-                <div>
-                  <span className="text-xl font-extrabold text-white tracking-tight">vFINFIT</span>
-                  <div className="text-[10px] text-blue-400 font-semibold tracking-wider uppercase">Tax & Compliance Platform</div>
-                </div>
-              </div>
-
-              <p className="text-slate-400 text-xs leading-relaxed">
-                <strong className="text-white">Finance Fit, Business Hit.</strong> India's state-of-the-art compliance architecture delivering automated GST filings, Income Tax solutions, ROC governance, and strategic financial advisory for enterprises and MSMEs.
-              </p>
-
-              <div className="p-3 bg-slate-800/80 rounded-lg border border-slate-700/80 text-[11px] space-y-1 font-mono text-slate-300">
-                <div className="text-white font-semibold flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> FINT FIT TAXEX TAX SOLUTION OPC PVT LTD
-                </div>
-                <div className="text-slate-400">CIN: <span className="text-slate-200">U74999WB2026OPC123456</span></div>
-              </div>
-
-              {/* Social Media Links */}
-              <div>
-                <div className="text-xs font-semibold text-white mb-3">Connect With Us</div>
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  {/* Instagram */}
-                  <a
-                    href="https://www.instagram.com/vfinfit?utm_source=ig_web_button_share_sheet&igsi=ZDNlZDc0MzIxNw=="
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Instagram"
-                    className="w-9 h-9 rounded-lg bg-slate-800 hover:bg-gradient-to-tr hover:from-amber-500 hover:via-pink-500 hover:to-purple-600 border border-slate-700 hover:border-pink-500 flex items-center justify-center text-slate-300 hover:text-white transition-all transform hover:-translate-y-0.5 shadow-sm"
-                  >
-                    <Instagram className="w-4 h-4" />
-                  </a>
-
-                  {/* WhatsApp */}
-                  <a
-                    href="https://wa.me/919155790532"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="WhatsApp"
-                    className="w-9 h-9 rounded-lg bg-slate-800 hover:bg-emerald-600 border border-slate-700 hover:border-emerald-500 flex items-center justify-center text-slate-300 hover:text-white transition-all transform hover:-translate-y-0.5 shadow-sm"
-                  >
-                    <MessageSquare className="w-4 h-4" />
-                  </a>
-
-                  {/* Twitter / X */}
-                  <a
-                    href="https://twitter.com/vfinfit"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Twitter / X"
-                    className="w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-slate-500 flex items-center justify-center text-slate-300 hover:text-white transition-all transform hover:-translate-y-0.5 shadow-sm"
-                  >
-                    <Twitter className="w-4 h-4" />
-                  </a>
-
-                  {/* LinkedIn */}
-                  <a
-                    href="https://linkedin.com/company/vfinfit"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="LinkedIn"
-                    className="w-9 h-9 rounded-lg bg-slate-800 hover:bg-blue-600 border border-slate-700 hover:border-blue-500 flex items-center justify-center text-slate-300 hover:text-white transition-all transform hover:-translate-y-0.5 shadow-sm"
-                  >
-                    <Linkedin className="w-4 h-4" />
-                  </a>
-
-                  {/* Email Direct */}
-                  <a
-                    href="mailto:support@finfit.in"
-                    aria-label="Email Us"
-                    className="w-9 h-9 rounded-lg bg-slate-800 hover:bg-indigo-600 border border-slate-700 hover:border-indigo-500 flex items-center justify-center text-slate-300 hover:text-white transition-all transform hover:-translate-y-0.5 shadow-sm"
-                  >
-                    <Mail className="w-4 h-4" />
-                  </a>
-                </div>
-              </div>
-            </div>
-
-            {/* Column 2: Core Services (3 cols) */}
-            <div className="lg:col-span-3 space-y-3">
-              <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                <FileText className="w-4 h-4 text-blue-400" /> Statutory Services
-              </h3>
-              <ul className="space-y-2 text-slate-400">
-                <li>
-                  <button onClick={() => navigateTo('services')} className="hover:text-white transition-colors flex items-center gap-1.5 text-left">
-                    <ChevronRight className="w-3.5 h-3.5 text-slate-600" /> GST Registration & Return Filing
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => navigateTo('services')} className="hover:text-white transition-colors flex items-center gap-1.5 text-left">
-                    <ChevronRight className="w-3.5 h-3.5 text-slate-600" /> Income Tax & ITR E-Filing
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => navigateTo('services')} className="hover:text-white transition-colors flex items-center gap-1.5 text-left">
-                    <ChevronRight className="w-3.5 h-3.5 text-slate-600" /> MCA & ROC Corporate Compliance
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => navigateTo('services')} className="hover:text-white transition-colors flex items-center gap-1.5 text-left">
-                    <ChevronRight className="w-3.5 h-3.5 text-slate-600" /> Trademark & IP Protection
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => navigateTo('services')} className="hover:text-white transition-colors flex items-center gap-1.5 text-left">
-                    <ChevronRight className="w-3.5 h-3.5 text-slate-600" /> Startup India & DPIIT Registration
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => navigateTo('services')} className="hover:text-white transition-colors flex items-center gap-1.5 text-left">
-                    <ChevronRight className="w-3.5 h-3.5 text-slate-600" /> Accounting, Bookkeeping & CFO
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => navigateTo('services')} className="hover:text-white transition-colors flex items-center gap-1.5 text-left">
-                    <ChevronRight className="w-3.5 h-3.5 text-slate-600" /> TDS Returns & Payroll Structuring
-                  </button>
-                </li>
-              </ul>
-            </div>
-
-            {/* Column 3: Portals & Quick Nav (2 cols) */}
-            <div className="lg:col-span-2 space-y-3">
-              <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                <Globe className="w-4 h-4 text-emerald-400" /> Portals & Apps
-              </h3>
-              <ul className="space-y-2 text-slate-400">
-                <li>
-                  <button onClick={() => navigateTo('client-login')} className="hover:text-blue-400 font-semibold transition-colors flex items-center gap-1 text-white">
-                    <ArrowUpRight className="w-3.5 h-3.5 text-blue-400" /> Customer Login
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => navigateTo('kiosk-login')} className="hover:text-amber-400 font-semibold transition-colors flex items-center gap-1 text-slate-300">
-                    <ArrowUpRight className="w-3.5 h-3.5 text-amber-400" /> Employee / Kiosk
-                  </button>
-                </li>
-                <li>
-                  <a href="/dashboard.html" className="hover:text-emerald-400 font-semibold transition-colors flex items-center gap-1 text-slate-300">
-                    <ArrowUpRight className="w-3.5 h-3.5 text-emerald-400" /> Financial OS
-                  </a>
-                </li>
-                <li>
-                  <button onClick={() => navigateTo('about')} className="hover:text-white transition-colors">About vFINFIT</button>
-                </li>
-                <li>
-                  <button onClick={() => navigateTo('pricing')} className="hover:text-white transition-colors">Pricing & Plans</button>
-                </li>
-                <li>
-                  <button onClick={() => navigateTo('resources')} className="hover:text-white transition-colors">Resources & Tools</button>
-                </li>
-                <li>
-                  <button onClick={() => navigateTo('contact')} className="hover:text-white transition-colors">Contact Support</button>
-                </li>
-              </ul>
-            </div>
-
-            {/* Column 4: Contact, Address & Helplines (3 cols) */}
-            <div className="lg:col-span-3 space-y-4">
-              <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                <MapPin className="w-4 h-4 text-pink-400" /> Contact & Offices
-              </h3>
-
-              {/* Patna HQ Address */}
-              <div className="space-y-1.5">
-                <div className="text-[11px] font-semibold text-slate-200 uppercase tracking-wide flex items-center gap-1">
-                  <span>🏢 Corporate Headquarters:</span>
-                </div>
-                <address className="not-italic text-slate-400 text-xs leading-relaxed pl-3 border-l-2 border-slate-700">
-                  54/Bhub, 5th Floor, Maurya Lok Complex,<br />
-                  Block C, Patna, Bihar — 800001, India
-                </address>
-              </div>
-
-              {/* Phone & Toll-Free */}
-              <div className="space-y-1.5 pt-1">
-                <div className="text-[11px] font-semibold text-slate-200 uppercase tracking-wide flex items-center gap-1">
-                  <span>📞 Phone & Helpline:</span>
-                </div>
-                <div className="space-y-1 pl-3 border-l-2 border-slate-700 text-xs">
-                  <div>
-                    <a href="tel:18002663456" className="text-blue-400 hover:text-blue-300 font-semibold flex items-center gap-1">
-                      1800-266-3456 <span className="text-[10px] text-slate-400 font-normal">(Toll Free)</span>
-                    </a>
-                  </div>
-                  <div className="text-slate-300">
-                    <a href="tel:+919155790532" className="hover:text-white transition">+91 9155790532</a> / <a href="tel:+919905358035" className="hover:text-white transition">+91 9905358035</a>
-                  </div>
-                </div>
-              </div>
-
-              {/* Email Addresses */}
-              <div className="space-y-1.5 pt-1">
-                <div className="text-[11px] font-semibold text-slate-200 uppercase tracking-wide flex items-center gap-1">
-                  <span>✉️ Email Inquiries:</span>
-                </div>
-                <div className="space-y-1 pl-3 border-l-2 border-slate-700 text-xs">
-                  <div>
-                    <a href="mailto:support@finfit.in" className="text-slate-300 hover:text-white transition">support@finfit.in</a>
-                  </div>
-                  <div>
-                    <a href="mailto:finfitmr@gmail.com" className="text-slate-300 hover:text-white transition">finfitmr@gmail.com</a>
-                  </div>
-                </div>
-              </div>
-
-              {/* Business Hours */}
-              <div className="text-[11px] text-slate-400 pt-1 flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span>Mon – Sat: 9:00 AM – 7:00 PM IST</span>
-              </div>
-            </div>
-
-          </div>
-
-          {/* Statutory & Regulatory Trust Bar */}
-          <div className="py-6 border-b border-slate-800 text-[11px] text-slate-400 leading-relaxed">
-            <p>
-              <strong className="text-slate-200 font-semibold">Statutory & Regulatory Disclosure:</strong> vFINFIT (operated by FINT FIT TAXEX TAX SOLUTION OPC PVT LTD) is an authorized digital tax technology and compliance facilitation partner. All tax returns, registrations, and corporate filings are submitted in accordance with the Income Tax Act 1961, CGST/SGST Acts 2017, and the Companies Act 2013. Client data is protected with 256-bit TLS encryption.
-            </p>
-          </div>
-
-          {/* Bottom Copyright and Legal Links */}
-          <div className="pt-6 flex flex-col md:flex-row items-center justify-between gap-4 text-slate-400 text-[11px]">
-            <div className="flex items-center gap-2">
-              <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <p>© {new Date().getFullYear()} FINT FIT TAXEX TAX SOLUTION OPC PVT LTD. All rights reserved.</p>
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-slate-400">
-              <button onClick={() => navigateTo('contact')} className="hover:text-white transition">Privacy Policy</button>
-              <span>•</span>
-              <button onClick={() => navigateTo('contact')} className="hover:text-white transition">Terms of Service</button>
-              <span>•</span>
-              <button onClick={() => navigateTo('contact')} className="hover:text-white transition">Security & Trust</button>
-              <span>•</span>
-              <button onClick={() => navigateTo('contact')} className="hover:text-white transition">Refund Policy</button>
-              <span>•</span>
-              <button onClick={() => navigateTo('contact')} className="hover:text-white transition">Grievance Officer</button>
-            </div>
-          </div>
-
-        </div>
-      </footer>
-      {/* END: MainFooter */}
+      {/* BEGIN: Interactive Cinematic Motion Footer */}
+      <CinematicFooter onNavigate={navigateTo} />
+      {/* END: Interactive Cinematic Motion Footer */}
 
     </div>
   );
