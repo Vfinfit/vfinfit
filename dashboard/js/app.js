@@ -5,9 +5,13 @@ const FINFIT_BRAND_LOGO_B64 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABOY
  * ZERO modifications to invoice-generator.html or invoice generator.html.
  */
 
-document.addEventListener("DOMContentLoaded", () => {
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => {
+    FinfitApp.init();
+  });
+} else {
   FinfitApp.init();
-});
+}
 
 // Race any promise against a timeout instead of letting a stalled network
 // call (a Supabase request that never resolves or rejects, just hangs) block
@@ -1030,6 +1034,21 @@ const FinfitApp = {
     navContainer.innerHTML = itemsHtml + kioskViewLink + settingsLink + logoutLink;
   },
 
+    getTabLoaderHtml(message = "Loading records...") {
+    const logoSrc = (typeof FINFIT_BRAND_LOGO_B64 !== "undefined" && FINFIT_BRAND_LOGO_B64) ? FINFIT_BRAND_LOGO_B64 : "/vfinfit-official-small-logo.png";
+    return `
+      <div class="op-tab-loader" style="padding:72px 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;min-height:360px">
+        <div class="finfit-logo-wrap" style="width:72px;height:72px;opacity:1;transform:scale(1);animation:finfitLogoPulse 1.4s ease-in-out infinite">
+          <img src="${logoSrc}" alt="vFINFIT" style="width:100%;height:100%;object-fit:contain" />
+        </div>
+        <div class="finfit-progress" style="width:140px;height:3px;background:#E9EAF6;overflow:hidden;border-radius:999px;position:relative">
+          <div style="position:absolute;top:0;left:0;height:100%;width:45%;border-radius:inherit;background:#1D24AB;animation:finfitProgressBar 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite"></div>
+        </div>
+        <div class="finfit-status" style="font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#70759B">${this.esc(message)}</div>
+      </div>
+    `;
+  },
+
   async loadTab(tabId) {
     // Route guard — enforce authRole against required tab permission
     if (!this.authRole) {
@@ -1119,7 +1138,9 @@ const FinfitApp = {
     }
 
     const viewContainer = document.getElementById("view-container");
-    viewContainer.innerHTML = FinfitApp.getTabLoaderHtml("Loading records...");
+    if (viewContainer) {
+      viewContainer.innerHTML = this.getTabLoaderHtml("Loading records...");
+    }
 
     try {
       if (tabId === "admin-overview") await this.renderAdminOverview();
