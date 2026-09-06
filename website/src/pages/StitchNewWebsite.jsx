@@ -5,6 +5,7 @@ import { supabase, authService } from '../services/supabaseAuth';
 import GoogleReviewsBadge from '../components/GoogleReviewsBadge';
 import AppDownloadSection from '../components/AppDownloadSection';
 import TaxNewsStream3D from '../components/TaxNewsStream3D';
+import Pricing from '../components/Pricing';
 
 export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLogin, onOpenStaffLogin, onOpenCallback }) {
   const [activeView, setActiveView] = useState('home');
@@ -720,93 +721,7 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
         {/* VIEW 3: PRICING PLANS */}
         {activeView === 'pricing' && (
           <div className="page-view active" id="view-pricing">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-              <div className="text-center max-w-xl mx-auto mb-8">
-                <h1 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528]">Pricing Plans</h1>
-                <p className="text-xs sm:text-sm text-[#64748B] mt-2">Transparent pricing. No hidden fees. Choose a plan that suits your needs.</p>
-                {/* Monthly / Yearly Billing Toggle */}
-                <div className="flex items-center justify-center mt-6">
-                  <div className="bg-slate-100 p-1 rounded-lg inline-flex items-center border border-slate-200">
-                    <button
-                      className={`px-4 py-1.5 rounded-md text-xs font-semibold transition ${billingCycle === 'monthly' ? 'bg-[#0B1528] text-white shadow-sm' : 'text-slate-600 hover:text-[#0B1528]'}`}
-                      onClick={() => setBillingCycle('monthly')}
-                    >
-                      Monthly
-                    </button>
-                    <button
-                      className={`px-4 py-1.5 rounded-md text-xs font-semibold transition ${billingCycle === 'yearly' ? 'bg-[#0B1528] text-white shadow-sm' : 'text-slate-600 hover:text-[#0B1528]'}`}
-                      onClick={() => setBillingCycle('yearly')}
-                    >
-                      Yearly <span className="text-[10px] text-emerald-600 font-bold">(Save 20%)</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* 3 Tier Pricing Cards Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto items-stretch">
-                {/* Basic Plan */}
-                <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-sm">
-                  <div>
-                    <div className="text-base font-bold text-[#0B1528]">Basic</div>
-                    <div className="text-xs text-[#64748B] mt-0.5">For Individuals</div>
-                    <div className="mt-5 mb-6">
-                      <span className="text-3xl sm:text-4xl font-extrabold text-[#0B1528]">{billingCycle === 'yearly' ? '₹799' : '₹999'}</span>
-                      <span className="text-xs text-[#64748B]">/month</span>
-                    </div>
-                    <div className="border-t border-[#E2E8F0] pt-5 space-y-3 text-xs text-slate-700">
-                      <div className="flex items-center gap-2"><svg className="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> ITR Filing (1 Return)</div>
-                      <div className="flex items-center gap-2"><svg className="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Basic Tax Planning</div>
-                      <div className="flex items-center gap-2"><svg className="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Email Support</div>
-                    </div>
-                  </div>
-                  <button className="mt-8 w-full py-2.5 bg-[#0B1528] text-white rounded-lg text-xs font-semibold hover:bg-slate-900 transition" onClick={() => navigateTo('contact')}>
-                    Get Started
-                  </button>
-                </div>
-
-                {/* Growth Plan */}
-                <div className="bg-white border-2 border-[#2563EB] rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-lg relative -translate-y-1">
-                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-[#2563EB] text-white text-[10px] uppercase font-bold tracking-wider px-3 py-1 rounded-full shadow-sm">
-                    Most Popular
-                  </div>
-                  <div>
-                    <div className="text-base font-bold text-[#0B1528]">Growth</div>
-                    <div className="text-xs text-[#64748B] mt-0.5">For Small Businesses</div>
-                    <div className="mt-5 mb-6">
-                      <span className="text-3xl sm:text-4xl font-extrabold text-[#0B1528]">{billingCycle === 'yearly' ? '₹2,399' : '₹2,999'}</span>
-                      <span className="text-xs text-[#64748B]">/month</span>
-                    </div>
-                    <div className="border-t border-[#E2E8F0] pt-5 space-y-3 text-xs text-slate-700">
-                      <div className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> GST Compliance</div>
-                      <div className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> ITR Filing</div>
-                      <div className="flex items-center gap-2"><svg className="w-4 h-4 text-[#2563EB]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> TDS Returns</div>
-                    </div>
-                  </div>
-                  <button className="mt-8 w-full py-2.5 bg-[#0B1528] text-white rounded-lg text-xs font-semibold hover:bg-slate-900 transition shadow" onClick={() => navigateTo('contact')}>
-                    Get Started
-                  </button>
-                </div>
-
-                {/* Enterprise Plan */}
-                <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-sm">
-                  <div>
-                    <div className="text-base font-bold text-[#0B1528]">Enterprise</div>
-                    <div className="text-xs text-[#64748B] mt-0.5">For Enterprises</div>
-                    <div className="mt-5 mb-6">
-                      <span className="text-3xl sm:text-4xl font-extrabold text-[#0B1528]">Custom</span>
-                    </div>
-                    <div className="border-t border-[#E2E8F0] pt-5 space-y-3 text-xs text-slate-700">
-                      <div className="flex items-center gap-2"><svg className="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> Dedicated Account Manager</div>
-                      <div className="flex items-center gap-2"><svg className="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg> All Compliance Services</div>
-                    </div>
-                  </div>
-                  <button className="mt-8 w-full py-2.5 border border-[#E2E8F0] bg-white text-[#0B1528] rounded-lg text-xs font-semibold hover:bg-slate-50 transition" onClick={() => navigateTo('contact')}>
-                    Contact Us
-                  </button>
-                </div>
-              </div>
-            </div>
+            <Pricing onSelectPlan={() => navigateTo('contact')} />
           </div>
         )}
 
