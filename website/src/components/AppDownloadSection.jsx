@@ -1,23 +1,18 @@
 import React from 'react';
-import { CheckCircle2 } from 'lucide-react';
-import VfinfitPhones from './VfinfitPhones';
+import { CheckCircle2, Smartphone, Shield, Bell, FileText, ArrowRight } from 'lucide-react';
 
 export default function AppDownloadSection() {
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 my-8">
-      
       {/* Container Box - Whitish modern card */}
       <div className="relative rounded-3xl bg-white border border-slate-200 shadow-xl overflow-hidden p-8 sm:p-12 lg:p-16">
-        
         {/* Subtle Ambient Glows */}
         <div className="absolute -top-24 -right-24 w-96 h-96 bg-[#1D24AB]/5 rounded-full blur-3xl pointer-events-none"></div>
         <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-blue-50/80 rounded-full blur-3xl pointer-events-none"></div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center relative z-10">
-          
           {/* Left Column: Download Info & CTAs */}
           <div className="lg:col-span-7 space-y-6 text-left">
-
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold font-bai tracking-[-0.02em] leading-tight text-slate-900">
               Your Compliance &amp; Tax Partner, <br />
               <span className="text-[#1D24AB]">Right in Your Pocket.</span>
@@ -49,7 +44,6 @@ export default function AppDownloadSection() {
 
             {/* Store Download Buttons */}
             <div className="flex flex-wrap items-center gap-4 pt-4">
-              
               {/* Apple App Store */}
               <a
                 href="https://apps.apple.com"
@@ -83,20 +77,49 @@ export default function AppDownloadSection() {
                   <div className="text-sm sm:text-base font-bold tracking-tight text-white font-sans">Google Play</div>
                 </div>
               </a>
-
-            </div>
-
-          </div>
-
-          {/* Right Column: 3D Phones Showcase */}
-          <div className="lg:col-span-5 flex justify-center items-center overflow-visible">
-            <div className="w-full max-w-sm sm:max-w-md scale-90 sm:scale-100 transform-gpu">
-              <VfinfitPhones />
             </div>
           </div>
 
+          {/* Right Column: Sleek Phone Mockup */}
+          <div className="lg:col-span-5 flex justify-center items-center">
+            <div className="relative w-72 rounded-[2.5rem] bg-slate-950 p-3 shadow-2xl border-4 border-slate-800 ring-1 ring-slate-900/50">
+              <div className="absolute top-0 left-1/2 -translate-x-1/2 h-4 w-28 bg-slate-950 rounded-b-xl z-20"></div>
+              <div className="rounded-[2rem] bg-slate-900 overflow-hidden border border-slate-800 text-white p-5 space-y-4">
+                <div className="flex items-center justify-between text-xs text-slate-400 pt-1">
+                  <span>9:41</span>
+                  <span className="font-semibold text-blue-400">VFinFit OS</span>
+                  <span>5G 100%</span>
+                </div>
+                <div className="p-3 bg-blue-600/10 border border-blue-500/20 rounded-2xl">
+                  <p className="text-[11px] text-blue-300 font-medium">Compliance Health</p>
+                  <p className="text-xl font-bold text-white mt-0.5">100% Verified</p>
+                  <div className="w-full bg-blue-950 rounded-full h-1.5 mt-2">
+                    <div className="bg-blue-500 h-1.5 rounded-full w-full"></div>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <div className="p-2.5 bg-slate-800/60 rounded-xl flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2">
+                      <Shield className="w-4 h-4 text-emerald-400" />
+                      <span>ITR Filing FY25-26</span>
+                    </div>
+                    <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded font-medium">Ready</span>
+                  </div>
+                  <div className="p-2.5 bg-slate-800/60 rounded-xl flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2">
+                      <FileText className="w-4 h-4 text-blue-400" />
+                      <span>GST 3B Reconciliation</span>
+                    </div>
+                    <span className="text-[10px] bg-blue-500/20 text-blue-300 px-1.5 py-0.5 rounded font-medium">Synced</span>
+                  </div>
+                </div>
+                <div className="p-3 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-xl text-center text-xs font-semibold text-white shadow-md">
+                  Open Client Vault
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-
       </div>
     </section>
   );

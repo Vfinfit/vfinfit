@@ -4,24 +4,6 @@ import { Agentation } from 'agentation';
 // New Active Website Page (CEO approved overhaul)
 import StitchNewWebsite from './pages/StitchNewWebsite';
 
-// Preserved old website pages (disconnected from default route but retained on disk)
-import OverviewPage from './pages/OverviewPage';
-const DepositProtectionPage = lazy(() => import('./pages/DepositProtectionPage'));
-const LicensingPage = lazy(() => import('./pages/LicensingPage'));
-const FeesPage = lazy(() => import('./pages/FeesPage'));
-const SecurityPage = lazy(() => import('./pages/SecurityPage'));
-const RiskDisclosuresPage = lazy(() => import('./pages/RiskDisclosuresPage'));
-const ProductsPage = lazy(() => import('./pages/ProductsPage'));
-const TrustCenterPage = lazy(() => import('./pages/TrustCenterPage'));
-const AboutPage = lazy(() => import('./pages/AboutPage'));
-const ContactPage = lazy(() => import('./pages/ContactPage'));
-const AuthPage = lazy(() => import('./pages/AuthPage'));
-const OTPPage = lazy(() => import('./pages/OTPPage'));
-const FAQPage = lazy(() => import('./pages/FAQPage'));
-const DownloadPage = lazy(() => import('./pages/DownloadPage'));
-const BlogPage = lazy(() => import('./pages/BlogPage'));
-const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
-
 // System modals & backend tools
 const StaffLoginModal = lazy(() => import('./components/StaffLoginModal'));
 const CallbackModal = lazy(() => import('./components/CallbackModal'));
