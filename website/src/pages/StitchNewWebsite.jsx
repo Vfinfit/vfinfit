@@ -376,47 +376,269 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
 
             </section>
 
-            {/* Section: Our Core Services */}
-            <section className="bg-white py-16 border-t border-[#E2E8F0]">
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="text-center max-w-2xl mx-auto mb-12">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#2563EB]">WHAT WE DO</span>
-                  <h2 className="text-3xl font-bold font-serif text-[#0B1528] mt-1">Our Core Services</h2>
-                  <p class="text-sm text-[#64748B] mt-2">End-to-end tax, compliance, and business support services tailored for you.</p>
+            {/* Section: Our Core Services (Slow Infinite Marquee with Alpha Mask) */}
+            <section className="bg-slate-50/50 py-16 border-t border-[#E2E8F0] overflow-hidden">
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8 text-center">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#2563EB] bg-blue-50 px-3 py-1 rounded-full border border-blue-200/60">
+                  STATUTORY TAX SUITE
+                </span>
+                <h2 className="text-3xl sm:text-4xl font-bold font-serif text-[#0B1528] mt-3">
+                  Our Core Services &amp; Compliance Hub
+                </h2>
+                <p className="text-sm text-[#64748B] mt-2 max-w-2xl mx-auto">
+                  End-to-end automated tax, compliance, and regulatory solutions engineered for Indian enterprises, MSMEs, and professionals.
+                </p>
+              </div>
+
+              {/* Row 1: Forward Marquee with Alpha Mask */}
+              <div className="w-full overflow-hidden marquee-mask py-3">
+                <div className="flex gap-6 w-max animate-marquee-slow hover:[animation-play-state:paused]">
+                  {[
+                    {
+                      id: 'gst',
+                      title: 'GST Compliance & E-Invoicing',
+                      desc: 'Automated GSTR-1, GSTR-3B filing, 2B matching, E-Way bills & LUT for exporters.',
+                      tag: 'GSTN Verified',
+                      icon: (
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                      )
+                    },
+                    {
+                      id: 'income-tax',
+                      title: 'Income Tax & ITR E-Filing',
+                      desc: 'ITR-1 to ITR-7, Sec 87A rebate, Presumptive 44AD/44ADA & AIS/26AS integration.',
+                      tag: 'New Tax Slabs',
+                      icon: (
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                      )
+                    },
+                    {
+                      id: 'business-comp',
+                      title: 'Corporate ROC & MCA Governance',
+                      desc: 'Pvt Ltd & LLP incorporation, AOC-4, MGT-7 annual filings & DIR-3 KYC compliance.',
+                      tag: 'Companies Act 2013',
+                      icon: (
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                      )
+                    },
+                    {
+                      id: 'audit',
+                      title: 'Tax Audit u/s 44AB & Assurance',
+                      desc: 'Form 3CA/3CB-3CD tax audits, statutory balance sheet audits & internal controls.',
+                      tag: 'CA Supervised',
+                      icon: (
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                      )
+                    },
+                    {
+                      id: 'startup',
+                      title: 'Startup India & DPIIT Recognition',
+                      desc: 'Section 80-IAC 3-year 100% tax holiday eligibility, seed grants & angel tax exemption.',
+                      tag: 'Tax Holiday 80-IAC',
+                      icon: (
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                      )
+                    }
+                  ].concat([
+                    {
+                      id: 'gst',
+                      title: 'GST Compliance & E-Invoicing',
+                      desc: 'Automated GSTR-1, GSTR-3B filing, 2B matching, E-Way bills & LUT for exporters.',
+                      tag: 'GSTN Verified',
+                      icon: (
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                      )
+                    },
+                    {
+                      id: 'income-tax',
+                      title: 'Income Tax & ITR E-Filing',
+                      desc: 'ITR-1 to ITR-7, Sec 87A rebate, Presumptive 44AD/44ADA & AIS/26AS integration.',
+                      tag: 'New Tax Slabs',
+                      icon: (
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                      )
+                    },
+                    {
+                      id: 'business-comp',
+                      title: 'Corporate ROC & MCA Governance',
+                      desc: 'Pvt Ltd & LLP incorporation, AOC-4, MGT-7 annual filings & DIR-3 KYC compliance.',
+                      tag: 'Companies Act 2013',
+                      icon: (
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                      )
+                    },
+                    {
+                      id: 'audit',
+                      title: 'Tax Audit u/s 44AB & Assurance',
+                      desc: 'Form 3CA/3CB-3CD tax audits, statutory balance sheet audits & internal controls.',
+                      tag: 'CA Supervised',
+                      icon: (
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                      )
+                    },
+                    {
+                      id: 'startup',
+                      title: 'Startup India & DPIIT Recognition',
+                      desc: 'Section 80-IAC 3-year 100% tax holiday eligibility, seed grants & angel tax exemption.',
+                      tag: 'Tax Holiday 80-IAC',
+                      icon: (
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                      )
+                    }
+                  ]).map((item, idx) => (
+                    <div
+                      key={idx}
+                      onClick={() => navigateTo(item.id)}
+                      className="cursor-pointer w-[320px] sm:w-[350px] shrink-0 bg-white border border-slate-200 hover:border-[#2563EB] hover:shadow-xl hover:-translate-y-1 transition-all duration-300 rounded-2xl p-6 flex flex-col justify-between group shadow-sm"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="w-12 h-12 rounded-xl bg-blue-50 text-[#2563EB] flex items-center justify-center group-hover:bg-[#2563EB] group-hover:text-white transition shadow-xs">
+                            {item.icon}
+                          </div>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-100 group-hover:bg-blue-100 group-hover:text-blue-700 px-2.5 py-1 rounded-full transition">
+                            {item.tag}
+                          </span>
+                        </div>
+                        <h3 className="font-bold text-base text-[#0B1528] group-hover:text-[#2563EB] transition mb-2">
+                          {item.title}
+                        </h3>
+                        <p className="text-xs text-[#64748B] leading-relaxed">
+                          {item.desc}
+                        </p>
+                      </div>
+                      <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-[#2563EB]">
+                        <span>Learn more &amp; file</span>
+                        <span className="transform group-hover:translate-x-1 transition-transform">→</span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                  {/* Core 1 */}
-                  <div className="cursor-pointer bg-white border border-[#E2E8F0] hover:border-[#2563EB] hover:shadow-lg transition rounded-xl p-6 flex flex-col items-center text-center group" onClick={() => navigateTo('gst')}>
-                    <div className="w-12 h-12 rounded-lg bg-blue-50 text-[#2563EB] flex items-center justify-center mb-4 group-hover:bg-[#2563EB] group-hover:text-white transition">
-                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+              </div>
+
+              {/* Row 2: Reverse Slow Marquee with Alpha Mask */}
+              <div className="w-full overflow-hidden marquee-mask py-3 mt-2">
+                <div className="flex gap-6 w-max animate-marquee-reverse-slow hover:[animation-play-state:paused]">
+                  {[
+                    {
+                      id: 'payroll',
+                      title: 'TDS & Payroll HR Compliance',
+                      desc: 'Quarterly Form 24Q/26Q, EPF & ESIC challans, Professional Tax & Form 16 Part A/B.',
+                      tag: 'Sec 192/194',
+                      icon: (
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                      )
+                    },
+                    {
+                      id: 'other-services',
+                      title: 'Trademark & IP Protection',
+                      desc: 'Classes 1-45 trademark filing, copyright protection, TM objection replies & hearings.',
+                      tag: 'IP India',
+                      icon: (
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                      )
+                    },
+                    {
+                      id: 'intl-tax',
+                      title: 'International Tax & NRI 15CA/CB',
+                      desc: 'Form 15CA & 15CB CA remittances, DTAA tax relief u/s 90/91 & RBI FIRMS reporting.',
+                      tag: 'FEMA & DTAA',
+                      icon: (
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                      )
+                    },
+                    {
+                      id: 'services',
+                      title: 'Virtual CFO & Statutory MIS',
+                      desc: 'Weekly financial oversight, cash flow runway models, budgeting & audit preparation.',
+                      tag: 'Strategic Advisory',
+                      icon: (
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                      )
+                    },
+                    {
+                      id: 'contact',
+                      title: 'Tax Notice & Dispute Resolution',
+                      desc: 'Professional CA responses to Section 143(1), 139(9), and GST DRC-01 demand notices.',
+                      tag: '100% Representation',
+                      icon: (
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                      )
+                    }
+                  ].concat([
+                    {
+                      id: 'payroll',
+                      title: 'TDS & Payroll HR Compliance',
+                      desc: 'Quarterly Form 24Q/26Q, EPF & ESIC challans, Professional Tax & Form 16 Part A/B.',
+                      tag: 'Sec 192/194',
+                      icon: (
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                      )
+                    },
+                    {
+                      id: 'other-services',
+                      title: 'Trademark & IP Protection',
+                      desc: 'Classes 1-45 trademark filing, copyright protection, TM objection replies & hearings.',
+                      tag: 'IP India',
+                      icon: (
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                      )
+                    },
+                    {
+                      id: 'intl-tax',
+                      title: 'International Tax & NRI 15CA/CB',
+                      desc: 'Form 15CA & 15CB CA remittances, DTAA tax relief u/s 90/91 & RBI FIRMS reporting.',
+                      tag: 'FEMA & DTAA',
+                      icon: (
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                      )
+                    },
+                    {
+                      id: 'services',
+                      title: 'Virtual CFO & Statutory MIS',
+                      desc: 'Weekly financial oversight, cash flow runway models, budgeting & audit preparation.',
+                      tag: 'Strategic Advisory',
+                      icon: (
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                      )
+                    },
+                    {
+                      id: 'contact',
+                      title: 'Tax Notice & Dispute Resolution',
+                      desc: 'Professional CA responses to Section 143(1), 139(9), and GST DRC-01 demand notices.',
+                      tag: '100% Representation',
+                      icon: (
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
+                      )
+                    }
+                  ]).map((item, idx) => (
+                    <div
+                      key={idx}
+                      onClick={() => navigateTo(item.id)}
+                      className="cursor-pointer w-[320px] sm:w-[350px] shrink-0 bg-white border border-slate-200 hover:border-[#2563EB] hover:shadow-xl hover:-translate-y-1 transition-all duration-300 rounded-2xl p-6 flex flex-col justify-between group shadow-sm"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="w-12 h-12 rounded-xl bg-blue-50 text-[#2563EB] flex items-center justify-center group-hover:bg-[#2563EB] group-hover:text-white transition shadow-xs">
+                            {item.icon}
+                          </div>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-100 group-hover:bg-blue-100 group-hover:text-blue-700 px-2.5 py-1 rounded-full transition">
+                            {item.tag}
+                          </span>
+                        </div>
+                        <h3 className="font-bold text-base text-[#0B1528] group-hover:text-[#2563EB] transition mb-2">
+                          {item.title}
+                        </h3>
+                        <p className="text-xs text-[#64748B] leading-relaxed">
+                          {item.desc}
+                        </p>
+                      </div>
+                      <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-[#2563EB]">
+                        <span>Learn more &amp; file</span>
+                        <span className="transform group-hover:translate-x-1 transition-transform">→</span>
+                      </div>
                     </div>
-                    <h3 className="font-bold text-base text-[#0B1528] mb-2">GST Compliance</h3>
-                    <p className="text-xs text-[#64748B] leading-relaxed">Registration, filing, return reconciliation, and advisory.</p>
-                  </div>
-                  {/* Core 2 */}
-                  <div className="cursor-pointer bg-white border border-[#E2E8F0] hover:border-[#2563EB] hover:shadow-lg transition rounded-xl p-6 flex flex-col items-center text-center group" onClick={() => navigateTo('income-tax')}>
-                    <div className="w-12 h-12 rounded-lg bg-blue-50 text-[#2563EB] flex items-center justify-center mb-4 group-hover:bg-[#2563EB] group-hover:text-white transition">
-                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
-                    </div>
-                    <h3 className="font-bold text-base text-[#0B1528] mb-2">Income Tax Services</h3>
-                    <p className="text-xs text-[#64748B] leading-relaxed">ITR filing, tax planning, TDS, and representation.</p>
-                  </div>
-                  {/* Core 3 */}
-                  <div className="cursor-pointer bg-white border border-[#E2E8F0] hover:border-[#2563EB] hover:shadow-lg transition rounded-xl p-6 flex flex-col items-center text-center group" onClick={() => navigateTo('business-comp')}>
-                    <div className="w-12 h-12 rounded-lg bg-blue-50 text-[#2563EB] flex items-center justify-center mb-4 group-hover:bg-[#2563EB] group-hover:text-white transition">
-                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
-                    </div>
-                    <h3 className="font-bold text-base text-[#0B1528] mb-2">Business Compliance</h3>
-                    <p className="text-xs text-[#64748B] leading-relaxed">ROC filings, incorporation, annual compliance, and more.</p>
-                  </div>
-                  {/* Core 4 */}
-                  <div className="cursor-pointer bg-white border border-[#E2E8F0] hover:border-[#2563EB] hover:shadow-lg transition rounded-xl p-6 flex flex-col items-center text-center group" onClick={() => navigateTo('audit')}>
-                    <div className="w-12 h-12 rounded-lg bg-blue-50 text-[#2563EB] flex items-center justify-center mb-4 group-hover:bg-[#2563EB] group-hover:text-white transition">
-                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"></path></svg>
-                    </div>
-                    <h3 className="font-bold text-base text-[#0B1528] mb-2">Audit &amp; Assurance</h3>
-                    <p className="text-xs text-[#64748B] leading-relaxed">Statutory audits, tax audits, and financial due diligence.</p>
-                  </div>
+                  ))}
                 </div>
               </div>
             </section>
