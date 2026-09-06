@@ -660,6 +660,11 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
               </div>
             </section>
 
+            {/* CLIENT TESTIMONIALS & TRUST SECTION */}
+            <div className="py-12 bg-white">
+              <TestimonialsMarquee onNavigate={navigateTo} />
+            </div>
+
             {/* APP DOWNLOAD BOX SECTION - HOMEPAGE ONLY */}
             <div className="pt-8 pb-16 sm:pb-24">
               <AppDownloadSection />
