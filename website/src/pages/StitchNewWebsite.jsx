@@ -6,6 +6,7 @@ import GoogleReviewsBadge from '../components/GoogleReviewsBadge';
 import AppDownloadSection from '../components/AppDownloadSection';
 import TaxNewsStream3D from '../components/TaxNewsStream3D';
 import Pricing from '../components/Pricing';
+import TestimonialsMarquee from '../components/TestimonialsMarquee';
 import { Button, LiquidButton, MetalButton, CTAButton } from '../components/ui/button';
 import CinematicFooter from '../components/ui/motion-footer';
 
@@ -647,12 +648,16 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
               </div>
             </section>
 
+            {/* CLIENT TESTIMONIALS DUAL MARQUEE SECTION & 50,000+ SATISFIED CLIENTS CTA */}
+            <TestimonialsMarquee onNavigate={navigateTo} />
+
             {/* APP DOWNLOAD BOX SECTION - HOMEPAGE ONLY */}
             <div className="pt-8 pb-16 sm:pb-24">
               <AppDownloadSection />
             </div>
           </div>
         )}
+
 
         {/* VIEW 2: SERVICES HUB VIEW */}
         {activeView === 'services' && (
