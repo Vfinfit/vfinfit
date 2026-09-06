@@ -67,7 +67,20 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
     } else if (viewParam) {
       setActiveView(viewParam);
     }
+
+    // Global Dynamic Mouse Glow Tracker for All Buttons
+    const handleGlobalButtonMouseMove = (e) => {
+      const btn = e.target.closest('button, .btn-cta-spotlight, .footer-glass-pill, a');
+      if (btn) {
+        const rect = btn.getBoundingClientRect();
+        btn.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
+        btn.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
+      }
+    };
+    window.addEventListener('mousemove', handleGlobalButtonMouseMove, { passive: true });
+    return () => window.removeEventListener('mousemove', handleGlobalButtonMouseMove);
   }, []);
+
 
   // Handle Contact Form Submission -> System Lead Pipeline
   const handleContactSubmit = async (e) => {

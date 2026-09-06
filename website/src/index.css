@@ -368,14 +368,15 @@
 }
 
 /* -------------------------------------------------------------
-   Call-to-Action (CTA) Button: Slide-in Blur, Mouse Glow, 
-   Underline Expansion & Arrow Shift
+   Global Call-to-Action (CTA) Button System:
+   Slide-in Blur Entrance, Dynamic Mouse-Move Glow, Underline Expansion,
+   and Arrow Icon Shift on Hover
    ------------------------------------------------------------- */
 @keyframes slideInBlur {
   0% {
     opacity: 0;
     filter: blur(10px);
-    transform: translateY(14px) scale(0.96);
+    transform: translateY(12px) scale(0.97);
   }
   100% {
     opacity: 1;
@@ -385,43 +386,55 @@
 }
 
 .animate-slide-in-blur {
-  animation: slideInBlur 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: slideInBlur 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.btn-cta-spotlight {
+/* Dynamic Mouse-Move Spotlight Glow on All Buttons */
+button, 
+.btn-cta-spotlight,
+.btn-metal-primary,
+.btn-metal-dark,
+.btn-liquid-glass,
+.footer-glass-pill {
   position: relative;
   overflow: hidden;
   transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+button::before,
 .btn-cta-spotlight::before {
   content: '';
   position: absolute;
   top: var(--mouse-y, 50%);
   left: var(--mouse-x, 50%);
-  width: 160px;
-  height: 160px;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.35) 0%, rgba(99, 102, 241, 0.15) 50%, transparent 80%);
+  width: 150px;
+  height: 150px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.35) 0%, rgba(99, 102, 241, 0.18) 45%, transparent 75%);
   transform: translate(-50%, -50%);
   border-radius: 9999px;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.25s ease;
+  z-index: 1;
 }
 
+button:hover::before,
 .btn-cta-spotlight:hover::before {
   opacity: 1;
 }
 
-/* Expanding Underline Effect */
-.cta-underline-expand {
+/* Expanding Underline Effect on Buttons */
+.cta-underline-expand,
+button .btn-text-underline {
   position: relative;
+  display: inline-block;
 }
 
-.cta-underline-expand::after {
+.cta-underline-expand::after,
+button .btn-text-underline::after {
   content: '';
   position: absolute;
-  bottom: 2px;
+  bottom: 0px;
   left: 0;
   width: 0;
   height: 2px;
@@ -431,7 +444,25 @@
 }
 
 .group:hover .cta-underline-expand::after,
-.btn-cta-spotlight:hover .cta-underline-expand::after {
+.btn-cta-spotlight:hover .cta-underline-expand::after,
+button:hover .btn-text-underline::after {
   width: 100%;
 }
+
+/* Arrow Icon Shift on Hover */
+button svg,
+.btn-cta-spotlight svg {
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+button:hover svg:last-child,
+.btn-cta-spotlight:hover svg:last-child {
+  transform: translateX(4px);
+}
+
+button:hover svg.arrow-icon,
+.group:hover .arrow-icon {
+  transform: translateX(4px);
+}
+
 
