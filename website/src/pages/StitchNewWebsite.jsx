@@ -1231,15 +1231,15 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
         {activeView === 'client-login' && (
           <div className="page-view active dreamy-pastel-bg min-h-screen" id="view-client-login">
             <div className="min-h-[75vh] flex flex-col items-center justify-center px-4 py-12">
-              <div className="w-full max-w-md bg-slate-900/95 backdrop-blur-2xl border border-white/25 rounded-3xl shadow-2xl p-8 text-white ring-1 ring-white/10 animate-slide-in-blur">
+              <div className="w-full max-w-md dreamy-pastel-bg border border-white/80 rounded-3xl shadow-[0_20px_60px_rgba(29,36,171,0.14)] p-8 text-slate-900 ring-1 ring-white/70 animate-slide-in-blur">
                 
-                {/* Header with White Logo */}
+                {/* Header with Logo */}
                 <div className="text-center mb-6">
-                  <img src="/vfinfit-logo-white.png" alt="vFINFIT" className="h-12 w-auto mx-auto mb-3 object-contain" />
-                  <h1 className="text-2xl font-bold font-bai text-white tracking-[-0.02em]">
+                  <img src="/vfinfit-logo-blue.png" alt="vFINFIT" className="h-12 w-auto mx-auto mb-3 object-contain" />
+                  <h1 className="text-2xl font-bold font-bai text-[#1D24AB] tracking-[-0.02em]">
                     {clientMode === 'login' ? 'Customer Portal Login' : 'Create Vault Account'}
                   </h1>
-                  <p className="text-xs text-blue-100/80 mt-1">
+                  <p className="text-xs text-slate-600 mt-1 font-medium">
                     {clientMode === 'login'
                       ? 'Access your account to manage your statutory compliance, filings, and vault.'
                       : 'Open your DICGC protected statutory compliance account (India).'}
@@ -1247,13 +1247,13 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                 </div>
 
                 {/* Mode Segmented Toggle: Sign In / Create Account */}
-                <div className="mb-6 p-1 bg-white/10 rounded-xl flex items-center border border-white/20 text-xs font-medium">
+                <div className="mb-6 p-1 bg-white/60 rounded-xl flex items-center border border-white/80 text-xs font-medium shadow-xs">
                   <button
                     type="button"
-                    className={`flex-1 py-2 px-3 rounded-lg font-semibold text-xs transition duration-200 cursor-pointer ${
+                    className={`flex-1 py-2 px-3 rounded-lg font-bold text-xs transition duration-200 cursor-pointer ${
                       clientMode === 'login'
-                        ? 'bg-[#FFFF00] text-[#1D24AB] shadow-sm font-bold'
-                        : 'text-white/80 hover:text-white'
+                        ? 'bg-[#1D24AB] text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
                     }`}
                     onClick={() => { setClientMode('login'); setClientAuthStatus(null); }}
                   >
@@ -1261,10 +1261,10 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                   </button>
                   <button
                     type="button"
-                    className={`flex-1 py-2 px-3 rounded-lg font-semibold text-xs transition duration-200 cursor-pointer ${
+                    className={`flex-1 py-2 px-3 rounded-lg font-bold text-xs transition duration-200 cursor-pointer ${
                       clientMode === 'signup'
-                        ? 'bg-[#FFFF00] text-[#1D24AB] shadow-sm font-bold'
-                        : 'text-white/80 hover:text-white'
+                        ? 'bg-[#1D24AB] text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
                     }`}
                     onClick={() => { setClientMode('signup'); setClientAuthStatus(null); }}
                   >
@@ -1273,7 +1273,7 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                 </div>
 
                 {clientAuthStatus && (
-                  <div className={`p-3 mb-4 rounded-lg text-xs font-medium ${clientAuthStatus.type === 'success' ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/40' : 'bg-rose-500/20 text-rose-200 border border-rose-400/40'}`}>
+                  <div className={`p-3 mb-4 rounded-xl text-xs font-semibold ${clientAuthStatus.type === 'success' ? 'bg-emerald-100/90 text-emerald-900 border border-emerald-300' : 'bg-rose-100/90 text-rose-900 border border-rose-300'}`}>
                     {clientAuthStatus.msg}
                   </div>
                 )}
@@ -1281,9 +1281,9 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                 <form className="space-y-4 text-xs" onSubmit={handleClientLoginSubmit}>
                   {clientMode === 'signup' && (
                     <div>
-                      <label className="block text-white/90 font-medium mb-1">Full Name</label>
+                      <label className="block text-slate-700 font-bold mb-1">Full Name</label>
                       <input
-                        className="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-white/10 text-white placeholder-blue-200/60 focus:bg-white/15 focus:ring-2 focus:ring-[#FFFF00] focus:border-[#FFFF00] text-xs outline-none"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300/80 bg-white/90 text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-2 focus:ring-[#1D24AB] focus:border-[#1D24AB] text-xs outline-none shadow-xs font-medium"
                         placeholder="e.g. Vikram Malhotra"
                         required
                         type="text"
@@ -1294,11 +1294,11 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                   )}
 
                   <div>
-                    <label className="block text-white/90 font-medium mb-1">
+                    <label className="block text-slate-700 font-bold mb-1">
                       {clientMode === 'signup' ? 'Email Address' : 'Email Address / Mobile Number'}
                     </label>
                     <input
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-white/10 text-white placeholder-blue-200/60 focus:bg-white/15 focus:ring-2 focus:ring-[#FFFF00] focus:border-[#FFFF00] text-xs outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300/80 bg-white/90 text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-2 focus:ring-[#1D24AB] focus:border-[#1D24AB] text-xs outline-none shadow-xs font-medium"
                       placeholder={clientMode === 'signup' ? 'name@example.com' : 'Enter your email or mobile number'}
                       required
                       type={clientMode === 'signup' ? 'email' : 'text'}
@@ -1309,9 +1309,9 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
 
                   {clientMode === 'signup' && (
                     <div>
-                      <label className="block text-white/90 font-medium mb-1">Mobile Number (Optional)</label>
+                      <label className="block text-slate-700 font-bold mb-1">Mobile Number (Optional)</label>
                       <input
-                        className="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-white/10 text-white placeholder-blue-200/60 focus:bg-white/15 focus:ring-2 focus:ring-[#FFFF00] focus:border-[#FFFF00] text-xs outline-none"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300/80 bg-white/90 text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-2 focus:ring-[#1D24AB] focus:border-[#1D24AB] text-xs outline-none shadow-xs font-medium"
                         placeholder="+91 98765 43210"
                         type="tel"
                         value={clientAuth.phone}
@@ -1322,11 +1322,11 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block text-white/90 font-medium">Password</label>
+                      <label className="block text-slate-700 font-bold">Password</label>
                       {clientMode === 'login' && (
                         <button
                           type="button"
-                          className="text-[11px] text-[#FFFF00] hover:underline cursor-pointer"
+                          className="text-[11px] text-[#1D24AB] hover:underline cursor-pointer font-bold"
                           onClick={handleForgotPassword}
                         >
                           Forgot Password?
@@ -1335,7 +1335,7 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                     </div>
                     <div className="relative">
                       <input
-                        className="w-full px-3.5 py-2.5 pr-10 rounded-lg border border-white/20 bg-white/10 text-white placeholder-blue-200/60 focus:bg-white/15 focus:ring-2 focus:ring-[#FFFF00] focus:border-[#FFFF00] text-xs outline-none"
+                        className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300/80 bg-white/90 text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-2 focus:ring-[#1D24AB] focus:border-[#1D24AB] text-xs outline-none shadow-xs font-medium"
                         placeholder="••••••••"
                         required
                         type={showClientPassword ? 'text' : 'password'}
@@ -1345,7 +1345,7 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                       <button
                         type="button"
                         onClick={() => setShowClientPassword(!showClientPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-blue-200/70 hover:text-white cursor-pointer"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
                       >
                         {showClientPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -1354,22 +1354,22 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
 
                   <div className="flex items-center justify-between pt-1">
                     {clientMode === 'login' ? (
-                      <label className="flex items-center gap-2 cursor-pointer text-xs text-blue-100/90 select-none">
+                      <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-600 select-none font-medium">
                         <input
                           type="checkbox"
                           checked={clientAuth.rememberMe}
                           onChange={(e) => setClientAuth({ ...clientAuth, rememberMe: e.target.checked })}
-                          className="w-3.5 h-3.5 rounded border-white/20 accent-[#FFFF00]"
+                          className="w-3.5 h-3.5 rounded border-slate-300 accent-[#1D24AB]"
                         />
                         <span>Remember me</span>
                       </label>
                     ) : (
-                      <label className="flex items-center gap-2 cursor-pointer text-xs text-blue-100/90 select-none">
+                      <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-600 select-none font-medium">
                         <input
                           type="checkbox"
                           checked={clientAuth.agreeTerms}
                           onChange={(e) => setClientAuth({ ...clientAuth, agreeTerms: e.target.checked })}
-                          className="w-3.5 h-3.5 rounded border-white/20 accent-[#FFFF00]"
+                          className="w-3.5 h-3.5 rounded border-slate-300 accent-[#1D24AB]"
                         />
                         <span>I agree to Terms &amp; Privacy Policy</span>
                       </label>
@@ -1393,13 +1393,13 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                   </div>
                 </form>
 
-                <div className="text-center text-xs text-blue-100/80 mt-5">
+                <div className="text-center text-xs text-slate-600 mt-5 font-medium">
                   {clientMode === 'login' ? (
                     <>
                       Don't have an account?{' '}
                       <button
                         type="button"
-                        className="text-[#FFFF00] font-semibold hover:underline cursor-pointer"
+                        className="text-[#1D24AB] font-bold hover:underline cursor-pointer"
                         onClick={() => { setClientMode('signup'); setClientAuthStatus(null); }}
                       >
                         Create an account.
@@ -1410,7 +1410,7 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                       Already have an account?{' '}
                       <button
                         type="button"
-                        className="text-[#FFFF00] font-semibold hover:underline cursor-pointer"
+                        className="text-[#1D24AB] font-bold hover:underline cursor-pointer"
                         onClick={() => { setClientMode('login'); setClientAuthStatus(null); }}
                       >
                         Sign in here.
@@ -1419,11 +1419,11 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                   )}
                 </div>
 
-                <div className="mt-8 pt-6 border-t border-white/20 text-center">
-                  <div className="text-xs font-bold text-white">Kiosk / Employee Login</div>
-                  <div className="text-xs text-blue-100/80 mt-0.5">
+                <div className="mt-8 pt-6 border-t border-slate-300/80 text-center">
+                  <div className="text-xs font-bold text-slate-900">Kiosk / Employee Login</div>
+                  <div className="text-xs text-slate-600 mt-0.5 font-medium">
                     Staff or Franchisee?{' '}
-                    <button className="text-[#FFFF00] font-bold hover:underline cursor-pointer" onClick={() => navigateTo('kiosk-login')}>
+                    <button className="text-[#1D24AB] font-bold hover:underline cursor-pointer" onClick={() => navigateTo('kiosk-login')}>
                       Employee / Admin Login.
                     </button>
                   </div>
@@ -1437,14 +1437,14 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
         {activeView === 'kiosk-login' && (
           <div className="page-view active dreamy-pastel-bg min-h-screen" id="view-kiosk-login">
             <div className="min-h-[75vh] flex flex-col items-center justify-center px-4 py-12">
-              <div className="w-full max-w-md bg-slate-900/95 backdrop-blur-2xl border border-white/25 rounded-3xl shadow-2xl p-8 text-white ring-1 ring-white/10 animate-slide-in-blur">
+              <div className="w-full max-w-md dreamy-pastel-bg border border-white/80 rounded-3xl shadow-[0_20px_60px_rgba(29,36,171,0.14)] p-8 text-slate-900 ring-1 ring-white/70 animate-slide-in-blur">
                 
                 <div className="text-center mb-6">
-                  <img src="/vfinfit-logo-white.png" alt="vFINFIT" className="h-12 w-auto mx-auto mb-3 object-contain" />
-                  <h1 className="text-2xl font-bold font-bai text-white tracking-[-0.02em]">
+                  <img src="/vfinfit-logo-blue.png" alt="vFINFIT" className="h-12 w-auto mx-auto mb-3 object-contain" />
+                  <h1 className="text-2xl font-bold font-bai text-[#1D24AB] tracking-[-0.02em]">
                     {staffMode === 'employee' ? 'Employee Login' : 'Kiosk Login'}
                   </h1>
-                  <p className="text-xs text-blue-100/80 mt-1">
+                  <p className="text-xs text-slate-600 mt-1 font-medium">
                     {staffMode === 'employee'
                       ? 'Access staff portal to review cases, filings, and client tasks.'
                       : 'Access terminal dashboard to manage on-premise client check-ins.'}
@@ -1452,13 +1452,13 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                 </div>
 
                 {/* Segmented Toggle */}
-                <div className="mb-6 p-1 bg-white/10 rounded-xl flex items-center border border-white/20 text-xs font-medium">
+                <div className="mb-6 p-1 bg-white/60 rounded-xl flex items-center border border-white/80 text-xs font-medium shadow-xs">
                   <button
                     type="button"
-                    className={`flex-1 py-2 px-3 rounded-lg font-semibold text-xs transition duration-200 cursor-pointer ${
+                    className={`flex-1 py-2 px-3 rounded-lg font-bold text-xs transition duration-200 cursor-pointer ${
                       staffMode === 'kiosk'
-                        ? 'bg-[#FFFF00] text-[#1D24AB] shadow-sm font-bold'
-                        : 'text-white/80 hover:text-white'
+                        ? 'bg-[#1D24AB] text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
                     }`}
                     onClick={() => setStaffMode('kiosk')}
                   >
@@ -1466,10 +1466,10 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                   </button>
                   <button
                     type="button"
-                    className={`flex-1 py-2 px-3 rounded-lg font-semibold text-xs transition duration-200 cursor-pointer ${
+                    className={`flex-1 py-2 px-3 rounded-lg font-bold text-xs transition duration-200 cursor-pointer ${
                       staffMode === 'employee'
-                        ? 'bg-[#FFFF00] text-[#1D24AB] shadow-sm font-bold'
-                        : 'text-white/80 hover:text-white'
+                        ? 'bg-[#1D24AB] text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
                     }`}
                     onClick={() => setStaffMode('employee')}
                   >
@@ -1478,18 +1478,18 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                 </div>
 
                 {kioskAuthStatus && (
-                  <div className={`p-3 mb-4 rounded-lg text-xs font-medium ${kioskAuthStatus.type === 'success' ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/40' : 'bg-rose-500/20 text-rose-200 border border-rose-400/40'}`}>
+                  <div className={`p-3 mb-4 rounded-xl text-xs font-semibold ${kioskAuthStatus.type === 'success' ? 'bg-emerald-100/90 text-emerald-900 border border-emerald-300' : 'bg-rose-100/90 text-rose-900 border border-rose-300'}`}>
                     {kioskAuthStatus.msg}
                   </div>
                 )}
 
                 <form className="space-y-4 text-xs" onSubmit={handleKioskLoginSubmit}>
                   <div>
-                    <label className="block text-white/90 font-medium mb-1">
+                    <label className="block text-slate-700 font-bold mb-1">
                       {staffMode === 'employee' ? 'Employee ID / Email' : 'Kiosk ID'}
                     </label>
                     <input
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-white/10 text-white placeholder-blue-200/60 focus:bg-white/15 focus:ring-2 focus:ring-[#FFFF00] focus:border-[#FFFF00] text-xs outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300/80 bg-white/90 text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-2 focus:ring-[#1D24AB] focus:border-[#1D24AB] text-xs outline-none shadow-xs font-medium"
                       placeholder={staffMode === 'employee' ? 'Enter your employee ID or email' : 'Enter your Kiosk ID'}
                       required
                       type="text"
@@ -1499,19 +1499,19 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                   </div>
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block text-white/90 font-medium">
+                      <label className="block text-slate-700 font-bold">
                         {staffMode === 'employee' ? 'Password' : 'Kiosk PIN / Password'}
                       </label>
                       <button
                         type="button"
-                        className="text-[11px] text-[#FFFF00] hover:underline cursor-pointer"
+                        className="text-[11px] text-[#1D24AB] hover:underline cursor-pointer font-bold"
                         onClick={() => alert('Please contact administrator for staff password reset.')}
                       >
                         Forgot Password?
                       </button>
                     </div>
                     <input
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-white/10 text-white placeholder-blue-200/60 focus:bg-white/15 focus:ring-2 focus:ring-[#FFFF00] focus:border-[#FFFF00] text-xs outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300/80 bg-white/90 text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-2 focus:ring-[#1D24AB] focus:border-[#1D24AB] text-xs outline-none shadow-xs font-medium"
                       placeholder={staffMode === 'employee' ? 'Enter your password' : 'Enter your Kiosk PIN'}
                       required
                       type="password"
@@ -1534,8 +1534,8 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                   </div>
                 </form>
 
-                <div className="mt-6 pt-4 border-t border-white/20 text-center">
-                  <button className="text-xs text-[#FFFF00] hover:underline font-semibold inline-flex items-center gap-1.5 transition cursor-pointer" onClick={() => navigateTo('client-login')}>
+                <div className="mt-6 pt-4 border-t border-slate-300/80 text-center">
+                  <button className="text-xs text-[#1D24AB] hover:underline font-bold inline-flex items-center gap-1.5 transition cursor-pointer" onClick={() => navigateTo('client-login')}>
                     <span>←</span> Back to Customer Login
                   </button>
                 </div>

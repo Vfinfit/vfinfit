@@ -63,9 +63,9 @@ export default function StaffLoginModal({ isOpen, onClose, onSwitchToClient }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
       
-      {/* Modal Dialog Card */}
+      {/* Modal Dialog Card with Dreamy Pastel Wash */}
       <div 
-        className="w-full max-w-md bg-white border border-slate-300 rounded-2xl shadow-2xl overflow-hidden text-slate-900 animate-fadeIn"
+        className="w-full max-w-md dreamy-pastel-bg border border-white/80 rounded-2xl shadow-2xl overflow-hidden text-slate-900 animate-fadeIn"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Head */}

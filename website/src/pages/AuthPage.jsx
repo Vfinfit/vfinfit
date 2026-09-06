@@ -82,11 +82,11 @@ export default function AuthPage({ setActivePage }) {
   ];
 
   return (
-    <div className="min-h-[85vh] flex items-stretch text-slate-900 bg-white">
+    <div className="min-h-[85vh] flex items-stretch text-slate-900 dreamy-pastel-bg">
       
-      {/* Left panel — Single Shared Login & Signup Surface */}
+      {/* Left panel — Single Shared Login & Signup Surface with Dreamy Pastel Box */}
       <div className="flex-1 flex items-center justify-center p-6 md:p-12">
-        <div className="w-full max-w-md space-y-6">
+        <div className="w-full max-w-md space-y-6 dreamy-pastel-bg border border-white/80 rounded-3xl p-8 shadow-[0_20px_50px_rgba(29,36,171,0.12)]">
           
           {/* Header */}
           <div className="space-y-2">
