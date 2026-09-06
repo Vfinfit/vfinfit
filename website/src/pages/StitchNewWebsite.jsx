@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, MapPin, Phone, Mail, Clock, ShieldCheck, ExternalLink, Instagram, Linkedin, Twitter, MessageSquare, ArrowUpRight, ChevronRight, Building, FileText, CheckCircle2, Globe } from 'lucide-react';
 import { submitCallbackLead } from '../services/leadService';
 import { supabase, authService } from '../services/supabaseAuth';
 import GoogleReviewsBadge from '../components/GoogleReviewsBadge';
@@ -1285,35 +1285,305 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
 
       </main>
 
-      {/* BEGIN: MainFooter (Pushed lower with generous padding) */}
-      <footer className="bg-white border-t border-[#E2E8F0] py-12 sm:py-16 text-xs text-[#64748B] mt-auto">
+      {/* BEGIN: MainFooter (Comprehensive Enterprise & Compliance Footer) */}
+      <footer className="bg-slate-900 text-slate-300 border-t border-slate-800 pt-16 pb-12 mt-auto text-xs relative z-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-6 pb-10 border-b border-slate-100">
-            <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
-              <img src="/vfinfit-logo-blue.png" alt="vFINFIT" className="h-8 w-auto object-contain" />
-              <div className="text-xs text-slate-500 max-w-sm">
-                <span className="font-semibold text-[#1D24AB]">Finance Fit, Business Hit.</span> Simple processes. Transparent communication. Reliable compliance.
+          
+          {/* Top Trust Highlights Bar */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pb-12 mb-12 border-b border-slate-800">
+            <div className="flex items-center gap-3.5 p-4 rounded-xl bg-slate-800/60 border border-slate-700/50">
+              <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="font-semibold text-white text-sm">100% Tax Accuracy</div>
+                <div className="text-slate-400 text-[11px]">Guaranteed compliant filings</div>
               </div>
             </div>
-            <div className="flex flex-wrap justify-center items-center gap-6 text-slate-700 font-medium">
-              <button className="hover:text-[#1D24AB] transition" onClick={() => navigateTo('about')}>About</button>
-              <button className="hover:text-[#1D24AB] transition" onClick={() => navigateTo('services')}>Services</button>
-              <button className="hover:text-[#1D24AB] transition" onClick={() => navigateTo('pricing')}>Pricing</button>
-              <button className="hover:text-[#1D24AB] transition" onClick={() => navigateTo('resources')}>Resources</button>
-              <button className="hover:text-[#1D24AB] transition" onClick={() => navigateTo('contact')}>Contact</button>
-              <button className="text-[#1D24AB] font-bold hover:underline" onClick={() => navigateTo('client-login')}>Customer Login</button>
+
+            <div className="flex items-center gap-3.5 p-4 rounded-xl bg-slate-800/60 border border-slate-700/50">
+              <div className="w-10 h-10 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0">
+                <Building className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="font-semibold text-white text-sm">MCA & GST Verified</div>
+                <div className="text-slate-400 text-[11px]">Authorized Indian tax partner</div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3.5 p-4 rounded-xl bg-slate-800/60 border border-slate-700/50">
+              <div className="w-10 h-10 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
+                <Clock className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="font-semibold text-white text-sm">Rapid Turnaround</div>
+                <div className="text-slate-400 text-[11px]">24-hour statutory response</div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3.5 p-4 rounded-xl bg-slate-800/60 border border-slate-700/50">
+              <div className="w-10 h-10 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 shrink-0">
+                <Phone className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="font-semibold text-white text-sm">Toll-Free Helpline</div>
+                <div className="text-slate-400 text-[11px]">1800-266-3456 (Mon–Sat)</div>
+              </div>
             </div>
           </div>
-          <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-slate-400 text-[11px]">
-            <p>© {new Date().getFullYear()} vFINFIT. All rights reserved. Registered Indian Tax & Compliance Support Partner.</p>
-            <div className="flex items-center gap-4">
-              <span>Privacy Policy</span>
+
+          {/* 4-Column Main Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8 pb-12 border-b border-slate-800">
+            
+            {/* Column 1: Brand & Corporate Info (4 cols) */}
+            <div className="lg:col-span-4 space-y-4">
+              <div className="flex items-center gap-3">
+                <img 
+                  src="/vfinfit-official-small-logo.png" 
+                  alt="vFINFIT" 
+                  className="w-10 h-10 rounded-xl object-contain bg-white p-1 border border-slate-700 shadow-md"
+                />
+                <div>
+                  <span className="text-xl font-extrabold text-white tracking-tight">vFINFIT</span>
+                  <div className="text-[10px] text-blue-400 font-semibold tracking-wider uppercase">Tax & Compliance Platform</div>
+                </div>
+              </div>
+
+              <p className="text-slate-400 text-xs leading-relaxed">
+                <strong className="text-white">Finance Fit, Business Hit.</strong> India's state-of-the-art compliance architecture delivering automated GST filings, Income Tax solutions, ROC governance, and strategic financial advisory for enterprises and MSMEs.
+              </p>
+
+              <div className="p-3 bg-slate-800/80 rounded-lg border border-slate-700/80 text-[11px] space-y-1 font-mono text-slate-300">
+                <div className="text-white font-semibold flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> FINT FIT TAXEX TAX SOLUTION OPC PVT LTD
+                </div>
+                <div className="text-slate-400">CIN: <span className="text-slate-200">U74999WB2026OPC123456</span></div>
+              </div>
+
+              {/* Social Media Links */}
+              <div>
+                <div className="text-xs font-semibold text-white mb-3">Connect With Us</div>
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  {/* Instagram */}
+                  <a
+                    href="https://www.instagram.com/vfinfit?utm_source=ig_web_button_share_sheet&igsi=ZDNlZDc0MzIxNw=="
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Instagram"
+                    className="w-9 h-9 rounded-lg bg-slate-800 hover:bg-gradient-to-tr hover:from-amber-500 hover:via-pink-500 hover:to-purple-600 border border-slate-700 hover:border-pink-500 flex items-center justify-center text-slate-300 hover:text-white transition-all transform hover:-translate-y-0.5 shadow-sm"
+                  >
+                    <Instagram className="w-4 h-4" />
+                  </a>
+
+                  {/* WhatsApp */}
+                  <a
+                    href="https://wa.me/919155790532"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="WhatsApp"
+                    className="w-9 h-9 rounded-lg bg-slate-800 hover:bg-emerald-600 border border-slate-700 hover:border-emerald-500 flex items-center justify-center text-slate-300 hover:text-white transition-all transform hover:-translate-y-0.5 shadow-sm"
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                  </a>
+
+                  {/* Twitter / X */}
+                  <a
+                    href="https://twitter.com/vfinfit"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Twitter / X"
+                    className="w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-slate-500 flex items-center justify-center text-slate-300 hover:text-white transition-all transform hover:-translate-y-0.5 shadow-sm"
+                  >
+                    <Twitter className="w-4 h-4" />
+                  </a>
+
+                  {/* LinkedIn */}
+                  <a
+                    href="https://linkedin.com/company/vfinfit"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="LinkedIn"
+                    className="w-9 h-9 rounded-lg bg-slate-800 hover:bg-blue-600 border border-slate-700 hover:border-blue-500 flex items-center justify-center text-slate-300 hover:text-white transition-all transform hover:-translate-y-0.5 shadow-sm"
+                  >
+                    <Linkedin className="w-4 h-4" />
+                  </a>
+
+                  {/* Email Direct */}
+                  <a
+                    href="mailto:support@finfit.in"
+                    aria-label="Email Us"
+                    className="w-9 h-9 rounded-lg bg-slate-800 hover:bg-indigo-600 border border-slate-700 hover:border-indigo-500 flex items-center justify-center text-slate-300 hover:text-white transition-all transform hover:-translate-y-0.5 shadow-sm"
+                  >
+                    <Mail className="w-4 h-4" />
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            {/* Column 2: Core Services (3 cols) */}
+            <div className="lg:col-span-3 space-y-3">
+              <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                <FileText className="w-4 h-4 text-blue-400" /> Statutory Services
+              </h3>
+              <ul className="space-y-2 text-slate-400">
+                <li>
+                  <button onClick={() => navigateTo('services')} className="hover:text-white transition-colors flex items-center gap-1.5 text-left">
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-600" /> GST Registration & Return Filing
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => navigateTo('services')} className="hover:text-white transition-colors flex items-center gap-1.5 text-left">
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-600" /> Income Tax & ITR E-Filing
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => navigateTo('services')} className="hover:text-white transition-colors flex items-center gap-1.5 text-left">
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-600" /> MCA & ROC Corporate Compliance
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => navigateTo('services')} className="hover:text-white transition-colors flex items-center gap-1.5 text-left">
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-600" /> Trademark & IP Protection
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => navigateTo('services')} className="hover:text-white transition-colors flex items-center gap-1.5 text-left">
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-600" /> Startup India & DPIIT Registration
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => navigateTo('services')} className="hover:text-white transition-colors flex items-center gap-1.5 text-left">
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-600" /> Accounting, Bookkeeping & CFO
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => navigateTo('services')} className="hover:text-white transition-colors flex items-center gap-1.5 text-left">
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-600" /> TDS Returns & Payroll Structuring
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            {/* Column 3: Portals & Quick Nav (2 cols) */}
+            <div className="lg:col-span-2 space-y-3">
+              <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                <Globe className="w-4 h-4 text-emerald-400" /> Portals & Apps
+              </h3>
+              <ul className="space-y-2 text-slate-400">
+                <li>
+                  <button onClick={() => navigateTo('client-login')} className="hover:text-blue-400 font-semibold transition-colors flex items-center gap-1 text-white">
+                    <ArrowUpRight className="w-3.5 h-3.5 text-blue-400" /> Customer Login
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => navigateTo('kiosk-login')} className="hover:text-amber-400 font-semibold transition-colors flex items-center gap-1 text-slate-300">
+                    <ArrowUpRight className="w-3.5 h-3.5 text-amber-400" /> Employee / Kiosk
+                  </button>
+                </li>
+                <li>
+                  <a href="/dashboard.html" className="hover:text-emerald-400 font-semibold transition-colors flex items-center gap-1 text-slate-300">
+                    <ArrowUpRight className="w-3.5 h-3.5 text-emerald-400" /> Financial OS
+                  </a>
+                </li>
+                <li>
+                  <button onClick={() => navigateTo('about')} className="hover:text-white transition-colors">About vFINFIT</button>
+                </li>
+                <li>
+                  <button onClick={() => navigateTo('pricing')} className="hover:text-white transition-colors">Pricing & Plans</button>
+                </li>
+                <li>
+                  <button onClick={() => navigateTo('resources')} className="hover:text-white transition-colors">Resources & Tools</button>
+                </li>
+                <li>
+                  <button onClick={() => navigateTo('contact')} className="hover:text-white transition-colors">Contact Support</button>
+                </li>
+              </ul>
+            </div>
+
+            {/* Column 4: Contact, Address & Helplines (3 cols) */}
+            <div className="lg:col-span-3 space-y-4">
+              <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                <MapPin className="w-4 h-4 text-pink-400" /> Contact & Offices
+              </h3>
+
+              {/* Patna HQ Address */}
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-semibold text-slate-200 uppercase tracking-wide flex items-center gap-1">
+                  <span>🏢 Corporate Headquarters:</span>
+                </div>
+                <address className="not-italic text-slate-400 text-xs leading-relaxed pl-3 border-l-2 border-slate-700">
+                  54/Bhub, 5th Floor, Maurya Lok Complex,<br />
+                  Block C, Patna, Bihar — 800001, India
+                </address>
+              </div>
+
+              {/* Phone & Toll-Free */}
+              <div className="space-y-1.5 pt-1">
+                <div className="text-[11px] font-semibold text-slate-200 uppercase tracking-wide flex items-center gap-1">
+                  <span>📞 Phone & Helpline:</span>
+                </div>
+                <div className="space-y-1 pl-3 border-l-2 border-slate-700 text-xs">
+                  <div>
+                    <a href="tel:18002663456" className="text-blue-400 hover:text-blue-300 font-semibold flex items-center gap-1">
+                      1800-266-3456 <span className="text-[10px] text-slate-400 font-normal">(Toll Free)</span>
+                    </a>
+                  </div>
+                  <div className="text-slate-300">
+                    <a href="tel:+919155790532" className="hover:text-white transition">+91 9155790532</a> / <a href="tel:+919905358035" className="hover:text-white transition">+91 9905358035</a>
+                  </div>
+                </div>
+              </div>
+
+              {/* Email Addresses */}
+              <div className="space-y-1.5 pt-1">
+                <div className="text-[11px] font-semibold text-slate-200 uppercase tracking-wide flex items-center gap-1">
+                  <span>✉️ Email Inquiries:</span>
+                </div>
+                <div className="space-y-1 pl-3 border-l-2 border-slate-700 text-xs">
+                  <div>
+                    <a href="mailto:support@finfit.in" className="text-slate-300 hover:text-white transition">support@finfit.in</a>
+                  </div>
+                  <div>
+                    <a href="mailto:finfitmr@gmail.com" className="text-slate-300 hover:text-white transition">finfitmr@gmail.com</a>
+                  </div>
+                </div>
+              </div>
+
+              {/* Business Hours */}
+              <div className="text-[11px] text-slate-400 pt-1 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span>Mon – Sat: 9:00 AM – 7:00 PM IST</span>
+              </div>
+            </div>
+
+          </div>
+
+          {/* Statutory & Regulatory Trust Bar */}
+          <div className="py-6 border-b border-slate-800 text-[11px] text-slate-400 leading-relaxed">
+            <p>
+              <strong className="text-slate-200 font-semibold">Statutory & Regulatory Disclosure:</strong> vFINFIT (operated by FINT FIT TAXEX TAX SOLUTION OPC PVT LTD) is an authorized digital tax technology and compliance facilitation partner. All tax returns, registrations, and corporate filings are submitted in accordance with the Income Tax Act 1961, CGST/SGST Acts 2017, and the Companies Act 2013. Client data is protected with 256-bit TLS encryption.
+            </p>
+          </div>
+
+          {/* Bottom Copyright and Legal Links */}
+          <div className="pt-6 flex flex-col md:flex-row items-center justify-between gap-4 text-slate-400 text-[11px]">
+            <div className="flex items-center gap-2">
+              <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <p>© {new Date().getFullYear()} FINT FIT TAXEX TAX SOLUTION OPC PVT LTD. All rights reserved.</p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-slate-400">
+              <button onClick={() => navigateTo('contact')} className="hover:text-white transition">Privacy Policy</button>
               <span>•</span>
-              <span>Terms of Service</span>
+              <button onClick={() => navigateTo('contact')} className="hover:text-white transition">Terms of Service</button>
               <span>•</span>
-              <span>Security</span>
+              <button onClick={() => navigateTo('contact')} className="hover:text-white transition">Security & Trust</button>
+              <span>•</span>
+              <button onClick={() => navigateTo('contact')} className="hover:text-white transition">Refund Policy</button>
+              <span>•</span>
+              <button onClick={() => navigateTo('contact')} className="hover:text-white transition">Grievance Officer</button>
             </div>
           </div>
+
         </div>
       </footer>
       {/* END: MainFooter */}

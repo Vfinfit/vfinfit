@@ -42,7 +42,8 @@ const filesToCopy = [
   'logo.png',
   'favicon.ico',
   'vfinfit-logo-blue.png',
-  'vfinfit-logo-white.png'
+  'vfinfit-logo-white.png',
+  'vfinfit-official-small-logo.png'
 ];
 
 filesToCopy.forEach(file => {
