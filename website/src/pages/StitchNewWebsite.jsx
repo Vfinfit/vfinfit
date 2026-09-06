@@ -6,6 +6,7 @@ import GoogleReviewsBadge from '../components/GoogleReviewsBadge';
 import AppDownloadSection from '../components/AppDownloadSection';
 import TaxNewsStream3D from '../components/TaxNewsStream3D';
 import Pricing from '../components/Pricing';
+import { Button, LiquidButton, MetalButton } from '../components/ui/button';
 
 export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLogin, onOpenStaffLogin, onOpenCallback }) {
   const [activeView, setActiveView] = useState('home');
@@ -269,14 +270,16 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
 
           {/* System Action Buttons */}
           <div className="flex items-center space-x-3">
-            <button
-              className="text-xs sm:text-sm font-semibold px-4 py-2 rounded-md border border-white/60 text-white hover:bg-white/10 transition cursor-pointer"
+            <LiquidButton
+              size="sm"
+              className="text-xs sm:text-sm font-semibold text-white border-white/40 hover:text-[#FFFF00]"
               onClick={() => navigateTo('client-login')}
             >
               Customer Portal
-            </button>
-            <button
-              className="text-xs sm:text-sm font-bold px-4 py-2 rounded-md bg-[#FFFF00] text-[#1D24AB] hover:bg-yellow-300 transition flex items-center gap-1.5 shadow-sm cursor-pointer"
+            </LiquidButton>
+            <MetalButton
+              variant="gold"
+              className="h-9 px-4 text-xs sm:text-sm font-bold tracking-tight"
               onClick={() => {
                 if (onOpenCallback) onOpenCallback();
                 else navigateTo('contact');
@@ -284,7 +287,7 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
             >
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
               <span>Get a Call Back</span>
-            </button>
+            </MetalButton>
           </div>
 
         </div>
@@ -317,19 +320,21 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                     You focus on your business. We help you stay compliant. Professional tax, finance, and compliance support for startups, entrepreneurs, and growing businesses.
                   </p>
                   <div className="flex flex-wrap items-center gap-4 pt-2">
-                    <button
-                      className="px-6 py-3 bg-[#FFFF00] text-[#1D24AB] text-sm font-bold rounded shadow-md hover:bg-yellow-300 transition flex items-center gap-2"
+                    <MetalButton
+                      variant="gold"
+                      className="px-8 py-3.5 text-sm font-bold tracking-tight shadow-lg"
                       onClick={() => navigateTo('services')}
                     >
                       <span>Explore Services</span>
-                      <span>→</span>
-                    </button>
-                    <button
-                      className="px-6 py-3 border border-[#E2E8F0] text-[#0B1528] text-sm font-semibold rounded bg-white hover:bg-slate-50 transition shadow-sm"
+                      <span className="ml-1">→</span>
+                    </MetalButton>
+                    <LiquidButton
+                      size="lg"
+                      className="px-8 py-3 text-sm font-bold text-slate-800 border-slate-300"
                       onClick={() => navigateTo('contact')}
                     >
                       Contact Us
-                    </button>
+                    </LiquidButton>
                   </div>
                   {/* Trust Badges Row */}
                   <div className="grid grid-cols-3 gap-6 pt-10 border-t border-[#E2E8F0]">
@@ -874,13 +879,16 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                           onChange={(e) => setContactForm({ ...contactForm, message: e.target.value })}
                         ></textarea>
                       </div>
-                      <button
-                        className="w-full py-2.5 bg-[#0B1528] text-white font-semibold rounded-lg hover:bg-slate-900 transition disabled:opacity-50"
-                        type="submit"
-                        disabled={isSubmitting}
-                      >
-                        {isSubmitting ? 'Sending Message...' : 'Send Message'}
-                      </button>
+                      <div className="pt-2">
+                        <MetalButton
+                          variant="primary"
+                          className="w-full h-11 text-xs font-bold tracking-tight"
+                          type="submit"
+                          disabled={isSubmitting}
+                        >
+                          {isSubmitting ? 'Sending Message...' : 'Send Message'}
+                        </MetalButton>
+                      </div>
                     </form>
                   </div>
                 </div>
@@ -1038,17 +1046,20 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                     )}
                   </div>
 
-                  <button
-                    className="w-full py-3 bg-[#FFFF00] text-[#1D24AB] font-bold rounded-lg hover:bg-yellow-300 transition mt-2 disabled:opacity-50 shadow-md cursor-pointer text-xs flex items-center justify-center gap-2"
-                    type="submit"
-                    disabled={isSubmitting}
-                  >
-                    {isSubmitting ? (
-                      <span>Connecting...</span>
-                    ) : (
-                      <span>{clientMode === 'login' ? 'Sign In to Customer Portal' : 'Create Vault Account'}</span>
-                    )}
-                  </button>
+                  <div className="pt-2">
+                    <MetalButton
+                      variant="gold"
+                      className="w-full h-11 text-xs font-bold tracking-tight"
+                      type="submit"
+                      disabled={isSubmitting}
+                    >
+                      {isSubmitting ? (
+                        <span>Connecting...</span>
+                      ) : (
+                        <span>{clientMode === 'login' ? 'Sign In to Customer Portal' : 'Create Vault Account'}</span>
+                      )}
+                    </MetalButton>
+                  </div>
                 </form>
 
                 <div className="text-center text-xs text-blue-100/80 mt-5">
@@ -1177,15 +1188,18 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                       onChange={(e) => setKioskAuth({ ...kioskAuth, password: e.target.value })}
                     />
                   </div>
-                  <button
-                    className="w-full py-2.5 bg-[#FFFF00] text-[#1D24AB] font-bold rounded-lg hover:bg-yellow-300 transition mt-2 disabled:opacity-50 shadow-md cursor-pointer"
-                    type="submit"
-                    disabled={isSubmitting}
-                  >
-                    {isSubmitting
-                      ? 'Authenticating...'
-                      : (staffMode === 'employee' ? 'Login to Employee Portal' : 'Login to Kiosk Portal')}
-                  </button>
+                  <div className="pt-2">
+                    <MetalButton
+                      variant="gold"
+                      className="w-full h-11 text-xs font-bold tracking-tight"
+                      type="submit"
+                      disabled={isSubmitting}
+                    >
+                      {isSubmitting
+                        ? 'Authenticating...'
+                        : (staffMode === 'employee' ? 'Login to Employee Portal' : 'Login to Kiosk Portal')}
+                    </MetalButton>
+                  </div>
                 </form>
 
                 <div className="mt-6 pt-4 border-t border-white/20 text-center">

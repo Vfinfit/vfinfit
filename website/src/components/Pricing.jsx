@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Check, Star, Sparkles } from "lucide-react";
 import confetti from "canvas-confetti";
 import NumberFlow from "@number-flow/react";
+import { Button, MetalButton, LiquidButton } from "./ui/button";
 
 // Hook for media query
 function useMediaQuery(query) {
@@ -280,18 +281,15 @@ export function Pricing({
               </div>
 
               {/* Action Button */}
-              <button
-                type="button"
-                onClick={() => onSelectPlan ? onSelectPlan(plan) : null}
-                className={cn(
-                  "w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold tracking-tight transition-all duration-200 transform active:scale-95 shadow-sm cursor-pointer",
-                  plan.isPopular
-                    ? "bg-[#2563EB] hover:bg-blue-700 text-white shadow-blue-500/20 hover:shadow-md"
-                    : "bg-slate-900 hover:bg-slate-800 text-white hover:shadow-md"
-                )}
-              >
-                {plan.buttonText}
-              </button>
+              <div className="w-full">
+                <MetalButton
+                  variant={plan.isPopular ? "primary" : "default"}
+                  className="w-full text-xs sm:text-sm font-bold tracking-tight"
+                  onClick={() => onSelectPlan ? onSelectPlan(plan) : null}
+                >
+                  {plan.buttonText}
+                </MetalButton>
+              </div>
 
               <div className="text-center mt-3">
                 <span className="text-[10px] text-slate-400">
