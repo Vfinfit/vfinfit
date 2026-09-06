@@ -661,9 +661,6 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
               </div>
             </section>
 
-            {/* CLIENT TESTIMONIALS DUAL MARQUEE SECTION & 50,000+ SATISFIED CLIENTS CTA */}
-            <TestimonialsMarquee onNavigate={navigateTo} />
-
             {/* APP DOWNLOAD BOX SECTION - HOMEPAGE ONLY */}
             <div className="pt-8 pb-16 sm:pb-24">
               <AppDownloadSection />
