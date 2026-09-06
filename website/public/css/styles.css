@@ -2166,3 +2166,100 @@ body.official-portal .cmd-item:hover { background: var(--op-row-hover); }
   flex-direction: column;
 }
 
+/* ==========================================================================
+   FINFIT 60FPS SELF-CONTAINED LOADING ANIMATION
+   ========================================================================== */
+:root {
+  --finfit-blue: #1D24AB;
+}
+#finfit-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #FFFFFF;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.45s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.45s ease;
+}
+#finfit-loader.done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.finfit-loader-content {
+  width: min(180px, 45vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+.finfit-logo-wrap {
+  width: 104px;
+  height: 104px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: scale(0.94);
+  opacity: 0;
+  animation:
+    finfitLogoReveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.05s forwards,
+    finfitLogoPulse 1.4s ease-in-out 0.6s infinite;
+}
+.finfit-logo-wrap img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.finfit-progress {
+  width: 100%;
+  height: 3px;
+  background: #E9EAF6;
+  overflow: hidden;
+  border-radius: 999px;
+  position: relative;
+}
+.finfit-progress::after {
+  content: "";
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 45%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--finfit-blue);
+  transform: translateX(-110%);
+  animation: finfitProgressBar 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.finfit-status {
+  margin-top: -6px;
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #70759B;
+}
+@keyframes finfitLogoReveal {
+  0% { opacity: 0; transform: scale(0.92); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes finfitLogoPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.025); }
+}
+@keyframes finfitProgressBar {
+  0% { transform: translateX(-110%); width: 35%; }
+  60% { transform: translateX(160%); width: 50%; }
+  100% { transform: translateX(340%); width: 45%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .finfit-logo-wrap { animation: none; opacity: 1; transform: none; }
+  .finfit-progress::after { animation: none; transform: translateX(50%); }
+}
+
+
