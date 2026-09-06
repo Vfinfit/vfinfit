@@ -1365,7 +1365,7 @@ const FinfitApp = {
           <div class="op-panel" style="flex:1; min-height:460px; display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--op-panel-border)">
             <div class="op-panel-head" style="padding:10px 14px;flex-shrink:0;background:var(--op-th-bg);border-bottom:1px solid var(--op-panel-border)">
               <div style="display:flex;align-items:center;gap:10px">
-                <img src="/logo.jpg" alt="Vfinfit" style="height:32px;width:32px;border-radius:50%;object-fit:cover;border:1.5px solid rgba(19,41,75,0.25);display:block;box-shadow:0 1px 4px rgba(0,0,0,0.1)" />
+                <img src="/vfinfit-logo-blue.png" alt="vFINFIT" style="height:32px;width:auto;max-width:80px;object-fit:contain;display:block;" />
                 <div>
                   <span class="op-panel-title" style="font-size:12.5px;font-weight:700">FinBot AI Assistant</span>
                   <div style="font-size:9.5px;color:var(--op-text-muted);margin-top:-1px">
@@ -5967,7 +5967,7 @@ const FinfitApp = {
             <tr>
               <td rowspan="4" style="width:48%;">
                 <div class="co-header" style="display:flex;align-items:center;gap:12px">
-                  <img src="/logo.jpg" alt="Vfinfit" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid #0f6b5c;box-shadow:0 2px 6px rgba(0,0,0,0.1);flex-shrink:0" />
+                  <img src="/vfinfit-logo-blue.png" alt="vFINFIT" style="width:auto;height:40px;max-width:120px;object-fit:contain;flex-shrink:0" />
                   <div class="co-text">
                     <div class="co-name">FINT FIT TAXEX TAX SOLUTION OPC PVT LTD</div>
                     <div class="co-block">

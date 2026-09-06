@@ -40,7 +40,9 @@ const filesToCopy = [
   'manifest.json',
   'logo.jpg',
   'logo.png',
-  'favicon.ico'
+  'favicon.ico',
+  'vfinfit-logo-blue.png',
+  'vfinfit-logo-white.png'
 ];
 
 filesToCopy.forEach(file => {
