@@ -130,6 +130,16 @@ export const authService = {
     }
   },
 
+  async resetPasswordForEmail(email) {
+    try {
+      const { data, error } = await supabase.auth.resetPasswordForEmail(email.trim());
+      if (error) return { success: false, error: error.message };
+      return { success: true, data };
+    } catch (err) {
+      return { success: false, error: err.message || 'Password reset request failed.' };
+    }
+  },
+
   async getSession() {
     const { data } = await supabase.auth.getSession();
     return data?.session || null;

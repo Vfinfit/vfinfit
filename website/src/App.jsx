@@ -24,7 +24,6 @@ const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 // System modals & backend tools
 const StaffLoginModal = lazy(() => import('./components/StaffLoginModal'));
-const ClientPortalModal = lazy(() => import('./components/ClientPortalModal'));
 const CallbackModal = lazy(() => import('./components/CallbackModal'));
 const VaultAccessSelectorModal = lazy(() => import('./components/VaultAccessSelectorModal'));
 
@@ -40,16 +39,20 @@ const PageLoader = () => (
 
 export default function App() {
   const [activePage, setActivePage] = useState('website');
+  const [requestedView, setRequestedView] = useState(null);
   const [isStaffLoginOpen, setIsStaffLoginOpen] = useState(false);
-  const [isClientLoginOpen, setIsClientLoginOpen] = useState(false);
   const [isCallbackOpen, setIsCallbackOpen] = useState(false);
   const [isVaultSelectorOpen, setIsVaultSelectorOpen] = useState(false);
 
   const closeAllModals = () => {
     setIsStaffLoginOpen(false);
-    setIsClientLoginOpen(false);
     setIsCallbackOpen(false);
     setIsVaultSelectorOpen(false);
+  };
+
+  const openClientLoginView = () => {
+    closeAllModals();
+    setRequestedView('client-login');
   };
 
   // Handle URL query parameters (?os=1, ?dashboard=1, ?login=staff, ?login=client)
@@ -64,7 +67,7 @@ export default function App() {
       } else if (loginParam === 'staff' || loginParam === 'admin' || loginParam === 'agent') {
         setIsStaffLoginOpen(true);
       } else if (loginParam === '1' || loginParam === 'client' || loginParam === 'customer') {
-        setIsClientLoginOpen(true);
+        openClientLoginView();
       }
     } catch (e) {}
   }, []);
@@ -83,9 +86,10 @@ export default function App() {
   return (
     <div className="min-h-screen bg-white text-slate-900 selection:bg-blue-600 selection:text-white font-sans relative">
       
-      {/* Primary Active Website Component (CEO Approved Design from stitch_vfinfit_website_visual_overhaul) */}
+      {/* Primary Active Website Component */}
       <StitchNewWebsite
-        onOpenClientLogin={() => { closeAllModals(); setIsClientLoginOpen(true); }}
+        targetView={requestedView}
+        onOpenClientLogin={openClientLoginView}
         onOpenStaffLogin={() => { closeAllModals(); setIsStaffLoginOpen(true); }}
         onOpenCallback={() => { closeAllModals(); setIsCallbackOpen(true); }}
         onOpenOS={() => setActivePage('os')}
@@ -97,21 +101,7 @@ export default function App() {
           <StaffLoginModal
             isOpen={isStaffLoginOpen}
             onClose={() => setIsStaffLoginOpen(false)}
-            onSwitchToClient={() => {
-              setIsStaffLoginOpen(false);
-              setIsClientLoginOpen(true);
-            }}
-          />
-        )}
-
-        {isClientLoginOpen && (
-          <ClientPortalModal
-            isOpen={isClientLoginOpen}
-            onClose={() => setIsClientLoginOpen(false)}
-            onSwitchToStaff={() => {
-              setIsClientLoginOpen(false);
-              setIsStaffLoginOpen(true);
-            }}
+            onSwitchToClient={openClientLoginView}
           />
         )}
 
@@ -128,7 +118,7 @@ export default function App() {
             onClose={() => setIsVaultSelectorOpen(false)}
             onSelectCompanyOS={() => setActivePage('os')}
             onSelectEmployeeKiosk={() => setIsStaffLoginOpen(true)}
-            onSelectCustomer={() => setIsClientLoginOpen(true)}
+            onSelectCustomer={openClientLoginView}
           />
         )}
       </Suspense>

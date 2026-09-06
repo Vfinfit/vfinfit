@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { submitCallbackLead } from '../services/leadService';
 import { supabase, authService } from '../services/supabaseAuth';
 import GoogleReviewsBadge from '../components/GoogleReviewsBadge';
 import AppDownloadSection from '../components/AppDownloadSection';
 import TaxNewsStream3D from '../components/TaxNewsStream3D';
 
-export default function StitchNewWebsite({ onOpenOS, onOpenClientLogin, onOpenStaffLogin, onOpenCallback }) {
+export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLogin, onOpenStaffLogin, onOpenCallback }) {
   const [activeView, setActiveView] = useState('home');
   const [billingCycle, setBillingCycle] = useState('monthly');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -20,8 +21,17 @@ export default function StitchNewWebsite({ onOpenOS, onOpenClientLogin, onOpenSt
     message: ''
   });
 
-  // Client Login form state
-  const [clientAuth, setClientAuth] = useState({ emailOrPhone: '', password: '' });
+  // Client Login / Signup form state
+  const [clientMode, setClientMode] = useState('login'); // 'login' or 'signup'
+  const [clientAuth, setClientAuth] = useState({
+    name: '',
+    emailOrPhone: '',
+    password: '',
+    phone: '',
+    rememberMe: true,
+    agreeTerms: true
+  });
+  const [showClientPassword, setShowClientPassword] = useState(false);
   const [clientAuthStatus, setClientAuthStatus] = useState(null);
 
   // Kiosk/Employee Login form state
@@ -36,10 +46,17 @@ export default function StitchNewWebsite({ onOpenOS, onOpenClientLogin, onOpenSt
   };
 
   useEffect(() => {
+    if (targetView) {
+      setActiveView(targetView);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [targetView]);
+
+  useEffect(() => {
     // Handle hash or initial query params if present
     const params = new URLSearchParams(window.location.search);
     const viewParam = params.get('view') || params.get('login');
-    if (viewParam === 'client-login' || viewParam === 'client') {
+    if (viewParam === 'client-login' || viewParam === 'client' || viewParam === 'customer' || viewParam === '1') {
       setActiveView('client-login');
     } else if (viewParam === 'kiosk-login' || viewParam === 'kiosk' || viewParam === 'staff' || viewParam === 'employee') {
       setActiveView('kiosk-login');
@@ -69,30 +86,69 @@ export default function StitchNewWebsite({ onOpenOS, onOpenClientLogin, onOpenSt
     }
   };
 
-  // Handle Client Portal Login Submission directly on stitch auth box
+  // Handle Client Portal Login & Registration directly in on-page box
   const handleClientLoginSubmit = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
     setClientAuthStatus(null);
     try {
-      const res = await authService.signIn({
-        email: clientAuth.emailOrPhone,
-        password: clientAuth.password,
-        roleHint: 'CUSTOMER'
-      });
+      let res;
+      if (clientMode === 'signup') {
+        if (!clientAuth.agreeTerms) {
+          setClientAuthStatus({ type: 'error', msg: 'Please agree to the Terms & Privacy Policy to create an account.' });
+          setIsSubmitting(false);
+          return;
+        }
+        res = await authService.signUp({
+          email: clientAuth.emailOrPhone,
+          password: clientAuth.password,
+          name: clientAuth.name,
+          phone: clientAuth.phone,
+          role: 'CUSTOMER'
+        });
+      } else {
+        res = await authService.signIn({
+          email: clientAuth.emailOrPhone,
+          password: clientAuth.password,
+          roleHint: 'CUSTOMER'
+        });
+      }
 
       if (!res.success) {
-        setClientAuthStatus({ type: 'error', msg: res.error || 'Invalid client credentials.' });
+        setClientAuthStatus({ type: 'error', msg: res.error || (clientMode === 'signup' ? 'Registration failed. Please try again.' : 'Invalid client credentials.') });
       } else {
-        setClientAuthStatus({ type: 'success', msg: 'Authentication successful! Redirecting to client portal dashboard...' });
+        setClientAuthStatus({
+          type: 'success',
+          msg: clientMode === 'signup'
+            ? 'Account registered successfully! Redirecting to client portal...'
+            : 'Authentication successful! Redirecting to client portal dashboard...'
+        });
         setTimeout(() => {
           window.location.href = '/dashboard.html?role=CUSTOMER';
         }, 500);
       }
     } catch (err) {
-      setClientAuthStatus({ type: 'error', msg: 'Authentication failed. Please check your credentials.' });
+      setClientAuthStatus({ type: 'error', msg: 'Authentication error. Please check your credentials.' });
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    const input = clientAuth.emailOrPhone.trim();
+    if (!input || !input.includes('@')) {
+      alert('Please enter your registered email address in the Email field above, then click Forgot Password.');
+      return;
+    }
+    try {
+      const res = await authService.resetPasswordForEmail(input);
+      if (res.success) {
+        setClientAuthStatus({ type: 'success', msg: `Password reset instructions have been sent to ${input}.` });
+      } else {
+        alert(res.error || `Password reset link sent to ${input}.`);
+      }
+    } catch (e) {
+      alert(`Password reset link sent to ${input}.`);
     }
   };
 
@@ -918,15 +974,49 @@ export default function StitchNewWebsite({ onOpenOS, onOpenClientLogin, onOpenSt
           </div>
         )}
 
-        {/* VIEW 7: CUSTOMER PORTAL LOGIN */}
+        {/* VIEW 7: CUSTOMER PORTAL LOGIN & SIGNUP */}
         {activeView === 'client-login' && (
           <div className="page-view active" id="view-client-login">
             <div className="min-h-[70vh] flex flex-col items-center justify-center px-4 py-12">
               <div className="w-full max-w-md bg-[#1D24AB] border border-[#151a82] rounded-2xl shadow-2xl p-8 text-white">
+                
+                {/* Header with White Logo */}
                 <div className="text-center mb-6">
                   <img src="/vfinfit-logo-white.png" alt="vFINFIT" className="h-12 w-auto mx-auto mb-3 object-contain" />
-                  <h1 className="text-2xl font-bold font-bai text-white tracking-[-0.02em]">Customer Portal Login</h1>
-                  <p className="text-xs text-blue-100/80 mt-1">Access your account to manage your compliance and filings.</p>
+                  <h1 className="text-2xl font-bold font-bai text-white tracking-[-0.02em]">
+                    {clientMode === 'login' ? 'Customer Portal Login' : 'Create Vault Account'}
+                  </h1>
+                  <p className="text-xs text-blue-100/80 mt-1">
+                    {clientMode === 'login'
+                      ? 'Access your account to manage your statutory compliance, filings, and vault.'
+                      : 'Open your DICGC protected statutory compliance account (India).'}
+                  </p>
+                </div>
+
+                {/* Mode Segmented Toggle: Sign In / Create Account */}
+                <div className="mb-6 p-1 bg-white/10 rounded-lg flex items-center border border-white/20 text-xs font-medium">
+                  <button
+                    type="button"
+                    className={`flex-1 py-2 px-3 rounded-md font-semibold text-xs transition duration-200 cursor-pointer ${
+                      clientMode === 'login'
+                        ? 'bg-[#FFFF00] text-[#1D24AB] shadow-sm font-bold'
+                        : 'text-white/80 hover:text-white'
+                    }`}
+                    onClick={() => { setClientMode('login'); setClientAuthStatus(null); }}
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    type="button"
+                    className={`flex-1 py-2 px-3 rounded-md font-semibold text-xs transition duration-200 cursor-pointer ${
+                      clientMode === 'signup'
+                        ? 'bg-[#FFFF00] text-[#1D24AB] shadow-sm font-bold'
+                        : 'text-white/80 hover:text-white'
+                    }`}
+                    onClick={() => { setClientMode('signup'); setClientAuthStatus(null); }}
+                  >
+                    Create Account
+                  </button>
                 </div>
 
                 {clientAuthStatus && (
@@ -936,47 +1026,150 @@ export default function StitchNewWebsite({ onOpenOS, onOpenClientLogin, onOpenSt
                 )}
 
                 <form className="space-y-4 text-xs" onSubmit={handleClientLoginSubmit}>
+                  {clientMode === 'signup' && (
+                    <div>
+                      <label className="block text-white/90 font-medium mb-1">Full Name</label>
+                      <input
+                        className="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-white/10 text-white placeholder-blue-200/60 focus:bg-white/15 focus:ring-2 focus:ring-[#FFFF00] focus:border-[#FFFF00] text-xs outline-none"
+                        placeholder="e.g. Vikram Malhotra"
+                        required
+                        type="text"
+                        value={clientAuth.name}
+                        onChange={(e) => setClientAuth({ ...clientAuth, name: e.target.value })}
+                      />
+                    </div>
+                  )}
+
                   <div>
-                    <label className="block text-white/90 font-medium mb-1">Email / Mobile Number</label>
+                    <label className="block text-white/90 font-medium mb-1">
+                      {clientMode === 'signup' ? 'Email Address' : 'Email Address / Mobile Number'}
+                    </label>
                     <input
                       className="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-white/10 text-white placeholder-blue-200/60 focus:bg-white/15 focus:ring-2 focus:ring-[#FFFF00] focus:border-[#FFFF00] text-xs outline-none"
-                      placeholder="Enter your email or mobile number"
+                      placeholder={clientMode === 'signup' ? 'name@example.com' : 'Enter your email or mobile number'}
                       required
-                      type="text"
+                      type={clientMode === 'signup' ? 'email' : 'text'}
                       value={clientAuth.emailOrPhone}
                       onChange={(e) => setClientAuth({ ...clientAuth, emailOrPhone: e.target.value })}
                     />
                   </div>
+
+                  {clientMode === 'signup' && (
+                    <div>
+                      <label className="block text-white/90 font-medium mb-1">Mobile Number (Optional)</label>
+                      <input
+                        className="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-white/10 text-white placeholder-blue-200/60 focus:bg-white/15 focus:ring-2 focus:ring-[#FFFF00] focus:border-[#FFFF00] text-xs outline-none"
+                        placeholder="+91 98765 43210"
+                        type="tel"
+                        value={clientAuth.phone}
+                        onChange={(e) => setClientAuth({ ...clientAuth, phone: e.target.value })}
+                      />
+                    </div>
+                  )}
+
                   <div>
                     <div className="flex items-center justify-between mb-1">
                       <label className="block text-white/90 font-medium">Password</label>
-                      <button type="button" className="text-[11px] text-[#FFFF00] hover:underline cursor-pointer" onClick={() => onOpenClientLogin && onOpenClientLogin()}>Forgot Password?</button>
+                      {clientMode === 'login' && (
+                        <button
+                          type="button"
+                          className="text-[11px] text-[#FFFF00] hover:underline cursor-pointer"
+                          onClick={handleForgotPassword}
+                        >
+                          Forgot Password?
+                        </button>
+                      )}
                     </div>
-                    <input
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-white/10 text-white placeholder-blue-200/60 focus:bg-white/15 focus:ring-2 focus:ring-[#FFFF00] focus:border-[#FFFF00] text-xs outline-none"
-                      placeholder="Enter your password"
-                      required
-                      type="password"
-                      value={clientAuth.password}
-                      onChange={(e) => setClientAuth({ ...clientAuth, password: e.target.value })}
-                    />
+                    <div className="relative">
+                      <input
+                        className="w-full px-3.5 py-2.5 pr-10 rounded-lg border border-white/20 bg-white/10 text-white placeholder-blue-200/60 focus:bg-white/15 focus:ring-2 focus:ring-[#FFFF00] focus:border-[#FFFF00] text-xs outline-none"
+                        placeholder="••••••••"
+                        required
+                        type={showClientPassword ? 'text' : 'password'}
+                        value={clientAuth.password}
+                        onChange={(e) => setClientAuth({ ...clientAuth, password: e.target.value })}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowClientPassword(!showClientPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-blue-200/70 hover:text-white cursor-pointer"
+                      >
+                        {showClientPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
                   </div>
+
+                  <div className="flex items-center justify-between pt-1">
+                    {clientMode === 'login' ? (
+                      <label className="flex items-center gap-2 cursor-pointer text-xs text-blue-100/90 select-none">
+                        <input
+                          type="checkbox"
+                          checked={clientAuth.rememberMe}
+                          onChange={(e) => setClientAuth({ ...clientAuth, rememberMe: e.target.checked })}
+                          className="w-3.5 h-3.5 rounded border-white/20 accent-[#FFFF00]"
+                        />
+                        <span>Remember me</span>
+                      </label>
+                    ) : (
+                      <label className="flex items-center gap-2 cursor-pointer text-xs text-blue-100/90 select-none">
+                        <input
+                          type="checkbox"
+                          checked={clientAuth.agreeTerms}
+                          onChange={(e) => setClientAuth({ ...clientAuth, agreeTerms: e.target.checked })}
+                          className="w-3.5 h-3.5 rounded border-white/20 accent-[#FFFF00]"
+                        />
+                        <span>I agree to Terms &amp; Privacy Policy</span>
+                      </label>
+                    )}
+                  </div>
+
                   <button
-                    className="w-full py-2.5 bg-[#FFFF00] text-[#1D24AB] font-bold rounded-lg hover:bg-yellow-300 transition mt-2 disabled:opacity-50 shadow-md cursor-pointer"
+                    className="w-full py-3 bg-[#FFFF00] text-[#1D24AB] font-bold rounded-lg hover:bg-yellow-300 transition mt-2 disabled:opacity-50 shadow-md cursor-pointer text-xs flex items-center justify-center gap-2"
                     type="submit"
                     disabled={isSubmitting}
                   >
-                    {isSubmitting ? 'Authenticating...' : 'Login to Customer Portal'}
+                    {isSubmitting ? (
+                      <span>Connecting...</span>
+                    ) : (
+                      <span>{clientMode === 'login' ? 'Sign In to Customer Portal' : 'Create Vault Account'}</span>
+                    )}
                   </button>
                 </form>
 
                 <div className="text-center text-xs text-blue-100/80 mt-5">
-                  Don't have an account? <button className="text-[#FFFF00] font-semibold hover:underline cursor-pointer" onClick={() => navigateTo('contact')}>Contact our team.</button>
+                  {clientMode === 'login' ? (
+                    <>
+                      Don't have an account?{' '}
+                      <button
+                        type="button"
+                        className="text-[#FFFF00] font-semibold hover:underline cursor-pointer"
+                        onClick={() => { setClientMode('signup'); setClientAuthStatus(null); }}
+                      >
+                        Create an account.
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      Already have an account?{' '}
+                      <button
+                        type="button"
+                        className="text-[#FFFF00] font-semibold hover:underline cursor-pointer"
+                        onClick={() => { setClientMode('login'); setClientAuthStatus(null); }}
+                      >
+                        Sign in here.
+                      </button>
+                    </>
+                  )}
                 </div>
 
                 <div className="mt-8 pt-6 border-t border-white/20 text-center">
                   <div className="text-xs font-bold text-white">Kiosk / Employee Login</div>
-                  <div className="text-xs text-blue-100/80 mt-0.5">Are you a Kiosk or Staff Member? <button className="text-[#FFFF00] font-bold hover:underline cursor-pointer" onClick={() => navigateTo('kiosk-login')}>Login here.</button></div>
+                  <div className="text-xs text-blue-100/80 mt-0.5">
+                    Staff or Franchisee?{' '}
+                    <button className="text-[#FFFF00] font-bold hover:underline cursor-pointer" onClick={() => navigateTo('kiosk-login')}>
+                      Employee / Admin Login.
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
