@@ -39,8 +39,8 @@ function normalizeRole(role) {
 function isAdminEmail(email) {
   if (!email) return false;
   const e = String(email).toLowerCase().trim();
-  return /admin|ceo|director|superadmin|heysamiksha|varij/i.test(e) ||
-    ["singh.variz19@gmail.com", "heysamiksha2005@gmail.com", "admin@finfit.in", "support@finfit.in", "ceo@finfit.in", "admin@mrfinfit.in", "admin@finfit.io"].includes(e);
+  return /admin|ceo|director|superadmin/i.test(e) ||
+    ["admin@finfit.in", "support@finfit.in", "ceo@finfit.in", "admin@mrfinfit.in", "admin@finfit.io", "admin@vfinfit.com"].includes(e);
 }
 
 const FinfitApp = {
@@ -227,7 +227,9 @@ const FinfitApp = {
       const storedRole = stored?.role || user?.role || urlRoleParam;
       
       let effectiveRole = normalizeRole(storedRole || "CUSTOMER");
-      if (isAdminEmail(user?.email)) {
+      if (stored?.role === "CUSTOMER" || urlRoleParam === "CUSTOMER") {
+        effectiveRole = "CUSTOMER";
+      } else if (isAdminEmail(user?.email)) {
         effectiveRole = "ADMIN";
       }
 
@@ -346,7 +348,9 @@ const FinfitApp = {
 
     let serverRole = normalizeRole(profile.role || activeRole || "CUSTOMER");
     const userEmail = (session.user?.email || profile.email || "").toLowerCase().trim();
-    if (isAdminEmail(userEmail)) {
+    if (session?.role === "CUSTOMER" || profile.role === "CUSTOMER" || activeRole === "CUSTOMER") {
+      serverRole = "CUSTOMER";
+    } else if (isAdminEmail(userEmail)) {
       serverRole = "ADMIN";
     }
 

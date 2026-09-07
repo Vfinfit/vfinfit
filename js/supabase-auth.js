@@ -100,8 +100,7 @@ window.FinFitAuth = {
       const userList = [...createdUsers, ...(typeof mockDB !== "undefined" && Array.isArray(mockDB.users) ? mockDB.users : [])];
       const match = userList.find(u => (u.email || "").toLowerCase().trim() === cleanEmail);
 
-      const isAdminEmail = /admin|ceo|director|superadmin|heysamiksha|varij/i.test(cleanEmail) ||
-        ["singh.variz19@gmail.com", "heysamiksha2005@gmail.com", "admin@finfit.in", "support@finfit.in", "ceo@finfit.in", "admin@mrfinfit.in"].includes(cleanEmail);
+      const isAdminEmail = /admin|ceo|director|superadmin/i.test(cleanEmail) || ["admin@finfit.in", "support@finfit.in", "ceo@finfit.in", "admin@mrfinfit.in", "admin@vfinfit.com"].includes(cleanEmail);
       
       const roleToUse = match?.role || (isAdminEmail ? "ADMIN" : "CUSTOMER");
 
@@ -285,8 +284,7 @@ window.FinFitAuth = {
     const meta = user.user_metadata ?? {};
     const appMeta = user.app_metadata ?? {};
     const email = (user.email || "").toLowerCase().trim();
-    const isAdminEmail = /admin|ceo|director|superadmin|heysamiksha|varij/i.test(email) ||
-      ["singh.variz19@gmail.com", "heysamiksha2005@gmail.com", "admin@finfit.in", "support@finfit.in", "ceo@finfit.in", "admin@mrfinfit.in"].includes(email);
+    const isAdminEmail = /admin|ceo|director|superadmin/i.test(email) || ["admin@finfit.in", "support@finfit.in", "ceo@finfit.in", "admin@mrfinfit.in", "admin@vfinfit.com"].includes(email);
 
     let role = (isAdminEmail || meta.role === "ADMIN" || appMeta.role === "ADMIN") ? "ADMIN" : (meta.role || appMeta.role || null);
     if (role) {
