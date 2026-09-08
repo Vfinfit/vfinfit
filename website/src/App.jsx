@@ -1,5 +1,4 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
-import { Agentation } from 'agentation';
 
 // New Active Website Page (CEO approved overhaul)
 import StitchNewWebsite from './pages/StitchNewWebsite';
@@ -105,9 +104,7 @@ export default function App() {
           />
         )}
       </Suspense>
-
-      {/* Agentation Visual Feedback & Element Annotation Tool */}
-      <Agentation />
     </div>
   );
 }
+
