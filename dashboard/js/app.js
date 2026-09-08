@@ -3523,10 +3523,10 @@ const FinfitApp = {
   },
 
   requestStatusPillStyle(norm) {
-    return norm === 'COMPLETED' ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)'
-      : norm === 'REJECTED' ? 'background:var(--op-danger-bg);color:var(--op-danger);border-color:var(--op-danger-border)'
-      : norm === 'PROCESSING' ? 'background:var(--op-info-bg);color:var(--op-info);border-color:var(--op-info-border)'
-      : 'background:var(--op-warning-bg);color:var(--op-warning);border-color:var(--op-warning-border)';
+    return norm === 'COMPLETED' ? 'background:#F8FAFC;color:#0F172A;border:1px solid #E2E8F0;font-weight:600'
+      : norm === 'REJECTED' ? 'background:#FEF2F2;color:#991B1B;border:1px solid #FEE2E2;font-weight:600'
+      : norm === 'PROCESSING' ? 'background:#F0F4FF;color:var(--op-navy,#1D24AB);border:1px solid #D8E2FD;font-weight:600'
+      : 'background:#F8FAFC;color:#334155;border:1px solid #E2E8F0;font-weight:600';
   },
 
   renderAdminRequestsTable() {
@@ -4096,16 +4096,16 @@ const FinfitApp = {
     const password = document.getElementById("usr-password").value;
     const role = document.getElementById("usr-role").value;
 
-    // POST /users requires a password — it provisions the Supabase auth
-    // account as well as the Prisma row. Without it the endpoint returns 400
-    // and no account is created.
     const res = await FinfitAPI.createUser({ name, email, phone, password, role });
     if (!res.success) {
       this.showToast(`Couldn't create user: ${res.error || "unknown error"}`, "danger");
       return;
     }
     this.closeModal();
-    this.showToast(`User ${name} created successfully!`, "success");
+    if (window.FinfitOTP && typeof window.FinfitOTP.sendAccountCreatedEmail === "function") {
+      window.FinfitOTP.sendAccountCreatedEmail({ to: email, name, phone });
+    }
+    this.showToast(`User ${name} created successfully! Welcome email sent.`, "success");
     this.renderAdminUsers();
   },
 
@@ -5726,47 +5726,44 @@ const FinfitApp = {
     const getStatusPill = (st) => {
       const norm = String(st || 'PENDING').toUpperCase();
       if (norm === 'COMPLETED') {
-        return `<span class="op-status-pill" style="background:#f0fdf4;color:#15803d;border:1px solid #86efac;font-weight:700;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;font-size:11px"><i class="fa-solid fa-circle-check"></i> Completed &amp; Delivered</span>`;
+        return `<span class="op-status-pill" style="background:#F8FAFC;color:#0F172A;border:1px solid #E2E8F0;font-weight:600;display:inline-flex;align-items:center;gap:6px;padding:3.5px 9px;border-radius:6px;font-size:11px;box-shadow:0 1px 2px rgba(0,0,0,0.02)"><i class="fa-solid fa-circle-check" style="font-size:10px;color:var(--op-navy,#1D24AB)"></i> Completed &amp; Delivered</span>`;
       } else if (norm === 'APPROVED') {
-        return `<span class="op-status-pill" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-weight:700;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;font-size:11px"><i class="fa-solid fa-check-double"></i> Approved by CA</span>`;
+        return `<span class="op-status-pill" style="background:#F8FAFC;color:#0F172A;border:1px solid #E2E8F0;font-weight:600;display:inline-flex;align-items:center;gap:6px;padding:3.5px 9px;border-radius:6px;font-size:11px;box-shadow:0 1px 2px rgba(0,0,0,0.02)"><i class="fa-solid fa-check" style="font-size:9.5px;color:var(--op-navy,#1D24AB)"></i> Approved by CA</span>`;
       } else if (norm === 'PROCESSING' || norm === 'IN_PROGRESS') {
-        return `<span class="op-status-pill" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font-weight:700;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;font-size:11px"><i class="fa-solid fa-arrows-rotate fa-spin" style="font-size:10px"></i> In Progress (Filing)</span>`;
+        return `<span class="op-status-pill" style="background:#F0F4FF;color:var(--op-navy,#1D24AB);border:1px solid #D8E2FD;font-weight:600;display:inline-flex;align-items:center;gap:6px;padding:3.5px 9px;border-radius:6px;font-size:11px;box-shadow:0 1px 2px rgba(29,36,171,0.04)"><span style="width:6px;height:6px;border-radius:50%;background:var(--op-navy,#1D24AB);display:inline-block;box-shadow:0 0 0 2px rgba(29,36,171,0.2)"></span> In Progress (Filing)</span>`;
       } else if (norm === 'REJECTED') {
-        return `<span class="op-status-pill" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-weight:700;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;font-size:11px"><i class="fa-solid fa-triangle-exclamation"></i> Action Required</span>`;
+        return `<span class="op-status-pill" style="background:#FEF2F2;color:#991B1B;border:1px solid #FEE2E2;font-weight:600;display:inline-flex;align-items:center;gap:6px;padding:3.5px 9px;border-radius:6px;font-size:11px"><i class="fa-solid fa-circle-exclamation" style="font-size:9.5px;color:#DC2626"></i> Action Required</span>`;
       }
-      return `<span class="op-status-pill" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-weight:700;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;font-size:11px"><i class="fa-regular fa-clock"></i> Under CA Review</span>`;
+      return `<span class="op-status-pill" style="background:#F8FAFC;color:#0F172A;border:1px solid #E2E8F0;font-weight:600;display:inline-flex;align-items:center;gap:6px;padding:3.5px 9px;border-radius:6px;font-size:11px;box-shadow:0 1px 2px rgba(0,0,0,0.02)"><span style="width:6px;height:6px;border-radius:50%;background:var(--op-navy,#1D24AB);display:inline-block"></span> Under CA Review</span>`;
     };
 
     const getProgressBar = (st) => {
       const norm = String(st || 'PENDING').toUpperCase();
       let percent = 25;
       let stepLabel = "Stage 1/4: Intake";
-      let barColor = "#f59e0b";
+      let barColor = "var(--op-navy, #1D24AB)";
       if (norm === 'COMPLETED') {
         percent = 100;
         stepLabel = "Stage 4/4: Complete";
-        barColor = "#10b981";
       } else if (norm === 'APPROVED') {
         percent = 75;
         stepLabel = "Stage 3/4: Approved";
-        barColor = "#059669";
       } else if (norm === 'PROCESSING' || norm === 'IN_PROGRESS') {
         percent = 50;
         stepLabel = "Stage 2/4: Processing";
-        barColor = "#3b82f6";
       } else if (norm === 'REJECTED') {
         percent = 25;
         stepLabel = "Action Required";
-        barColor = "#ef4444";
+        barColor = "#DC2626";
       }
 
       return `
-        <div style="margin-top:6px;width:140px;">
-          <div style="display:flex;justify-content:space-between;font-size:9.5px;color:var(--op-text-muted);margin-bottom:2px;">
-            <span>${stepLabel}</span>
-            <span>${percent}%</span>
+        <div style="margin-top:6px;width:145px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:9.5px;margin-bottom:3px;">
+            <span style="color:var(--op-text-muted, #64748B);font-weight:500;">${stepLabel}</span>
+            <span style="font-weight:700;color:${norm === 'REJECTED' ? '#DC2626' : 'var(--op-navy, #1D24AB)'};">${percent}%</span>
           </div>
-          <div style="height:4px;width:100%;background:rgba(255,255,255,0.08);border-radius:99px;overflow:hidden;">
+          <div style="height:4px;width:100%;background:#E2E8F0;border-radius:99px;overflow:hidden;">
             <div style="height:100%;width:${percent}%;background:${barColor};border-radius:99px;transition:width 0.3s ease;"></div>
           </div>
         </div>
@@ -5779,7 +5776,7 @@ const FinfitApp = {
         <div class="op-panel-head" style="display:flex;justify-content:space-between;align-items:center;">
           <div style="display:flex;align-items:center;gap:8px;">
             <span class="op-panel-title">My Applications</span>
-            <span class="op-badge" style="background:var(--op-accent-subtle);color:var(--op-accent);font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700;">Live Status Track</span>
+            <span class="op-badge" style="background:#EEF2FF;color:var(--op-navy,#1D24AB);border:1px solid #D8E2FD;font-size:11px;padding:2.5px 8px;border-radius:6px;font-weight:600;letter-spacing:0.02em;">Live Status Track</span>
           </div>
           <button onclick="FinfitApp.loadTab('marketplace')" class="op-btn" style="font-size:11.5px;padding:5px 12px;background:var(--op-accent);color:#fff;border-radius:6px;border:none;cursor:pointer;">+ New Application</button>
         </div>

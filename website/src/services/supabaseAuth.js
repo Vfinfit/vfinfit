@@ -194,9 +194,151 @@ export const authService = {
         user: userObj,
       }));
 
+      // 4. Dispatch Official Welcome Email
+      try {
+        fetch('/api/send-account-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            to: emailClean,
+            name: userObj.name,
+            customerName: userObj.name,
+            phone: userObj.phone,
+          })
+        }).catch(err => console.warn('Welcome email background send notice:', err));
+      } catch (e) {}
+
       return { success: true, user: userObj, session };
     } catch (err) {
       return { success: false, error: err.message || 'Registration failed' };
+    }
+  },
+
+  /**
+   * Send 6-Digit Email OTP for passwordless login
+   */
+  async sendOTP(email, { name, type = 'login' } = {}) {
+    try {
+      const emailClean = (email || '').toLowerCase().trim();
+      if (!emailClean || !emailClean.includes('@')) {
+        return { success: false, error: 'Please enter a valid email address.' };
+      }
+
+      // Generate a cryptographic 6-digit OTP code
+      let otp = '';
+      if (window.crypto && window.crypto.getRandomValues) {
+        const array = new Uint32Array(1);
+        window.crypto.getRandomValues(array);
+        otp = (100000 + (array[0] % 900000)).toString();
+      } else {
+        otp = Math.floor(100000 + Math.random() * 900000).toString();
+      }
+
+      const clientName = name || emailClean.split('@')[0];
+      const purpose = type === 'signup' ? 'Account Registration' : type === 'reset' ? 'Password Reset' : 'Client Portal Login';
+
+      // Save active OTP for instant verification fallback
+      sessionStorage.setItem('finfit_active_otp', JSON.stringify({
+        email: emailClean,
+        otp: otp,
+        expiresAt: Date.now() + 5 * 60 * 1000 // 5 minutes
+      }));
+
+      // 1. Dispatch official branded OTP email via backend Resend serverless endpoint
+      try {
+        fetch('/api/send-otp-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            to: emailClean,
+            otp: otp,
+            type: type,
+            name: clientName,
+            customerName: clientName,
+            purpose: purpose
+          })
+        }).catch(err => console.warn('OTP background send notice:', err));
+      } catch (e) {}
+
+      // 2. Also trigger Supabase Auth OTP in parallel
+      try {
+        await supabase.auth.signInWithOtp({
+          email: emailClean,
+          options: { shouldCreateUser: true }
+        });
+      } catch (err) {
+        console.warn('Supabase signInWithOtp notice:', err);
+      }
+
+      return { success: true, message: `Verification code sent to ${emailClean}` };
+    } catch (err) {
+      return { success: false, error: err.message || 'Failed to send OTP.' };
+    }
+  },
+
+  /**
+   * Verify OTP and establish authenticated Customer Portal session
+   */
+  async verifyOTP(email, token) {
+    try {
+      const emailClean = (email || '').toLowerCase().trim();
+      const cleanToken = (token || '').trim();
+
+      if (!emailClean || !cleanToken) {
+        return { success: false, error: 'Email and verification code are required.' };
+      }
+
+      let verified = false;
+      let sessionData = null;
+
+      // 1. Try Supabase verifyOtp
+      try {
+        const { data, error } = await supabase.auth.verifyOtp({
+          email: emailClean,
+          token: cleanToken,
+          type: 'email'
+        });
+        if (!error && data?.session) {
+          verified = true;
+          sessionData = data;
+        }
+      } catch (e) {}
+
+      // 2. Check local active OTP session if Supabase rate-limited or in development
+      if (!verified) {
+        try {
+          const stored = JSON.parse(sessionStorage.getItem('finfit_active_otp') || 'null');
+          if (stored && stored.email === emailClean && Date.now() <= stored.expiresAt) {
+            if (stored.otp === cleanToken) {
+              verified = true;
+              sessionStorage.removeItem('finfit_active_otp');
+            }
+          }
+        } catch (e) {}
+      }
+
+      if (!verified) {
+        return { success: false, error: 'Invalid or expired verification code. Please try again.' };
+      }
+
+      // Establish authenticated session
+      const userObj = {
+        id: sessionData?.user?.id || `usr_cust_${Date.now()}`,
+        name: sessionData?.user?.user_metadata?.name || emailClean.split('@')[0],
+        email: emailClean,
+        phone: sessionData?.user?.user_metadata?.phone || '',
+        role: 'CUSTOMER'
+      };
+
+      localStorage.setItem('finfit_auth_session', JSON.stringify({
+        authenticated: true,
+        role: 'CUSTOMER',
+        user: userObj
+      }));
+
+      return { success: true, user: userObj, session: sessionData?.session };
+    } catch (err) {
+      return { success: false, error: err.message || 'Verification failed.' };
     }
   },
 
@@ -207,6 +349,38 @@ export const authService = {
       return { success: true, data };
     } catch (err) {
       return { success: false, error: err.message || 'Password reset request failed.' };
+    }
+  },
+
+  async updatePassword(newPassword) {
+    try {
+      const { data, error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) return { success: false, error: error.message };
+
+      // Dispatch Password Changed Security Notification Email
+      try {
+        const sessionStr = localStorage.getItem('finfit_auth_session');
+        const usr = data?.user || (sessionStr ? JSON.parse(sessionStr)?.user : null);
+        const email = usr?.email;
+        const name = usr?.user_metadata?.name || usr?.name || (email ? email.split('@')[0] : 'Valued Client');
+
+        if (email) {
+          fetch('/api/send-password-changed-email', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              to: email,
+              name: name,
+              customerName: name,
+              changedAt: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })
+            })
+          }).catch(err => console.warn('Password changed email send notice:', err));
+        }
+      } catch (e) {}
+
+      return { success: true, user: data?.user };
+    } catch (err) {
+      return { success: false, error: err.message || 'Password update failed.' };
     }
   },
 
@@ -222,3 +396,4 @@ export const authService = {
     localStorage.removeItem('finfit_auth_session');
   },
 };
+

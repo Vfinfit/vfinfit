@@ -26,7 +26,9 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
   });
 
   // Client Login / Signup form state
-  const [clientMode, setClientMode] = useState('login'); // 'login' or 'signup'
+  const [clientMode, setClientMode] = useState('login'); // 'login', 'otp', or 'signup'
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
   const [clientAuth, setClientAuth] = useState({
     name: '',
     emailOrPhone: '',
@@ -110,7 +112,31 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
     setClientAuthStatus(null);
     try {
       let res;
-      if (clientMode === 'signup') {
+      if (clientMode === 'otp') {
+        if (!otpSent) {
+          if (!clientAuth.emailOrPhone || !clientAuth.emailOrPhone.includes('@')) {
+            setClientAuthStatus({ type: 'error', msg: 'Please enter a valid email address to receive your OTP.' });
+            setIsSubmitting(false);
+            return;
+          }
+          res = await authService.sendOTP(clientAuth.emailOrPhone, { type: 'login' });
+          if (res.success) {
+            setOtpSent(true);
+            setClientAuthStatus({ type: 'success', msg: `A 6-digit verification code has been dispatched to ${clientAuth.emailOrPhone}. Check your inbox.` });
+          } else {
+            setClientAuthStatus({ type: 'error', msg: res.error || 'Failed to send OTP code.' });
+          }
+          setIsSubmitting(false);
+          return;
+        } else {
+          if (!otpCode || otpCode.trim().length < 6) {
+            setClientAuthStatus({ type: 'error', msg: 'Please enter the 6-digit verification code sent to your email.' });
+            setIsSubmitting(false);
+            return;
+          }
+          res = await authService.verifyOTP(clientAuth.emailOrPhone, otpCode.trim());
+        }
+      } else if (clientMode === 'signup') {
         if (!clientAuth.agreeTerms) {
           setClientAuthStatus({ type: 'error', msg: 'Please agree to the Terms & Privacy Policy to create an account.' });
           setIsSubmitting(false);
@@ -137,7 +163,7 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
         setClientAuthStatus({
           type: 'success',
           msg: clientMode === 'signup'
-            ? 'Account registered successfully! Redirecting to client portal...'
+            ? 'Account registered successfully! Welcome email sent. Redirecting...'
             : 'Authentication successful! Redirecting to client portal dashboard...'
         });
         setTimeout(() => {
@@ -1175,27 +1201,38 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                   </p>
                 </div>
 
-                {/* Mode Segmented Toggle: Sign In / Create Account */}
+                {/* Mode Segmented Toggle: Sign In / Login via OTP / Create Account */}
                 <div className="mb-6 p-1 bg-white/60 rounded-xl flex items-center border border-white/80 text-xs font-medium shadow-xs">
                   <button
                     type="button"
-                    className={`flex-1 py-2 px-3 rounded-lg font-bold text-xs transition duration-200 cursor-pointer ${
+                    className={`flex-1 py-2 px-2.5 rounded-lg font-bold text-xs transition duration-200 cursor-pointer ${
                       clientMode === 'login'
                         ? 'bg-[#1D24AB] text-white shadow-sm'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
-                    onClick={() => { setClientMode('login'); setClientAuthStatus(null); }}
+                    onClick={() => { setClientMode('login'); setOtpSent(false); setClientAuthStatus(null); }}
                   >
-                    Sign In
+                    Password
                   </button>
                   <button
                     type="button"
-                    className={`flex-1 py-2 px-3 rounded-lg font-bold text-xs transition duration-200 cursor-pointer ${
+                    className={`flex-1 py-2 px-2.5 rounded-lg font-bold text-xs transition duration-200 cursor-pointer ${
+                      clientMode === 'otp'
+                        ? 'bg-[#1D24AB] text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                    onClick={() => { setClientMode('otp'); setOtpSent(false); setClientAuthStatus(null); }}
+                  >
+                    Login via OTP
+                  </button>
+                  <button
+                    type="button"
+                    className={`flex-1 py-2 px-2.5 rounded-lg font-bold text-xs transition duration-200 cursor-pointer ${
                       clientMode === 'signup'
                         ? 'bg-[#1D24AB] text-white shadow-sm'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
-                    onClick={() => { setClientMode('signup'); setClientAuthStatus(null); }}
+                    onClick={() => { setClientMode('signup'); setOtpSent(false); setClientAuthStatus(null); }}
                   >
                     Create Account
                   </button>
@@ -1224,13 +1261,14 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
 
                   <div>
                     <label className="block text-slate-700 font-bold mb-1">
-                      {clientMode === 'signup' ? 'Email Address' : 'Email Address / Mobile Number'}
+                      {clientMode === 'signup' || clientMode === 'otp' ? 'Registered Email Address' : 'Email Address / Mobile Number'}
                     </label>
                     <input
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300/80 bg-white/90 text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-2 focus:ring-[#1D24AB] focus:border-[#1D24AB] text-xs outline-none shadow-xs font-medium"
-                      placeholder={clientMode === 'signup' ? 'name@example.com' : 'Enter your email or mobile number'}
+                      placeholder={clientMode === 'signup' || clientMode === 'otp' ? 'name@example.com' : 'Enter your email or mobile number'}
                       required
-                      type={clientMode === 'signup' ? 'email' : 'text'}
+                      type={clientMode === 'signup' || clientMode === 'otp' ? 'email' : 'text'}
+                      disabled={clientMode === 'otp' && otpSent}
                       value={clientAuth.emailOrPhone}
                       onChange={(e) => setClientAuth({ ...clientAuth, emailOrPhone: e.target.value })}
                     />
@@ -1249,10 +1287,38 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                     </div>
                   )}
 
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="block text-slate-700 font-bold">Password</label>
-                      {clientMode === 'login' && (
+                  {clientMode === 'otp' && otpSent && (
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-slate-700 font-bold">6-Digit Verification Code</label>
+                        <button
+                          type="button"
+                          className="text-[11px] text-[#1D24AB] hover:underline cursor-pointer font-bold"
+                          onClick={() => { setOtpSent(false); setOtpCode(''); setClientAuthStatus(null); }}
+                        >
+                          Change Email / Resend
+                        </button>
+                      </div>
+                      <input
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#1D24AB]/50 bg-white text-slate-900 placeholder-slate-400 focus:ring-2 focus:ring-[#1D24AB] text-center text-base tracking-[6px] font-mono font-bold outline-none shadow-xs"
+                        placeholder="••••••"
+                        maxLength={6}
+                        required
+                        type="text"
+                        value={otpCode}
+                        onChange={(e) => setOtpCode(e.target.value.replace(/[^0-9]/g, ''))}
+                        autoFocus
+                      />
+                      <p className="text-[11px] text-slate-500 mt-1.5 font-medium text-center">
+                        Code sent via vFinfit email gateway. Valid for 5 minutes.
+                      </p>
+                    </div>
+                  )}
+
+                  {clientMode === 'login' && (
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-slate-700 font-bold">Password</label>
                         <button
                           type="button"
                           className="text-[11px] text-[#1D24AB] hover:underline cursor-pointer font-bold"
@@ -1260,50 +1326,52 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                         >
                           Forgot Password?
                         </button>
+                      </div>
+                      <div className="relative">
+                        <input
+                          className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300/80 bg-white/90 text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-2 focus:ring-[#1D24AB] focus:border-[#1D24AB] text-xs outline-none shadow-xs font-medium"
+                          placeholder="••••••••"
+                          required
+                          type={showClientPassword ? 'text' : 'password'}
+                          value={clientAuth.password}
+                          onChange={(e) => setClientAuth({ ...clientAuth, password: e.target.value })}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowClientPassword(!showClientPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                        >
+                          {showClientPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {clientMode !== 'otp' && (
+                    <div className="flex items-center justify-between pt-1">
+                      {clientMode === 'login' ? (
+                        <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-600 select-none font-medium">
+                          <input
+                            type="checkbox"
+                            checked={clientAuth.rememberMe}
+                            onChange={(e) => setClientAuth({ ...clientAuth, rememberMe: e.target.checked })}
+                            className="w-3.5 h-3.5 rounded border-slate-300 accent-[#1D24AB]"
+                          />
+                          <span>Remember me</span>
+                        </label>
+                      ) : (
+                        <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-600 select-none font-medium">
+                          <input
+                            type="checkbox"
+                            checked={clientAuth.agreeTerms}
+                            onChange={(e) => setClientAuth({ ...clientAuth, agreeTerms: e.target.checked })}
+                            className="w-3.5 h-3.5 rounded border-slate-300 accent-[#1D24AB]"
+                          />
+                          <span>I agree to Terms &amp; Privacy Policy</span>
+                        </label>
                       )}
                     </div>
-                    <div className="relative">
-                      <input
-                        className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300/80 bg-white/90 text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-2 focus:ring-[#1D24AB] focus:border-[#1D24AB] text-xs outline-none shadow-xs font-medium"
-                        placeholder="••••••••"
-                        required
-                        type={showClientPassword ? 'text' : 'password'}
-                        value={clientAuth.password}
-                        onChange={(e) => setClientAuth({ ...clientAuth, password: e.target.value })}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowClientPassword(!showClientPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                      >
-                        {showClientPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-1">
-                    {clientMode === 'login' ? (
-                      <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-600 select-none font-medium">
-                        <input
-                          type="checkbox"
-                          checked={clientAuth.rememberMe}
-                          onChange={(e) => setClientAuth({ ...clientAuth, rememberMe: e.target.checked })}
-                          className="w-3.5 h-3.5 rounded border-slate-300 accent-[#1D24AB]"
-                        />
-                        <span>Remember me</span>
-                      </label>
-                    ) : (
-                      <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-600 select-none font-medium">
-                        <input
-                          type="checkbox"
-                          checked={clientAuth.agreeTerms}
-                          onChange={(e) => setClientAuth({ ...clientAuth, agreeTerms: e.target.checked })}
-                          className="w-3.5 h-3.5 rounded border-slate-300 accent-[#1D24AB]"
-                        />
-                        <span>I agree to Terms &amp; Privacy Policy</span>
-                      </label>
-                    )}
-                  </div>
+                  )}
 
                   <div className="pt-2">
                     <CTAButton
@@ -1316,7 +1384,13 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                       {isSubmitting ? (
                         <span>Connecting...</span>
                       ) : (
-                        <span>{clientMode === 'login' ? 'Sign In to Customer Portal' : 'Create Vault Account'}</span>
+                        <span>
+                          {clientMode === 'otp'
+                            ? (otpSent ? 'Verify OTP & Access Vault' : 'Send One-Time Code')
+                            : clientMode === 'login'
+                            ? 'Sign In to Customer Portal'
+                            : 'Create Vault Account'}
+                        </span>
                       )}
                     </CTAButton>
                   </div>
@@ -1329,9 +1403,20 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                       <button
                         type="button"
                         className="text-[#1D24AB] font-bold hover:underline cursor-pointer"
-                        onClick={() => { setClientMode('signup'); setClientAuthStatus(null); }}
+                        onClick={() => { setClientMode('signup'); setOtpSent(false); setClientAuthStatus(null); }}
                       >
                         Create an account.
+                      </button>
+                    </>
+                  ) : clientMode === 'otp' ? (
+                    <>
+                      Prefer password login?{' '}
+                      <button
+                        type="button"
+                        className="text-[#1D24AB] font-bold hover:underline cursor-pointer"
+                        onClick={() => { setClientMode('login'); setOtpSent(false); setClientAuthStatus(null); }}
+                      >
+                        Sign in with password.
                       </button>
                     </>
                   ) : (
@@ -1340,7 +1425,7 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                       <button
                         type="button"
                         className="text-[#1D24AB] font-bold hover:underline cursor-pointer"
-                        onClick={() => { setClientMode('login'); setClientAuthStatus(null); }}
+                        onClick={() => { setClientMode('login'); setOtpSent(false); setClientAuthStatus(null); }}
                       >
                         Sign in here.
                       </button>

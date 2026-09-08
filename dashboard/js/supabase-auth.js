@@ -74,6 +74,16 @@ window.FinFitAuth = {
     });
 
     if (error) return { error: error.message };
+
+    // Dispatch official welcome / account creation email to client
+    try {
+      if (window.FinfitOTP && typeof window.FinfitOTP.sendAccountCreatedEmail === "function") {
+        window.FinfitOTP.sendAccountCreatedEmail({ to: email, name, phone });
+      }
+    } catch (e) {
+      console.warn("Account creation email dispatch notice:", e);
+    }
+
     return { data, user: data?.user, session: data?.session };
   },
 
@@ -180,6 +190,19 @@ window.FinFitAuth = {
 
     const { data, error } = await sb.auth.updateUser({ password: newPassword });
     if (error) return { error: error.message };
+
+    // Dispatch official password changed security notification email
+    try {
+      const usr = data?.user || (await this.getUser());
+      const email = usr?.email || JSON.parse(localStorage.getItem("finfit_auth_session") || "{}")?.user?.email;
+      const name = usr?.user_metadata?.name || usr?.user_metadata?.full_name || JSON.parse(localStorage.getItem("finfit_auth_session") || "{}")?.user?.name;
+      if (email && window.FinfitOTP && typeof window.FinfitOTP.sendPasswordChangedEmail === "function") {
+        window.FinfitOTP.sendPasswordChangedEmail({ to: email, name });
+      }
+    } catch (e) {
+      console.warn("Password changed confirmation email dispatch notice:", e);
+    }
+
     return { data, user: data?.user };
   },
 

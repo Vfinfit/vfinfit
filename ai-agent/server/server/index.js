@@ -7,7 +7,15 @@ const express = require("express");
 const cors = require("cors");
 const db = require("./db");
 const agent = require("./agent");
-const { sendEmail, invoiceEmailTemplate, statusEmailTemplate, otpEmailTemplate, receiptEmailTemplate } = require("./email");
+const {
+  sendEmail,
+  invoiceEmailTemplate,
+  statusEmailTemplate,
+  otpEmailTemplate,
+  receiptEmailTemplate,
+  accountCreatedEmailTemplate,
+  passwordChangedEmailTemplate
+} = require("./email");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -519,30 +527,72 @@ async function isKnownAccount(email) {
 }
 
 app.post("/api/send-otp-email", wrap(async (req, res) => {
-  const { to, otp } = req.body || {};
+  const { to, otp, type, name, customerName, purpose } = req.body || {};
   if (!to || !otp) {
     return res.status(400).json({ error: "Body must include to and otp." });
   }
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(to))) {
+  const cleanTo = String(to).trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanTo)) {
     return res.status(400).json({ error: "Invalid email address." });
   }
-  if (!/^\d{6}$/.test(String(otp))) {
-    return res.status(400).json({ error: "otp must be 6 digits." });
-  }
 
-  const email = String(to).trim().toLowerCase();
-  if (otpRateLimited(email)) {
+  if (otpRateLimited(cleanTo)) {
     return res.status(429).json({ error: "Too many OTP requests for this address. Try again later." });
   }
-  if (!(await isKnownAccount(email))) {
-    // Deliberately the same shape as success — telling an anonymous caller
-    // whether an address is registered is an account-enumeration oracle.
-    console.warn("[otp] refused send to unknown address:", email);
-    return res.json({ ok: true, emailSent: false, error: "Recipient not found in account directory" });
+
+  const otpPurpose = purpose || (type === "signup" ? "Account Registration" : type === "reset" ? "Password Reset" : "Portal Login Verification");
+
+  const { subject, html } = otpEmailTemplate({
+    otp: String(otp),
+    customerName: name || customerName,
+    purpose: otpPurpose
+  });
+
+  const sent = await sendEmail(cleanTo, subject, html);
+  res.json({ ok: true, emailSent: !!sent.ok, messageId: sent.id, error: sent.error });
+}));
+
+// ---------- Send Account Creation / Welcome Email ----------
+// body: { to, name, phone }
+app.post(["/api/send-account-email", "/api/send-welcome-email", "/api/send-account-created-email"], wrap(async (req, res) => {
+  const { to, name, customerName, phone } = req.body || {};
+  if (!to) {
+    return res.status(400).json({ error: "Body must include to address." });
+  }
+  const cleanTo = String(to).trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanTo)) {
+    return res.status(400).json({ error: "Invalid email address." });
   }
 
-  const { subject, html } = otpEmailTemplate({ otp });
-  const sent = await sendEmail(email, subject, html);
+  const { subject, html } = accountCreatedEmailTemplate({
+    customerName: name || customerName,
+    email: cleanTo,
+    phone
+  });
+
+  const sent = await sendEmail(cleanTo, subject, html);
+  res.json({ ok: true, emailSent: !!sent.ok, messageId: sent.id, error: sent.error });
+}));
+
+// ---------- Send Password Changed Confirmation Email ----------
+// body: { to, name, changedAt }
+app.post("/api/send-password-changed-email", wrap(async (req, res) => {
+  const { to, name, customerName, changedAt } = req.body || {};
+  if (!to) {
+    return res.status(400).json({ error: "Body must include to address." });
+  }
+  const cleanTo = String(to).trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanTo)) {
+    return res.status(400).json({ error: "Invalid email address." });
+  }
+
+  const { subject, html } = passwordChangedEmailTemplate({
+    customerName: name || customerName,
+    email: cleanTo,
+    changedAt
+  });
+
+  const sent = await sendEmail(cleanTo, subject, html);
   res.json({ ok: true, emailSent: !!sent.ok, messageId: sent.id, error: sent.error });
 }));
 

@@ -1777,7 +1777,7 @@ body.official-portal .glass-mesh-bg { display: none; }
 .op-ref { font-size: 11.5px; color: var(--op-text-muted); letter-spacing: 0.02em; font-family: var(--font-mono); }
 .op-strong { font-weight: 600; color: var(--op-navy); }
 .op-amt { text-align: right; font-weight: 600; color: var(--op-navy); }
-.op-status-pill { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; border: 1px solid; letter-spacing: 0.03em; white-space: nowrap; }
+.op-status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3.5px 9px; border-radius: 6px; font-size: 11px; font-weight: 600; border: 1px solid var(--op-panel-border, #E2E8F0); background: #F8FAFC; color: var(--op-text, #0F172A); letter-spacing: -0.01em; white-space: nowrap; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02); transition: all 0.15s ease; }
 .op-act-link { font-size: 11.5px; font-weight: 600; cursor: pointer; color: var(--op-navy); }
 .op-table-foot { padding: 10px 16px; border-top: 1px solid var(--op-panel-border); font-size: 11px; color: var(--op-text-muted); background: #F8FAFC; display: flex; justify-content: space-between; flex-shrink: 0; }
 

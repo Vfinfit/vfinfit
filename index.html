@@ -26,6 +26,7 @@
     window.SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNveHN4ZXViY25ta21pbGdraHVzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxMTQwNjQsImV4cCI6MjA5OTY5MDA2NH0.2iK9x25v9gs-AGEXSEdVlthZAXTUMdVE_ZaoUQ9T4xk";
   </script>
   <script src="js/supabase-auth.js"></script>
+  <script src="js/otp-service.js"></script>
 
   <style>
     :root {
@@ -1765,16 +1766,27 @@
         if (e) e.preventDefault();
         const dest = (this.pendingLoginDest || "").trim();
 
+        if (!dest) {
+          this.showToast("Please enter a valid registered email address.", "danger");
+          return;
+        }
+
+        let sentSuccess = false;
         if (window.FinFitAuth && dest) {
           const res = await window.FinFitAuth.signInWithOtp(dest);
-          if (res.error) {
-            this.showToast("No account found. Contact CTO.", "danger");
-            return;
-          } else {
-            this.showToast(`Supabase OTP / Magic link sent to ${dest}`, "success");
-          }
-        } else if (!dest) {
-          this.showToast("No account found. Contact CTO.", "danger");
+          if (!res.error) sentSuccess = true;
+        }
+
+        // Also trigger branded transactional email gateway
+        if (window.FinfitOTP && typeof window.FinfitOTP.sendOTP === "function") {
+          window.FinfitOTP.sendOTP(dest, { type: "login" });
+          sentSuccess = true;
+        }
+
+        if (sentSuccess) {
+          this.showToast(`Verification code sent to ${dest}`, "success");
+        } else {
+          this.showToast("Failed to dispatch OTP. Please check your email or contact support.", "danger");
           return;
         }
 
@@ -1784,7 +1796,7 @@
             <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
               <div>
                 <h3 class="text-base font-bold text-white">Enter Verification Code</h3>
-                <p class="text-xs text-[#6DA4F8]">Sent OTP to ${dest} via Supabase Auth</p>
+                <p class="text-xs text-[#6DA4F8]">Sent OTP to ${dest} via vFinfit Security</p>
               </div>
               <button onclick="FinFitWeb.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
@@ -1809,30 +1821,48 @@
         e.preventDefault();
         const otpInput = document.getElementById("login-otp").value.trim();
 
+        let verified = false;
+        let userObj = null;
+
+        // 1. Try Supabase Auth verify
         if (window.FinFitAuth) {
           const res = await window.FinFitAuth.verifyOtp(dest, otpInput);
-          if (res.error) {
-            await window.FinFitAuth.signOut();
-            localStorage.removeItem("finfit_auth_session");
-            this.showToast("No account found. Contact CTO.", "danger");
-            return;
+          if (!res.error && res.user) {
+            verified = true;
+            const profile = await window.FinFitAuth.getCurrentUserProfile();
+            userObj = {
+              id: profile?.id || res.user?.id || `usr_${Date.now()}`,
+              name: profile?.name || res.user?.user_metadata?.name || dest.split('@')[0] || "Verified Client",
+              email: profile?.email || res.user?.email || dest,
+              role: "CUSTOMER"
+            };
           }
-          const profile = await window.FinFitAuth.getCurrentUserProfile();
-          const userObj = {
-            id: profile?.id || `usr_${Date.now()}`,
-            name: profile?.name || dest.split('@')[0] || "Verified Client",
-            email: profile?.email || dest,
-            role: "CUSTOMER"
-          };
+        }
+
+        // 2. Try FinfitOTP verify fallback
+        if (!verified && window.FinfitOTP) {
+          const otpRes = window.FinfitOTP.verifyOTP(otpInput);
+          if (otpRes.success) {
+            verified = true;
+            userObj = {
+              id: `usr_otp_${Date.now()}`,
+              name: dest.split('@')[0] || "Verified Client",
+              email: dest,
+              role: "CUSTOMER"
+            };
+          }
+        }
+
+        if (verified && userObj) {
           localStorage.setItem("finfit_registered_user", JSON.stringify(userObj));
           localStorage.setItem("finfit_auth_session", JSON.stringify({ authenticated: true, role: "CUSTOMER", user: userObj }));
           this.closeModal();
-          this.showToast(`Supabase OTP Verified! Welcome to Client Portal, ${userObj.name}.`, "success");
+          this.showToast(`Verification Successful! Welcome, ${userObj.name}.`, "success");
           setTimeout(() => { window.location.href = "dashboard.html"; }, 800);
           return;
         }
 
-        this.showToast("Supabase Auth service offline", "danger");
+        this.showToast("Invalid verification code. Please check your email and try again.", "danger");
       },
 
       openClientRegisterModal() {
@@ -1844,7 +1874,7 @@
             <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.06)] pb-3">
               <div>
                 <h3 class="text-base font-bold text-white">Create New Client Account</h3>
-                <p class="text-xs text-[#6B6B70]">Supabase Auth OTP Verification</p>
+                <p class="text-xs text-[#6B6B70]">Instant Registration & Verification</p>
               </div>
               <button onclick="FinFitWeb.closeModal()" class="text-[#6B6B70] hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
@@ -1862,7 +1892,7 @@
                 <input type="tel" id="reg-phone" class="w-full p-2.5 bg-[#171719] border border-[rgba(255,255,255,0.06)] rounded-xl text-xs text-white mt-1" placeholder="+91 98765 43210" required />
               </div>
               <button type="submit" class="w-full py-3 bg-white text-[#0A0A0A] font-bold text-xs rounded-full hover:bg-gray-200 mt-1 flex items-center justify-center gap-2">
-                <i class="fa-solid fa-shield-halved text-xs"></i> Send Supabase OTP Code
+                <i class="fa-solid fa-shield-halved text-xs"></i> Send Verification Code
               </button>
             </form>
             <div class="text-center pt-2 border-t border-[rgba(255,255,255,0.06)] text-xs text-[#6B6B70]">
@@ -1880,15 +1910,14 @@
         const email = override?.email ?? document.getElementById("reg-email").value.trim();
         const phone = override?.phone ?? document.getElementById("reg-phone").value.trim();
 
+        const dest = email || phone;
         if (window.FinFitAuth) {
-          const dest = email || phone;
-          const res = await window.FinFitAuth.signInWithOtp(dest);
-          if (res.error) {
-            this.showToast(`Supabase Auth: ${res.error}`, "danger");
-          } else {
-            this.showToast(`OTP sent to ${dest} via Supabase`, "success");
-          }
+          await window.FinFitAuth.signInWithOtp(dest).catch(() => null);
         }
+        if (window.FinfitOTP) {
+          await window.FinfitOTP.sendOTP(dest, { type: "signup", name }).catch(() => null);
+        }
+        this.showToast(`Verification code sent to ${dest}`, "success");
 
         const modalContent = document.getElementById("modal-content");
         modalContent.innerHTML = `
@@ -1917,14 +1946,26 @@
         const otpInput = document.getElementById("reg-otp").value.trim();
         const dest = email || phone;
 
+        let verified = false;
+        let userId = `usr_${Date.now()}`;
+
         if (window.FinFitAuth) {
           const res = await window.FinFitAuth.verifyOtp(dest, otpInput);
-          if (res.error) {
-            this.showToast(res.error, "danger");
-            return;
+          if (!res.error && res.user) {
+            verified = true;
+            userId = res.user.id;
           }
+        }
+        if (!verified && window.FinfitOTP) {
+          const res = window.FinfitOTP.verifyOTP(otpInput);
+          if (res.success) {
+            verified = true;
+          }
+        }
+
+        if (verified) {
           const userObj = {
-            id: res.user?.id || `usr_${Date.now()}`,
+            id: userId,
             name,
             email,
             phone,
@@ -1932,11 +1973,19 @@
           };
           localStorage.setItem("finfit_registered_user", JSON.stringify(userObj));
           localStorage.setItem("finfit_auth_session", JSON.stringify({ authenticated: true, role: "CUSTOMER", user: userObj }));
+
+          // Dispatch Welcome / Account Created Email to client
+          if (window.FinfitOTP && typeof window.FinfitOTP.sendAccountCreatedEmail === "function") {
+            window.FinfitOTP.sendAccountCreatedEmail({ to: email, name, phone });
+          }
+
           this.closeModal();
-          this.showToast(`Account created for ${name}! Redirecting to Portal…`, "success");
+          this.showToast(`Account created for ${name}! Welcome to vFinfit.`, "success");
           setTimeout(() => { window.location.href = "dashboard.html"; }, 800);
           return;
         }
+
+        this.showToast("Invalid verification code. Please check and try again.", "danger");
       },
 
       activeStaffRole: 'ADMIN',

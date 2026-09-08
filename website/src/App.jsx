@@ -61,6 +61,7 @@ export default function App() {
         <Suspense fallback={<PageLoader />}>
           <OSShell onExitToWebsite={() => setActivePage('website')} />
         </Suspense>
+        <Agentation />
       </OSProvider>
     );
   }
