@@ -928,6 +928,35 @@ window.FinfitAPI = {
   // endpoint below isn't deployed, so it was previously returning static
   // hardcoded numbers regardless of DB state.
   fetchAdminDashboard: async () => {
+    try {
+      const res = await apiCall("/financials/overview");
+      if (res && res.currency && res.revenue) {
+        return {
+          success: true,
+          data: {
+            totalCustomers: res.counts?.total_customers || 0,
+            totalRevenue: res.revenue?.gross_collected_revenue || 0,
+            billedRevenue: res.revenue?.billed_revenue || 0,
+            netCollectedRevenue: res.revenue?.net_collected_revenue || 0,
+            taxCollected: res.revenue?.tax_collected || 0,
+            refundedAmount: res.revenue?.refunded_amount || 0,
+            pendingCommissionPayout: res.revenue?.outstanding_receivables || 0,
+            serviceRequests: {
+              total: res.counts?.total_service_requests || 0,
+              completed: res.counts?.completed_service_requests || 0,
+              pending: res.counts?.pending_service_requests || 0,
+              processing: res.counts?.pending_service_requests || 0,
+              rejected: res.counts?.rejected_service_requests || 0,
+            },
+            financials: res,
+          },
+        };
+      }
+    } catch (e) {
+      console.warn("fetchAdminDashboard canonical overview call failed:", e);
+    }
+
+    // Supabase direct fallback if REST API fails
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     let totalCustomers = 0;
     let requests = [];
@@ -937,8 +966,8 @@ window.FinfitAPI = {
       try {
         const [{ count: cCount }, { data: reqData }, { data: payData }] = await Promise.all([
           sb.from("customer").select("id", { count: "exact", head: true }),
-          sb.from("service_request").select("status"),
-          sb.from("payment").select("totalAmount, status"),
+          sb.from("service_request").select("id, status"),
+          sb.from("payment").select("totalAmount, status, baseAmount, taxAmount"),
         ]);
         if (cCount) totalCustomers = cCount;
         if (reqData) requests = reqData;
@@ -952,18 +981,20 @@ window.FinfitAPI = {
     const rejected = (requests || []).filter((r) => r.status === "REJECTED" || r.status === "CANCELLED").length;
     const totalBilled = (payments || []).reduce((s, p) => s + Number(p.totalAmount || 0), 0);
     const totalCollected = (payments || []).filter((p) => p.status === "COMPLETED").reduce((s, p) => s + Number(p.totalAmount || 0), 0);
+    const pendingDues = Math.max(0, totalBilled - totalCollected);
 
     return {
       success: true,
       data: {
-        totalCustomers: totalCustomers || (typeof mockDB !== "undefined" && mockDB.customers ? mockDB.customers.length : 142),
-        totalRevenue: totalCollected || 284500,
-        pendingCommissionPayout: (totalBilled > totalCollected) ? (totalBilled - totalCollected) : 18200,
+        totalCustomers: totalCustomers || 0,
+        totalRevenue: totalCollected || 0,
+        billedRevenue: totalBilled || 0,
+        pendingCommissionPayout: pendingDues || 0,
         serviceRequests: {
-          total: (requests || []).length || (typeof mockDB !== "undefined" && mockDB.requests ? mockDB.requests.length : 48),
-          completed: completed || 34,
-          pending: pending || 11,
-          processing: (requests || []).length ? ((requests || []).length - completed - rejected) : 3,
+          total: (requests || []).length || 0,
+          completed: completed || 0,
+          pending: pending || 0,
+          processing: Math.max(0, (requests || []).length - completed - rejected),
           rejected: rejected || 0,
         },
       },
@@ -2002,39 +2033,99 @@ window.FinfitAPI = {
 
   fetchInvoices: async (customerId) => {
     try {
-      const res = await apiCall(`/invoices${customerId ? '?customerId=' + customerId : ''}`);
-      if (res && (res.success || Array.isArray(res.data))) return res;
+      const endpoint = customerId ? `/invoices?customerId=${encodeURIComponent(customerId)}` : "/invoices";
+      const res = await apiCall(endpoint);
+      if (Array.isArray(res)) return { success: true, data: res };
+      if (res && res.success && Array.isArray(res.data)) return res;
+      if (res && Array.isArray(res.invoices)) return { success: true, data: res.invoices };
     } catch (e) {
       console.warn("fetchInvoices REST API call failed:", e);
     }
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
       try {
-        let q = sb.from("payment").select("*");
+        let q = sb.from("service_request").select("id, customerId, serviceId, status, notes, createdAt, service:serviceId(name, category)").order("createdAt", { ascending: false });
         if (customerId) q = q.eq("customerId", customerId);
-        const { data: pmts } = await q;
-        if (pmts && pmts.length > 0) {
-          const formatted = pmts.map(p => ({
-            id: p.invoiceNumber || p.id || `INV-${p.id.slice(0, 6)}`,
-            customerId: p.customerId,
-            customerName: p.customerName || "Customer",
-            serviceName: p.serviceName || "Financial Service",
-            subtotal: p.subtotal || p.amount || 1500,
-            taxAmount: p.taxAmount || Math.round((p.amount || 1500) * 0.18),
-            totalAmount: p.totalAmount || p.amount || 1770,
-            status: p.status || "PAID",
-            issuedDate: p.createdAt ? p.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
-            dueDate: p.dueDate || new Date().toISOString().slice(0, 10)
-          }));
+        const { data: reqs } = await q;
+
+        let pq = sb.from("payment").select("*");
+        if (customerId) pq = pq.eq("customerId", customerId);
+        const { data: pmts } = await pq;
+
+        if (reqs && reqs.length > 0) {
+          const formatted = reqs.map(sr => {
+            const srPmts = (pmts || []).filter(p => p.serviceRequestId === sr.id);
+            const compPmts = srPmts.filter(p => p.status === "COMPLETED");
+            const paid = compPmts.reduce((s, p) => s + Number(p.totalAmount || 0), 0);
+            const base = srPmts[0]?.baseAmount || 0;
+            const tax = srPmts[0]?.taxAmount || Math.round(base * 0.18);
+            const total = srPmts[0]?.totalAmount || (base + tax);
+            const due = Math.max(0, total - paid);
+            const shortId = String(sr.id).slice(0, 8).toUpperCase();
+            return {
+              id: `INV-2026-${shortId}`,
+              invoice_id: `INV-2026-${shortId}`,
+              service_request_id: sr.id,
+              customerId: sr.customerId,
+              serviceName: sr.service?.name || "Tax & Compliance Filing",
+              subtotal: base,
+              taxAmount: tax,
+              totalAmount: total,
+              amountPaid: paid,
+              amountDue: due,
+              status: paid >= total && total > 0 ? "PAID" : (paid > 0 ? "PARTIAL" : "UNPAID"),
+              issuedDate: sr.createdAt ? sr.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
+              dueDate: sr.createdAt ? sr.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10)
+            };
+          });
           return { success: true, data: formatted };
         }
       } catch (err) {
         console.warn("Supabase fetchInvoices fallback failed:", err);
       }
     }
-    const mockInvoices = (mockDB && mockDB.invoices) || [];
-    const filtered = customerId ? mockInvoices.filter(i => i.customerId === customerId) : mockInvoices;
-    return { success: true, data: filtered };
+    return { success: true, data: [] };
+  },
+
+  fetchClientFinancials: async (customerId) => {
+    try {
+      const res = await apiCall(`/financials/client/${encodeURIComponent(customerId)}`);
+      if (res && res.client_id) return { success: true, data: res };
+      if (res && res.success && res.data) return res;
+    } catch (e) {
+      console.warn("fetchClientFinancials API call failed:", e);
+    }
+    return { success: false, error: "Unable to load canonical client financials." };
+  },
+
+  recordPayment: async (paymentData) => {
+    try {
+      const idempKey = paymentData.idempotencyKey || `pay_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const res = await apiCall("/payments", {
+        method: "POST",
+        headers: { "Idempotency-Key": idempKey },
+        body: JSON.stringify({ ...paymentData, idempotencyKey: idempKey })
+      });
+      return res;
+    } catch (e) {
+      console.warn("recordPayment call failed:", e);
+      return { success: false, error: e.message };
+    }
+  },
+
+  refundPayment: async (paymentId, refundData) => {
+    try {
+      const idempKey = refundData?.idempotencyKey || `ref_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const res = await apiCall(`/payments/${encodeURIComponent(paymentId)}/refund`, {
+        method: "POST",
+        headers: { "Idempotency-Key": idempKey },
+        body: JSON.stringify({ ...refundData, idempotencyKey: idempKey })
+      });
+      return res;
+    } catch (e) {
+      console.warn("refundPayment call failed:", e);
+      return { success: false, error: e.message };
+    }
   },
   /* POST /invoices does not exist on the backend (404 — there is no Invoice
      model), so this used to hand every caller back { success: false }, which is

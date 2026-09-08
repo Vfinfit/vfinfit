@@ -272,9 +272,11 @@
     </div>
   </div>
 
-  <!-- ================= INVOICE PREVIEW ================= -->
   <div class="sheet" id="sheet">
-    <p class="inv-title">BILL OF SUPPLY</p>
+    <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin:0 0 12px;">
+      <p class="inv-title" style="margin:0;">TAX BILL OF SUPPLY &amp; INVOICE</p>
+      <span id="out_status_badge" style="display:inline-block;padding:3px 9px;border-radius:6px;font-size:11px;font-weight:700;text-transform:uppercase;background:#e0e7ff;color:#1d24ab;">UNPAID</span>
+    </div>
 
     <table class="frame">
       <tr>
@@ -344,21 +346,37 @@
           <td colspan="6">Subtotal</td>
           <td class="num" id="out_subtotal">₹0.00</td>
         </tr>
+        <tr class="totals-row" id="row_discount" style="display:none;">
+          <td colspan="6">Discount</td>
+          <td class="num" id="out_discount" style="color:#059669;">-₹0.00</td>
+        </tr>
+        <tr class="totals-row" id="row_taxable">
+          <td colspan="6">Taxable Amount</td>
+          <td class="num" id="out_taxable">₹0.00</td>
+        </tr>
         <tr class="totals-row">
-          <td colspan="6">CGST (9%)</td>
+          <td colspan="6" id="label_cgst">CGST (9%)</td>
           <td class="num" id="out_cgst">₹0.00</td>
         </tr>
         <tr class="totals-row">
-          <td colspan="6">SGST (9%)</td>
+          <td colspan="6" id="label_sgst">SGST (9%)</td>
           <td class="num" id="out_sgst">₹0.00</td>
         </tr>
         <tr class="totals-row">
-          <td colspan="6">IGST (18%)</td>
+          <td colspan="6" id="label_igst">IGST (18%)</td>
           <td class="num" id="out_igst">₹0.00</td>
         </tr>
         <tr class="totals-row grand">
           <td colspan="6"><b>Total Bill Amount (INR)</b></td>
           <td class="num" id="out_total"><b>₹0.00</b></td>
+        </tr>
+        <tr class="totals-row" id="row_paid" style="color:#15803d;">
+          <td colspan="6">Amount Paid</td>
+          <td class="num" id="out_paid">₹0.00</td>
+        </tr>
+        <tr class="totals-row grand" id="row_due" style="border-top:2px solid var(--line);color:#b91c1c;">
+          <td colspan="6"><b>Balance Due (INR)</b></td>
+          <td class="num" id="out_due"><b>₹0.00</b></td>
         </tr>
       </tfoot>
     </table>
@@ -420,7 +438,59 @@ let items = [
   { desc: "Salary / Freelance Tax Filing & GST Compliance", hsn: "998311", qty: 1, rate: 1499.00 }
 ];
 
+let authoritativeFinancials = null;
+
+async function loadCanonicalInvoice(){
+  const params = new URLSearchParams(window.location.search);
+  const refId = params.get("invoice_id") || params.get("invoiceId") || params.get("service_request_id") || params.get("serviceRequestId") || params.get("invNo") || params.get("id");
+
+  if (refId) {
+    try {
+      const apiHost = window.location.origin.includes("localhost") || window.location.origin.includes("127.0.0.1")
+        ? (window.location.port === "3000" ? "" : "http://localhost:3000")
+        : (window.location.hostname.includes("vercel.app") ? "" : "https://finfit-agent.vercel.app");
+      const res = await fetch(`${apiHost}/api/invoices/${encodeURIComponent(refId)}`);
+      if (res.ok) {
+        const inv = await res.json();
+        if (inv && inv.invoice_id) {
+          authoritativeFinancials = inv;
+          applyAuthoritativeInvoice(inv);
+          return true;
+        }
+      }
+    } catch (e) {
+      console.warn("Could not fetch canonical invoice snapshot:", e);
+    }
+  }
+  return false;
+}
+
+function applyAuthoritativeInvoice(inv) {
+  if (inv.invoice_id) document.getElementById("in_invNo").value = inv.invoice_id;
+  if (inv.issued_date) document.getElementById("in_invDate").value = inv.issued_date;
+  
+  const client = inv.customer || inv.client || {};
+  if (client.name) document.getElementById("in_bName").value = client.name;
+  if (client.email) document.getElementById("in_bEmail").value = client.email;
+  if (client.phone) document.getElementById("in_bPhone").value = client.phone;
+  if (client.address) document.getElementById("in_bAddr").value = client.address;
+  if (client.state) document.getElementById("in_bState").value = client.state;
+
+  const desc = inv.service?.name || inv.service_name || "Tax & Compliance Filing";
+  items = [{
+    desc,
+    hsn: "998311",
+    qty: 1,
+    rate: inv.billed?.base_fee || inv.billed?.subtotal || 0,
+    authoritative: true
+  }];
+
+  renderItemsList();
+  renderPreview();
+}
+
 function parseUrlParams(){
+  if (authoritativeFinancials) return;
   const params = new URLSearchParams(window.location.search);
   if(params.get("invNo")) document.getElementById("in_invNo").value = params.get("invNo");
   if(params.get("name")) document.getElementById("in_bName").value = params.get("name");
@@ -429,12 +499,13 @@ function parseUrlParams(){
   if(params.get("address")) document.getElementById("in_bAddr").value = params.get("address");
   if(params.get("state")) document.getElementById("in_bState").value = params.get("state");
   
-  if(params.get("desc") || params.get("amount")){
+  if(params.get("desc") && params.get("amount")){
     const desc = params.get("desc") || "Salary / Freelance Tax Filing & GST Compliance";
-    let totalAmt = parseFloat(params.get("amount")) || 1768.82;
-    // Back-calculate taxable subtotal
-    const subtotal = totalAmt / 1.18;
-    items = [{ desc, hsn: "998311", qty: 1, rate: parseFloat(subtotal.toFixed(2)) }];
+    let totalAmt = parseFloat(params.get("amount"));
+    if (!isNaN(totalAmt) && totalAmt > 0) {
+      const subtotal = Math.round((totalAmt / 1.18) * 100) / 100;
+      items = [{ desc, hsn: "998311", qty: 1, rate: subtotal }];
+    }
   }
 }
 
@@ -458,7 +529,8 @@ function renderItemsList(){
 }
 
 function renderPreview(){
-  document.getElementById("out_invNo").innerText = document.getElementById("in_invNo").value || "INV-2026-001";
+  const invNo = document.getElementById("in_invNo").value || "INV-2026-001";
+  document.getElementById("out_invNo").innerText = invNo;
   
   const dateVal = document.getElementById("in_invDate").value;
   if(dateVal){
@@ -492,7 +564,86 @@ function renderPreview(){
 
   document.getElementById("out_upi").innerText = upiId;
 
-  // Render Table
+  const isInterState = (bState.toLowerCase().trim() !== "bihar" && bCode.trim() !== "10");
+
+  // If authoritative financials loaded and invoice ID matches, use canonical numbers directly
+  if (authoritativeFinancials && invNo === authoritativeFinancials.invoice_id) {
+    const b = authoritativeFinancials.billed;
+    const p = authoritativeFinancials.payments;
+    const bal = authoritativeFinancials.balance;
+    const st = authoritativeFinancials.status || "UNPAID";
+
+    // Render Table Body
+    const tbody = document.getElementById("itemsBody");
+    tbody.innerHTML = `
+      <tr>
+        <td>1</td>
+        <td><b>${authoritativeFinancials.service?.name || authoritativeFinancials.service_name || items[0]?.desc || 'Tax & Compliance Filing'}</b></td>
+        <td>998311</td>
+        <td class="num">1 NOS</td>
+        <td class="num">${Number(b.base_fee || b.subtotal).toFixed(2)}</td>
+        <td class="num">NOS</td>
+        <td class="num">${Number(b.base_fee || b.subtotal).toFixed(2)}</td>
+      </tr>
+    `;
+
+    document.getElementById("out_subtotal").innerText = `₹${Number(b.subtotal || b.base_fee).toFixed(2)}`;
+    if (b.discount && b.discount > 0) {
+      document.getElementById("row_discount").style.display = "table-row";
+      document.getElementById("out_discount").innerText = `-₹${Number(b.discount).toFixed(2)}`;
+    } else {
+      document.getElementById("row_discount").style.display = "none";
+    }
+    document.getElementById("out_taxable").innerText = `₹${Number(b.taxable_amount).toFixed(2)}`;
+
+    const rate = b.tax_rate || 18.00;
+    if (isInterState) {
+      document.getElementById("label_igst").innerText = `IGST (${rate}%)`;
+      document.getElementById("out_igst").innerText = `₹${Number(b.tax_amount).toFixed(2)}`;
+      document.getElementById("out_cgst").parentElement.style.display = "none";
+      document.getElementById("out_sgst").parentElement.style.display = "none";
+      document.getElementById("out_igst").parentElement.style.display = "table-row";
+    } else {
+      const halfRate = (rate / 2).toFixed(1);
+      const halfTax = (Number(b.tax_amount) / 2).toFixed(2);
+      document.getElementById("label_cgst").innerText = `CGST (${halfRate}%)`;
+      document.getElementById("label_sgst").innerText = `SGST (${halfRate}%)`;
+      document.getElementById("out_cgst").innerText = `₹${halfTax}`;
+      document.getElementById("out_sgst").innerText = `₹${halfTax}`;
+      document.getElementById("out_cgst").parentElement.style.display = "table-row";
+      document.getElementById("out_sgst").parentElement.style.display = "table-row";
+      document.getElementById("out_igst").parentElement.style.display = "none";
+    }
+
+    const finalAmt = Number(b.final_invoice_amount);
+    const paidAmt = Number(p?.amount_paid || 0);
+    const dueAmt = Number(bal?.amount_due != null ? bal.amount_due : Math.max(0, finalAmt - paidAmt));
+
+    document.getElementById("out_total").innerText = `₹${finalAmt.toFixed(2)}`;
+    document.getElementById("out_paid").innerText = `₹${paidAmt.toFixed(2)}`;
+    document.getElementById("out_due").innerText = `₹${dueAmt.toFixed(2)}`;
+    document.getElementById("out_words").innerText = numToWords(finalAmt);
+
+    // Status badge
+    const badge = document.getElementById("out_status_badge");
+    badge.innerText = st.replace(/_/g, " ");
+    if (st === "PAID") {
+      badge.style.background = "#dcfce7"; badge.style.color = "#15803d";
+    } else if (st === "PARTIALLY_PAID") {
+      badge.style.background = "#fef9c3"; badge.style.color = "#854d0e";
+    } else if (st === "REFUNDED") {
+      badge.style.background = "#fee2e2"; badge.style.color = "#b91c1c";
+    } else {
+      badge.style.background = "#fee2e2"; badge.style.color = "#b91c1c";
+    }
+
+    const qrAmt = dueAmt > 0 ? dueAmt : 0;
+    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(`upi://pay?pa=${upiId}&pn=Vfinfit%20Financial%20Services&am=${qrAmt.toFixed(2)}&cu=INR`)}`;
+    document.getElementById("qrImage").src = qrUrl;
+    return;
+  }
+
+  // Fallback: Manual / Interactive preview calculation
   const tbody = document.getElementById("itemsBody");
   tbody.innerHTML = "";
   let subtotal = 0;
@@ -513,16 +664,18 @@ function renderPreview(){
     tbody.appendChild(tr);
   });
 
-  const isInterState = (bState.toLowerCase().trim() !== "bihar" && bCode.trim() !== "10");
   let cgst = 0, sgst = 0, igst = 0;
   if(isInterState){
     igst = subtotal * 0.18;
+    document.getElementById("label_igst").innerText = "IGST (18%)";
     document.getElementById("out_cgst").parentElement.style.display = "none";
     document.getElementById("out_sgst").parentElement.style.display = "none";
     document.getElementById("out_igst").parentElement.style.display = "table-row";
   } else {
     cgst = subtotal * 0.09;
     sgst = subtotal * 0.09;
+    document.getElementById("label_cgst").innerText = "CGST (9%)";
+    document.getElementById("label_sgst").innerText = "SGST (9%)";
     document.getElementById("out_cgst").parentElement.style.display = "table-row";
     document.getElementById("out_sgst").parentElement.style.display = "table-row";
     document.getElementById("out_igst").parentElement.style.display = "none";
@@ -531,28 +684,43 @@ function renderPreview(){
   const grandTotal = subtotal + cgst + sgst + igst;
 
   document.getElementById("out_subtotal").innerText = `₹${subtotal.toFixed(2)}`;
+  document.getElementById("row_discount").style.display = "none";
+  document.getElementById("out_taxable").innerText = `₹${subtotal.toFixed(2)}`;
   document.getElementById("out_cgst").innerText = `₹${cgst.toFixed(2)}`;
   document.getElementById("out_sgst").innerText = `₹${sgst.toFixed(2)}`;
   document.getElementById("out_igst").innerText = `₹${igst.toFixed(2)}`;
   document.getElementById("out_total").innerText = `₹${grandTotal.toFixed(2)}`;
+  document.getElementById("out_paid").innerText = `₹0.00`;
+  document.getElementById("out_due").innerText = `₹${grandTotal.toFixed(2)}`;
   document.getElementById("out_words").innerText = numToWords(grandTotal);
+
+  const badge = document.getElementById("out_status_badge");
+  badge.innerText = "UNPAID";
+  badge.style.background = "#fee2e2"; badge.style.color = "#b91c1c";
 
   // Update QR Code
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(`upi://pay?pa=${upiId}&pn=Vfinfit%20Financial%20Services&am=${grandTotal.toFixed(2)}&cu=INR`)}`;
   document.getElementById("qrImage").src = qrUrl;
 }
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("in_invDate").valueAsDate = new Date();
-  parseUrlParams();
-  renderItemsList();
-  renderPreview();
+  const loaded = await loadCanonicalInvoice();
+  if (!loaded) {
+    parseUrlParams();
+    renderItemsList();
+    renderPreview();
+  }
 
   document.querySelectorAll(".panel input, .panel textarea").forEach(el => {
-    el.addEventListener("input", renderPreview);
+    el.addEventListener("input", () => {
+      if (el.id !== "in_invNo") authoritativeFinancials = null;
+      renderPreview();
+    });
   });
 
   document.getElementById("addItemBtn").addEventListener("click", () => {
+    authoritativeFinancials = null;
     items.push({ desc: "Additional GST / Legal Compliance Support", hsn: "998311", qty: 1, rate: 500.00 });
     renderItemsList();
     renderPreview();

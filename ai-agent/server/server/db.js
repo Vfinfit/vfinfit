@@ -17,11 +17,13 @@
 // and guards against accidental duplicates — see liveCreateClient below.
 // ============================================================
 
+const crypto = require("crypto");
 const demo = require("./data");
 const { sendEmail, receiptEmailTemplate } = require("./email");
 const knowledge = require("./knowledge");
 const audit = require("./audit");
 const docEngine = require("./doc_engine");
+const financialService = require("./financial_service");
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY || "";
@@ -152,14 +154,22 @@ async function resolveCustomer(idOrName, hintEmail, hintPhone) {
 // ============================================================
 
 async function liveCompanyOverview() {
-  const [customers, requests, payments, employees] = await Promise.all([
-    sb("customer?select=id"),
-    sb("service_request?select=id,status"),
-    sb('payment?select="totalAmount",status'),
-    sb('user?select=id&role=in.(ADMIN,AGENT)')
+  const [customers, requests, payments, employees, pricingRows] = await Promise.all([
+    sb("customer?select=id,name,email,phone"),
+    sb("service_request?select=id,customerId,serviceId,status,notes,createdAt,service:serviceId(name,category)"),
+    sb('payment?select=id,customerId,serviceRequestId,baseAmount,discountAmount,taxAmount,taxBreakdown,totalAmount,status,method,paidAt,refundAmount,createdAt'),
+    sb('user?select=id&role=in.(ADMIN,AGENT)'),
+    sb('service_pricing?select=serviceId,basePrice').catch(() => [])
   ]);
-  const totalBilled = payments.reduce((s, p) => s + Number(p.totalAmount || 0), 0);
-  const totalCollected = payments.filter(p => p.status === "COMPLETED").reduce((s, p) => s + Number(p.totalAmount || 0), 0);
+
+  const pricingMap = Object.fromEntries((pricingRows || []).map(p => [p.serviceId, p]));
+  const enrichedRequests = requests.map(r => ({
+    ...r,
+    pricing: pricingMap[r.serviceId] || null
+  }));
+
+  const metrics = financialService.calculateCompanyMetrics(customers, enrichedRequests, payments);
+
   const openStatuses = ["PENDING", "IN_REVIEW", "DOCUMENTS_REQUIRED", "PROCESSING"];
   const completedCount = requests.filter(r => r.status === "COMPLETED").length;
   const processingCount = requests.filter(r => ["IN_REVIEW", "PROCESSING", "DOCUMENTS_REQUIRED"].includes(r.status)).length;
@@ -171,7 +181,13 @@ async function liveCompanyOverview() {
     activeClients: customers.length,
     totalEmployees: employees.length,
     kiosksCount: employees.length,
-    totalRevenue: totalBilled,
+    totalRevenue: metrics.revenue.gross_collected_revenue,
+    grossCollected: metrics.revenue.gross_collected_revenue,
+    netCollected: metrics.revenue.net_collected_revenue,
+    billedRevenue: metrics.revenue.billed_revenue,
+    taxCollected: metrics.revenue.tax_collected,
+    refundedAmount: metrics.revenue.refunded_amount,
+    pendingDues: metrics.revenue.outstanding_receivables,
     pendingRequests: requests.filter(r => openStatuses.includes(r.status)).length,
     requestStatusBreakdown: {
       completed: completedCount,
@@ -186,8 +202,17 @@ async function liveCompanyOverview() {
       completed: completedCount,
       open: requests.filter(r => openStatuses.includes(r.status)).length
     },
-    revenue: { totalBilled, totalCollected, pendingDues: totalBilled - totalCollected, currency: "INR" },
-    dataSource: "live dashboard database (real customer/service_request/payment tables)"
+    revenue: {
+      totalBilled: metrics.revenue.billed_revenue,
+      totalCollected: metrics.revenue.gross_collected_revenue,
+      netCollected: metrics.revenue.net_collected_revenue,
+      taxCollected: metrics.revenue.tax_collected,
+      refundedAmount: metrics.revenue.refunded_amount,
+      pendingDues: metrics.revenue.outstanding_receivables,
+      currency: "INR"
+    },
+    financials: metrics,
+    dataSource: "live dashboard database (canonical financial engine)"
   };
 }
 
@@ -211,22 +236,42 @@ async function liveClientDetails(idOrName) {
   let c;
   try { c = await resolveCustomer(idOrName); } catch (err) { return { error: err.message }; }
 
-  const [full, requests, payments] = await Promise.all([
+  const [full, requests, payments, pricingRows] = await Promise.all([
     sb(`customer?select=*&id=eq.${c.id}`),
-    sb(`service_request?select=id,status,notes,"createdAt",service:serviceId(name)&customerId=eq.${c.id}&order=createdAt.desc`),
-    sb(`payment?select=id,"totalAmount",status,method,"paidAt","createdAt"&customerId=eq.${c.id}&order=createdAt.desc`)
+    sb(`service_request?select=id,customerId,serviceId,status,notes,createdAt,service:serviceId(name,category)&customerId=eq.${c.id}&order=createdAt.desc`),
+    sb(`payment?select=id,customerId,serviceRequestId,baseAmount,discountAmount,taxAmount,taxBreakdown,totalAmount,status,method,paidAt,refundAmount,createdAt,gatewayOrderId,gatewayPaymentId&customerId=eq.${c.id}&order=createdAt.desc`),
+    sb(`service_pricing?select=serviceId,basePrice`).catch(() => [])
   ]);
   const cust = full[0] || c;
+  const pricingMap = Object.fromEntries((pricingRows || []).map(p => [p.serviceId, p]));
+  const enrichedRequests = requests.map(r => ({
+    ...r,
+    pricing: pricingMap[r.serviceId] || null
+  }));
+
+  const clientFinancials = financialService.calculateCustomerFinancials(cust, enrichedRequests, payments);
+
   return {
-    id: cust.id, name: cust.name, phone: cust.phone, email: cust.email,
-    referralSource: cust.referralSource, joined: cust.createdAt,
+    id: cust.id,
+    client_id: cust.id,
+    name: cust.name,
+    phone: cust.phone,
+    email: cust.email,
+    referralSource: cust.referralSource,
+    joined: cust.createdAt,
     serviceRequests: requests.map(r => ({ id: r.id, service: r.service?.name, status: r.status, notes: r.notes, createdAt: r.createdAt })),
-    payments: payments.map(p => ({ id: p.id, amount: Number(p.totalAmount), status: p.status, method: p.method, paidAt: p.paidAt, createdAt: p.createdAt })),
-    totals: (() => {
-      const billed = payments.reduce((s, p) => s + Number(p.totalAmount || 0), 0);
-      const paid = payments.filter(p => p.status === "COMPLETED").reduce((s, p) => s + Number(p.totalAmount || 0), 0);
-      return { billed, paid, dues: billed - paid };
-    })()
+    payments: payments.map(p => ({ id: p.id, amount: financialService.round2(p.totalAmount), status: p.status, method: p.method, paidAt: p.paidAt, createdAt: p.createdAt })),
+    totals: {
+      billed: clientFinancials.billed.total,
+      paid: clientFinancials.payments.successful,
+      refunded: clientFinancials.payments.refunded,
+      netPaid: clientFinancials.payments.net,
+      dues: clientFinancials.balance.amount_due,
+      credit: clientFinancials.balance.credit,
+      currency: "INR"
+    },
+    financials: clientFinancials,
+    invoices: clientFinancials.invoices
   };
 }
 
@@ -367,21 +412,42 @@ async function livePendingWork() {
 }
 
 async function liveRevenueReport() {
-  const payments = await sb(`payment?select=*,customer:customerId(name)&order=createdAt`);
+  const [customers, requests, payments, pricingRows] = await Promise.all([
+    sb(`customer?select=id,name,email,phone`),
+    sb(`service_request?select=id,customerId,serviceId,status,createdAt,service:serviceId(name,category)`),
+    sb(`payment?select=*,customer:customerId(name)&order=createdAt`),
+    sb(`service_pricing?select=serviceId,basePrice`).catch(() => [])
+  ]);
+  const pricingMap = Object.fromEntries((pricingRows || []).map(p => [p.serviceId, p]));
+  const enrichedRequests = requests.map(r => ({ ...r, pricing: pricingMap[r.serviceId] || null }));
+  const metrics = financialService.calculateCompanyMetrics(customers, enrichedRequests, payments);
+
   const byStatus = {};
   const byMonth = {};
   payments.forEach(p => {
-    byStatus[p.status] = (byStatus[p.status] || 0) + Number(p.totalAmount || 0);
+    byStatus[p.status] = financialService.round2((byStatus[p.status] || 0) + Number(p.totalAmount || 0));
     const m = String(p.createdAt).slice(0, 7);
-    if (p.status === "COMPLETED") byMonth[m] = (byMonth[m] || 0) + Number(p.totalAmount || 0);
+    if (p.status === "COMPLETED") {
+      byMonth[m] = financialService.round2((byMonth[m] || 0) + Number(p.totalAmount || 0));
+    }
   });
+
   return {
-    totalBilled: payments.reduce((s, p) => s + Number(p.totalAmount || 0), 0),
-    totalCollected: payments.filter(p => p.status === "COMPLETED").reduce((s, p) => s + Number(p.totalAmount || 0), 0),
-    totalDue: payments.filter(p => p.status !== "COMPLETED").reduce((s, p) => s + Number(p.totalAmount || 0), 0),
-    billedByStatus: byStatus, collectedByMonth: byMonth,
+    totalBilled: metrics.revenue.billed_revenue,
+    totalCollected: metrics.revenue.gross_collected_revenue,
+    netCollected: metrics.revenue.net_collected_revenue,
+    taxCollected: metrics.revenue.tax_collected,
+    refundedAmount: metrics.revenue.refunded_amount,
+    totalDue: metrics.revenue.outstanding_receivables,
+    billedByStatus: byStatus,
+    collectedByMonth: byMonth,
+    financials: metrics,
     outstandingPayments: payments.filter(p => p.status !== "COMPLETED").map(p => ({
-      id: p.id, client: p.customer?.name || "Unknown", amount: Number(p.totalAmount), status: p.status, date: p.createdAt
+      id: p.id,
+      client: p.customer?.name || "Unknown",
+      amount: financialService.round2(p.totalAmount),
+      status: p.status,
+      date: p.createdAt
     }))
   };
 }
@@ -565,19 +631,38 @@ const empName = (id) => (demo.employees.find(e => e.id === id) || {}).name || "U
 const clientName = (id) => (demo.clients.find(c => c.id === id) || {}).name || id;
 
 function demoCompanyOverview() {
-  const totalBilled = demo.invoices.reduce((s, i) => s + i.amount, 0);
-  const totalCollected = demo.invoices.reduce((s, i) => s + i.paid, 0);
+  const canonicalInvoices = demo.invoices.map(financialService.buildInvoiceSnapshotFromLegacy);
+  const totalBilled = financialService.round2(canonicalInvoices.reduce((s, i) => s + i.billed.final_invoice_amount, 0));
+  const totalCollected = financialService.round2(canonicalInvoices.reduce((s, i) => s + i.payments.amount_paid, 0));
+  const pendingDues = financialService.round2(canonicalInvoices.reduce((s, i) => s + i.balance.amount_due, 0));
   return {
     totalClients: demo.clients.length,
+    activeClients: demo.clients.length,
     totalEmployees: demo.employees.length,
+    kiosksCount: demo.employees.length,
+    totalRevenue: totalCollected,
+    billedRevenue: totalBilled,
+    pendingDues,
     filings: {
       total: demo.filings.length,
       filed: demo.filings.filter(f => f.status === "Filed").length,
       inProgress: demo.filings.filter(f => f.status === "In Progress").length,
       pending: demo.filings.filter(f => f.status === "Pending").length
     },
-    revenue: { totalBilled, totalCollected, pendingDues: totalBilled - totalCollected, currency: "INR" },
-    dataSource: "local demo data (set SUPABASE_URL + SUPABASE_SERVICE_KEY for live mode)"
+    revenue: { totalBilled, totalCollected, pendingDues, currency: "INR" },
+    financials: {
+      currency: "INR",
+      revenue: {
+        billed_revenue: totalBilled,
+        gross_collected_revenue: totalCollected,
+        refunded_amount: 0,
+        net_collected_revenue: totalCollected,
+        tax_collected: financialService.round2(canonicalInvoices.reduce((s, i) => s + i.billed.tax_amount, 0)),
+        outstanding_receivables: pendingDues,
+        total_credits: 0
+      }
+    },
+    dataSource: "local demo data (canonical financial engine)"
   };
 }
 
@@ -594,15 +679,31 @@ function demoClientDetails(idOrName) {
   const q = String(idOrName || "").toLowerCase().trim();
   const client = demo.clients.find(c => c.id.toLowerCase() === q || c.name.toLowerCase().includes(q));
   if (!client) return { error: `No client found matching "${idOrName}". Try search_clients first.` };
-  const ci = demo.invoices.filter(i => i.clientId === client.id);
+  const ci = demo.invoices.filter(i => i.clientId === client.id).map(financialService.buildInvoiceSnapshotFromLegacy);
+  const totalBilled = financialService.round2(ci.reduce((s, i) => s + i.billed.final_invoice_amount, 0));
+  const totalPaid = financialService.round2(ci.reduce((s, i) => s + i.payments.amount_paid, 0));
+  const dues = financialService.round2(ci.reduce((s, i) => s + i.balance.amount_due, 0));
+
   return {
-    ...client, assignedTo: empName(client.assignedTo),
+    ...client,
+    client_id: client.id,
+    assignedTo: empName(client.assignedTo),
     filings: demo.filings.filter(f => f.clientId === client.id),
     invoices: ci,
     totals: {
-      billed: ci.reduce((s, i) => s + i.amount, 0),
-      paid: ci.reduce((s, i) => s + i.paid, 0),
-      due: ci.reduce((s, i) => s + (i.amount - i.paid), 0)
+      billed: totalBilled,
+      paid: totalPaid,
+      dues,
+      currency: "INR"
+    },
+    financials: {
+      client_id: client.id,
+      name: client.name,
+      currency: "INR",
+      billed: { total: totalBilled },
+      payments: { successful: totalPaid, net: totalPaid },
+      balance: { amount_due: dues, raw_balance: dues, credit: 0 },
+      invoices: ci
     }
   };
 }
@@ -1323,6 +1424,376 @@ function demoUpdateApplicationStatus({ requestId, client, status, notes }) {
 }
 
 // ============================================================
+// CANONICAL FINANCIAL ENGINE ACCESSORS (Single Source of Truth)
+// ============================================================
+
+async function canonicalGetFinancialOverview() {
+  if (LIVE) {
+    const overview = await liveCompanyOverview();
+    return overview.financials;
+  }
+  const demoOverview = demoCompanyOverview();
+  return demoOverview.financials;
+}
+
+async function canonicalGetClientFinancials(idOrName) {
+  if (LIVE) {
+    const details = await liveClientDetails(idOrName);
+    if (details.error) return details;
+    return details.financials;
+  }
+  const demoDetails = demoClientDetails(idOrName);
+  if (demoDetails.error) return demoDetails;
+  return demoDetails.financials;
+}
+
+async function canonicalGetInvoices(customerId) {
+  if (LIVE) {
+    let srQuery = `service_request?select=id,customerId,serviceId,status,notes,createdAt,customer:customerId(id,name,email,phone),service:serviceId(name,category)&order=createdAt.desc`;
+    if (customerId) srQuery += `&customerId=eq.${customerId}`;
+
+    let pQuery = `payment?select=id,customerId,serviceRequestId,baseAmount,discountAmount,taxAmount,taxBreakdown,totalAmount,status,method,paidAt,refundAmount,createdAt,gatewayOrderId,gatewayPaymentId&order=createdAt.asc`;
+    if (customerId) pQuery += `&customerId=eq.${customerId}`;
+
+    const [requests, payments, pricingRows] = await Promise.all([
+      sb(srQuery),
+      sb(pQuery),
+      sb(`service_pricing?select=serviceId,basePrice`).catch(() => [])
+    ]);
+
+    const pricingMap = Object.fromEntries((pricingRows || []).map(p => [p.serviceId, p]));
+    return requests.map(sr => {
+      const snap = financialService.calculateServiceRequestFinancials(sr, payments, pricingMap);
+      snap.customer = sr.customer || { id: sr.customerId };
+      snap.client = snap.customer;
+      return snap;
+    });
+  }
+
+  // Demo mode
+  let invs = demo.invoices;
+  if (customerId) invs = invs.filter(i => i.clientId === customerId);
+  return invs.map(i => {
+    const snap = financialService.buildInvoiceSnapshotFromLegacy(i);
+    const c = demo.clients.find(cl => cl.id === i.clientId);
+    snap.customer = c || { id: i.clientId };
+    snap.client = snap.customer;
+    return snap;
+  });
+}
+
+async function canonicalGetClientRequests(customerId) {
+  if (!customerId) return [];
+  if (LIVE) {
+    try {
+      const requests = await sb(
+        `service_request?select=id,status,notes,totalAmount,createdAt,customer:customerId(id,name,email,phone),service:serviceId(id,name,category),documents:service_request_document(id,status,displayName,document_field_value(fileName,fileUrl)),deliverables:service_deliverable(id,fileName,fileUrl)&customerId=eq.${customerId}&order=createdAt.desc`
+      );
+      return requests.map(r => ({
+        id: r.id,
+        serviceId: r.serviceId,
+        serviceName: r.service?.name || "Service Application",
+        serviceCategory: r.service?.category || "Compliance",
+        customerId: r.customerId,
+        customerName: r.customer?.name || "",
+        customerEmail: r.customer?.email || "",
+        customerPhone: r.customer?.phone || "",
+        status: r.status,
+        totalAmount: r.totalAmount || 0,
+        amount: r.totalAmount || 0,
+        notes: r.notes || "",
+        createdAt: r.createdAt,
+        documents: r.documents || [],
+        deliverables: r.deliverables || []
+      }));
+    } catch (e) {
+      console.warn("canonicalGetClientRequests notice:", e.message);
+      return [];
+    }
+  }
+  return [];
+}
+
+async function canonicalGetInvoiceById(idOrNumber) {
+  const rawId = String(idOrNumber || "").trim();
+  if (!rawId) throw new Error("Invoice identifier is required.");
+
+  if (LIVE) {
+    let shortMatch = null;
+    const invMatch = rawId.match(/^INV-2026-([A-Z0-9]{4,8})$/i);
+    if (invMatch) {
+      shortMatch = invMatch[1].toLowerCase();
+    }
+
+    // 1. Try finding matching service request
+    let srRows = [];
+    if (/^[0-9a-f-]{36}$/i.test(rawId)) {
+      srRows = await sb(`service_request?select=id,customerId,serviceId,status,notes,createdAt,customer:customerId(id,name,email,phone),service:serviceId(name,category)&id=eq.${rawId}`);
+    } else if (shortMatch) {
+      srRows = await sb(`service_request?select=id,customerId,serviceId,status,notes,createdAt,customer:customerId(id,name,email,phone),service:serviceId(name,category)&id=ilike.${shortMatch}*`);
+    }
+
+    if (srRows.length > 0) {
+      const sr = srRows[0];
+      const [payments, pricingRows] = await Promise.all([
+        sb(`payment?select=id,customerId,serviceRequestId,baseAmount,discountAmount,taxAmount,taxBreakdown,totalAmount,status,method,paidAt,refundAmount,createdAt,gatewayOrderId,gatewayPaymentId&serviceRequestId=eq.${sr.id}&order=createdAt.asc`),
+        sb(`service_pricing?select=serviceId,basePrice&serviceId=eq.${sr.serviceId}`).catch(() => [])
+      ]);
+      const pricing = pricingRows[0] || null;
+      const snap = financialService.calculateServiceRequestFinancials(sr, payments, pricing);
+      snap.customer = sr.customer || { id: sr.customerId };
+      snap.client = snap.customer;
+      return snap;
+    }
+
+    // 2. Try finding by payment ID
+    if (/^[0-9a-f-]{36}$/i.test(rawId)) {
+      const pRows = await sb(`payment?select=id,serviceRequestId&id=eq.${rawId}`);
+      if (pRows.length > 0 && pRows[0].serviceRequestId) {
+        return canonicalGetInvoiceById(pRows[0].serviceRequestId);
+      }
+    }
+
+    // 3. Try legacy invoices table
+    try {
+      const legacy = await sb(`invoices?select=*&id=eq.${rawId}`);
+      if (legacy.length > 0) {
+        const snap = financialService.buildInvoiceSnapshotFromLegacy(legacy[0]);
+        const cust = await sb(`customer?select=id,name,email,phone&id=eq.${snap.client_id}`).catch(() => []);
+        snap.customer = cust[0] || { id: snap.client_id, name: "Valued Client" };
+        snap.client = snap.customer;
+        return snap;
+      }
+    } catch (e) { /* ignore */ }
+
+    throw new Error(`Invoice not found for identifier "${rawId}".`);
+  }
+
+  // Demo mode
+  const cleanId = rawId.toLowerCase();
+  const inv = demo.invoices.find(i => i.id.toLowerCase() === cleanId || cleanId.includes(i.id.toLowerCase()));
+  if (!inv) throw new Error(`Invoice not found for identifier "${idOrNumber}".`);
+  const snap = financialService.buildInvoiceSnapshotFromLegacy(inv);
+  const client = demo.clients.find(c => c.id === inv.clientId);
+  snap.customer = client || { id: inv.clientId, name: "Demo Client" };
+  snap.client = snap.customer;
+  return snap;
+}
+
+async function canonicalRecordPayment(paymentData) {
+  const {
+    idempotencyKey,
+    client_id,
+    customerId,
+    service_request_id,
+    serviceRequestId,
+    invoice_id,
+    invoiceId,
+    amount,
+    method,
+    taxRate,
+    gatewayOrderId,
+    gatewayPaymentId
+  } = paymentData || {};
+
+  // Idempotency check (Mandate #8)
+  const idempKey = idempotencyKey || paymentData?.headers?.["idempotency-key"];
+  if (idempKey) {
+    const existing = financialService.checkAndSetIdempotency(idempKey, null);
+    if (existing.isDuplicate && existing.response) {
+      return existing.response;
+    }
+  }
+
+  const numAmount = financialService.round2(amount);
+  if (!numAmount || numAmount <= 0) {
+    throw new Error("Payment amount must be greater than zero.");
+  }
+
+  const normMethod = String(method || "UPI").toUpperCase().replace(/\s+/g, "_");
+  if (!VALID_METHODS.includes(normMethod)) {
+    throw new Error(`Invalid payment method "${method}". Valid methods: ${VALID_METHODS.join(", ")}`);
+  }
+
+  if (LIVE) {
+    // Mandate #4: Allocation to specific service request or invoice
+    let targetSrId = serviceRequestId || service_request_id;
+    let targetCustomerId = customerId || client_id;
+
+    if (!targetSrId && (invoiceId || invoice_id)) {
+      const invStr = invoiceId || invoice_id;
+      const invMatch = invStr.match(/^INV-2026-([A-Z0-9]{4,8})$/i);
+      if (invMatch) {
+        const shortMatch = invMatch[1].toLowerCase();
+        const found = await sb(`service_request?select=id,customerId&id=ilike.${shortMatch}*`);
+        if (found.length > 0) {
+          targetSrId = found[0].id;
+          targetCustomerId = targetCustomerId || found[0].customerId;
+        }
+      } else if (/^[0-9a-f-]{36}$/i.test(invStr)) {
+        targetSrId = invStr;
+      }
+    }
+
+    if (!targetSrId && targetCustomerId) {
+      const custRequests = await sb(`service_request?select=id,customerId&customerId=eq.${targetCustomerId}&order=createdAt.desc&limit=1`);
+      if (custRequests.length > 0) targetSrId = custRequests[0].id;
+    }
+
+    if (!targetSrId) {
+      throw new Error("Payment must be allocated to a specific service_request_id or invoice_id.");
+    }
+
+    const srRows = await sb(`service_request?select=id,customerId,serviceId,status,service:serviceId(name)&id=eq.${targetSrId}`);
+    if (!srRows.length) throw new Error(`Service request ${targetSrId} not found.`);
+    const sr = srRows[0];
+    targetCustomerId = targetCustomerId || sr.customerId;
+
+    const rate = Number(taxRate != null ? taxRate : 18.00);
+    const taxable = financialService.round2(numAmount / (1 + rate / 100));
+    const tax = financialService.round2(numAmount - taxable);
+
+    const paymentId = crypto.randomUUID();
+    const paidAt = new Date().toISOString();
+
+    const insertPayload = {
+      id: paymentId,
+      customerId: targetCustomerId,
+      serviceRequestId: targetSrId,
+      baseAmount: taxable,
+      taxAmount: tax,
+      discountAmount: 0,
+      totalAmount: numAmount,
+      currency: "INR",
+      method: normMethod,
+      status: "COMPLETED",
+      taxBreakdown: [{ rate, amount: tax, name: "GST" }],
+      gatewayOrderId: gatewayOrderId || null,
+      gatewayPaymentId: gatewayPaymentId || null,
+      paidAt,
+      createdAt: paidAt,
+      updatedAt: paidAt
+    };
+
+    await sbInsert("payment", insertPayload);
+
+    audit.log({
+      action: "record_payment",
+      paymentId,
+      customerId: targetCustomerId,
+      serviceRequestId: targetSrId,
+      amount: numAmount,
+      method: normMethod,
+      idempotencyKey: idempKey || null
+    });
+
+    const updatedInvoice = await canonicalGetInvoiceById(targetSrId);
+    const clientFinancials = await liveClientDetails(targetCustomerId);
+
+    const result = {
+      ok: true,
+      payment_id: paymentId,
+      service_request_id: targetSrId,
+      client_id: targetCustomerId,
+      amount: numAmount,
+      currency: "INR",
+      method: normMethod,
+      status: "COMPLETED",
+      paid_at: paidAt,
+      invoice: updatedInvoice,
+      client_balance: clientFinancials.financials.balance
+    };
+
+    if (idempKey) {
+      financialService.checkAndSetIdempotency(idempKey, result);
+    }
+    return result;
+  }
+
+  // Demo mode
+  const paymentId = `PAY-DEMO-${Date.now()}`;
+  const result = {
+    ok: true,
+    payment_id: paymentId,
+    amount: numAmount,
+    currency: "INR",
+    method: normMethod,
+    status: "COMPLETED",
+    paid_at: new Date().toISOString()
+  };
+  if (idempKey) {
+    financialService.checkAndSetIdempotency(idempKey, result);
+  }
+  return result;
+}
+
+async function canonicalRefundPayment(paymentId, refundData) {
+  const { amount, reason, idempotencyKey } = refundData || {};
+  const numAmount = financialService.round2(amount);
+  if (!numAmount || numAmount <= 0) {
+    throw new Error("Refund amount must be greater than zero.");
+  }
+
+  if (idempotencyKey) {
+    const existing = financialService.checkAndSetIdempotency(idempotencyKey, null);
+    if (existing.isDuplicate && existing.response) return existing.response;
+  }
+
+  if (LIVE) {
+    const pRows = await sb(`payment?select=*&id=eq.${paymentId}`);
+    if (!pRows.length) throw new Error(`Payment ${paymentId} not found.`);
+    const payment = pRows[0];
+    const prevRefunded = financialService.round2(payment.refundAmount || 0);
+    const newTotalRefunded = financialService.round2(prevRefunded + numAmount);
+    if (newTotalRefunded > Number(payment.totalAmount)) {
+      throw new Error(`Refund amount ₹${numAmount} exceeds eligible refundable amount (Paid: ₹${payment.totalAmount}, Already refunded: ₹${prevRefunded}).`);
+    }
+
+    const refundedAt = new Date().toISOString();
+    const newStatus = newTotalRefunded >= Number(payment.totalAmount) ? "REFUNDED" : "COMPLETED";
+
+    await sbWrite(`payment?id=eq.${paymentId}`, {
+      refundAmount: newTotalRefunded,
+      refundedAt,
+      status: newStatus,
+      updatedAt: refundedAt
+    });
+
+    audit.log({
+      action: "refund_payment",
+      paymentId,
+      refundAmount: numAmount,
+      totalRefunded: newTotalRefunded,
+      reason: reason || "Client refund request",
+      idempotencyKey: idempotencyKey || null
+    });
+
+    const updatedInvoice = await canonicalGetInvoiceById(payment.serviceRequestId);
+    const clientFinancials = await liveClientDetails(payment.customerId);
+
+    const result = {
+      ok: true,
+      payment_id: paymentId,
+      refund_amount: numAmount,
+      total_refunded: newTotalRefunded,
+      currency: "INR",
+      status: newStatus,
+      refunded_at: refundedAt,
+      invoice: updatedInvoice,
+      client_balance: clientFinancials.financials.balance
+    };
+
+    if (idempotencyKey) {
+      financialService.checkAndSetIdempotency(idempotencyKey, result);
+    }
+    return result;
+  }
+
+  // Demo mode
+  return { ok: true, payment_id: paymentId, refund_amount: numAmount, status: "REFUNDED" };
+}
+
+// ============================================================
 // Public API
 // ============================================================
 
@@ -1330,6 +1801,15 @@ const LIVE = MODE === "supabase";
 
 module.exports = {
   MODE,
+
+  // --- Canonical Financial Service Endpoints ---
+  getFinancialOverview: async ()  => canonicalGetFinancialOverview(),
+  getClientFinancials:  async (x) => canonicalGetClientFinancials(x),
+  getInvoices:          async (c) => canonicalGetInvoices(c),
+  getClientRequests:   async (c) => canonicalGetClientRequests(c),
+  getInvoiceById:       async (i) => canonicalGetInvoiceById(i),
+  recordPayment:        async (p) => canonicalRecordPayment(p),
+  refundPayment:        async (i, r) => canonicalRefundPayment(i, r),
 
   // --- Existing read tools ---
   getCompanyOverview:  async ()  => LIVE ? liveCompanyOverview()    : demoCompanyOverview(),

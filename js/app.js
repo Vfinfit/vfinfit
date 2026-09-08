@@ -5709,11 +5709,12 @@ const FinfitApp = {
       const user = FinfitAPI.getCurrentUser();
       const cust = await this.resolveMyCustomer();
       if (Array.isArray(allReqs)) {
-        myReqs = allReqs.filter(r => (user && (r.customerName === user.name || r.customerEmail === user.email)) || (cust && r.customerId === cust.id));
-        // If logged in as customer and no own-records matched, display allReqs for demo/client preview if user is client
-        if (myReqs.length === 0 && allReqs.length > 0 && (!user || user.email === 'client@finfit.io' || user.role === 'CUSTOMER')) {
-          myReqs = allReqs;
-        }
+        // SECURITY: Only show records belonging to this customer. Never fall
+        // through to showing all requests regardless of match count.
+        myReqs = allReqs.filter(r =>
+          (user && (r.customerName === user.name || r.customerEmail === user.email)) ||
+          (cust && r.customerId === cust.id)
+        );
       }
     } catch (err) {
       console.warn("renderCustomerRequests error:", err);

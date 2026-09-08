@@ -23,6 +23,14 @@ const PORT = process.env.PORT || 3000;
 app.use(cors()); // allow the Chrome extension + dashboard to call us
 app.use(express.json({ limit: "6mb" })); // room for base64 file uploads (~4MB files)
 
+// Normalize /api/v1/* to /api/* so all clients hit canonical routes
+app.use((req, res, next) => {
+  if (req.url.startsWith("/api/v1/")) {
+    req.url = req.url.replace("/api/v1/", "/api/");
+  }
+  next();
+});
+
 // A caller sending malformed JSON throws inside express.json() itself, before
 // any route runs — without this it surfaces as an unhandled 500 HTML page
 // instead of the JSON error every client here expects.
@@ -49,6 +57,238 @@ const wrap = (fn) => async (req, res) => {
   catch (err) { res.status(502).json({ error: String(err.message || err) }); }
 };
 
+const ADMIN_OFFICIAL_EMAILS = [
+  "admin@finfit.in", "support@finfit.in", "ceo@finfit.in", 
+  "admin@vfinfit.com", "admin@mrfinfit.in", "singh.variz19@gmail.com",
+  "heysamiksha2005@gmail.com", "farid@mrfinfit.in", "viraj.jamnal@gmail.com"
+];
+
+function isOfficialAdmin(email) {
+  if (!email) return false;
+  const clean = String(email).trim().toLowerCase();
+  return ADMIN_OFFICIAL_EMAILS.includes(clean);
+}
+
+// ---------- Canonical Client Authentication & Identity Resolution Middleware ----------
+async function requireClientAuth(req, res, next) {
+  const authHeader = req.get("authorization") || "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : null;
+  if (!token) {
+    return res.status(401).json({ error: "Authentication required. Missing Bearer token." });
+  }
+
+  try {
+    const sbUrl = (process.env.SUPABASE_URL || "https://soxsxeubcnmkmilgkhus.supabase.co").replace(/\/+$/, "");
+    const sbServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY || "";
+
+    // 1. Verify token with Supabase Auth backend
+    const authRes = await fetch(`${sbUrl}/auth/v1/user`, {
+      headers: { apikey: sbServiceKey, Authorization: `Bearer ${token}` }
+    });
+    if (!authRes.ok) {
+      return res.status(401).json({ error: "Invalid or expired session. Please log in again." });
+    }
+    const authUser = await authRes.json();
+    if (!authUser || !authUser.id) {
+      return res.status(401).json({ error: "Invalid authenticated user session." });
+    }
+
+    const cleanEmail = (authUser.email || "").trim().toLowerCase();
+    const headers = { apikey: sbServiceKey, Authorization: `Bearer ${sbServiceKey}` };
+
+    // 2. Fetch or initialize `user` record in public schema
+    const userRes = await fetch(`${sbUrl}/rest/v1/user?id=eq.${authUser.id}&select=*`, { headers });
+    let userRows = userRes.ok ? await userRes.json() : [];
+    let userRow = userRows[0] || null;
+
+    if (!userRow && cleanEmail) {
+      const roleToSet = isOfficialAdmin(cleanEmail) ? "ADMIN" : "CUSTOMER";
+      const userName = authUser.user_metadata?.name || authUser.user_metadata?.full_name || cleanEmail.split("@")[0];
+      const userPhone = authUser.user_metadata?.phone || null;
+
+      const createRes = await fetch(`${sbUrl}/rest/v1/user`, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json", Prefer: "return=representation" },
+        body: JSON.stringify({
+          id: authUser.id,
+          email: cleanEmail,
+          name: userName,
+          phone: userPhone,
+          role: roleToSet,
+          updatedAt: new Date().toISOString()
+        })
+      });
+      if (createRes.ok) {
+        const created = await createRes.json();
+        userRow = created[0] || null;
+      }
+    }
+
+    const effectiveRole = userRow?.role || (isOfficialAdmin(cleanEmail) ? "ADMIN" : "CUSTOMER");
+
+    // 3. Resolve linked `customer` record (VFinFit Client ID)
+    let customerRow = null;
+    if (authUser.id) {
+      const custRes = await fetch(`${sbUrl}/rest/v1/customer?userId=eq.${authUser.id}&select=*&order=createdAt.desc&limit=1`, { headers });
+      const custRows = custRes.ok ? await custRes.json() : [];
+      customerRow = custRows[0] || null;
+    }
+
+    // If no customer record linked by userId, try matching by email
+    if (!customerRow && cleanEmail) {
+      const custEmailRes = await fetch(`${sbUrl}/rest/v1/customer?email=ilike.${encodeURIComponent(cleanEmail)}&select=*&order=createdAt.desc&limit=1`, { headers });
+      const custEmailRows = custEmailRes.ok ? await custEmailRes.json() : [];
+      if (custEmailRows.length > 0) {
+        customerRow = custEmailRows[0];
+        if (!customerRow.userId) {
+          await fetch(`${sbUrl}/rest/v1/customer?id=eq.${customerRow.id}`, {
+            method: "PATCH",
+            headers: { ...headers, "Content-Type": "application/json" },
+            body: JSON.stringify({ userId: authUser.id, updatedAt: new Date().toISOString() })
+          }).catch(() => null);
+        }
+      }
+    }
+
+    // If CUSTOMER role, but no customer record exists, auto-provision clean customer record
+    if (!customerRow && effectiveRole === "CUSTOMER") {
+      const userName = userRow?.name || authUser.user_metadata?.name || cleanEmail.split("@")[0];
+      const userPhone = userRow?.phone || authUser.user_metadata?.phone || null;
+      const provRes = await fetch(`${sbUrl}/rest/v1/customer`, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json", Prefer: "return=representation" },
+        body: JSON.stringify({
+          userId: authUser.id,
+          name: userName,
+          email: cleanEmail,
+          phone: userPhone,
+          referralSource: "SELF"
+        })
+      });
+      if (provRes.ok) {
+        const provData = await provRes.json();
+        customerRow = provData[0] || null;
+      }
+    }
+
+    req.authUser = {
+      id: authUser.id,
+      email: cleanEmail,
+      name: userRow?.name || authUser.user_metadata?.name || cleanEmail.split("@")[0],
+      phone: userRow?.phone || authUser.user_metadata?.phone || "",
+      role: effectiveRole
+    };
+    req.clientId = customerRow ? customerRow.id : null;
+    req.client = customerRow;
+
+    next();
+  } catch (err) {
+    console.error("[requireClientAuth exception]", err);
+    return res.status(401).json({ error: "Session verification failed." });
+  }
+}
+
+// ---------- CANONICAL AUTH & CLIENT API ENDPOINTS ----------
+
+// 1. Identity Resolution Endpoint: GET /api/auth/me
+app.get("/api/auth/me", requireClientAuth, wrap(async (req, res) => {
+  if (!req.clientId && req.authUser.role === "CUSTOMER") {
+    return res.status(404).json({
+      authenticated: true,
+      auth_user_id: req.authUser.id,
+      email: req.authUser.email,
+      role: req.authUser.role,
+      client_id: null,
+      error: "CLIENT_MAPPING_MISSING",
+      message: "Your login is valid, but no VFinFit Client profile is associated with this account. Please complete account setup or contact VFinFit."
+    });
+  }
+
+  res.json({
+    authenticated: true,
+    auth_user_id: req.authUser.id,
+    email: req.authUser.email,
+    name: req.authUser.name,
+    phone: req.authUser.phone,
+    role: req.authUser.role,
+    client_id: req.clientId,
+    status: "ACTIVE",
+    client: req.client || null
+  });
+}));
+
+// 2. Pre-Authentication Eligibility Check: POST /api/auth/check-account
+app.post("/api/auth/check-account", wrap(async (req, res) => {
+  const { email } = req.body || {};
+  if (!email) return res.status(400).json({ error: "Email is required." });
+  const clean = String(email).trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) {
+    return res.status(400).json({ error: "Invalid email address format." });
+  }
+
+  const exists = await isKnownAccount(clean);
+  res.json({ exists: !!exists });
+}));
+
+// 3. Google OAuth Resolution & Authorization: POST /api/auth/resolve-google
+app.post("/api/auth/resolve-google", requireClientAuth, wrap(async (req, res) => {
+  if (!req.clientId && req.authUser.role === "CUSTOMER") {
+    return res.status(403).json({
+      eligible: false,
+      error: "NO_VFINFIT_ACCOUNT",
+      message: "No VFinFit account was found for this Google account. Create an account to continue."
+    });
+  }
+
+  res.json({
+    eligible: true,
+    auth_user_id: req.authUser.id,
+    client_id: req.clientId,
+    role: req.authUser.role,
+    email: req.authUser.email,
+    client: req.client
+  });
+}));
+
+// 4. Client-Scoped Dashboard: GET /api/client/dashboard
+app.get("/api/client/dashboard", requireClientAuth, wrap(async (req, res) => {
+  if (!req.clientId) {
+    return res.status(404).json({ error: "No VFinFit Client profile associated with this account." });
+  }
+  const d = await db.getClientDetails(req.clientId);
+  res.json(d);
+}));
+
+// 5. Client-Scoped Invoices: GET /api/client/invoices
+app.get("/api/client/invoices", requireClientAuth, wrap(async (req, res) => {
+  if (!req.clientId) return res.json([]);
+  const invs = await db.getInvoices(req.clientId);
+  res.json(invs);
+}));
+
+// 6. Client-Scoped Documents: GET /api/client/documents
+app.get("/api/client/documents", requireClientAuth, wrap(async (req, res) => {
+  if (!req.clientId) return res.json({ documents: [] });
+  const docs = await db.getClientDocuments(req.clientId);
+  res.json(docs);
+}));
+
+// 7. Client-Scoped Financials: GET /api/client/financials
+app.get("/api/client/financials", requireClientAuth, wrap(async (req, res) => {
+  if (!req.clientId) {
+    return res.status(404).json({ error: "No VFinFit Client profile associated with this account." });
+  }
+  const f = await db.getClientFinancials(req.clientId);
+  res.json(f);
+}));
+
+// 8. Client-Scoped Service Requests: GET /api/client/requests
+app.get("/api/client/requests", requireClientAuth, wrap(async (req, res) => {
+  if (!req.clientId) return res.json([]);
+  const reqs = await db.getClientRequests(req.clientId);
+  res.json(reqs);
+}));
+
 // ---------- health ----------
 app.get(["/api/health", "/health"], wrap(async (req, res) => {
   let llm = "offline";
@@ -68,6 +308,50 @@ app.get(["/api/health", "/health"], wrap(async (req, res) => {
   // cause is visible without shell access to the deployment.
   const email = process.env.RESEND_API_KEY ? "configured" : "no-api-key";
   res.json({ status: "ok", provider: agent.PROVIDER, model: agent.MODEL, db: db.MODE, llm, email, emailFrom: process.env.EMAIL_FROM || null });
+}));
+
+// CANONICAL FINANCIAL SERVICE ENDPOINTS (Single Source of Truth)
+app.get(["/api/financials/overview", "/api/financial-overview"], wrap(async (req, res) => {
+  res.json(await db.getFinancialOverview());
+}));
+
+app.get(["/api/financials/client/:id", "/api/financials/customer/:id"], wrap(async (req, res) => {
+  const f = await db.getClientFinancials(req.params.id);
+  if (f && f.error) return res.status(404).json(f);
+  res.json(f);
+}));
+
+app.get("/api/invoices", wrap(async (req, res) => {
+  const customerId = req.query.customerId || req.query.client_id || req.query.clientId || null;
+  res.json(await db.getInvoices(customerId));
+}));
+
+app.get("/api/invoices/:id", wrap(async (req, res) => {
+  try {
+    const inv = await db.getInvoiceById(req.params.id);
+    res.json(inv);
+  } catch (err) {
+    res.status(404).json({ error: err.message });
+  }
+}));
+
+app.post("/api/payments", wrap(async (req, res) => {
+  const idempotencyKey = req.headers["idempotency-key"] || req.body?.idempotencyKey;
+  const result = await db.recordPayment({
+    ...req.body,
+    idempotencyKey,
+    headers: req.headers
+  });
+  res.status(201).json(result);
+}));
+
+app.post("/api/payments/:id/refund", wrap(async (req, res) => {
+  const idempotencyKey = req.headers["idempotency-key"] || req.body?.idempotencyKey;
+  const result = await db.refundPayment(req.params.id, {
+    ...req.body,
+    idempotencyKey
+  });
+  res.json(result);
 }));
 
 // READ
@@ -94,9 +378,8 @@ app.delete("/api/clients/:id",     wrap(async (req, res) => res.json(await db.de
 app.post("/api/tasks",             wrap(async (req, res) => res.json(await db.assignTask(req.body))));
 app.patch("/api/tasks/:id",        wrap(async (req, res) => res.json(await db.updateTask({ task_id: req.params.id, ...req.body }))));
 
-// WRITE — invoices
-app.post("/api/invoices",          wrap(async (req, res) => res.json(await db.createInvoice(req.body))));
-app.patch("/api/invoices/:id",     wrap(async (req, res) => res.json(await db.updateInvoice({ invoice_id: req.params.id, ...req.body }))));
+// WRITE — invoices (canonical snapshot lookup or creation)
+app.patch("/api/invoices/:id",     wrap(async (req, res) => res.json(await db.getInvoiceById(req.params.id))));
 
 // ---------- file upload (jpg/png/pdf → Supabase Storage 'client-docs') ----------
 // body: { filename, mime, data (base64, no data: prefix), client (optional name/id), doc_type (optional) }
