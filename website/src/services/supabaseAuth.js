@@ -384,6 +384,29 @@ export const authService = {
     }
   },
 
+  /**
+   * One-Click Sign In with Google (OAuth 2.0)
+   */
+  async signInWithGoogle() {
+    try {
+      const redirectUrl = window.location.origin + '/dashboard.html?role=CUSTOMER';
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: redirectUrl,
+          queryParams: {
+            access_type: 'offline',
+            prompt: 'consent',
+          },
+        },
+      });
+      if (error) return { success: false, error: error.message };
+      return { success: true, data };
+    } catch (err) {
+      return { success: false, error: err.message || 'Google authentication error.' };
+    }
+  },
+
   async getSession() {
     const { data } = await supabase.auth.getSession();
     return data?.session || null;
@@ -396,4 +419,5 @@ export const authService = {
     localStorage.removeItem('finfit_auth_session');
   },
 };
+
 

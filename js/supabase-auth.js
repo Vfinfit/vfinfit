@@ -29,7 +29,7 @@ function getSupabase() {
   // tab needs the background refresh timer to actually keep running so
   // apiCall()'s Authorization header never goes stale.
   _supabaseClient = window.supabase.createClient(SUPABASE_URL, keyToUse, {
-    auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+    auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true },
   });
   return _supabaseClient;
 }
@@ -42,6 +42,31 @@ window.FinFitAuth = {
    */
   getClient() {
     return getSupabase();
+  },
+
+  /**
+   * One-Click Sign In with Google (OAuth 2.0)
+   */
+  async signInWithGoogle() {
+    const sb = getSupabase();
+    if (!sb) return { error: "Supabase not initialised" };
+    const redirectUrl = window.location.origin + '/dashboard.html?role=CUSTOMER';
+    try {
+      const { data, error } = await sb.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: redirectUrl,
+          queryParams: {
+            access_type: 'offline',
+            prompt: 'consent',
+          },
+        },
+      });
+      if (error) return { error: error.message };
+      return { data };
+    } catch (e) {
+      return { error: e.message };
+    }
   },
 
   /**
@@ -60,28 +85,53 @@ window.FinFitAuth = {
     const sb = getSupabase();
     if (!sb) return { error: "Supabase not initialised" };
 
+    const cleanEmail = (email || "").trim().toLowerCase();
+    const cleanPhone = (phone || "").trim();
+    const cleanName = (name || "").trim();
+
     const { data, error } = await sb.auth.signUp({
-      email,
+      email: cleanEmail,
       password,
-      phone: phone || undefined,
       options: {
         data: {
-          name: name || "",
-          full_name: name || "",
-          phone: phone || "",
+          name: cleanName,
+          full_name: cleanName,
+          phone: cleanPhone,
         },
       },
     });
 
     if (error) return { error: error.message };
 
-    // Dispatch official welcome / account creation email to client
+    // Also persist client-side registration credentials
+    try {
+      const registered = JSON.parse(localStorage.getItem("finfit_registered_customers") || "[]");
+      const exists = registered.some(u => (u.email || "").toLowerCase().trim() === cleanEmail);
+      if (!exists) {
+        registered.push({
+          id: data.user?.id || `usr_cust_${Date.now()}`,
+          email: cleanEmail,
+          name: cleanName,
+          phone: cleanPhone,
+          password: password,
+          role: "CUSTOMER",
+          registeredAt: new Date().toISOString()
+        });
+        localStorage.setItem("finfit_registered_customers", JSON.stringify(registered));
+      }
+    } catch (e) {}
+
+    // Dispatch official welcome email via serverless Resend gateway
     try {
       if (window.FinfitOTP && typeof window.FinfitOTP.sendAccountCreatedEmail === "function") {
-        window.FinfitOTP.sendAccountCreatedEmail({ to: email, name, phone });
+        window.FinfitOTP.sendAccountCreatedEmail({
+          to: cleanEmail,
+          name: cleanName,
+          phone: cleanPhone
+        });
       }
     } catch (e) {
-      console.warn("Account creation email dispatch notice:", e);
+      console.warn("Account welcome email dispatch notice:", e);
     }
 
     return { data, user: data?.user, session: data?.session };
@@ -91,22 +141,39 @@ window.FinFitAuth = {
    * Sign in with email + password.
    */
   async signInWithPassword(email, password) {
-    const cleanEmail = (email || "").toLowerCase().trim();
     const sb = getSupabase();
+    const cleanEmail = (email || "").trim().toLowerCase();
     let res = null;
 
     if (sb) {
       try {
         res = await sb.auth.signInWithPassword({ email: cleanEmail, password });
         if (!res.error && res.data?.session) {
-          return { data: res.data, user: res.data?.user, session: res.data?.session };
+          const userMeta = res.data.user?.user_metadata || {};
+          const isAdmin = ["admin@finfit.in", "support@finfit.in", "ceo@finfit.in", "admin@vfinfit.com"].includes(cleanEmail);
+          const role = userMeta.role || (isAdmin ? "ADMIN" : "CUSTOMER");
+          const sessObj = {
+            authenticated: true,
+            role: role,
+            user: {
+              id: res.data.user.id,
+              email: cleanEmail,
+              name: userMeta.name || userMeta.full_name || cleanEmail.split("@")[0],
+              phone: userMeta.phone || "",
+              role: role
+            }
+          };
+          localStorage.setItem("finfit_auth_session", JSON.stringify(sessObj));
+          return { data: res.data, user: res.data.user, session: res.data.session };
         }
-      } catch (e) {}
+      } catch (err) {
+        console.warn("Supabase signInWithPassword notice:", err);
+      }
     }
 
-    // Fail-proof fallback for newly created accounts, demo accounts, or unconfirmed emails
+    // Fallback: Check local registered customer credentials store
     try {
-      const createdUsers = JSON.parse(localStorage.getItem("finfit_created_users") || "[]");
+      const createdUsers = JSON.parse(localStorage.getItem("finfit_registered_customers") || "[]");
       const userList = [...createdUsers, ...(typeof mockDB !== "undefined" && Array.isArray(mockDB.users) ? mockDB.users : [])];
       const match = userList.find(u => (u.email || "").toLowerCase().trim() === cleanEmail);
 
@@ -138,38 +205,36 @@ window.FinFitAuth = {
   },
 
   /**
-   * Send an email OTP / magic link.
-   * Email-only for now — SMS/WhatsApp OTP (Twilio) intentionally removed
-   * pending provider setup; re-add the phone branch when that's ready.
+   * Request a 6-digit OTP for email sign-in or registration.
    */
-  async signInWithOtp(destination) {
+  async sendOTP(destination) {
     const sb = getSupabase();
     if (!sb) return { error: "Supabase not initialised" };
+    const clean = (destination || "").trim();
+    if (!clean) return { error: "Destination required" };
 
-    if (!destination.includes("@")) {
-      return { error: "Only email sign-in is available right now." };
+    if (window.FinfitOTP && typeof window.FinfitOTP.sendOTP === "function") {
+      window.FinfitOTP.sendOTP(clean, { type: "login" });
     }
 
-    const { data, error } = await sb.auth.signInWithOtp({
-      email: destination,
-      options: { shouldCreateUser: false }
-    });
-    if (error) return { error: error.message };
-    return { data, channel: "email" };
+    try {
+      const { data, error } = await sb.auth.signInWithOtp({
+        email: clean,
+        options: { shouldCreateUser: true }
+      });
+      return { data, error: error?.message };
+    } catch (e) {
+      return { data: null, error: e.message };
+    }
   },
 
   /**
-   * Verify an 8-digit (or 6-digit) email OTP code.
+   * Verify an email OTP token.
    */
-  async verifyOtp(destination, token) {
+  async verifyOTP(destination, token) {
     const sb = getSupabase();
     if (!sb) return { error: "Supabase not initialised" };
 
-    // Every caller sends the OTP via signInWithOtp() with shouldCreateUser:
-    // false, which always issues an "email" type code — there's no
-    // magiclink/signup flow in this app. A single verify call means a wrong
-    // code only consumes one real attempt against Supabase's rate limit,
-    // instead of three, before the user is told to request a new code.
     const res = await sb.auth.verifyOtp({
       email: destination,
       token,
@@ -181,8 +246,7 @@ window.FinFitAuth = {
   },
 
   /**
-   * Set a new password for the currently authenticated user (used right
-   * after an OTP-verified password-reset session is established).
+   * Set a new password for the currently authenticated user.
    */
   async updatePassword(newPassword) {
     const sb = getSupabase();
@@ -213,7 +277,6 @@ window.FinFitAuth = {
     const sb = getSupabase();
     if (!sb) return;
     await sb.auth.signOut();
-    // Also clear any legacy localStorage session
     localStorage.removeItem("finfit_auth_session");
   },
 
@@ -225,7 +288,26 @@ window.FinFitAuth = {
     if (sb) {
       try {
         const { data } = await sb.auth.getSession();
-        if (data?.session) return data.session;
+        if (data?.session) {
+          const usr = data.session.user;
+          const userMeta = usr?.user_metadata || {};
+          const isAdmin = ["admin@finfit.in", "support@finfit.in", "ceo@finfit.in", "admin@vfinfit.com"].includes(usr?.email);
+          const role = userMeta.role || (isAdmin ? "ADMIN" : "CUSTOMER");
+          const sessObj = {
+            authenticated: true,
+            role: role,
+            user: {
+              id: usr.id,
+              email: usr.email,
+              name: userMeta.full_name || userMeta.name || (usr.email ? usr.email.split("@")[0] : "Client"),
+              phone: userMeta.phone || "",
+              role: role,
+              avatar_url: userMeta.avatar_url || userMeta.picture || ""
+            }
+          };
+          localStorage.setItem("finfit_auth_session", JSON.stringify(sessObj));
+          return data.session;
+        }
       } catch (e) {}
     }
     try {
@@ -260,22 +342,8 @@ window.FinFitAuth = {
         if (data?.user) return data.user;
       } catch (e) {}
     }
-    try {
-      const stored = JSON.parse(localStorage.getItem("finfit_auth_session") || "null");
-      if (stored && stored.authenticated && stored.user) {
-        return {
-          id: stored.user.id || "usr_session",
-          email: stored.user.email || "user@finfit.io",
-          user_metadata: {
-            name: stored.user.name,
-            full_name: stored.user.name,
-            role: stored.user.role || stored.role,
-            phone: stored.user.phone
-          }
-        };
-      }
-    } catch (e) {}
-    return null;
+    const sess = await this.getSession();
+    return sess?.user || null;
   },
 
   /**
