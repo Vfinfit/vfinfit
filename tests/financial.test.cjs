@@ -1,0 +1,10 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const {paymentSummary}=require('../ai-agent/server/server/portal-finance');
+const {calculateServiceRequestFinancials,calculateCompanyMetrics}=require('../ai-agent/server/server/financial_service');
+const payment={id:'p1',serviceRequestId:'r1',baseAmount:'100',discountAmount:'10',taxAmount:'0',totalAmount:'90',status:'COMPLETED',refundAmount:'0',currency:'INR'};
+test('completed payment and full refund net to zero, not negative',()=>{assert.deepEqual(paymentSummary([{...payment,status:'REFUNDED',refundAmount:'90'}]),{currency:'INR',gross:90,refunds:90,net:0,pending:0,netTax:0});});
+test('failed and cancelled attempts are not collected or outstanding',()=>{assert.equal(paymentSummary([{...payment,status:'FAILED'},{...payment,status:'CANCELLED'},{...payment,status:'PENDING'}]).pending,90);assert.equal(paymentSummary([{...payment,status:'FAILED'}]).gross,0);});
+test('money arithmetic uses cents and respects partial refunds',()=>{const r=paymentSummary([{...payment,totalAmount:'0.10'},{...payment,totalAmount:'0.20'},{...payment,totalAmount:'118',taxAmount:'18',refundAmount:'59',status:'PARTIALLY_REFUNDED'}]);assert.equal(r.net,59.3);assert.equal(r.netTax,9);});
+test('invalid refunds or mixed currency never produce misleading sums',()=>{assert.throws(()=>paymentSummary([{...payment,refundAmount:100}]));assert.throws(()=>paymentSummary([{...payment,currency:'USD'}]));assert.throws(()=>paymentSummary([{...payment,totalAmount:'not-money'}]));});
+test('canonical invoice preserves saved zero-tax discount snapshot',()=>{const inv=calculateServiceRequestFinancials({id:'r1',createdAt:'2026-09-10'},[payment]);assert.equal(inv.billed.final_invoice_amount,90);assert.equal(inv.billed.discount,10);assert.equal(inv.billed.tax_amount,0);});
+test('company collection includes refunded originals once',()=>{const r=calculateCompanyMetrics([],[{id:'r1'}],[{...payment,status:'REFUNDED',refundAmount:90}]);assert.equal(r.revenue.gross_collected_revenue,90);assert.equal(r.revenue.net_collected_revenue,0);});

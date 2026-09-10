@@ -30,11 +30,11 @@ export default function StaffLoginModal({ isOpen, onClose, onSwitchToClient }) {
     setError('');
     setLoading(true);
 
-    const emailToUse = (userId && userId.includes('@')) ? userId : (userId ? `${userId.trim()}@finfit.io` : emailPlaceholder);
+    const emailToUse = (userId && userId.includes('@')) ? userId : userId.trim();
 
     const res = await authService.signIn({
       email: emailToUse,
-      password: password || 'Admin@123',
+      password: password,
       roleHint: role,
     });
 
@@ -44,20 +44,20 @@ export default function StaffLoginModal({ isOpen, onClose, onSwitchToClient }) {
       return;
     }
 
-    // Role-based security check: Reject customer accounts from staff portal
-    if (res.user?.role === 'CUSTOMER' && !isAdmin && role !== 'AGENT') {
-      setError('Customer accounts cannot access Employee/Admin workspace. Please use the Customer Portal.');
-      return;
+    // Authoritative role resolution & strict workspace routing
+    const userRole = res.user?.role || (res.targetWorkspace === '/admin' ? 'ADMIN' : res.targetWorkspace === '/kiosk' ? 'AGENT' : 'CUSTOMER');
+    const targetUrl = res.targetWorkspace || (userRole === 'ADMIN' ? '/admin' : userRole === 'AGENT' ? '/kiosk' : '/client');
+
+    let msg = `✓ Authenticated as ${userRole}. Redirecting to ${targetUrl === '/admin' ? 'Company OS' : targetUrl === '/kiosk' ? 'Kiosk Workspace' : 'Client Portal'}…`;
+    if (userRole === 'CUSTOMER') {
+      msg = '✓ Client credentials recognized. Redirecting strictly to your Client Portal…';
     }
 
-    const targetRole = (res.user?.role === 'AGENT' || role === 'AGENT') ? 'AGENT' : 'ADMIN';
-    const redirectUrl = `/dashboard.html?role=${targetRole}`;
-
-    setSuccess(true);
+    setSuccess(msg);
     setTimeout(() => {
       onClose();
-      window.location.href = redirectUrl;
-    }, 450);
+      window.location.href = targetUrl;
+    }, 550);
   };
 
   return (
@@ -123,7 +123,7 @@ export default function StaffLoginModal({ isOpen, onClose, onSwitchToClient }) {
 
           {success && (
             <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs font-bold text-emerald-800">
-              ✓ Authenticated as {role}. Redirecting to Workspace…
+              {typeof success === 'string' ? success : `✓ Authenticated as ${role}. Redirecting to Workspace…`}
             </div>
           )}
 

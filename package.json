@@ -4,7 +4,10 @@
   "description": "Vfinfit Financial & Tax Solutions Platform",
   "scripts": {
     "build": "node build.js",
-    "test:e2e": "npx playwright test"
+    "test:e2e": "npx playwright test",
+    "dev": "node scripts/dev-api.cjs",
+    "dev:website": "npm --prefix website run dev",
+    "test": "node --test tests/*.test.cjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.42.0",

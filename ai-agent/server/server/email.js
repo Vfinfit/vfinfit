@@ -1,68 +1,18 @@
-// ============================================================
-// Minimal Resend wrapper for transactional email — receipts only.
-// Dependency-free (plain fetch), ported from finfit-backend's
-// src/lib/utils/notify/email.ts to keep this service standalone.
-// No-ops with a console warning when RESEND_API_KEY isn't set so
-// local/dev doesn't crash.
-// ============================================================
-
-const DEFAULT_KEY = "re_UCy4MqLP_MsGfKmc2C3aTzpQqdowjJczR";
-const SENDER_PRIMARY = process.env.EMAIL_FROM || "Vfinfit <support@vfinfit.com>";
-const SENDER_ALT = "Vfinfit <support@vfinfit.in>";
-const SENDER_LEGACY = "Vfinfit <support@mrfinfit.in>";
-const SENDER_FALLBACK = "Vfinfit <onboarding@resend.dev>";
-
-async function sendEmail(to, subject, html, attachments) {
-  const keysToTry = [];
-  if (process.env.RESEND_API_KEY && process.env.RESEND_API_KEY.startsWith("re_")) {
-    keysToTry.push(process.env.RESEND_API_KEY);
-  }
-  if (!keysToTry.includes(DEFAULT_KEY)) {
-    keysToTry.push(DEFAULT_KEY);
-  }
-
-  let lastError = null;
-
-  for (const apiKey of keysToTry) {
-    // Generate unique list of senders to try in order of brand preference
-    const fromAddresses = [...new Set([SENDER_PRIMARY, SENDER_ALT, SENDER_LEGACY, SENDER_FALLBACK])];
-
-    for (const fromAddr of fromAddresses) {
-      try {
-        const body = {
-          from: fromAddr,
-          to,
-          subject,
-          html
-        };
-        if (attachments && attachments.length) body.attachments = attachments;
-
-        const res = await fetch("https://api.resend.com/emails", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(body)
-        });
-
-        if (res.ok) {
-          const data = await res.json().catch(() => ({}));
-          console.log(`[email] Resend send succeeded from ${fromAddr} to ${to}, id: ${data.id}`);
-          return { ok: true, id: data.id, sender: fromAddr };
-        } else {
-          const errText = await res.text().catch(() => "<no body>");
-          lastError = `Resend status ${res.status} from ${fromAddr}: ${errText}`;
-          console.warn(`[email] Attempt failed (${res.status}) from ${fromAddr}: ${errText}`);
-        }
-      } catch (err) {
-        lastError = err.message;
-        console.warn(`[email] Network exception from ${fromAddr}:`, err);
-      }
-    }
-  }
-
-  return { ok: false, error: lastError };
+// Transactional provider; an accepted message is not proof of inbox delivery.
+async function sendEmail(to, subject, html, attachments, idempotencyKey) {
+  const key = process.env.RESEND_API_KEY;
+  const from = process.env.EMAIL_FROM;
+  if (!key || !from) return { ok: false, error: 'Email provider is not configured.' };
+  if (process.env.NOTIFICATIONS_DRY_RUN === 'true') return { ok: false, error: 'Notification delivery is disabled for local testing.' };
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}) },
+      body: JSON.stringify({ from, to, subject, html, ...(attachments?.length ? { attachments } : {}) }), signal: AbortSignal.timeout(12000)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.id) return { ok: false, error: `Email provider rejected the request (${response.status}).` };
+    return { ok: true, id: data.id };
+  } catch (_) { return { ok: false, error: 'Email provider could not be reached.' }; }
 }
 
 const METHOD_LABELS = {

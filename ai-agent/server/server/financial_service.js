@@ -19,7 +19,8 @@ const crypto = require("crypto");
 
 // Floating-point safe decimal rounding to 2 places (paise precision)
 function round2(num) {
-  if (num === null || num === undefined || isNaN(num)) return 0;
+  if (num === null || num === undefined) return 0;
+  if (!Number.isFinite(Number(num))) throw new Error("Invalid financial amount.");
   return Math.round((Number(num) + Number.EPSILON) * 100) / 100;
 }
 
@@ -66,10 +67,11 @@ function checkAndSetIdempotency(key, payload) {
  * @param {Object} offer - Applied offer (optional)
  */
 function calculateServiceRequestFinancials(sr, payments = [], pricing = null, offer = null) {
-  const srPayments = (payments || []).filter(p => p.serviceRequestId === sr.id);
+  const srPayments = (payments || []).filter(p => p.serviceRequestId === sr.id)
+    .sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")) || String(a.id).localeCompare(String(b.id)));
   
   // Support either single pricing object or map keyed by serviceId
-  let activePricing = pricing;
+  let activePricing = pricing || sr.pricing;
   if (pricing && typeof pricing === "object" && !pricing.basePrice && sr.serviceId && pricing[sr.serviceId]) {
     activePricing = pricing[sr.serviceId];
   }
@@ -77,17 +79,16 @@ function calculateServiceRequestFinancials(sr, payments = [], pricing = null, of
   // Prefer pricing stored on existing payment record; fallback to catalog pricing or 0
   const primaryPayment = srPayments[0];
   let baseFee = 0;
-  let taxRate = 18.00;
+  let taxRate = 0;
   let discountAmount = 0;
 
   if (primaryPayment && primaryPayment.baseAmount != null) {
     baseFee = round2(primaryPayment.baseAmount);
     discountAmount = round2(primaryPayment.discountAmount || 0);
-    // If tax breakdown exists, extract rate; otherwise default to 18% GST
-    if (primaryPayment.taxBreakdown && Array.isArray(primaryPayment.taxBreakdown) && primaryPayment.taxBreakdown[0]?.rate) {
-      taxRate = Number(primaryPayment.taxBreakdown[0].rate);
-    } else if (primaryPayment.taxAmount && baseFee > 0) {
-      taxRate = round2((Number(primaryPayment.taxAmount) / (baseFee - discountAmount)) * 100) || 18.00;
+    if (Array.isArray(primaryPayment.taxBreakdown)) {
+      taxRate = primaryPayment.taxBreakdown.reduce((sum, tax) => sum + Number(tax.rate || 0), 0);
+    } else if (baseFee > discountAmount) {
+      taxRate = round2((Number(primaryPayment.taxAmount || 0) / (baseFee - discountAmount)) * 100);
     }
   } else if (activePricing && activePricing.basePrice != null) {
     baseFee = round2(activePricing.basePrice);
@@ -100,22 +101,24 @@ function calculateServiceRequestFinancials(sr, payments = [], pricing = null, of
   }
 
   const taxableAmount = Math.max(0, round2(baseFee - discountAmount));
-  const taxAmount = round2(taxableAmount * (taxRate / 100));
-  const finalInvoiceAmount = round2(taxableAmount + taxAmount);
+  // A posted invoice is an immutable amount snapshot. Reconstructing tax from
+  // a rounded percentage changed zero-tax, discounted and split-tax invoices.
+  const taxAmount = primaryPayment ? round2(primaryPayment.taxAmount) : round2(taxableAmount * (taxRate / 100));
+  const finalInvoiceAmount = primaryPayment ? round2(primaryPayment.totalAmount) : round2(taxableAmount + taxAmount);
 
   // Payments calculations
-  const completedPayments = srPayments.filter(p => p.status === "COMPLETED");
+  const completedPayments = srPayments.filter(p => ["COMPLETED", "REFUNDED", "PARTIALLY_REFUNDED"].includes(p.status));
   const amountPaid = round2(completedPayments.reduce((sum, p) => sum + Number(p.totalAmount || 0), 0));
-  const amountRefunded = round2(srPayments.reduce((sum, p) => sum + Number(p.refundAmount || 0), 0));
+  const amountRefunded = round2(completedPayments.reduce((sum, p) => sum + Number(p.refundAmount || 0), 0));
   const netPaid = round2(amountPaid - amountRefunded);
 
   const balance = round2(finalInvoiceAmount - netPaid);
   const amountDue = Math.max(0, balance);
   const creditBalance = Math.max(0, -balance);
 
-  const status = derivePaymentStatus(finalInvoiceAmount, netPaid, amountRefunded);
+  const status = primaryPayment ? derivePaymentStatus(finalInvoiceAmount, netPaid, amountRefunded) : "QUOTE";
   const shortId = String(sr.id || "0000").slice(0, 8).toUpperCase();
-  const invoiceNumber = `INV-2026-${shortId}`;
+  const invoiceNumber = `INV-${String(sr.createdAt || new Date().toISOString()).slice(0, 4)}-${shortId}`;
   const serviceName = sr.service?.name || sr.serviceName || "Compliance & Professional Filing";
   const serviceCategory = sr.service?.category || "Compliance";
 
@@ -130,7 +133,8 @@ function calculateServiceRequestFinancials(sr, payments = [], pricing = null, of
     },
     service_name: serviceName,
     service_category: serviceCategory,
-    currency: "INR",
+    currency: primaryPayment?.currency || activePricing?.currency || "INR",
+    is_quote: !primaryPayment,
     created_at: sr.createdAt,
     issued_date: sr.createdAt ? String(sr.createdAt).slice(0, 10) : new Date().toISOString().slice(0, 10),
     due_date: sr.dueDate || null,
@@ -152,7 +156,7 @@ function calculateServiceRequestFinancials(sr, payments = [], pricing = null, of
         payment_id: p.id,
         amount: round2(p.totalAmount),
         status: p.status,
-        method: p.method || "UPI",
+        method: p.method || null,
         refund_amount: round2(p.refundAmount || 0),
         paid_at: p.paidAt || p.createdAt,
         gateway_order_id: p.gatewayOrderId || null,
@@ -241,20 +245,24 @@ function calculateCustomerFinancials(customer, serviceRequests = [], payments = 
  *   - Outstanding Receivables: Sum of remaining dues on all billed services
  */
 function calculateCompanyMetrics(customers = [], serviceRequests = [], payments = []) {
-  const completedPayments = (payments || []).filter(p => p.status === "COMPLETED");
+  const completedPayments = (payments || []).filter(p => ["COMPLETED", "REFUNDED", "PARTIALLY_REFUNDED"].includes(p.status));
   
   // Calculate canonical breakdown for every service request
   const allInvoices = (serviceRequests || []).map(sr => calculateServiceRequestFinancials(sr, payments));
 
-  const billedRevenue = round2(allInvoices.reduce((s, inv) => s + inv.billed.final_invoice_amount, 0));
+  const billedRevenue = round2(allInvoices.filter(inv => !inv.is_quote).reduce((s, inv) => s + inv.billed.final_invoice_amount, 0));
   const grossCollectedRevenue = round2(completedPayments.reduce((s, p) => s + Number(p.totalAmount || 0), 0));
-  const refundedAmount = round2((payments || []).reduce((s, p) => s + Number(p.refundAmount || 0), 0));
+  const refundedAmount = round2(completedPayments.reduce((s, p) => s + Number(p.refundAmount || 0), 0));
   const netCollectedRevenue = round2(grossCollectedRevenue - refundedAmount);
 
   // Tax collected is proportional to net collections on taxable amounts
-  const taxCollected = round2(completedPayments.reduce((s, p) => s + Number(p.taxAmount || 0), 0));
+  const taxCollected = round2(completedPayments.reduce((s, p) => {
+    const gross = Number(p.totalAmount || 0);
+    const fraction = gross > 0 ? Math.max(0, gross - Number(p.refundAmount || 0)) / gross : 0;
+    return s + Number(p.taxAmount || 0) * fraction;
+  }, 0));
 
-  const outstandingReceivables = round2(allInvoices.reduce((s, inv) => s + inv.balance.amount_due, 0));
+  const outstandingReceivables = round2(allInvoices.filter(inv => !inv.is_quote && !["CANCELLED", "REJECTED"].includes(serviceRequests.find(r => r.id === inv.service_request_id)?.status)).reduce((s, inv) => s + inv.balance.amount_due, 0));
   const totalCredits = round2(allInvoices.reduce((s, inv) => s + inv.balance.credit, 0));
 
   const openStatuses = ["PENDING", "IN_REVIEW", "DOCUMENTS_REQUIRED", "PROCESSING"];

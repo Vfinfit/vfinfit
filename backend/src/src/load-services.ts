@@ -1,3 +1,6 @@
+// Auth endpoints (/auth/me, /auth/check-account)
+import "./modules/auth/auth.service"
+
 // Users
 import "./modules/users/user.service"
 

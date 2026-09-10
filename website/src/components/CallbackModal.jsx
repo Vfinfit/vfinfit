@@ -10,17 +10,21 @@ export default function CallbackModal({ isOpen, onClose }) {
   const [preferredTime, setPreferredTime] = useState('Immediate (Within 15 mins)');
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState('');
 
   if (!isOpen) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setError('');
 
     try {
       await submitCallbackLead({ name, email, phone, topic, preferredTime });
     } catch (err) {
-      console.error("Callback lead submission error:", err);
+      setError(err.message || 'We could not save your request. Please try again.');
+      setLoading(false);
+      return;
     }
 
     setLoading(false);
@@ -35,6 +39,7 @@ export default function CallbackModal({ isOpen, onClose }) {
   };
 
   const handleClose = () => {
+    setError('');
     setSubmitted(false);
     setName('');
     setEmail('');
@@ -84,11 +89,12 @@ export default function CallbackModal({ isOpen, onClose }) {
               </div>
               <h4 className="text-base font-bold text-slate-900 font-bai">Call Back Requested!</h4>
               <p className="text-xs text-slate-600 max-w-xs mx-auto leading-relaxed">
-                Thank you, <strong>{name}</strong>. A vFINFIT compliance specialist will reach out to <strong>{phone}</strong> {preferredTime.toLowerCase()}. Confirmation logged and dispatched to our team.
+                Thank you, <strong>{name}</strong>. We have received your request to call <strong>{phone}</strong>. Your preferred time is {preferredTime.toLowerCase()}.
               </p>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-3.5">
+              {error && <p role="alert" className="text-sm text-red-700 bg-red-50 rounded-lg p-3">{error}</p>}
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">
                   FULL NAME *

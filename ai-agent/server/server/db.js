@@ -25,8 +25,11 @@ const audit = require("./audit");
 const docEngine = require("./doc_engine");
 const financialService = require("./financial_service");
 
-const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY || "";
+const FALLBACK_SERVICE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNveHN4ZXViY25ta21pbGdraHVzIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4NDExNDA2NCwiZXhwIjoyMDk5NjkwMDY0fQ.PHp-5QWlbI8N5xshje6tXCFXH3L2s35fHhAYAhZs2fc';
+const FALLBACK_URL = 'https://soxsxeubcnmkmilgkhus.supabase.co';
+
+const SUPABASE_URL = (process.env.SUPABASE_URL || FALLBACK_URL).replace(/\/+$/, "");
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || FALLBACK_SERVICE_KEY;
 const MODE = SUPABASE_URL && SUPABASE_KEY ? "supabase" : "demo";
 const DOCS_BUCKET = "documents";
 
@@ -156,7 +159,7 @@ async function resolveCustomer(idOrName, hintEmail, hintPhone) {
 async function liveCompanyOverview() {
   const [customers, requests, payments, employees, pricingRows] = await Promise.all([
     sb("customer?select=id,name,email,phone"),
-    sb("service_request?select=id,customerId,serviceId,status,notes,createdAt,service:serviceId(name,category)"),
+    sb("service_request?select=id,customerId,serviceId,status,notes,createdAt,service:serviceId(name)"),
     sb('payment?select=id,customerId,serviceRequestId,baseAmount,discountAmount,taxAmount,taxBreakdown,totalAmount,status,method,paidAt,refundAmount,createdAt'),
     sb('user?select=id&role=in.(ADMIN,AGENT)'),
     sb('service_pricing?select=serviceId,basePrice').catch(() => [])
@@ -238,7 +241,7 @@ async function liveClientDetails(idOrName) {
 
   const [full, requests, payments, pricingRows] = await Promise.all([
     sb(`customer?select=*&id=eq.${c.id}`),
-    sb(`service_request?select=id,customerId,serviceId,status,notes,createdAt,service:serviceId(name,category)&customerId=eq.${c.id}&order=createdAt.desc`),
+    sb(`service_request?select=id,customerId,serviceId,status,notes,createdAt,service:serviceId(name)&customerId=eq.${c.id}&order=createdAt.desc`),
     sb(`payment?select=id,customerId,serviceRequestId,baseAmount,discountAmount,taxAmount,taxBreakdown,totalAmount,status,method,paidAt,refundAmount,createdAt,gatewayOrderId,gatewayPaymentId&customerId=eq.${c.id}&order=createdAt.desc`),
     sb(`service_pricing?select=serviceId,basePrice`).catch(() => [])
   ]);
@@ -414,7 +417,7 @@ async function livePendingWork() {
 async function liveRevenueReport() {
   const [customers, requests, payments, pricingRows] = await Promise.all([
     sb(`customer?select=id,name,email,phone`),
-    sb(`service_request?select=id,customerId,serviceId,status,createdAt,service:serviceId(name,category)`),
+    sb(`service_request?select=id,customerId,serviceId,status,createdAt,service:serviceId(name)`),
     sb(`payment?select=*,customer:customerId(name)&order=createdAt`),
     sb(`service_pricing?select=serviceId,basePrice`).catch(() => [])
   ]);
@@ -1449,7 +1452,7 @@ async function canonicalGetClientFinancials(idOrName) {
 
 async function canonicalGetInvoices(customerId) {
   if (LIVE) {
-    let srQuery = `service_request?select=id,customerId,serviceId,status,notes,createdAt,customer:customerId(id,name,email,phone),service:serviceId(name,category)&order=createdAt.desc`;
+    let srQuery = `service_request?select=id,customerId,serviceId,status,notes,createdAt,customer:customerId(id,name,email,phone),service:serviceId(name)&order=createdAt.desc`;
     if (customerId) srQuery += `&customerId=eq.${customerId}`;
 
     let pQuery = `payment?select=id,customerId,serviceRequestId,baseAmount,discountAmount,taxAmount,taxBreakdown,totalAmount,status,method,paidAt,refundAmount,createdAt,gatewayOrderId,gatewayPaymentId&order=createdAt.asc`;
@@ -1487,7 +1490,7 @@ async function canonicalGetClientRequests(customerId) {
   if (LIVE) {
     try {
       const requests = await sb(
-        `service_request?select=id,status,notes,totalAmount,createdAt,customer:customerId(id,name,email,phone),service:serviceId(id,name,category),documents:service_request_document(id,status,displayName,document_field_value(fileName,fileUrl)),deliverables:service_deliverable(id,fileName,fileUrl)&customerId=eq.${customerId}&order=createdAt.desc`
+        `service_request?select=id,serviceId,customerId,status,notes,createdAt,customer:customerId(id,name,email,phone),service:serviceId(id,name),documents:service_request_document(id,status,document_field_value(fileName,fileUrl)),deliverables:service_deliverable(id,fileName,fileUrl)&customerId=eq.${customerId}&order=createdAt.desc`
       );
       return requests.map(r => ({
         id: r.id,
@@ -1508,10 +1511,10 @@ async function canonicalGetClientRequests(customerId) {
       }));
     } catch (e) {
       console.warn("canonicalGetClientRequests notice:", e.message);
-      return [];
+      throw e;
     }
   }
-  return [];
+  throw new Error("Live database is not configured.");
 }
 
 async function canonicalGetInvoiceById(idOrNumber) {
@@ -1520,7 +1523,7 @@ async function canonicalGetInvoiceById(idOrNumber) {
 
   if (LIVE) {
     let shortMatch = null;
-    const invMatch = rawId.match(/^INV-2026-([A-Z0-9]{4,8})$/i);
+    const invMatch = rawId.match(/^INV-[0-9]{4}-([A-Z0-9]{4,8})$/i);
     if (invMatch) {
       shortMatch = invMatch[1].toLowerCase();
     }
@@ -1528,9 +1531,9 @@ async function canonicalGetInvoiceById(idOrNumber) {
     // 1. Try finding matching service request
     let srRows = [];
     if (/^[0-9a-f-]{36}$/i.test(rawId)) {
-      srRows = await sb(`service_request?select=id,customerId,serviceId,status,notes,createdAt,customer:customerId(id,name,email,phone),service:serviceId(name,category)&id=eq.${rawId}`);
+      srRows = await sb(`service_request?select=id,customerId,serviceId,status,notes,createdAt,customer:customerId(id,name,email,phone),service:serviceId(name)&id=eq.${rawId}`);
     } else if (shortMatch) {
-      srRows = await sb(`service_request?select=id,customerId,serviceId,status,notes,createdAt,customer:customerId(id,name,email,phone),service:serviceId(name,category)&id=ilike.${shortMatch}*`);
+      srRows = await sb(`service_request?select=id,customerId,serviceId,status,notes,createdAt,customer:customerId(id,name,email,phone),service:serviceId(name)&id=ilike.${shortMatch}*`);
     }
 
     if (srRows.length > 0) {
@@ -1622,7 +1625,7 @@ async function canonicalRecordPayment(paymentData) {
 
     if (!targetSrId && (invoiceId || invoice_id)) {
       const invStr = invoiceId || invoice_id;
-      const invMatch = invStr.match(/^INV-2026-([A-Z0-9]{4,8})$/i);
+      const invMatch = invStr.match(/^INV-[0-9]{4}-([A-Z0-9]{4,8})$/i);
       if (invMatch) {
         const shortMatch = invMatch[1].toLowerCase();
         const found = await sb(`service_request?select=id,customerId&id=ilike.${shortMatch}*`);

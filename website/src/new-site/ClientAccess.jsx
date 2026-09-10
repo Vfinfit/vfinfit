@@ -1,0 +1,33 @@
+import React, { useState } from 'react';
+import Dialog from './Dialog';
+import { authService } from '../services/supabaseAuth';
+
+export default function ClientAccess({ initialMode, onClose }) {
+  const [mode, setMode] = useState(initialMode);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState(null);
+  const [otpSent, setOtpSent] = useState(false);
+  const [email, setEmail] = useState('');
+  function change(next) { setMode(next); setStatus(null); setOtpSent(false); }
+  async function submit(event) {
+    event.preventDefault(); setBusy(true); setStatus(null);
+    const values = Object.fromEntries(new FormData(event.currentTarget));
+    try {
+      let result;
+      if (mode === 'signup') result = await authService.signUp(values);
+      else if (mode === 'forgot') result = await authService.resetPasswordForEmail(email, { redirectTo: `${location.origin}/new.html?reset=1` });
+      else if (mode === 'reset') result = await authService.updatePassword(values.password);
+      else if (mode === 'otp') result = otpSent ? await authService.verifyOTP(email, values.token) : await authService.sendOTP(email);
+      else result = await authService.signIn({ ...values, roleHint: 'CUSTOMER' });
+      if (!result?.success) throw new Error(result?.error || 'Unable to complete this request. Please retry.');
+      if (mode === 'signup') { setStatus({ success: true, text: result.requiresEmailConfirmation ? 'Account created. Check your email to verify your address, then sign in.' : 'Account created. You can now sign in to your client portal.' }); setMode('login'); }
+      else if (mode === 'forgot') setStatus({ success: true, text: 'If the account is eligible, a password reset link will arrive by email. Check your inbox and spam folder.' });
+      else if (mode === 'reset') { setMode('login'); setStatus({ success: true, text: 'Password updated. Sign in with your new password.' }); }
+      else if (mode === 'otp' && !otpSent) { setOtpSent(true); setStatus({ success: true, text: 'Check your email for a sign-in code.' }); }
+      else { if (result.user?.role !== 'CUSTOMER') throw new Error('Please use staff access for this account.'); location.assign('/dashboard.html'); }
+    } catch (error) { setStatus({ text: error.message || 'Unable to connect. Please retry.' }); }
+    finally { setBusy(false); }
+  }
+  const title = { login: 'Your client portal', signup: 'Create your account', otp: 'Sign in with a code', forgot: 'Reset your password', reset: 'Choose a new password' }[mode];
+  return <Dialog title={title} onClose={onClose}><p>{mode === 'signup' ? 'One account for your service requests, documents and invoices.' : 'Access the services and documents linked to your registered account.'}</p>{['login','signup'].includes(mode) && <div className="dialog-tabs"><button aria-pressed={mode === 'login'} onClick={() => change('login')}>Sign in</button><button aria-pressed={mode === 'signup'} onClick={() => change('signup')}>Create account</button></div>}{status && <p role={status.success ? 'status' : 'alert'} className={`form-alert ${status.success ? 'success' : ''}`}>{status.text}</p>}<form onSubmit={submit}>{mode === 'signup' && <><label>Full name<input required name="name" autoComplete="name" maxLength={120} /></label><label>Mobile number<input name="phone" type="tel" autoComplete="tel" pattern="(?:\+?91[ -]?)?[6-9][0-9]{9}" /></label></>}{mode !== 'reset' && <label>Email address<input required name="email" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} readOnly={mode === 'otp' && otpSent} /></label>}{['login','signup','reset'].includes(mode) && <label>Password<input required name="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={mode === 'login' ? 1 : 8} maxLength={128} />{mode !== 'login' && <span className="password-help">Use at least 8 characters.</span>}</label>}{mode === 'otp' && otpSent && <label>Email code<input required name="token" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,8}" /></label>}{mode === 'signup' && <p className="form-note">We use your information to create and manage your account. Service scope and charges are agreed separately.</p>}<button disabled={busy} className="button">{busy ? 'Please wait…' : { login: 'Sign in to client portal', signup: 'Create account', forgot: 'Send reset link', reset: 'Update password', otp: otpSent ? 'Verify code & sign in' : 'Send sign-in code' }[mode]}</button></form><div className="dialog-foot">{mode === 'login' ? <><button className="text-button" onClick={() => change('forgot')}>Forgot password?</button><button className="text-button" onClick={() => change('otp')}>Sign in with an email code</button></> : <button className="text-button" onClick={() => change('login')}>Back to sign in</button>}</div></Dialog>;
+}

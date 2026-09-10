@@ -35,36 +35,8 @@ export async function getSession(c: Ctx): Promise<SessionUser | null> {
             select: { id: true, name: true, role: true, image: true, phone: true },
         })
 
-        if (!dbUser && supabaseUser.email) {
-            dbUser = await db.user.findUnique({
-                where: { email: supabaseUser.email },
-                select: { id: true, name: true, role: true, image: true, phone: true },
-            })
-            if (dbUser) {
-                await db.user.update({
-                    where: { id: dbUser.id },
-                    data: { id: supabaseUser.id }
-                }).catch(() => null)
-            }
-        }
-
-        const metaRole = (meta.role as Role) || (meta.userRole as Role)
-        const validMetaRole = ["ADMIN", "AGENT", "CUSTOMER"].includes(metaRole) ? metaRole : null
-        const resolvedRole: Role = (dbUser?.role as Role) ?? validMetaRole ?? "CUSTOMER"
-
-        if (!dbUser && supabaseUser.email) {
-            dbUser = await db.user.create({
-                data: {
-                    id: supabaseUser.id,
-                    email: supabaseUser.email,
-                    name: meta.name || meta.full_name || supabaseUser.email.split("@")[0],
-                    role: resolvedRole,
-                    phone: supabaseUser.phone || meta.phone || null,
-                    image: meta.avatar_url || meta.image || null,
-                },
-                select: { id: true, name: true, role: true, image: true, phone: true }
-            }).catch(() => null)
-        }
+        if (!dbUser || !supabaseUser.email_confirmed_at) return null
+        const resolvedRole: Role = dbUser.role
 
         return {
             id: supabaseUser.id,

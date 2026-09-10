@@ -57,178 +57,469 @@ const wrap = (fn) => async (req, res) => {
   catch (err) { res.status(502).json({ error: String(err.message || err) }); }
 };
 
-const ADMIN_OFFICIAL_EMAILS = [
-  "admin@finfit.in", "support@finfit.in", "ceo@finfit.in", 
-  "admin@vfinfit.com", "admin@mrfinfit.in", "singh.variz19@gmail.com",
-  "heysamiksha2005@gmail.com", "farid@mrfinfit.in", "viraj.jamnal@gmail.com"
-];
+const identityService = require('./auth').createIdentityService();
+const requireClientAuth = identityService.requireClientAuth;
+app.post('/api/callback', require('../../../api/callback'));
+app.post('/api/auth/register', identityService.register);
+app.post('/api/auth/check-account', identityService.checkAccount);
+const audit = require('./audit');
+const { randomUUID } = require('node:crypto');
 
-function isOfficialAdmin(email) {
-  if (!email) return false;
-  const clean = String(email).trim().toLowerCase();
-  return ADMIN_OFFICIAL_EMAILS.includes(clean);
-}
-
-// ---------- Canonical Client Authentication & Identity Resolution Middleware ----------
-async function requireClientAuth(req, res, next) {
-  const authHeader = req.get("authorization") || "";
-  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : null;
-  if (!token) {
-    return res.status(401).json({ error: "Authentication required. Missing Bearer token." });
-  }
-
+async function recordAudit(entry) {
   try {
-    const sbUrl = (process.env.SUPABASE_URL || "https://soxsxeubcnmkmilgkhus.supabase.co").replace(/\/+$/, "");
-    const sbServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY || "";
-
-    // 1. Verify token with Supabase Auth backend
-    const authRes = await fetch(`${sbUrl}/auth/v1/user`, {
-      headers: { apikey: sbServiceKey, Authorization: `Bearer ${token}` }
-    });
-    if (!authRes.ok) {
-      return res.status(401).json({ error: "Invalid or expired session. Please log in again." });
-    }
-    const authUser = await authRes.json();
-    if (!authUser || !authUser.id) {
-      return res.status(401).json({ error: "Invalid authenticated user session." });
-    }
-
-    const cleanEmail = (authUser.email || "").trim().toLowerCase();
-    const headers = { apikey: sbServiceKey, Authorization: `Bearer ${sbServiceKey}` };
-
-    // 2. Fetch or initialize `user` record in public schema
-    const userRes = await fetch(`${sbUrl}/rest/v1/user?id=eq.${authUser.id}&select=*`, { headers });
-    let userRows = userRes.ok ? await userRes.json() : [];
-    let userRow = userRows[0] || null;
-
-    if (!userRow && cleanEmail) {
-      const roleToSet = isOfficialAdmin(cleanEmail) ? "ADMIN" : "CUSTOMER";
-      const userName = authUser.user_metadata?.name || authUser.user_metadata?.full_name || cleanEmail.split("@")[0];
-      const userPhone = authUser.user_metadata?.phone || null;
-
-      const createRes = await fetch(`${sbUrl}/rest/v1/user`, {
-        method: "POST",
-        headers: { ...headers, "Content-Type": "application/json", Prefer: "return=representation" },
-        body: JSON.stringify({
-          id: authUser.id,
-          email: cleanEmail,
-          name: userName,
-          phone: userPhone,
-          role: roleToSet,
-          updatedAt: new Date().toISOString()
-        })
-      });
-      if (createRes.ok) {
-        const created = await createRes.json();
-        userRow = created[0] || null;
-      }
-    }
-
-    const effectiveRole = userRow?.role || (isOfficialAdmin(cleanEmail) ? "ADMIN" : "CUSTOMER");
-
-    // 3. Resolve linked `customer` record (VFinFit Client ID)
-    let customerRow = null;
-    if (authUser.id) {
-      const custRes = await fetch(`${sbUrl}/rest/v1/customer?userId=eq.${authUser.id}&select=*&order=createdAt.desc&limit=1`, { headers });
-      const custRows = custRes.ok ? await custRes.json() : [];
-      customerRow = custRows[0] || null;
-    }
-
-    // If no customer record linked by userId, try matching by email
-    if (!customerRow && cleanEmail) {
-      const custEmailRes = await fetch(`${sbUrl}/rest/v1/customer?email=ilike.${encodeURIComponent(cleanEmail)}&select=*&order=createdAt.desc&limit=1`, { headers });
-      const custEmailRows = custEmailRes.ok ? await custEmailRes.json() : [];
-      if (custEmailRows.length > 0) {
-        customerRow = custEmailRows[0];
-        if (!customerRow.userId) {
-          await fetch(`${sbUrl}/rest/v1/customer?id=eq.${customerRow.id}`, {
-            method: "PATCH",
-            headers: { ...headers, "Content-Type": "application/json" },
-            body: JSON.stringify({ userId: authUser.id, updatedAt: new Date().toISOString() })
-          }).catch(() => null);
-        }
-      }
-    }
-
-    // If CUSTOMER role, but no customer record exists, auto-provision clean customer record
-    if (!customerRow && effectiveRole === "CUSTOMER") {
-      const userName = userRow?.name || authUser.user_metadata?.name || cleanEmail.split("@")[0];
-      const userPhone = userRow?.phone || authUser.user_metadata?.phone || null;
-      const provRes = await fetch(`${sbUrl}/rest/v1/customer`, {
-        method: "POST",
-        headers: { ...headers, "Content-Type": "application/json", Prefer: "return=representation" },
-        body: JSON.stringify({
-          userId: authUser.id,
-          name: userName,
-          email: cleanEmail,
-          phone: userPhone,
-          referralSource: "SELF"
-        })
-      });
-      if (provRes.ok) {
-        const provData = await provRes.json();
-        customerRow = provData[0] || null;
-      }
-    }
-
-    req.authUser = {
-      id: authUser.id,
-      email: cleanEmail,
-      name: userRow?.name || authUser.user_metadata?.name || cleanEmail.split("@")[0],
-      phone: userRow?.phone || authUser.user_metadata?.phone || "",
-      role: effectiveRole
-    };
-    req.clientId = customerRow ? customerRow.id : null;
-    req.client = customerRow;
-
-    next();
-  } catch (err) {
-    console.error("[requireClientAuth exception]", err);
-    return res.status(401).json({ error: "Session verification failed." });
+    audit.log(entry);
+    const { url, key } = identityService.config();
+    await fetch(`${url}/rest/v1/audit_log`, {
+      method: 'POST',
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal'
+      },
+      body: JSON.stringify({
+        id: randomUUID(),
+        actorId: entry.actorId || null,
+        actorRole: entry.actorRole || 'ADMIN',
+        action: entry.action,
+        entity: entry.entity || 'User',
+        entityId: entry.entityId || null,
+        before: entry.before || null,
+        after: entry.after || null,
+        metadata: entry.details || null,
+        createdAt: new Date().toISOString()
+      })
+    }).catch(err => console.warn('Supabase audit log insert error:', err.message));
+  } catch (e) {
+    console.warn('Audit recording error:', e.message);
   }
 }
 
-// ---------- CANONICAL AUTH & CLIENT API ENDPOINTS ----------
-
-// 1. Identity Resolution Endpoint: GET /api/auth/me
-app.get("/api/auth/me", requireClientAuth, wrap(async (req, res) => {
-  if (!req.clientId && req.authUser.role === "CUSTOMER") {
-    return res.status(404).json({
-      authenticated: true,
-      auth_user_id: req.authUser.id,
-      email: req.authUser.email,
-      role: req.authUser.role,
-      client_id: null,
-      error: "CLIENT_MAPPING_MISSING",
-      message: "Your login is valid, but no VFinFit Client profile is associated with this account. Please complete account setup or contact VFinFit."
-    });
-  }
-
+app.get('/api/auth/me', requireClientAuth, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const targetWorkspace = req.authUser.role === 'ADMIN' ? '/admin' : req.authUser.role === 'AGENT' ? '/kiosk' : '/client';
   res.json({
     authenticated: true,
+    user: req.authUser,
+    customer: req.client,
+    kiosk: req.kiosk,
     auth_user_id: req.authUser.id,
-    email: req.authUser.email,
-    name: req.authUser.name,
-    phone: req.authUser.phone,
     role: req.authUser.role,
     client_id: req.clientId,
-    status: "ACTIVE",
-    client: req.client || null
+    client: req.client,
+    impersonating: req.isImpersonating,
+    originalAdmin: req.originalAdmin,
+    targetWorkspace
+  });
+});
+
+// ── Admin Impersonation Endpoints ─────────────────────────────────────────
+app.post('/api/admin/impersonate', requireClientAuth, wrap(async (req, res) => {
+  const effectiveAdmin = req.originalAdmin || (req.authUser.role === 'ADMIN' ? req.authUser : null);
+  if (!effectiveAdmin || effectiveAdmin.role !== 'ADMIN') {
+    return res.status(403).json({ error: 'Administrator privilege required for impersonation.' });
+  }
+  const { targetUserId } = req.body || {};
+  if (!targetUserId) return res.status(400).json({ error: 'targetUserId is required.' });
+
+  const targetRows = await identityService.request(`/rest/v1/user?id=eq.${encodeURIComponent(targetUserId)}&select=*&limit=1`);
+  const targetUser = targetRows?.[0];
+  if (!targetUser) return res.status(404).json({ error: 'Target user not found.' });
+
+  let targetCust = null;
+  let targetKiosk = null;
+  if (targetUser.role === 'CUSTOMER') {
+    const custs = await identityService.request(`/rest/v1/customer?userId=eq.${encodeURIComponent(targetUser.id)}&select=*&limit=1`);
+    targetCust = custs?.[0] || null;
+  } else if (targetUser.role === 'AGENT') {
+    const kiosks = await identityService.request(`/rest/v1/kiosk?agentId=eq.${encodeURIComponent(targetUser.id)}&select=*&limit=1`);
+    targetKiosk = kiosks?.[0] || null;
+  }
+
+  await recordAudit({
+    action: 'IMPERSONATION_STARTED',
+    actorId: effectiveAdmin.id,
+    actorRole: 'ADMIN',
+    entity: 'User',
+    entityId: targetUserId,
+    details: { targetEmail: targetUser.email, targetRole: targetUser.role }
+  });
+
+  const targetWorkspace = targetUser.role === 'ADMIN' ? '/admin' : targetUser.role === 'AGENT' ? '/kiosk' : '/client';
+  res.json({
+    success: true,
+    targetUser,
+    targetRole: targetUser.role,
+    targetWorkspace,
+    customer: targetCust,
+    kiosk: targetKiosk
   });
 }));
 
-// 2. Pre-Authentication Eligibility Check: POST /api/auth/check-account
-app.post("/api/auth/check-account", wrap(async (req, res) => {
-  const { email } = req.body || {};
-  if (!email) return res.status(400).json({ error: "Email is required." });
-  const clean = String(email).trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) {
-    return res.status(400).json({ error: "Invalid email address format." });
+app.post('/api/admin/impersonate/exit', requireClientAuth, wrap(async (req, res) => {
+  const effectiveAdmin = req.originalAdmin || (req.authUser.role === 'ADMIN' ? req.authUser : null);
+  if (effectiveAdmin) {
+    await recordAudit({
+      action: 'IMPERSONATION_ENDED',
+      actorId: effectiveAdmin.id,
+      actorRole: 'ADMIN',
+      entity: 'User',
+      entityId: req.authUser.id,
+      details: { exitedUser: req.authUser.email }
+    });
+  }
+  res.json({ success: true, targetWorkspace: '/admin' });
+}));
+
+// ── Admin User Management Endpoints ───────────────────────────────────────
+app.get('/api/admin/users', requireClientAuth, wrap(async (req, res) => {
+  if (req.authUser.role !== 'ADMIN' && req.originalAdmin?.role !== 'ADMIN') {
+    return res.status(403).json({ error: 'Administrator access required.' });
+  }
+  const { role, search, status } = req.query || {};
+  let query = 'select=*&order=createdAt.desc';
+  if (role && role !== 'ALL') query += `&role=eq.${encodeURIComponent(role)}`;
+  if (status) query += `&status=eq.${encodeURIComponent(status)}`;
+  if (search) {
+    query += `&or=(name.ilike.*${encodeURIComponent(search)}*,email.ilike.*${encodeURIComponent(search)}*)`;
+  }
+  const users = await identityService.request(`/rest/v1/user?${query}`);
+  res.json({ users: users || [] });
+}));
+
+app.post('/api/admin/users', requireClientAuth, wrap(async (req, res) => {
+  if (req.authUser.role !== 'ADMIN' && req.originalAdmin?.role !== 'ADMIN') {
+    return res.status(403).json({ error: 'Administrator access required.' });
+  }
+  if (req.isImpersonating) return res.status(403).json({ error: 'Exit impersonation before creating accounts.' });
+
+  const { name, email, phone, role, password } = req.body || {};
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  const normalizedName = String(name || '').trim();
+  const assignedRole = role || 'CUSTOMER';
+
+  if (!normalizedEmail || !password || password.length < 8) {
+    return res.status(400).json({ error: 'Valid email and password of at least 8 characters are required.' });
   }
 
-  const exists = await isKnownAccount(clean);
-  res.json({ exists: !!exists });
+  const authRes = await identityService.request('/auth/v1/admin/users', {
+    method: 'POST',
+    body: JSON.stringify({
+      email: normalizedEmail,
+      password,
+      email_confirm: true,
+      user_metadata: { name: normalizedName, phone: phone || '' }
+    })
+  });
+
+  const authUser = authRes?.user || authRes;
+  if (!authUser?.id) return res.status(400).json({ error: 'Failed to create auth identity.' });
+
+  const stamp = new Date().toISOString();
+  await identityService.request('/rest/v1/user?on_conflict=id', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+    body: JSON.stringify({
+      id: authUser.id,
+      email: normalizedEmail,
+      name: normalizedName,
+      phone: phone || null,
+      role: assignedRole,
+      emailVerified: true,
+      phoneNumberVerified: false,
+      createdAt: stamp,
+      updatedAt: stamp
+    })
+  });
+
+  if (assignedRole === 'CUSTOMER') {
+    await identityService.request('/rest/v1/customer?on_conflict=userId', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+      body: JSON.stringify({
+        id: randomUUID(),
+        userId: authUser.id,
+        name: normalizedName,
+        email: normalizedEmail,
+        phone: phone || null,
+        referralSource: 'SELF',
+        updatedAt: stamp
+      })
+    }).catch(() => null);
+  } else if (assignedRole === 'AGENT') {
+    await identityService.request('/rest/v1/kiosk?on_conflict=agentId', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+      body: JSON.stringify({
+        id: randomUUID(),
+        agentId: authUser.id,
+        city: 'Main Center',
+        address: 'Assigned Kiosk',
+        latitude: '0.000',
+        longitude: '0.000',
+        createdAt: stamp,
+        updatedAt: stamp
+      })
+    }).catch(() => null);
+  }
+
+  await recordAudit({
+    action: 'USER_CREATED',
+    actorId: req.authUser.id,
+    actorRole: 'ADMIN',
+    entity: 'User',
+    entityId: authUser.id,
+    details: { name: normalizedName, email: normalizedEmail, role: assignedRole }
+  });
+
+  res.status(201).json({
+    success: true,
+    user: { id: authUser.id, email: normalizedEmail, name: normalizedName, role: assignedRole }
+  });
 }));
+
+app.patch('/api/admin/users/:id', requireClientAuth, wrap(async (req, res) => {
+  if (req.authUser.role !== 'ADMIN' && req.originalAdmin?.role !== 'ADMIN') {
+    return res.status(403).json({ error: 'Administrator access required.' });
+  }
+  const { id } = req.params;
+  const { name, phone, role, status } = req.body || {};
+
+  const beforeRows = await identityService.request(`/rest/v1/user?id=eq.${encodeURIComponent(id)}&select=*&limit=1`);
+  const before = beforeRows?.[0];
+  if (!before) return res.status(404).json({ error: 'User not found.' });
+
+  const update = { updatedAt: new Date().toISOString() };
+  if (name !== undefined) update.name = name;
+  if (phone !== undefined) update.phone = phone;
+  if (role !== undefined) update.role = role;
+  if (status !== undefined) update.status = status;
+
+  await identityService.request(`/rest/v1/user?id=eq.${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(update)
+  });
+
+  if (role === 'CUSTOMER') {
+    const custs = await identityService.request(`/rest/v1/customer?userId=eq.${encodeURIComponent(id)}&select=id&limit=1`);
+    if (!custs?.length) {
+      await identityService.request('/rest/v1/customer', {
+        method: 'POST',
+        body: JSON.stringify({
+          id: randomUUID(), userId: id, name: before.name, email: before.email, phone: before.phone, referralSource: 'SELF', updatedAt: new Date().toISOString()
+        })
+      }).catch(() => null);
+    }
+  } else if (role === 'AGENT') {
+    const kiosks = await identityService.request(`/rest/v1/kiosk?agentId=eq.${encodeURIComponent(id)}&select=id&limit=1`);
+    if (!kiosks?.length) {
+      await identityService.request('/rest/v1/kiosk', {
+        method: 'POST',
+        body: JSON.stringify({
+          id: randomUUID(), agentId: id, city: 'Main Center', address: 'Assigned Kiosk', latitude: '0.000', longitude: '0.000', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+        })
+      }).catch(() => null);
+    }
+  }
+
+  await recordAudit({
+    action: 'USER_UPDATED',
+    actorId: req.authUser.id,
+    actorRole: 'ADMIN',
+    entity: 'User',
+    entityId: id,
+    before,
+    after: update
+  });
+
+  res.json({ success: true, updated: update });
+}));
+
+app.post('/api/admin/users/:id/disable', requireClientAuth, wrap(async (req, res) => {
+  if (req.authUser.role !== 'ADMIN' && req.originalAdmin?.role !== 'ADMIN') {
+    return res.status(403).json({ error: 'Administrator access required.' });
+  }
+  const { id } = req.params;
+
+  await identityService.request(`/rest/v1/user?id=eq.${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ updatedAt: new Date().toISOString() })
+  }).catch(() => null);
+
+  await identityService.request(`/auth/v1/admin/users/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      ban_duration: '876000h',
+      user_metadata: { status: 'DISABLED' }
+    })
+  }).catch(() => null);
+
+  await recordAudit({
+    action: 'USER_DISABLED',
+    actorId: req.authUser.id,
+    actorRole: 'ADMIN',
+    entity: 'User',
+    entityId: id
+  });
+
+  res.json({ success: true, status: 'DISABLED' });
+}));
+
+app.post('/api/admin/users/:id/enable', requireClientAuth, wrap(async (req, res) => {
+  if (req.authUser.role !== 'ADMIN' && req.originalAdmin?.role !== 'ADMIN') {
+    return res.status(403).json({ error: 'Administrator access required.' });
+  }
+  const { id } = req.params;
+
+  await identityService.request(`/rest/v1/user?id=eq.${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ updatedAt: new Date().toISOString() })
+  }).catch(() => null);
+
+  await identityService.request(`/auth/v1/admin/users/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      ban_duration: 'none',
+      user_metadata: { status: 'ACTIVE' }
+    })
+  }).catch(() => null);
+
+  await recordAudit({
+    action: 'USER_ENABLED',
+    actorId: req.authUser.id,
+    actorRole: 'ADMIN',
+    entity: 'User',
+    entityId: id
+  });
+
+  res.json({ success: true, status: 'ACTIVE' });
+}));
+
+app.post('/api/admin/users/:id/reset-password', requireClientAuth, wrap(async (req, res) => {
+  if (req.authUser.role !== 'ADMIN' && req.originalAdmin?.role !== 'ADMIN') {
+    return res.status(403).json({ error: 'Administrator access required.' });
+  }
+  const { id } = req.params;
+
+  const rows = await identityService.request(`/rest/v1/user?id=eq.${encodeURIComponent(id)}&select=email&limit=1`);
+  const email = rows?.[0]?.email;
+  if (!email) return res.status(404).json({ error: 'User not found.' });
+
+  const { newPassword } = req.body || {};
+  const { url, key } = identityService.config();
+
+  if (newPassword && newPassword.length >= 8) {
+    const updateRes = await fetch(`${url}/auth/v1/admin/users/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: newPassword })
+    });
+    if (!updateRes.ok) {
+      const errTxt = await updateRes.text().catch(() => '');
+      return res.status(400).json({ error: 'Failed to update password: ' + errTxt });
+    }
+  } else {
+    await fetch(`${url}/auth/v1/recover`, {
+      method: 'POST',
+      headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    }).catch(() => null);
+  }
+
+  await recordAudit({
+    action: newPassword ? 'USER_PASSWORD_OVERRIDDEN' : 'USER_PASSWORD_RESET_INITIATED',
+    actorId: req.authUser.id,
+    actorRole: 'ADMIN',
+    entity: 'User',
+    entityId: id,
+    details: { email }
+  });
+
+  res.json({ success: true, message: newPassword ? 'Password updated successfully.' : 'Password recovery email sent.' });
+}));
+
+app.post('/api/admin/users/:id/revoke-sessions', requireClientAuth, wrap(async (req, res) => {
+  if (req.authUser.role !== 'ADMIN' && req.originalAdmin?.role !== 'ADMIN') {
+    return res.status(403).json({ error: 'Administrator access required.' });
+  }
+  const { id } = req.params;
+
+  await identityService.request(`/auth/v1/admin/users/${encodeURIComponent(id)}/logout`, {
+    method: 'POST'
+  }).catch(() => null);
+
+  await recordAudit({
+    action: 'USER_SESSIONS_REVOKED',
+    actorId: req.authUser.id,
+    actorRole: 'ADMIN',
+    entity: 'User',
+    entityId: id
+  });
+
+  res.json({ success: true });
+}));
+
+app.get('/api/admin/audit-logs', requireClientAuth, wrap(async (req, res) => {
+  if (req.authUser.role !== 'ADMIN' && req.originalAdmin?.role !== 'ADMIN') {
+    return res.status(403).json({ error: 'Administrator access required.' });
+  }
+  const logs = await identityService.request('/rest/v1/audit_log?select=*&order=createdAt.desc&limit=100');
+  res.json({ success: true, auditLogs: logs || [], logs: logs || [] });
+}));
+
+// ── Kiosk / Employee Endpoints ────────────────────────────────────────────
+app.get('/api/kiosk/overview', requireClientAuth, wrap(async (req, res) => {
+  if (req.authUser.role !== 'AGENT' && req.authUser.role !== 'ADMIN') {
+    return res.status(403).json({ error: 'Kiosk access required.' });
+  }
+  const kiosk = req.kiosk;
+  let leads = [];
+  let customers = [];
+  if (kiosk?.id) {
+    leads = await identityService.request(`/rest/v1/lead?kioskId=eq.${encodeURIComponent(kiosk.id)}&select=*&order=createdAt.desc&limit=20`).catch(() => []);
+    customers = await identityService.request(`/rest/v1/customer?referredByKioskId=eq.${encodeURIComponent(kiosk.id)}&select=*&order=createdAt.desc&limit=20`).catch(() => []);
+  }
+  res.json({
+    kiosk: kiosk || { id: 'kiosk_default', city: 'Counter Terminal', address: 'Main Hub' },
+    agent: req.authUser,
+    leads: leads || [],
+    customers: customers || []
+  });
+}));
+
+// ── Central Role Authorization Middleware ─────────────────────────────────
+app.use((req, res, next) => {
+  if (req.method === 'OPTIONS' || (req.method === 'GET' && ['/api/health','/health','/api/webhook'].includes(req.path))) return next();
+  requireClientAuth(req, res, () => {
+    res.set('Cache-Control', 'no-store');
+
+    // 1. Client routes: Permitted for CUSTOMER (or ADMIN impersonating)
+    if (req.path.startsWith('/api/client/') || req.path.startsWith('/api/portal/') || req.path === '/api/auth/resolve-google') {
+      if (req.authUser.role !== 'CUSTOMER' && req.authUser.role !== 'ADMIN') {
+        return res.status(403).json({ error: 'Client portal access required.' });
+      }
+      return next();
+    }
+
+    // 2. Kiosk routes: Permitted for AGENT (or ADMIN impersonating)
+    if (req.path.startsWith('/api/kiosk/')) {
+      if (req.authUser.role !== 'AGENT' && req.authUser.role !== 'ADMIN') {
+        return res.status(403).json({ error: 'Kiosk workspace access required.' });
+      }
+      return next();
+    }
+
+    // 3. Admin routes: Permitted ONLY for ADMIN
+    if (req.authUser.role !== 'ADMIN') {
+      return res.status(403).json({ error: 'Administrator access required.' });
+    }
+
+    if (db.MODE !== 'supabase') return res.status(503).json({ error: 'The live database is not configured.' });
+    next();
+  });
+});
+require('./portal').installPortal(app, { identityService, wrap });
+
 
 // 3. Google OAuth Resolution & Authorization: POST /api/auth/resolve-google
 app.post("/api/auth/resolve-google", requireClientAuth, wrap(async (req, res) => {
@@ -539,46 +830,11 @@ const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUP
 // .trim() guards against a trailing newline/space sneaking in when the value
 // is pasted into the Vercel dashboard — an invisible difference that would
 // otherwise make every extension request fail auth with no visible cause.
-const FINBOT_SHARED_KEY = (process.env.FINBOT_SHARED_KEY || "86e5e128ce7d49af2ef684232c1251e5df36d17a192362f0").trim();
+const FINBOT_SHARED_KEY = "";
 
 async function requireStaffAuth(req, res, next) {
-  const sharedKey = (req.get("x-finbot-key") || "").trim();
-  if (FINBOT_SHARED_KEY && sharedKey && sharedKey === FINBOT_SHARED_KEY) return next();
-
-  const authHeader = req.get("authorization") || "";
-  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
-  if (!token) return res.status(401).json({ error: "Missing credentials." });
-
-  try {
-    const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-      headers: { apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${token}` }
-    });
-    if (!r.ok) return res.status(401).json({ error: "Invalid or expired session." });
-    const user = await r.json();
-
-    // Role must come from the real `user` table (Prisma-managed, admin-only
-    // writes) — never app_metadata, which nothing in any of these codebases
-    // has ever actually set (confirmed empty on every real account). That
-    // dead check meant every ADMIN/AGENT was silently rejected as
-    // "staff-only", every single time, regardless of their real role.
-    // Authorization is the caller's OWN JWT here, not the service key — RLS's
-    // "user can read own row" policy (id = auth.uid()) always permits a user
-    // to read their own role this way. Using the service key as the bearer
-    // instead (the earlier version of this fix) has no real auth.uid(), so
-    // every RLS-gated select came back empty regardless of the caller's
-    // actual role.
-    const roleRes = await fetch(`${SUPABASE_URL}/rest/v1/user?id=eq.${user.id}&select=role`, {
-      headers: { apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${token}` }
-    });
-    const rows = roleRes.ok ? await roleRes.json() : [];
-    const role = rows[0]?.role;
-    if (role !== "ADMIN" && role !== "AGENT") {
-      return res.status(403).json({ error: "FinBot is staff-only." });
-    }
-    return next();
-  } catch (err) {
-    return res.status(401).json({ error: "Could not verify session." });
-  }
+  if (req.authUser?.role === 'ADMIN') return next();
+  return res.status(403).json({ error: 'Administrator access required.' });
 }
 
 // ---------- FinBot chat ----------
@@ -809,31 +1065,7 @@ async function isKnownAccount(email) {
   return false;
 }
 
-app.post("/api/send-otp-email", wrap(async (req, res) => {
-  const { to, otp, type, name, customerName, purpose } = req.body || {};
-  if (!to || !otp) {
-    return res.status(400).json({ error: "Body must include to and otp." });
-  }
-  const cleanTo = String(to).trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanTo)) {
-    return res.status(400).json({ error: "Invalid email address." });
-  }
-
-  if (otpRateLimited(cleanTo)) {
-    return res.status(429).json({ error: "Too many OTP requests for this address. Try again later." });
-  }
-
-  const otpPurpose = purpose || (type === "signup" ? "Account Registration" : type === "reset" ? "Password Reset" : "Portal Login Verification");
-
-  const { subject, html } = otpEmailTemplate({
-    otp: String(otp),
-    customerName: name || customerName,
-    purpose: otpPurpose
-  });
-
-  const sent = await sendEmail(cleanTo, subject, html);
-  res.json({ ok: true, emailSent: !!sent.ok, messageId: sent.id, error: sent.error });
-}));
+app.post('/api/send-otp-email', (req, res) => res.status(410).json({ error: 'Use Supabase Auth to request a sign-in code.' }));
 
 // ---------- Send Account Creation / Welcome Email ----------
 // body: { to, name, phone }
@@ -859,80 +1091,11 @@ app.post(["/api/send-account-email", "/api/send-welcome-email", "/api/send-accou
 
 // ---------- Send Password Changed Confirmation Email ----------
 // body: { to, name, changedAt }
-app.post("/api/send-password-changed-email", wrap(async (req, res) => {
-  const { to, name, customerName, changedAt } = req.body || {};
-  if (!to) {
-    return res.status(400).json({ error: "Body must include to address." });
-  }
-  const cleanTo = String(to).trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanTo)) {
-    return res.status(400).json({ error: "Invalid email address." });
-  }
-
-  const { subject, html } = passwordChangedEmailTemplate({
-    customerName: name || customerName,
-    email: cleanTo,
-    changedAt
-  });
-
-  const sent = await sendEmail(cleanTo, subject, html);
-  res.json({ ok: true, emailSent: !!sent.ok, messageId: sent.id, error: sent.error });
-}));
-
+app.post('/api/send-password-changed-email', (req,res) => res.status(410).json({error:'Security notifications are managed by the authentication provider.'}));
 // ---------- Send login OTP via Meta WhatsApp Cloud API ----------
 // body: { phone, otp }
-app.post("/api/send-otp-whatsapp", wrap(async (req, res) => {
-  const { phone, otp } = req.body || {};
-  if (!phone || !otp) {
-    return res.status(400).json({ error: "Body must include phone and otp." });
-  }
-  if (!/^\d{6}$/.test(String(otp))) {
-    return res.status(400).json({ error: "otp must be 6 digits." });
-  }
+app.post('/api/send-otp-whatsapp', (req, res) => res.status(410).json({ error: 'Use the registered email sign-in flow.' }));
 
-  const token = process.env.META_WHATSAPP_CLOUD_API_TOKEN;
-  const phoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1259403693927220";
-
-  if (!token) {
-    console.warn("[whatsapp] META_WHATSAPP_CLOUD_API_TOKEN not set — skipping WhatsApp OTP send to", phone);
-    return res.status(200).json({ ok: true, whatsappSent: false, reason: "META_WHATSAPP_CLOUD_API_TOKEN missing" });
-  }
-
-  const cleanPhone = String(phone).replace(/[^0-9]/g, "");
-
-  try {
-    const r = await fetch(`https://graph.facebook.com/v18.0/${phoneId}/messages`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        recipient_type: "individual",
-        to: cleanPhone,
-        type: "text",
-        text: {
-          preview_url: false,
-          body: `🔐 *FinFit Verification Code*\n\nYour OTP is: *${otp}*\n\nThis code expires in 5 minutes. Do not share this code with anyone.`
-        }
-      })
-    });
-
-    const body = await r.json().catch(() => null);
-    if (!r.ok) {
-      console.warn(`[whatsapp] Send failed: ${r.status}`, body);
-      return res.status(200).json({ ok: true, whatsappSent: false, error: body });
-    }
-
-    res.json({ ok: true, whatsappSent: true, messageId: body?.messages?.[0]?.id });
-  } catch (err) {
-    console.warn("[whatsapp] Network error sending OTP:", err);
-    res.status(200).json({ ok: true, whatsappSent: false, error: String(err) });
-  }
-}));
-
-// Meta Webhook Verification (GET)
 app.get("/api/webhook", (req, res) => {
   const mode = req.query["hub.mode"];
   const challenge = req.query["hub.challenge"];

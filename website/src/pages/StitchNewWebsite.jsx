@@ -160,14 +160,21 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
       if (!res.success) {
         setClientAuthStatus({ type: 'error', msg: res.error || (clientMode === 'signup' ? 'Registration failed. Please try again.' : 'Invalid client credentials.') });
       } else {
+        const dest = res.targetWorkspace || '/client';
+        const roleMsg = dest === '/admin'
+          ? 'Administrator credentials recognized. Redirecting to Company OS...'
+          : dest === '/kiosk'
+          ? 'Staff credentials recognized. Redirecting to Kiosk Workspace...'
+          : 'Authentication successful! Redirecting to client portal...';
+
         setClientAuthStatus({
           type: 'success',
           msg: clientMode === 'signup'
             ? 'Account registered successfully! Welcome email sent. Redirecting...'
-            : 'Authentication successful! Redirecting to client portal dashboard...'
+            : roleMsg
         });
         setTimeout(() => {
-          window.location.href = '/dashboard.html?role=CUSTOMER';
+          window.location.href = dest;
         }, 500);
       }
     } catch (err) {
@@ -229,9 +236,14 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
       if (!res.success) {
         setKioskAuthStatus({ type: 'error', msg: res.error || `Invalid ${staffMode === 'employee' ? 'Employee ID' : 'Kiosk ID'} or password.` });
       } else {
-        setKioskAuthStatus({ type: 'success', msg: `Authenticated successfully! Redirecting to ${staffMode === 'employee' ? 'Admin Portal' : 'Kiosk Workspace'}...` });
+        const dest = res.targetWorkspace || (targetRole === 'ADMIN' ? '/admin' : '/kiosk');
+        const roleMsg = dest === '/client'
+          ? 'Client credentials recognized. Routing strictly to Client Portal...'
+          : `Authenticated successfully! Redirecting to ${dest === '/admin' ? 'Company OS' : 'Kiosk Workspace'}...`;
+
+        setKioskAuthStatus({ type: 'success', msg: roleMsg });
         setTimeout(() => {
-          window.location.href = `/dashboard.html?role=${targetRole}`;
+          window.location.href = dest;
         }, 500);
       }
     } catch (err) {

@@ -9,8 +9,6 @@ const CallbackModal = lazy(() => import('./components/CallbackModal'));
 const VaultAccessSelectorModal = lazy(() => import('./components/VaultAccessSelectorModal'));
 
 // VFinFit Unified Company Operating System
-const OSShell = lazy(() => import('./os/components/layout/OSShell'));
-import { OSProvider } from './os/context/OSContext';
 
 const PageLoader = () => (
   <div className="min-h-[60vh] flex items-center justify-center">
@@ -55,14 +53,8 @@ export default function App() {
 
   // Render VFinFit Unified Company Operating System / Dashboard when activePage === 'os'
   if (activePage === 'os') {
-    return (
-      <OSProvider>
-        <Suspense fallback={<PageLoader />}>
-          <OSShell onExitToWebsite={() => setActivePage('website')} />
-        </Suspense>
-        <Agentation />
-      </OSProvider>
-    );
+    window.location.replace('/dashboard.html');
+    return <PageLoader />;
   }
 
   return (

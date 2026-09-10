@@ -1,0 +1,16 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const {createIdentityService}=require('../ai-agent/server/server/auth');
+const env={SUPABASE_URL:'https://example.test',SUPABASE_SERVICE_KEY:'test-service',SUPABASE_ANON_KEY:'test-anon'};
+const authUser={id:'u1',email:'client@example.test',email_confirmed_at:'2026-01-01'};
+const record={id:'u1',email:authUser.email,name:'Client',role:'CUSTOMER',emailVerified:true,phoneNumberVerified:false};
+function service(responses,calls=[]){return createIdentityService({env,fetchImpl:async(url,options)=>{calls.push({url,options});const item=responses.shift();if(item instanceof Error)throw item;return new Response(JSON.stringify(item?.body??item),{status:item?.status??200});}});}
+function response(){return {statusCode:200,status(n){this.statusCode=n;return this;},json(v){this.body=v;return this;}};}
+test('registered identity resolves exact user and owned customer',async()=>{const result=await service([authUser,[record],[{id:'c1',userId:'u1'}]]).identity('token');assert.equal(result.user.id,'u1');assert.equal(result.customer.id,'c1');});
+test('unregistered Auth user cannot create a profile during login',async()=>{const calls=[];const result=await service([authUser,[]],calls).identity('token');assert.equal(result.status,403);assert.ok(calls.every(c=>!c.options.method));});
+test('unverified email cannot enter portal',async()=>{assert.equal((await service([{...authUser,email_confirmed_at:null}]).identity('token')).status,401);});
+test('user metadata cannot grant ADMIN',async()=>{const result=await service([{...authUser,user_metadata:{role:'ADMIN'}},[record],[{id:'c1',userId:'u1'}]]).identity('token');assert.equal(result.user.role,'CUSTOMER');});
+test('mismatched customer ownership is denied',async()=>{assert.equal((await service([authUser,[record],[{id:'c2',userId:'u2'}]]).identity('token')).status,403);});
+test('backend outage fails closed',async()=>{const res=response();let next=false;await service([new Error('offline')]).requireClientAuth({get:()=> 'Bearer token'},res,()=>next=true);assert.equal(res.statusCode,503);assert.equal(next,false);});
+test('registration rejects weak passwords before contacting provider',async()=>{const calls=[],res=response();await service([],calls).register({body:{name:'Test',email:'test@example.test',password:'123'}},res);assert.equal(res.statusCode,400);assert.equal(calls.length,0);});
+test('registration persists user and customer before reporting success',async()=>{const candidate={...authUser,identities:[{id:'identity'}]};const calls=[],res=response();await service([{user:candidate},candidate,{},[record],{}],calls).register({body:{name:'Test',email:authUser.email,password:'strong-test-password'}},res);assert.equal(res.statusCode,201);assert.equal(res.body.requiresEmailConfirmation,true);assert.ok(calls.some(c=>c.url.includes('/rest/v1/user?')&&c.options.method==='POST'));assert.ok(calls.some(c=>c.url.includes('/rest/v1/customer?')&&c.options.method==='POST'));});
+test('obfuscated duplicate signup never provisions a new account',async()=>{const calls=[],res=response();await service([{user:{...authUser,identities:[]}}],calls).register({body:{name:'Test',email:authUser.email,password:'strong-test-password'}},res);assert.equal(res.statusCode,409);assert.equal(calls.length,1);});

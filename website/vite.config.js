@@ -13,11 +13,13 @@ export default defineConfig({
   },
   server: {
     port: 3000,
-    host: true
+    host: true,
+    proxy: { '/api': 'http://127.0.0.1:3001' }
   },
   build: {
     chunkSizeWarningLimit: 600,
     rollupOptions: {
+      input: { main: path.resolve(__dirname, 'index.html'), new: path.resolve(__dirname, 'new.html'), dashboard: path.resolve(__dirname, 'dashboard.html') },
       output: {
         manualChunks: {
           'vendor-react': ['react', 'react-dom'],
