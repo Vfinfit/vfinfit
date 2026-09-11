@@ -45,7 +45,11 @@ function installPortal(app, { wrap, store = createStore() }) {
     payments = payments.map(({id,serviceRequestId,customerId,baseAmount,taxAmount,discountAmount,totalAmount,currency,method,status,taxBreakdown,paidAt,refundAmount,createdAt})=>({id,serviceRequestId,customerId,baseAmount,taxAmount,discountAmount,totalAmount,currency,method,status,taxBreakdown,paidAt,refundAmount,createdAt}));
     const services = await store.rows('service?select=id,name,description&isActive=eq.true&order=name,id');
     const customers = admin(req) ? await store.rows('customer?select=id,name,email,phone&order=name,id') : req.authUser.role === 'AGENT' && req.kioskId ? await store.rows(`customer?referredByKioskId=eq.${req.kioskId}&select=id,name,email,phone&order=name,id`) : [];
-    res.json({ user:req.authUser, customer:req.client, requests,payments,services,customers,summary:paymentSummary(payments),updatedAt:new Date().toISOString() });
+    let deliverables = [];
+    if (requests.length) {
+      for (let i=0;i<requests.length;i+=50) deliverables.push(...await store.rows(`service_deliverable?serviceRequestId=in.(${requests.slice(i,i+50).map(r=>r.id).join(',')})&select=id,serviceRequestId,label,fileName,fileSize,createdAt&order=createdAt.desc`));
+    }
+    res.json({ user:req.authUser, customer:req.client, requests,payments,services,customers,deliverables,summary:paymentSummary(payments),updatedAt:new Date().toISOString() });
   }));
   app.post('/api/portal/requests', wrap(async(req,res)=>{
     const {serviceId,notes='',requestId,customerId}=req.body||{};

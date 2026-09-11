@@ -11,9 +11,9 @@ function createStore({ env = process.env, fetchImpl = (...args) => fetch(...args
     if (!response.ok) { const error = new Error('Database operation failed. Please retry or contact support.'); error.status = response.status; throw error; }
     return data;
   }
-  async function rows(query) {
+  async function rows(query, { maxRows = 5000 } = {}) {
     const result = [];
-    for (let offset = 0; offset < 100000; offset += 500) {
+    for (let offset = 0; offset < maxRows; offset += 500) {
       const batch = await call(`/rest/v1/${query}${query.includes('?') ? '&' : '?'}limit=500&offset=${offset}`);
       if (!Array.isArray(batch)) throw new Error('Invalid database response.');
       result.push(...batch);
@@ -21,8 +21,13 @@ function createStore({ env = process.env, fetchImpl = (...args) => fetch(...args
     }
     throw new Error('Too many records to calculate safely. Narrow the report.');
   }
+  async function cleanupExpiredSessions() {
+    try {
+      await call(`/rest/v1/extension_sessions?expires_at=lt.${encodeURIComponent(new Date().toISOString())}`, { method: 'DELETE' });
+    } catch { /* cleanup is best-effort */ }
+  }
   async function insert(table, value, extra = '') { return call('/rest/v1/' + table + extra, { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ id: randomUUID(), ...value, updatedAt: new Date().toISOString() }) }); }
   async function patch(query, value) { return call('/rest/v1/' + query, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ ...value, updatedAt: new Date().toISOString() }) }); }
-  return { call, rows, insert, patch };
+  return { call, rows, insert, patch, cleanupExpiredSessions };
 }
 module.exports = { createStore };

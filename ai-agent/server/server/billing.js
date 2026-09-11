@@ -27,6 +27,16 @@ function installBilling(app,{wrap,store,ownRequest}) {
     const pdf=await require('./billing-pdf').billingPdf(invoices[0]);
     res.set('Content-Type','application/pdf');res.set('Content-Disposition','attachment; filename="'+invoices[0].number.replace(/[^A-Za-z0-9-]/g,'')+'.pdf"');res.send(pdf);
   }));
+  app.get(base+'/:invoiceId/receipts/:receiptId/pdf',wrap(async(req,res)=>{
+    const request=await ownRequest(req,req.params.id);
+    if(!request)return res.status(404).json({error:'Application not found.'});
+    const invoices=await store.rows(`billing_invoices?id=eq.${encodeURIComponent(req.params.invoiceId)}&request_id=eq.${request.id}&select=*`);
+    if(!invoices[0])return res.status(404).json({error:'Invoice not found.'});
+    const receipts=await store.rows(`billing_receipts?id=eq.${encodeURIComponent(req.params.receiptId)}&invoice_id=eq.${invoices[0].id}&select=*`);
+    if(!receipts[0])return res.status(404).json({error:'Receipt not found.'});
+    const pdf=await require('./billing-pdf').billingPdf(invoices[0],receipts[0]);
+    res.set('Content-Type','application/pdf');res.set('Content-Disposition','attachment; filename="'+receipts[0].number.replace(/[^A-Za-z0-9-]/g,'')+'.pdf"');res.send(pdf);
+  }));
   app.get(base,wrap(async(req,res)=>{
     const request=await ownRequest(req,req.params.id);
     if(!request)return res.status(404).json({error:'Application not found.'});

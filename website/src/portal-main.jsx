@@ -238,7 +238,7 @@ function Portal({ identity }) {
 
       <div className="portal-layout">
         <nav className="portal-nav" aria-label="Portal navigation">
-          {['overview', 'requests', 'payments', ...(isAdmin ? ['customers', 'notifications'] : []), 'account'].map(item => (
+          {['overview', 'requests', 'vault', 'payments', ...(isAdmin ? ['customers', 'notifications'] : []), 'account'].map(item => (
             <button key={item} aria-current={view === item ? 'page' : undefined} onClick={() => setView(item)}>
               {label(item)}
             </button>
@@ -316,6 +316,53 @@ function Portal({ identity }) {
                     )}
                   </div>
                   <RequestTable rows={data.requests} openDocs={openDocs} admin={isAdmin} change={request => setForm(request)} />
+                </div>
+              )}
+
+              {view === 'vault' && (
+                <div className="portal-panel">
+                  <h2>Client Tax &amp; Document Vault</h2>
+                  <p>Your secure vault contains finalized tax documents, filings, and certificates delivered by VFinFit.</p>
+                  {data.deliverables && data.deliverables.length ? (
+                    <div className="table-scroll">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Document Title</th>
+                            <th>Service Application</th>
+                            <th>Size</th>
+                            <th>Delivered On</th>
+                            <th>Action</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {data.deliverables.map(d => {
+                            const req = data.requests.find(r => r.id === d.serviceRequestId);
+                            return (
+                              <tr key={d.id}>
+                                <td><strong>{d.label || d.fileName}</strong></td>
+                                <td>{req?.service?.name || d.serviceRequestId?.slice(0, 8) || 'Service'}</td>
+                                <td>{d.fileSize ? `${Math.round(d.fileSize / 1024)} KB` : '—'}</td>
+                                <td>{date(d.createdAt)}</td>
+                                <td>
+                                  <button className="button button-small" onClick={() => download(d.serviceRequestId, d.id)}>
+                                    Download
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <Empty>
+                      <div className="space-y-2 py-4">
+                        <p className="font-semibold text-slate-700">Your tax vault is currently empty.</p>
+                        <p className="text-xs text-slate-500 max-w-md mx-auto">Once our experts complete your filings or compliance requirements, official company deliverables and certificates will be securely archived and downloadable here.</p>
+                      </div>
+                    </Empty>
+                  )}
                 </div>
               )}
 
@@ -629,7 +676,16 @@ function Documents({ docs, close, refresh, download }) {
             ) : (
               <p key={v.id}>{item.type.fields.find(f => f.id === v.fieldId)?.label}: {v.textValue}</p>
             ))}
-            {saved?.reviewNote && <p>{saved.reviewNote}</p>}
+            {saved?.status === 'REJECTED' && (
+              <div className="p-3 my-2 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg text-xs font-semibold">
+                ⚠ Reviewer Rejection: {saved.reviewNote || 'Please submit an updated or corrected version.'}
+              </div>
+            )}
+            {saved?.status === 'APPROVED' && (
+              <div className="p-2 my-1 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-xs font-semibold">
+                ✓ Document approved by reviewer
+              </div>
+            )}
             {saved?.status !== 'APPROVED' && !['COMPLETED', 'CANCELLED', 'REJECTED'].includes(docs.request.status) && (
               <form onSubmit={e => submit(e, item.type)}>
                 {item.type.fields.sort((a, b) => a.order - b.order).map(f => (
@@ -674,6 +730,23 @@ function Documents({ docs, close, refresh, download }) {
             </button>
           ))}
         </>
+      )}
+      {docs.history && docs.history.length > 0 && (
+        <details className="document-form mt-4">
+          <summary>Previous document versions ({docs.history.length})</summary>
+          {docs.history.map(ver => (
+            <div key={ver.id} className="border-t pt-2 mt-2 text-xs">
+              <p><strong>{new Date(ver.created_at).toLocaleString('en-IN')}</strong> — Status: {label(ver.document_snapshot?.status || 'SUBMITTED')}</p>
+              {ver.field_values?.map(fv => fv.fileName ? (
+                <button key={fv.id} className="text-button" onClick={() => download(docs.request.id, fv.id)}>
+                  {fv.fileName} (v.{new Date(ver.created_at).toLocaleDateString()})
+                </button>
+              ) : (
+                <p key={fv.id}>{fv.textValue}</p>
+              ))}
+            </div>
+          ))}
+        </details>
       )}
     </Dialog>
   );

@@ -33,9 +33,11 @@ async function handler(req,res){
  if(!process.env.CRON_SECRET||req.headers.authorization!==`Bearer ${process.env.CRON_SECRET}`)return res.status(401).json({error:'Unauthorized'});
  if(process.env.NOTIFICATIONS_DRY_RUN==='true')return res.status(503).json({error:'Notification dispatch disabled for testing.'});
  try{
+  const store=createStore();
   const emailConfigured=Boolean(process.env.RESEND_API_KEY&&process.env.EMAIL_FROM);
-  const results=emailConfigured?await dispatch():[];
+  const results=emailConfigured?await dispatch({store}):[];
   const deliveries=await require('../ai-agent/server/server/delivery-worker').dispatchDeliveries();
+  await store.cleanupExpiredSessions();
   return res.json({results,deliveries,...(!emailConfigured?{emailWarning:'Email provider is not configured; queued emails remain pending.'}:{})});
  }catch{return res.status(503).json({error:'Notification queue could not be processed.'});}
 }

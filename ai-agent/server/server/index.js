@@ -169,7 +169,8 @@ app.get('/api/admin/users', requireClientAuth, wrap(async (req, res) => {
   if (role && role !== 'ALL') query += `&role=eq.${encodeURIComponent(role)}`;
   if (status) query += `&status=eq.${encodeURIComponent(status)}`;
   if (search) {
-    query += `&or=(name.ilike.*${encodeURIComponent(search)}*,email.ilike.*${encodeURIComponent(search)}*)`;
+    const escaped = String(search).replace(/[%_\\]/g, c => '\\' + c);
+    query += `&or=(name.ilike.*${encodeURIComponent(escaped)}*,email.ilike.*${encodeURIComponent(escaped)}*)`;
   }
   const users = await identityService.request(`/rest/v1/user?${query}`);
   res.json({ users: users || [] });
@@ -655,105 +656,6 @@ app.post("/api/send-invoice-email", requireStaffAuth, wrap(async (req, res) => {
   res.json({ ok: true, emailSent: !!sent.ok, messageId: sent.id, error: sent.error });
 }));
 
-// ---------- Send WhatsApp Invoice template to client ----------
-// body: { phone, customerName, serviceName, amount, pdfUrl }
-app.post("/api/send-invoice-whatsapp", wrap(async (req, res) => {
-  const { phone, customerName, serviceName, amount, pdfUrl } = req.body || {};
-  const toPhone = phone || req.body.to;
-  if (!toPhone) {
-    return res.status(400).json({ error: "Missing recipient phone number." });
-  }
-
-  let cleanPhone = String(toPhone).replace(/[^0-9]/g, "");
-  if (cleanPhone.length === 10) cleanPhone = "91" + cleanPhone;
-
-  const authKey = process.env.MSG91_AUTH_KEY || "555383AVvJnIUn6a848226P1";
-  const integratedNumber = process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "15559710155";
-
-  if (authKey && integratedNumber) {
-    const msg91Payload = {
-      integrated_number: integratedNumber,
-      content_type: "template",
-      payload: {
-        type: "template",
-        template: {
-          name: "invoice_notification",
-          language: { code: "en", policy: "deterministic" },
-          to_and_components: [
-            {
-              to: [cleanPhone],
-              components: {
-                body_1: { type: "text", value: String(customerName || "Valued Client") },
-                body_2: { type: "text", value: String(serviceName || "Tax & Compliance Filing") },
-                body_3: { type: "text", value: typeof amount === 'number' ? `₹${amount}` : String(amount || "₹0") }
-              }
-            }
-          ]
-        }
-      }
-    };
-
-    try {
-      const apiRes = await fetch("https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", authkey: authKey },
-        body: JSON.stringify(msg91Payload)
-      });
-      const json = await apiRes.json().catch(() => null);
-      if (apiRes.ok && json?.status !== "fail" && !json?.hasError) {
-        return res.json({ ok: true, whatsappSent: true, provider: "MSG91", data: json });
-      }
-    } catch (e) {
-      console.warn("[whatsapp] MSG91 endpoint dispatch error:", e);
-    }
-  }
-
-  const metaToken = process.env.META_WHATSAPP_CLOUD_API_TOKEN;
-  const metaPhoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1259403693927220";
-
-  if (!metaToken) {
-    return res.status(503).json({ error: "WhatsApp credentials not configured on server." });
-  }
-
-  const components = [
-    {
-      type: "body",
-      parameters: [
-        { type: "text", text: String(customerName || "Valued Client") },
-        { type: "text", text: String(serviceName || "Tax & Compliance Filing") },
-        { type: "text", text: typeof amount === 'number' ? `₹${amount}` : String(amount || "₹0") }
-      ]
-    }
-  ];
-
-  if (pdfUrl) {
-    components.unshift({
-      type: "header",
-      parameters: [{ type: "document", document: { link: pdfUrl, filename: "Invoice.pdf" } }]
-    });
-  }
-
-  const metaPayload = {
-    messaging_product: "whatsapp",
-    recipient_type: "individual",
-    to: cleanPhone,
-    type: "template",
-    template: { name: "invoice", language: { code: "en" }, components }
-  };
-
-  const metaRes = await fetch(`https://graph.facebook.com/v18.0/${metaPhoneId}/messages`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${metaToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify(metaPayload)
-  });
-
-  const json = await metaRes.json().catch(() => null);
-  if (metaRes.ok) {
-    return res.json({ ok: true, whatsappSent: true, provider: "Meta", data: json });
-  }
-
-  res.status(400).json({ ok: false, whatsappSent: false, error: json?.error?.message || `Meta HTTP ${metaRes.status}` });
-}));
 
 // ---------- Service request status update (Browser Extension & Dashboard) ----------
 // body: { requestId, client, status, notes }
@@ -897,8 +799,8 @@ app.post("/api/send-invoice-whatsapp", wrap(async (req, res) => {
   let cleanPhone = String(phone).replace(/[^0-9]/g, "");
   if (cleanPhone.length === 10) cleanPhone = "91" + cleanPhone;
 
-  const msg91AuthKey = process.env.MSG91_AUTH_KEY || process.env.MSG91_API_KEY || "555383AVvJnIUn6a848226P1";
-  const msg91IntegratedNumber = process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "15559710155";
+  const msg91AuthKey = process.env.MSG91_AUTH_KEY || process.env.MSG91_API_KEY || "";
+  const msg91IntegratedNumber = process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "";
 
   // Option 1: MSG91 WhatsApp API Dispatch
   if (msg91AuthKey) {
@@ -954,8 +856,8 @@ app.post("/api/send-invoice-whatsapp", wrap(async (req, res) => {
 
 
   // Option 2: Direct Meta Cloud API Dispatch
-  const token = process.env.META_WHATSAPP_CLOUD_API_TOKEN || "EAGHzvnfwkT8BSUihsQosd0zmi6PXlWlDCL9zZCIkWfg9ptmmDjamLjd3zHJB5lxZBXYjKGP8y2E1M5R0mE5V6YjTi9MHV5XL35FybmZBHCiT8mTXfWt2zd74EwkzHIs3GqI5Q4wdTLkKt6X46ZCmdKhHeCGpig9KPUfhZAEYKidcGtRxA2K7Dt6JdevjblGZAVZBQZDZD";
-  const phoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1259403693927220";
+  const token = process.env.META_WHATSAPP_CLOUD_API_TOKEN || "";
+  const phoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "";
 
 
 
@@ -1036,8 +938,8 @@ app.post("/api/send-text-whatsapp", wrap(async (req, res) => {
   let cleanPhone = String(phone).replace(/\D/g, "");
   if (cleanPhone.length === 10) cleanPhone = "91" + cleanPhone;
 
-  const token = process.env.META_WHATSAPP_CLOUD_API_TOKEN || "EAGHzvnfwkT8BSUihsQosd0zmi6PXlWlDCL9zZCIkWfg9ptmmDjamLjd3zHJB5lxZBXYjKGP8y2E1M5R0mE5V6YjTi9MHV5XL35FybmZBHCiT8mTXfWt2zd74EwkzHIs3GqI5Q4wdTLkKt6X46ZCmdKhHeCGpig9KPUfhZAEYKidcGtRxA2K7Dt6JdevjblGZAVZBQZDZD";
-  const phoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "1259403693927220";
+  const token = process.env.META_WHATSAPP_CLOUD_API_TOKEN || "";
+  const phoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID || "";
 
   const payload = {
     messaging_product: "whatsapp",
