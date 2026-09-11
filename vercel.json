@@ -18,6 +18,14 @@
       "dest": "/new.html"
     },
     {
+      "src": "/portal",
+      "dest": "/portal.html"
+    },
+    {
+      "src": "/portal.html",
+      "dest": "/portal.html"
+    },
+    {
       "src": "/api/notification-jobs",
       "dest": "/api/notification-jobs.js"
     },

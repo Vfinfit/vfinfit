@@ -14,6 +14,8 @@ export default defineConfig({
           const url = (req.url || '').split('?')[0];
           if (['/client', '/kiosk', '/employee', '/admin', '/reset-password', '/dashboard'].includes(url)) {
             req.url = '/dashboard.html' + (req.url.includes('?') ? '?' + req.url.split('?')[1] : '');
+          } else if (url === '/portal') {
+            req.url = '/portal.html' + (req.url.includes('?') ? '?' + req.url.split('?')[1] : '');
           }
           next();
         });
