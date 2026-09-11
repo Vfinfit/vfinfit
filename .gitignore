@@ -7,6 +7,11 @@ extra.env
 dist/
 .vercel/
 
+*.tar.xz
+*.zip
+dist/
+.vercel/
+
 .vercel
 .env*
 playwright-report/
@@ -16,4 +21,4 @@ test-results/
 unwanted/
 scratch/
 output/
-
+.venv/

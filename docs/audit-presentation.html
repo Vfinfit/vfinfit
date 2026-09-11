@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VFinFit — Implementation Audit & CEO Showcase Deck</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #1D24AB;
+      --primary-dark: #12187a;
+      --primary-light: #EEF2FF;
+      --slate-900: #0F172A;
+      --slate-800: #1E293B;
+      --slate-700: #334155;
+      --slate-600: #475569;
+      --slate-400: #94A3B8;
+      --slate-200: #E2E8F0;
+      --slate-100: #F1F5F9;
+      --slate-50: #F8FAFC;
+      --emerald-600: #059669;
+      --emerald-500: #10B981;
+      --emerald-50: #ECFDF5;
+      --amber-600: #D97706;
+      --amber-500: #F59E0B;
+      --amber-50: #FFFBEB;
+      --blue-600: #2563EB;
+      --blue-50: #EFF6FF;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0B0F19;
+      color: var(--slate-800);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      overflow-x: hidden;
+    }
+
+    /* Presentation Container (16:9 aspect ratio) */
+    .deck-container {
+      width: 100%;
+      max-width: 1200px;
+      aspect-ratio: 16 / 9;
+      background: var(--slate-50);
+      border-radius: 20px;
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.1);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Slide Frames */
+    .slide {
+      display: none;
+      width: 100%;
+      height: 100%;
+      padding: 48px 56px;
+      position: absolute;
+      top: 0;
+      left: 0;
+      flex-direction: column;
+      animation: fadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .slide.active { display: flex; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Slide Header */
+    .slide-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 28px;
+    }
+    .slide-title-wrap h2 {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--slate-900);
+      letter-spacing: -0.02em;
+      margin-top: 6px;
+    }
+    .slide-title-wrap p {
+      font-size: 13px;
+      color: var(--slate-600);
+      font-weight: 500;
+      margin-top: 4px;
+    }
+    .pill {
+      display: inline-block;
+      padding: 4px 12px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      border-radius: 999px;
+      background: var(--primary-light);
+      color: var(--primary);
+    }
+    .brand-logo-img {
+      height: 38px;
+      object-fit: contain;
+    }
+
+    /* Navigation Toolbar */
+    .deck-controls {
+      position: fixed;
+      bottom: 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(12px);
+      padding: 8px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      z-index: 1000;
+    }
+    .deck-controls button {
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      transition: all 0.2s ease;
+    }
+    .deck-controls button:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+    .deck-controls button:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+    .slide-counter {
+      color: var(--slate-400);
+      font-size: 12px;
+      font-weight: 600;
+      min-width: 60px;
+      text-align: center;
+    }
+
+    /* Cards & Grids */
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      border: 1px solid var(--slate-200);
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+    }
+    .metric-value {
+      font-size: 34px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+    .metric-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--slate-900);
+      margin-bottom: 4px;
+    }
+    .metric-desc {
+      font-size: 11px;
+      color: var(--slate-600);
+      line-height: 1.4;
+    }
+
+    /* Scorecard Table */
+    .scorecard-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .scorecard-table th {
+      text-align: left;
+      padding: 8px 12px;
+      background: var(--slate-100);
+      color: var(--slate-700);
+      font-weight: 700;
+      border-bottom: 1px solid var(--slate-200);
+    }
+    .scorecard-table td {
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--slate-200);
+      vertical-align: middle;
+    }
+    .scorecard-table tr:hover td {
+      background: #FAF5FF;
+    }
+    .progress-bar-bg {
+      width: 100%;
+      height: 8px;
+      background: var(--slate-200);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--emerald-500);
+    }
+
+    .badge-done {
+      background: var(--emerald-50);
+      color: var(--emerald-600);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 11px;
+    }
+    .badge-part {
+      background: var(--amber-50);
+      color: var(--amber-600);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 11px;
+    }
+
+    /* Title Slide Specific */
+    .title-slide {
+      background: linear-gradient(135deg, #0F172A 0%, #171E38 100%);
+      color: #fff;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 60px 80px;
+    }
+    .title-slide h1 {
+      font-size: 42px;
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      margin-top: 24px;
+      margin-bottom: 12px;
+    }
+    .title-slide h1 span {
+      background: linear-gradient(90deg, #60A5FA, #93C5FD);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .title-slide p.lead {
+      font-size: 18px;
+      color: #CBD5E1;
+      max-width: 780px;
+      margin-bottom: 36px;
+      line-height: 1.5;
+    }
+    .hero-badges {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .hero-badge {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 13px;
+      color: #E2E8F0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .hero-badge strong { color: #fff; }
+
+    /* Bullet Cards */
+    .bullet-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    .bullet-list li {
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: var(--slate-700);
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    .bullet-list li strong {
+      color: var(--slate-900);
+      min-width: fit-content;
+    }
+
+    /* Print styles for direct PDF export */
+    @media print {
+      body { background: transparent; padding: 0; }
+      .deck-container {
+        box-shadow: none;
+        border-radius: 0;
+        max-width: 100%;
+        aspect-ratio: auto;
+      }
+      .deck-controls { display: none; }
+      .slide {
+        display: flex !important;
+        page-break-after: always;
+        position: relative !important;
+        height: 100vh;
+        width: 100vw;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="deck-container" id="deckContainer">
+
+    <!-- SLIDE 1: TITLE SLIDE -->
+    <div class="slide title-slide active" data-slide="1">
+      <img src="../website/public/vfinfit-logo-white-horizontal.png" alt="VFinFit" style="height: 48px;" onerror="this.src='https://www.vfinfit.com/assets/logo.png'">
+      <h1>Platform Implementation &amp;<br><span>Executive Security Audit Report</span></h1>
+      <p class="lead">A non-technical, phase-by-phase progress breakdown comparing the Single Implementation Plan against production readiness for the CEO Showcase.</p>
+      <div class="hero-badges">
+        <div class="hero-badge">
+          <span style="color: #34D399; font-size: 18px;">●</span>
+          <span>Overall Platform: <strong>~88% Complete</strong></span>
+        </div>
+        <div class="hero-badge">
+          <span>🛡️</span>
+          <span>Unit &amp; Security Tests: <strong>51 / 51 Passing (100%)</strong></span>
+        </div>
+        <div class="hero-badge">
+          <span>🌐</span>
+          <span>Live URL: <strong>https://www.vfinfit.com</strong></span>
+        </div>
+        <div class="hero-badge">
+          <span>👥</span>
+          <span>4 Workspaces: <strong>Client · Kiosk · Staff · Admin</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 2: EXECUTIVE SUMMARY -->
+    <div class="slide" data-slide="2">
+      <div class="slide-header">
+        <div class="slide-title-wrap">
+          <span class="pill">High-Level Executive Overview</span>
+          <h2>The Big Picture: What Leadership Needs to Know</h2>
+          <p>Plain-language summary of system architecture, stability, and production readiness.</p>
+        </div>
+        <img src="../website/public/vfinfit-logo-blue-horizontal.png" alt="VFinFit" class="brand-logo-img" onerror="this.style.display='none'">
+      </div>
+      <div class="grid-4" style="margin-bottom: 20px;">
+        <div class="card">
+          <div class="metric-value" style="color: var(--primary);">88%</div>
+          <div class="metric-label">Overall Completion</div>
+          <div class="metric-desc">8 of 9 architectural phases completed or near complete.</div>
+        </div>
+        <div class="card">
+          <div class="metric-value" style="color: var(--emerald-600);">51 / 51</div>
+          <div class="metric-label">Automated Tests Passing</div>
+          <div class="metric-desc">100% test pass rate across identity, math, and data rules.</div>
+        </div>
+        <div class="card">
+          <div class="metric-value" style="color: var(--blue-600);">4 Workspaces</div>
+          <div class="metric-label">Connected Operations</div>
+          <div class="metric-desc">Clients, branch kiosks, employees, and executive admin.</div>
+        </div>
+        <div class="card">
+          <div class="metric-value" style="color: var(--primary);">100% Clean</div>
+          <div class="metric-label">Zero Leaked Secrets</div>
+          <div class="metric-desc">Bank-grade HttpOnly cookies; zero credentials in git.</div>
+        </div>
+      </div>
+      <div class="card" style="border-left: 4px solid var(--primary); background: #F8FAFF;">
+        <h3 style="font-size: 14px; font-weight: 700; color: var(--primary); margin-bottom: 8px;">Non-Technical Translation for the CEO:</h3>
+        <ul class="bullet-list">
+          <li><strong>1. Real Operations Engine:</strong> This is a live enterprise application connected to real cloud databases, secure file storage, and real email dispatch—not a clickable prototype.</li>
+          <li><strong>2. Customer Privacy Fortress:</strong> Clients can never see another client's tax forms. Staff only process applications assigned to them. Kiosks are isolated to their counter.</li>
+          <li><strong>3. Financial Accuracy Down to the Paisa:</strong> Invoices calculate using whole integer units, completely eliminating rounding errors common in tax calculations.</li>
+          <li><strong>4. Deliberate Deferrals:</strong> Payment gateway fees (Razorpay) and WhatsApp commercial templates were intentionally postponed per management directive to avoid upfront overhead before commercial registration.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- SLIDE 3: PHASE-BY-PHASE SCORECARD -->
+    <div class="slide" data-slide="3">
+      <div class="slide-header">
+        <div class="slide-title-wrap">
+          <span class="pill">Implementation Plan Audit</span>
+          <h2>Phase-Wise Scorecard: Done vs. Remaining</h2>
+          <p>Audited against the Single Implementation Plan prepared on 10 September 2026.</p>
+        </div>
+        <img src="../website/public/vfinfit-logo-blue-horizontal.png" alt="VFinFit" class="brand-logo-img" onerror="this.style.display='none'">
+      </div>
+      <div class="card" style="padding: 12px; overflow-y: auto;">
+        <table class="scorecard-table">
+          <thead>
+            <tr>
+              <th style="width: 14%;">Phase / Module</th>
+              <th style="width: 28%;">Plan Requirement</th>
+              <th style="width: 32%;">Audited Status</th>
+              <th style="width: 16%;">Progress</th>
+              <th style="width: 10%; text-align: right;">% Done</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Phase 0: Secrets</strong></td>
+              <td>Remove hardcoded keys, isolate .env files</td>
+              <td>Verified clean git history; no tokens in repo</td>
+              <td><div class="progress-bar-bg"><div class="progress-bar-fill" style="width: 100%;"></div></div></td>
+              <td style="text-align: right;"><span class="badge-done">100%</span></td>
+            </tr>
+            <tr>
+              <td><strong>Phase 1: Database</strong></td>
+              <td>Supabase schema, Row Level Security (RLS)</td>
+              <td>Live migrations applied; 51 automated tests passing</td>
+              <td><div class="progress-bar-bg"><div class="progress-bar-fill" style="width: 100%;"></div></div></td>
+              <td style="text-align: right;"><span class="badge-done">100%</span></td>
+            </tr>
+            <tr>
+              <td><strong>Phase 2: Auth &amp; Email</strong></td>
+              <td>HttpOnly cookies, server role check, OTP login</td>
+              <td>Live at vfinfit.com; password reset &amp; OTP active</td>
+              <td><div class="progress-bar-bg"><div class="progress-bar-fill" style="width: 100%;"></div></div></td>
+              <td style="text-align: right;"><span class="badge-done">100%</span></td>
+            </tr>
+            <tr>
+              <td><strong>Phase 3: Workspaces</strong></td>
+              <td>4 dedicated portals (/client, /kiosk, /employee, /admin)</td>
+              <td>Operational with persistent Admin Impersonation</td>
+              <td><div class="progress-bar-bg"><div class="progress-bar-fill" style="width: 100%;"></div></div></td>
+              <td style="text-align: right;"><span class="badge-done">100%</span></td>
+            </tr>
+            <tr>
+              <td><strong>Phase 4: Docs &amp; Vault</strong></td>
+              <td>Client docs, versioning, rejection notes, Vault</td>
+              <td>Connected to Supabase storage; revision history live</td>
+              <td><div class="progress-bar-bg"><div class="progress-bar-fill" style="width: 95%;"></div></div></td>
+              <td style="text-align: right;"><span class="badge-done">95%</span></td>
+            </tr>
+            <tr>
+              <td><strong>Phase 5: Billing &amp; Invoicing</strong></td>
+              <td>Paise integer math, PDF invoices/receipts</td>
+              <td>PDF generation live; gateway omitted per directive</td>
+              <td><div class="progress-bar-bg"><div class="progress-bar-fill" style="width: 90%;"></div></div></td>
+              <td style="text-align: right;"><span class="badge-done">90%</span></td>
+            </tr>
+            <tr>
+              <td><strong>Phase 6: Admin Ops</strong></td>
+              <td>User management, role toggles, session revoke</td>
+              <td>Active in AdminManagement.jsx; last-admin protected</td>
+              <td><div class="progress-bar-bg"><div class="progress-bar-fill" style="width: 95%;"></div></div></td>
+              <td style="text-align: right;"><span class="badge-done">95%</span></td>
+            </tr>
+            <tr>
+              <td><strong>Phase 7: AI &amp; Extension</strong></td>
+              <td>Public Trust Assistant; Chrome extension token</td>
+              <td>Public chatbot active; extension POC token ready</td>
+              <td><div class="progress-bar-bg"><div class="progress-bar-fill" style="width: 70%; background: var(--blue-600);"></div></div></td>
+              <td style="text-align: right;"><span class="badge-part">70%</span></td>
+            </tr>
+            <tr>
+              <td><strong>Phase 8: Gateway &amp; WA</strong></td>
+              <td>Razorpay/PayU webhooks &amp; Meta WhatsApp cloud API</td>
+              <td>Deliberate deferral to avoid pre-registration fees</td>
+              <td><div class="progress-bar-bg"><div class="progress-bar-fill" style="width: 40%; background: var(--amber-500);"></div></div></td>
+              <td style="text-align: right;"><span class="badge-part">40%</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- SLIDE 4: PHASES 0, 1 & 2 DEEP DIVE -->
+    <div class="slide" data-slide="4">
+      <div class="slide-header">
+        <div class="slide-title-wrap">
+          <span class="pill">Core Foundation</span>
+          <h2>Phases 0, 1 &amp; 2: Security, Database &amp; Unified Auth</h2>
+          <p>Bank-grade user security, zero secret leaks, and bulletproof tenant isolation.</p>
+        </div>
+        <img src="../website/public/vfinfit-logo-blue-horizontal.png" alt="VFinFit" class="brand-logo-img" onerror="this.style.display='none'">
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3 style="font-size: 14px; font-weight: 700;">Phase 0: Secrets Hygiene</h3>
+            <span class="badge-done">100%</span>
+          </div>
+          <p style="font-size: 12px; color: var(--slate-600); margin-bottom: 12px;">Completely eliminated all hardcoded WhatsApp &amp; MSG91 tokens. Git history verified clean.</p>
+          <div style="background: var(--slate-50); padding: 12px; border-radius: 8px; border: 1px solid var(--slate-200); margin-top: auto;">
+            <strong style="font-size: 11px; color: var(--primary);">CEO Takeaway:</strong>
+            <p style="font-size: 11px; color: var(--slate-700); margin-top: 4px;">Zero risk of credential theft or API abuse from public repositories.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3 style="font-size: 14px; font-weight: 700;">Phase 1: Database Foundation</h3>
+            <span class="badge-done">100%</span>
+          </div>
+          <p style="font-size: 12px; color: var(--slate-600); margin-bottom: 12px;">Applied PostgreSQL migrations to Supabase with Row Level Security (RLS) policies.</p>
+          <div style="background: var(--slate-50); padding: 12px; border-radius: 8px; border: 1px solid var(--slate-200); margin-top: auto;">
+            <strong style="font-size: 11px; color: var(--primary);">CEO Takeaway:</strong>
+            <p style="font-size: 11px; color: var(--slate-700); margin-top: 4px;">Enforces strict data walls: Clients can NEVER read or access other customers' tax filings.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3 style="font-size: 14px; font-weight: 700;">Phase 2: Unified Auth &amp; Login</h3>
+            <span class="badge-done">100%</span>
+          </div>
+          <p style="font-size: 12px; color: var(--slate-600); margin-bottom: 12px;">Dual-mode login (Password &amp; Email OTP) with HttpOnly cookies and password self-reset.</p>
+          <div style="background: var(--slate-50); padding: 12px; border-radius: 8px; border: 1px solid var(--slate-200); margin-top: auto;">
+            <strong style="font-size: 11px; color: var(--primary);">CEO Takeaway:</strong>
+            <p style="font-size: 11px; color: var(--slate-700); margin-top: 4px;">Clients can register and log in friction-free without admin hand-holding.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 5: PHASES 3 & 4 DEEP DIVE -->
+    <div class="slide" data-slide="5">
+      <div class="slide-header">
+        <div class="slide-title-wrap">
+          <span class="pill">Operational Collaboration</span>
+          <h2>Phases 3 &amp; 4: Dedicated Workspaces &amp; Tax Vault</h2>
+          <p>Separate environments for every user type and permanent archival for official tax certificates.</p>
+        </div>
+        <img src="../website/public/vfinfit-logo-blue-horizontal.png" alt="VFinFit" class="brand-logo-img" onerror="this.style.display='none'">
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3 style="font-size: 15px; font-weight: 700; color: var(--primary);">Phase 3: Four Tailored Workspaces</h3>
+            <span class="badge-done">100%</span>
+          </div>
+          <ul class="bullet-list" style="margin-bottom: 12px;">
+            <li><strong>1. Client Portal (/client):</strong> Customers view status, upload docs, pay fees, and access delivered filings.</li>
+            <li><strong>2. Kiosk Counter (/kiosk):</strong> Branch operators register walk-in clients and apply for them.</li>
+            <li><strong>3. Employee Desk (/employee):</strong> Staff inspect documents, approve/reject, and deliver finished returns.</li>
+            <li><strong>4. Executive Admin (/admin):</strong> Role assignment, account toggles, audit logs, and impersonation.</li>
+          </ul>
+          <div style="background: var(--slate-50); padding: 10px; border-radius: 8px; border: 1px solid var(--slate-200); margin-top: auto;">
+            <p style="font-size: 11px; color: var(--slate-700);"><strong>Business Value:</strong> Eliminates confusion. Each person sees only the tools they need to do their job.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3 style="font-size: 15px; font-weight: 700; color: var(--primary);">Phase 4: Applications &amp; Tax Vault</h3>
+            <span class="badge-done">95%</span>
+          </div>
+          <ul class="bullet-list" style="margin-bottom: 12px;">
+            <li><strong>Full Revision History:</strong> If a document is rejected, clients upload an updated version without erasing the history.</li>
+            <li><strong>Mandatory Rejection Reasons:</strong> Staff cannot reject a file silently; they must provide a reason so clients know what to fix.</li>
+            <li><strong>Client Tax &amp; Document Vault:</strong> Official filed ITR acknowledgments and certificates are permanently archived for instant download.</li>
+            <li><strong>Remaining (5%):</strong> Automated OCR pre-scanning for PAN format detection before staff review.</li>
+          </ul>
+          <div style="background: var(--slate-50); padding: 10px; border-radius: 8px; border: 1px solid var(--slate-200); margin-top: auto;">
+            <p style="font-size: 11px; color: var(--slate-700);"><strong>Business Value:</strong> Zero lost paperwork; no more sending sensitive tax files over insecure WhatsApp chats.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 6: PHASES 5 & 6 DEEP DIVE -->
+    <div class="slide" data-slide="6">
+      <div class="slide-header">
+        <div class="slide-title-wrap">
+          <span class="pill">Revenue &amp; Control</span>
+          <h2>Phases 5 &amp; 6: Billing Accuracy &amp; Admin Governance</h2>
+          <p>Integer paise math prevents tax rounding errors, dynamic PDF invoices, and account supervision.</p>
+        </div>
+        <img src="../website/public/vfinfit-logo-blue-horizontal.png" alt="VFinFit" class="brand-logo-img" onerror="this.style.display='none'">
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3 style="font-size: 15px; font-weight: 700; color: var(--primary);">Phase 5: Billing &amp; PDF Invoices</h3>
+            <span class="badge-done">90%</span>
+          </div>
+          <ul class="bullet-list" style="margin-bottom: 12px;">
+            <li><strong>Integer Minor-Unit Math:</strong> Calculates subtotal, GST (18%), and discounts in integer paise, preventing fractional rounding discrepancies.</li>
+            <li><strong>Dynamic Vector PDF Generator:</strong> High-resolution PDF invoices and payment receipts with QR verification codes are built on demand.</li>
+            <li><strong>Refund Accounting:</strong> Partial and full refunds balance cleanly in company collections without double counting.</li>
+            <li><strong>Remaining (10%):</strong> Automated payment gateway webhook (Razorpay/PayU) deferred per management instruction.</li>
+          </ul>
+          <div style="background: var(--slate-50); padding: 10px; border-radius: 8px; border: 1px solid var(--slate-200); margin-top: auto;">
+            <p style="font-size: 11px; color: var(--slate-700);"><strong>Business Value:</strong> 100% auditable accounting records. Instant branded receipts increase customer trust.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3 style="font-size: 15px; font-weight: 700; color: var(--primary);">Phase 6: Admin Operations &amp; Governance</h3>
+            <span class="badge-done">95%</span>
+          </div>
+          <ul class="bullet-list" style="margin-bottom: 12px;">
+            <li><strong>Account Status Control:</strong> Admins can change user roles and switch status (Active, Suspended, Disabled) with one click.</li>
+            <li><strong>One-Click Password Resets:</strong> Dispatch verified self-service password reset links directly to user inboxes.</li>
+            <li><strong>Instant Session Revocation:</strong> Immediately terminate all active sessions for suspended employees or compromised accounts.</li>
+            <li><strong>Last Active Admin Protection:</strong> Prevents accidentally disabling the last administrator to avoid platform lockout.</li>
+          </ul>
+          <div style="background: var(--slate-50); padding: 10px; border-radius: 8px; border: 1px solid var(--slate-200); margin-top: auto;">
+            <p style="font-size: 11px; color: var(--slate-700);"><strong>Business Value:</strong> Complete executive control over staff permissions, data access, and corporate governance.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 7: PHASES 7 & 8 DEEP DIVE -->
+    <div class="slide" data-slide="7">
+      <div class="slide-header">
+        <div class="slide-title-wrap">
+          <span class="pill">Strategic Roadmap</span>
+          <h2>Phases 7 &amp; 8: AI Trust Assistant &amp; Strategic Deferrals</h2>
+          <p>Deliberate business decisions: Why certain third-party integrations were intentionally scheduled for later.</p>
+        </div>
+        <img src="../website/public/vfinfit-logo-blue-horizontal.png" alt="VFinFit" class="brand-logo-img" onerror="this.style.display='none'">
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3 style="font-size: 15px; font-weight: 700; color: var(--blue-600);">Phase 7: AI Assistant &amp; Chrome Extension</h3>
+            <span class="badge-part">70%</span>
+          </div>
+          <ul class="bullet-list" style="margin-bottom: 12px;">
+            <li><strong>Live Today (70%):</strong> Public Trust AI Assistant is operational on the homepage with strict guardrails to answer tax and service questions without leaking internal records.</li>
+            <li><strong>Extension Token Endpoint:</strong> Secure token generation for the tax filing extension is fully built (/api/extension/session).</li>
+            <li><strong>Remaining (30%):</strong> Publishing the Chrome extension to the Google Web Store and automating IT portal auto-fill.</li>
+          </ul>
+          <div style="background: var(--blue-50); padding: 10px; border-radius: 8px; border: 1px solid rgba(37, 99, 235, 0.2); margin-top: auto;">
+            <p style="font-size: 11px; color: var(--blue-600);"><strong>Executive Guidance:</strong> The AI chatbot is ready to answer customer FAQs today; extension publishing follows user adoption.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3 style="font-size: 15px; font-weight: 700; color: var(--amber-600);">Phase 8: Payment Gateway &amp; WhatsApp</h3>
+            <span class="badge-part">40%</span>
+          </div>
+          <ul class="bullet-list" style="margin-bottom: 12px;">
+            <li><strong>Management Directive:</strong> "Don't add the payment gateway yet." Avoided paying recurring gateway fees and setup charges before commercial registration.</li>
+            <li><strong>Backend Architecture Ready:</strong> The Svix webhook signature verification and ledger are already coded and tested.</li>
+            <li><strong>WhatsApp Architecture:</strong> Queue and fallback are built; direct Meta Cloud templates require business verification documents.</li>
+          </ul>
+          <div style="background: var(--amber-50); padding: 10px; border-radius: 8px; border: 1px solid rgba(245, 158, 11, 0.3); margin-top: auto;">
+            <p style="font-size: 11px; color: var(--amber-600);"><strong>Executive Guidance:</strong> The plumbing is finished. Once banking contracts are signed, the gateway can be toggled on within 24 hours.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 8: CEO SHOWCASE PLAYBOOK - WHAT TO DEMO -->
+    <div class="slide" data-slide="8">
+      <div class="slide-header">
+        <div class="slide-title-wrap">
+          <span class="pill" style="background: var(--emerald-50); color: var(--emerald-600);">CEO Showcase Playbook</span>
+          <h2>Green Light: Features That Are 100% Ready to Demo</h2>
+          <p>Focus your showcase on these rock-solid, fully verified workflows.</p>
+        </div>
+        <img src="../website/public/vfinfit-logo-blue-horizontal.png" alt="VFinFit" class="brand-logo-img" onerror="this.style.display='none'">
+      </div>
+      <div class="grid-4">
+        <div class="card" style="border-top: 3px solid var(--emerald-500);">
+          <strong style="font-size: 13px; color: var(--slate-900); margin-bottom: 6px;">1. Instant Signup</strong>
+          <p style="font-size: 11px; color: var(--slate-600);">Register a new client in 10 seconds. Show automatic customer record creation and instant access.</p>
+        </div>
+        <div class="card" style="border-top: 3px solid var(--emerald-500);">
+          <strong style="font-size: 13px; color: var(--slate-900); margin-bottom: 6px;">2. Dual-Mode Login</strong>
+          <p style="font-size: 11px; color: var(--slate-600);">Demonstrate standard password login AND modern Email OTP authentication.</p>
+        </div>
+        <div class="card" style="border-top: 3px solid var(--emerald-500);">
+          <strong style="font-size: 13px; color: var(--slate-900); margin-bottom: 6px;">3. Password Reset</strong>
+          <p style="font-size: 11px; color: var(--slate-600);">Show the self-service /reset-password link that sends an immediate reset link.</p>
+        </div>
+        <div class="card" style="border-top: 3px solid var(--emerald-500);">
+          <strong style="font-size: 13px; color: var(--slate-900); margin-bottom: 6px;">4. 4-Role Routing</strong>
+          <p style="font-size: 11px; color: var(--slate-600);">Log in as Client, Kiosk, Staff, or Admin to show automatic server-enforced routing.</p>
+        </div>
+        <div class="card" style="border-top: 3px solid var(--emerald-500);">
+          <strong style="font-size: 13px; color: var(--slate-900); margin-bottom: 6px;">5. Document Uploads</strong>
+          <p style="font-size: 11px; color: var(--slate-600);">Upload a tax document, show employee rejection with feedback note, and re-upload.</p>
+        </div>
+        <div class="card" style="border-top: 3px solid var(--emerald-500);">
+          <strong style="font-size: 13px; color: var(--slate-900); margin-bottom: 6px;">6. Client Tax Vault</strong>
+          <p style="font-size: 11px; color: var(--slate-600);">Click the Vault tab and download finalized tax filing certificates directly.</p>
+        </div>
+        <div class="card" style="border-top: 3px solid var(--emerald-500);">
+          <strong style="font-size: 13px; color: var(--slate-900); margin-bottom: 6px;">7. Branded PDF Invoices</strong>
+          <p style="font-size: 11px; color: var(--slate-600);">Download dynamic vector PDF invoices and payment receipts with QR codes.</p>
+        </div>
+        <div class="card" style="border-top: 3px solid var(--emerald-500);">
+          <strong style="font-size: 13px; color: var(--slate-900); margin-bottom: 6px;">8. Admin Impersonation</strong>
+          <p style="font-size: 11px; color: var(--slate-600);">Switch into a client account with the sticky amber banner to troubleshoot.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 9: CEO SHOWCASE PLAYBOOK - WHAT NOT TO DEMO -->
+    <div class="slide" data-slide="9">
+      <div class="slide-header">
+        <div class="slide-title-wrap">
+          <span class="pill" style="background: var(--amber-50); color: var(--amber-600);">CEO Showcase Playbook</span>
+          <h2>Yellow Light: What NOT to Demo (and What to Say)</h2>
+          <p>Avoid these areas during the presentation and use the recommended executive talking points.</p>
+        </div>
+        <img src="../website/public/vfinfit-logo-blue-horizontal.png" alt="VFinFit" class="brand-logo-img" onerror="this.style.display='none'">
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 14px;">
+        <div class="card" style="border-left: 4px solid var(--amber-500);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <strong style="font-size: 14px; color: var(--slate-900);">1. Google OAuth Button</strong>
+            <span class="badge-part">Pending Cloud Consent Review</span>
+          </div>
+          <p style="font-size: 12px; color: var(--slate-600); margin-bottom: 6px;"><strong>Why skip:</strong> Third-party Google OAuth requires brand domain verification inside Google Cloud Console, which is pending business verification.</p>
+          <p style="font-size: 12px; color: var(--emerald-600);"><strong>What to do instead:</strong> Demonstrate standard Email/Password and Email OTP, which are 100% verified, secure, and production-ready.</p>
+        </div>
+
+        <div class="card" style="border-left: 4px solid var(--amber-500);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <strong style="font-size: 14px; color: var(--slate-900);">2. Automated Credit Card / UPI Payment Gateway</strong>
+            <span class="badge-part">Intentionally Deferred per Management</span>
+          </div>
+          <p style="font-size: 12px; color: var(--slate-600); margin-bottom: 6px;"><strong>Why skip:</strong> We specifically omitted Razorpay/PayU merchant account activation to avoid upfront corporate onboarding and recurring gateway platform fees.</p>
+          <p style="font-size: 12px; color: var(--emerald-600);"><strong>What to do instead:</strong> Demonstrate manual payment reconciliation in the Admin Panel and dynamic PDF receipt generation (which works flawlessly).</p>
+        </div>
+
+        <div class="card" style="border-left: 4px solid var(--amber-500);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <strong style="font-size: 14px; color: var(--slate-900);">3. Live WhatsApp Template Dispatches</strong>
+            <span class="badge-part">Meta Business Approval Pending</span>
+          </div>
+          <p style="font-size: 12px; color: var(--slate-600); margin-bottom: 6px;"><strong>Why skip:</strong> WhatsApp Cloud API requires Facebook Business Manager document verification before template messages can be sent to arbitrary client phone numbers.</p>
+          <p style="font-size: 12px; color: var(--emerald-600);"><strong>What to do instead:</strong> Highlight the resilient Email delivery queue and notification system that currently handles all client updates.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 10: CONCLUSION & ROADMAP -->
+    <div class="slide title-slide" data-slide="10" style="padding: 48px 64px;">
+      <div style="margin-bottom: 24px;">
+        <span class="pill" style="background: rgba(255, 255, 255, 0.15); color: #fff;">Conclusion &amp; Next Steps</span>
+        <h2 style="font-size: 32px; font-weight: 800; color: #fff; margin-top: 8px;">Ready for Commercial Scaling</h2>
+        <p style="font-size: 14px; color: #93C5FD; margin-top: 4px;">VFinFit has achieved a resilient, high-integrity foundation ready for executive signoff.</p>
+      </div>
+
+      <div class="grid-3" style="width: 100%; margin-top: 10px;">
+        <div style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); padding: 20px; border-radius: 12px;">
+          <h4 style="font-size: 14px; font-weight: 700; color: #60A5FA; margin-bottom: 8px;">Next 7 Days</h4>
+          <p style="font-size: 12px; color: #CBD5E1; line-height: 1.5;">• Finalize corporate banking KYC for Razorpay gateway.<br>• Submit Meta Business Manager WhatsApp documents.<br>• Enable Google OAuth cloud app credentials.</p>
+        </div>
+        <div style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); padding: 20px; border-radius: 12px;">
+          <h4 style="font-size: 14px; font-weight: 700; color: #60A5FA; margin-bottom: 8px;">Next 30 Days</h4>
+          <p style="font-size: 12px; color: #CBD5E1; line-height: 1.5;">• AI OCR document classification (auto-detect Form 16).<br>• Publish Chrome filing extension to Web Store.<br>• Add automated SMS fallback delivery via MSG91.</p>
+        </div>
+        <div style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); padding: 20px; border-radius: 12px;">
+          <h4 style="font-size: 14px; font-weight: 700; color: #34D399; margin-bottom: 8px;">Certification</h4>
+          <p style="font-size: 12px; color: #CBD5E1; line-height: 1.5;">• <strong>Production Live:</strong> https://www.vfinfit.com<br>• <strong>Repository:</strong> VARIZ19/vfinfit<br>• <strong>Security:</strong> Bank-Grade HttpOnly &amp; RLS</p>
+        </div>
+      </div>
+
+      <div style="margin-top: 36px; display: flex; justify-content: space-between; align-items: center; width: 100%;">
+        <p style="font-size: 12px; color: #64748B;">VFinFit Platform Implementation Audit · 11 September 2026</p>
+        <a href="https://www.vfinfit.com" target="_blank" style="background: #2563EB; color: #fff; padding: 8px 18px; border-radius: 8px; text-decoration: none; font-size: 12px; font-weight: 700;">Open Live Production Site ↗</a>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- FLOATING CONTROLS -->
+  <div class="deck-controls">
+    <button id="prevBtn" onclick="changeSlide(-1)">← Previous</button>
+    <span class="slide-counter" id="slideCounter">1 / 10</span>
+    <button id="nextBtn" onclick="changeSlide(1)">Next →</button>
+    <div style="width: 1px; height: 16px; background: rgba(255, 255, 255, 0.2);"></div>
+    <button onclick="toggleFullScreen()">⛶ Fullscreen</button>
+    <button onclick="window.print()">🖨️ Print / Save PDF</button>
+  </div>
+
+  <script>
+    let currentSlide = 1;
+    const totalSlides = 10;
+
+    function showSlide(n) {
+      const slides = document.querySelectorAll('.slide');
+      if (n > totalSlides) currentSlide = 1;
+      else if (n < 1) currentSlide = totalSlides;
+      else currentSlide = n;
+
+      slides.forEach(s => s.classList.remove('active'));
+      const activeSlide = document.querySelector(`.slide[data-slide="${currentSlide}"]`);
+      if (activeSlide) activeSlide.classList.add('active');
+
+      document.getElementById('slideCounter').innerText = `${currentSlide} / ${totalSlides}`;
+      document.getElementById('prevBtn').disabled = (currentSlide === 1);
+      document.getElementById('nextBtn').disabled = (currentSlide === totalSlides);
+    }
+
+    function changeSlide(step) {
+      showSlide(currentSlide + step);
+    }
+
+    function toggleFullScreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        if (document.exitFullscreen) document.exitFullscreen();
+      }
+    }
+
+    // Keyboard navigation
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+        changeSlide(1);
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        changeSlide(-1);
+      } else if (e.key === 'Home') {
+        showSlide(1);
+      } else if (e.key === 'End') {
+        showSlide(totalSlides);
+      }
+    });
+
+    showSlide(1);
+  </script>
+</body>
+</html>
