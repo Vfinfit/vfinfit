@@ -3,18 +3,15 @@
   "name": "FinBot — Mr Finfit CEO Assistant",
   "version": "1.1.0",
   "description": "Your company in your pocket. Ask FinBot about clients, filings, revenue & dues — on any tab.",
-  "permissions": ["sidePanel", "storage", "tabs"],
+  "permissions": ["sidePanel"],
   "host_permissions": [
-    "<all_urls>",
-    "http://localhost:3000/*",
-    "https://*.vercel.app/*",
-    "https://*.trycloudflare.com/*",
-    "https://*.ngrok-free.app/*",
-    "https://*.ngrok.io/*"
+    "https://www.vfinfit.com/*",
+    "https://vfinfit.com/*",
+    "http://127.0.0.1:3000/*"
   ],
-  "side_panel": { "default_path": "sidepanel.html" },
+  "side_panel": { "default_path": "workspace.html" },
   "sidebar_action": {
-    "default_panel": "sidepanel.html",
+    "default_panel": "workspace.html",
     "default_icon": {
       "19": "icons/icon16.png",
       "38": "icons/icon48.png"

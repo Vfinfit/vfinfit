@@ -5,7 +5,21 @@ import path from 'path'
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: 'rewrite-portal-routes',
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          const url = (req.url || '').split('?')[0];
+          if (['/client', '/kiosk', '/employee', '/admin', '/reset-password', '/dashboard'].includes(url)) {
+            req.url = '/dashboard.html' + (req.url.includes('?') ? '?' + req.url.split('?')[1] : '');
+          }
+          next();
+        });
+      }
+    }
+  ],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

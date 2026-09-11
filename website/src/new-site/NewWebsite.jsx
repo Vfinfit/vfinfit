@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { ArrowRight, ArrowUpRight, BookOpen, Building2, Check, ChevronDown, FileCheck2, FileText, LockKeyhole, Mail, MapPin, Menu, Phone, ReceiptText, ShieldCheck, Users, X } from 'lucide-react';
 import { contact, questions, services } from './content';
+import PublicAssistant from '../components/PublicAssistant';
 
 const ClientAccess = lazy(() => import('./ClientAccess.jsx'));
 const Consultation = lazy(() => import('./Consultation.jsx'));
@@ -26,6 +27,7 @@ export default function NewWebsite() {
 
   return (
     <>
+      <PublicAssistant />
       <a className="skip-link" href="#main">Skip to content</a>
       <div className="utility-bar"><div className="container utility-inner"><span>Finance fit. Business hit.</span><a href={contact.phoneHref}><Phone size={13} /> {contact.phone}</a></div></div>
       <header className="site-header">

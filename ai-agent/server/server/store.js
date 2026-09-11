@@ -1,11 +1,10 @@
 const { randomUUID } = require('node:crypto');
-const FALLBACK_SERVICE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNveHN4ZXViY25ta21pbGdraHVzIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4NDExNDA2NCwiZXhwIjoyMDk5NjkwMDY0fQ.PHp-5QWlbI8N5xshje6tXCFXH3L2s35fHhAYAhZs2fc';
 const FALLBACK_URL = 'https://soxsxeubcnmkmilgkhus.supabase.co';
 
 function createStore({ env = process.env, fetchImpl = (...args) => fetch(...args) } = {}) {
   async function call(path, options = {}) {
     const url = (env.SUPABASE_URL || FALLBACK_URL).replace(/\/+$/, '');
-    const key = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_KEY || FALLBACK_SERVICE_KEY;
+    const key = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_KEY || '';
     if (!url || !key) throw new Error('Live database is not configured.');
     const response = await fetchImpl(url + path, { ...options, headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...options.headers }, signal: AbortSignal.timeout(15000) });
     const data = await response.json().catch(() => null);

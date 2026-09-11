@@ -19,7 +19,7 @@ function getSupabase() {
   }
   const keyToUse = window.SUPABASE_ANON_KEY || localStorage.getItem("finfit_supabase_anon_key") || PROJECT_SUPABASE_KEY;
   _supabaseClient = window.supabase.createClient(SUPABASE_URL, keyToUse, {
-    auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true },
+    auth: { autoRefreshToken: true, persistSession: false, detectSessionInUrl: true },
   });
   return _supabaseClient;
 }

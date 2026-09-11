@@ -20,3 +20,10 @@ deploy-support-desk
 design_system_extracted
 design_system_2_extracted
 temp_design
+extra.env
+.env*
+**/.env*
+.claude
+**/.claude
+tests
+output

@@ -25,11 +25,10 @@ const audit = require("./audit");
 const docEngine = require("./doc_engine");
 const financialService = require("./financial_service");
 
-const FALLBACK_SERVICE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNveHN4ZXViY25ta21pbGdraHVzIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4NDExNDA2NCwiZXhwIjoyMDk5NjkwMDY0fQ.PHp-5QWlbI8N5xshje6tXCFXH3L2s35fHhAYAhZs2fc';
 const FALLBACK_URL = 'https://soxsxeubcnmkmilgkhus.supabase.co';
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || FALLBACK_URL).replace(/\/+$/, "");
-const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || FALLBACK_SERVICE_KEY;
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || '';
 const MODE = SUPABASE_URL && SUPABASE_KEY ? "supabase" : "demo";
 const DOCS_BUCKET = "documents";
 

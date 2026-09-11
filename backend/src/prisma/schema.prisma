@@ -38,6 +38,7 @@ datasource db {
 // ─────────────────────────────────────────
 
 enum Role {
+  EMPLOYEE
   CUSTOMER
   AGENT
   ADMIN
@@ -143,6 +144,7 @@ enum PaymentStatus {
 // ─────────────────────────────────────────
 
 model User {
+  status        String   @default("ACTIVE")
   id            String   @id @default(uuid())
   name          String
   email         String   @unique
@@ -405,6 +407,8 @@ model ServiceDocument {
 // ─────────────────────────────────────────
 
 model ServiceRequest {
+  documentSchema Json? @map("document_schema")
+  assignedToUserId String?
   id         String               @id @default(uuid())
   customerId String
   serviceId  String
@@ -940,4 +944,3 @@ model Notification {
   @@index([taskId])
   @@map("notification")
 }
-

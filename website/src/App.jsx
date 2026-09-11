@@ -2,6 +2,7 @@ import React, { useState, useEffect, lazy, Suspense } from 'react';
 
 // New Active Website Page (CEO approved overhaul)
 import StitchNewWebsite from './pages/StitchNewWebsite';
+import PublicAssistant from './components/PublicAssistant';
 
 // System modals & backend tools
 const StaffLoginModal = lazy(() => import('./components/StaffLoginModal'));
@@ -51,6 +52,13 @@ export default function App() {
     } catch (e) {}
   }, []);
 
+  // Directly route portal paths (/client, /admin, /kiosk, /dashboard, /reset-password) to dashboard.html
+  const path = window.location.pathname;
+  if (['/client', '/kiosk', '/employee', '/admin', '/reset-password', '/dashboard'].some(p => path === p || path.startsWith(p + '/'))) {
+    window.location.replace('/dashboard.html' + window.location.search);
+    return <PageLoader />;
+  }
+
   // Render VFinFit Unified Company Operating System / Dashboard when activePage === 'os'
   if (activePage === 'os') {
     window.location.replace('/dashboard.html');
@@ -59,6 +67,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-white text-slate-900 selection:bg-blue-600 selection:text-white font-sans relative">
+      <PublicAssistant />
       
       {/* Primary Active Website Component */}
       <StitchNewWebsite

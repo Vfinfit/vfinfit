@@ -24,6 +24,7 @@
       }
       const response = await fetch(path, {
         ...options,
+        credentials: 'same-origin',
         headers,
         signal: AbortSignal.timeout(15000),
         cache: 'no-store'
@@ -46,22 +47,32 @@
     async function signOut() {
       clear();
       try { sessionStorage.removeItem('finfit_impersonate_user_id'); } catch (e) {}
-      const { error } = await getClient().auth.signOut();
-      return error ? fail(error) : { success: true };
+      try {
+        await request('/api/auth/logout', { method: 'POST' });
+        await getClient().auth.signOut({ scope: 'local' });
+        return { success: true };
+      } catch (error) { return fail(error); }
     }
 
     async function resolve(session) {
-      if (!session?.access_token) {
-        clear();
-        throw new Error('Please sign in to continue.');
+      let me;
+      try { me = await request('/api/auth/me'); }
+      catch (error) {
+        if (error.status !== 401) { clear(); throw error; }
+        try { await request('/api/auth/refresh', { method: 'POST' }); }
+        catch (refreshError) {
+          if (!session?.access_token || !session?.refresh_token) { clear(); throw refreshError; }
+          await request('/api/auth/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ access_token: session.access_token, refresh_token: session.refresh_token }) });
+        }
+        me = await request('/api/auth/me');
       }
-      const me = await request('/api/auth/me', {
-        headers: { Authorization: `Bearer ${session.access_token}` }
-      });
 
       if (!me.user?.id) {
         clear();
         throw new Error('Your account setup is incomplete. Please contact support.');
+      }
+      if (me.user.role === 'CUSTOMER' && (!me.customer || me.customer.userId !== me.user.id)) {
+        clear(); throw new Error('Your customer profile could not be verified. Please contact support.');
       }
 
       const user = {
@@ -75,7 +86,7 @@
       const impersonating = !!me.impersonating;
       const originalAdmin = me.originalAdmin || null;
 
-      const targetWorkspace = role === 'ADMIN' ? '/admin' : role === 'AGENT' ? '/kiosk' : '/client';
+      const targetWorkspace = { ADMIN: '/admin', AGENT: '/kiosk', EMPLOYEE: '/employee', CUSTOMER: '/client' }[role];
 
       const sessionPayload = {
         authenticated: true,
@@ -88,12 +99,14 @@
         targetWorkspace
       };
 
+      // Display state may be cached, but credentials and permissions are never read from it.
       localStorage.setItem('finfit_auth_session', JSON.stringify(sessionPayload));
       return {
         success: true,
         user,
         session,
         me,
+        mfaRequired: !!me.mfaRequired,
         role,
         impersonating,
         originalAdmin,
@@ -113,7 +126,7 @@
       getClient,
       getSession,
       signOut,
-      getAccessToken: async () => (await getSession())?.access_token || null,
+      getAccessToken: async () => null,
       onAuthStateChange: callback => getClient().auth.onAuthStateChange(callback),
       checkAccountEligibility: email => guarded(() => request('/api/auth/check-account', {
         method: 'POST',
@@ -121,9 +134,8 @@
         body: JSON.stringify({ email: String(email).trim().toLowerCase() })
       })),
       getAuthHeaders: async () => {
-        const session = await getSession();
+        await resolve(null);
         const headers = { 'Content-Type': 'application/json' };
-        if (session?.access_token) headers['Authorization'] = `Bearer ${session.access_token}`;
         const imp = getImpersonateUserId();
         if (imp) headers['x-impersonate-user-id'] = imp;
         return headers;
@@ -136,13 +148,9 @@
       signIn: ({ email, password }) => guarded(async () => {
         clear();
         if (!email || !password) throw new Error('Enter your email and password.');
-        const { data, error } = await getClient().auth.signInWithPassword({
-          email: String(email).trim().toLowerCase(),
-          password
-        });
-        if (error) throw error;
+        await request('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: String(email).trim().toLowerCase(), password }) });
         try {
-          return await resolve(data.session);
+          return await resolve(null);
         } catch (e) {
           await signOut();
           throw e;
@@ -162,44 +170,28 @@
         return result;
       }),
       sendOTP: email => guarded(async () => {
-        const check = await api.checkAccountEligibility(email);
-        if (check.exists !== true) throw new Error(check.error || 'Create an account before signing in.');
-        const { error } = await getClient().auth.signInWithOtp({
-          email: email.trim().toLowerCase(),
-          options: {
-            shouldCreateUser: false,
-            emailRedirectTo: location.origin + '/dashboard.html'
-          }
-        });
-        if (error) throw error;
-        return { success: true };
+        return request('/api/auth/otp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
       }),
       verifyOTP: (email, token) => guarded(async () => {
-        const { data, error } = await getClient().auth.verifyOtp({
-          email: email.trim().toLowerCase(),
-          token: token.trim(),
-          type: 'email'
-        });
-        if (error) throw error;
+        await request('/api/auth/verify-otp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, token: token.trim() }) });
         try {
-          return await resolve(data.session);
+          return await resolve(null);
         } catch (e) {
           await signOut();
           throw e;
         }
       }),
       resetPasswordForEmail: (email, options = {}) => guarded(async () => {
-        const redirectTo = options.redirectTo || (location.origin + '/reset-password');
-        const { error } = await getClient().auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo });
-        if (error) throw error;
-        return { success: true };
+        return request('/api/auth/recover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
       }),
       updatePassword: password => guarded(async () => {
         if (!password || password.length < 8) throw new Error('Password must be at least 8 characters.');
         const { error } = await getClient().auth.updateUser({ password });
         if (error) throw error;
+        await signOut();
         return { success: true };
       }),
+      resendVerification: email => guarded(() => request('/api/auth/resend', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })),
       signInWithGoogle: () => guarded(async () => {
         const { error } = await getClient().auth.signInWithOAuth({
           provider: 'google',

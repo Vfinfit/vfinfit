@@ -3,6 +3,7 @@
 // Run: npm install && npm start   (http://localhost:3000)
 // ============================================================
 
+require('./runtime-config').loadRuntimeConfig();
 const express = require("express");
 const cors = require("cors");
 const db = require("./db");
@@ -20,8 +21,11 @@ const {
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(cors()); // allow the Chrome extension + dashboard to call us
-app.use(express.json({ limit: "6mb" })); // room for base64 file uploads (~4MB files)
+const { browserOrigin, protectCookieWrites } = require('./session-cookies');
+app.use(cors({ origin: (origin, callback) => callback(null, !origin || browserOrigin({ get: () => origin })), credentials: true }));
+app.use(protectCookieWrites);
+app.use(express.json({ limit: "6mb", verify(req, res, buffer) { if (['/api/email/webhook','/api/webhooks/resend'].includes(req.url.split('?')[0])) req.rawBody = buffer; } }));
+app.post(['/api/email/webhook','/api/webhooks/resend'], require('./email-webhook').emailWebhook());
 
 // Normalize /api/v1/* to /api/* so all clients hit canonical routes
 app.use((req, res, next) => {
@@ -59,47 +63,29 @@ const wrap = (fn) => async (req, res) => {
 
 const identityService = require('./auth').createIdentityService();
 const requireClientAuth = identityService.requireClientAuth;
+app.use('/api/auth', require('./auth-rate-limit').authRateLimit());
+app.post('/api/public/assistant', require('./auth-rate-limit').authRateLimit({limit:20}), require('./public-assistant').publicAssistant());
+require('./web-auth').installWebAuth(app, { identityService });
 app.post('/api/callback', require('../../../api/callback'));
 app.post('/api/auth/register', identityService.register);
-app.post('/api/auth/check-account', identityService.checkAccount);
+app.post('/api/auth/check-account', (req, res) => res.json({ success: true, message: 'Use sign-in or password recovery to continue.' }));
 const audit = require('./audit');
 const { randomUUID } = require('node:crypto');
 
 async function recordAudit(entry) {
-  try {
-    audit.log(entry);
-    const { url, key } = identityService.config();
-    await fetch(`${url}/rest/v1/audit_log`, {
-      method: 'POST',
-      headers: {
-        apikey: key,
-        Authorization: `Bearer ${key}`,
-        'Content-Type': 'application/json',
-        Prefer: 'return=minimal'
-      },
-      body: JSON.stringify({
-        id: randomUUID(),
-        actorId: entry.actorId || null,
-        actorRole: entry.actorRole || 'ADMIN',
-        action: entry.action,
-        entity: entry.entity || 'User',
-        entityId: entry.entityId || null,
-        before: entry.before || null,
-        after: entry.after || null,
-        metadata: entry.details || null,
-        createdAt: new Date().toISOString()
-      })
-    }).catch(err => console.warn('Supabase audit log insert error:', err.message));
-  } catch (e) {
-    console.warn('Audit recording error:', e.message);
-  }
+  audit.log(entry);
+  if (!entry.actorId) return;
+  await identityService.request('/rest/v1/portal_audit_events', {
+    method: 'POST', body: JSON.stringify({actor_id:entry.actorId,resource:entry.action,entity_id:entry.entityId||entry.actorId,before_value:entry.before||null,after_value:entry.after||entry.details||null})
+  });
 }
 
 app.get('/api/auth/me', requireClientAuth, (req, res) => {
   res.set('Cache-Control', 'no-store');
-  const targetWorkspace = req.authUser.role === 'ADMIN' ? '/admin' : req.authUser.role === 'AGENT' ? '/kiosk' : '/client';
+  const targetWorkspace = { ADMIN: '/admin', AGENT: '/kiosk', EMPLOYEE: '/employee', CUSTOMER: '/client' }[req.authUser.role];
   res.json({
     authenticated: true,
+    mfaRequired: req.mfaRequired,
     user: req.authUser,
     customer: req.client,
     kiosk: req.kiosk,
@@ -112,6 +98,8 @@ app.get('/api/auth/me', requireClientAuth, (req, res) => {
     targetWorkspace
   });
 });
+require('./account-invites').installInvites(app, { identityService, recordAudit });
+require('./extension-access').installExtensionAccess(app, { identityService });
 
 // ── Admin Impersonation Endpoints ─────────────────────────────────────────
 app.post('/api/admin/impersonate', requireClientAuth, wrap(async (req, res) => {
@@ -187,103 +175,18 @@ app.get('/api/admin/users', requireClientAuth, wrap(async (req, res) => {
   res.json({ users: users || [] });
 }));
 
-app.post('/api/admin/users', requireClientAuth, wrap(async (req, res) => {
-  if (req.authUser.role !== 'ADMIN' && req.originalAdmin?.role !== 'ADMIN') {
-    return res.status(403).json({ error: 'Administrator access required.' });
-  }
-  if (req.isImpersonating) return res.status(403).json({ error: 'Exit impersonation before creating accounts.' });
-
-  const { name, email, phone, role, password } = req.body || {};
-  const normalizedEmail = String(email || '').trim().toLowerCase();
-  const normalizedName = String(name || '').trim();
-  const assignedRole = role || 'CUSTOMER';
-
-  if (!normalizedEmail || !password || password.length < 8) {
-    return res.status(400).json({ error: 'Valid email and password of at least 8 characters are required.' });
-  }
-
-  const authRes = await identityService.request('/auth/v1/admin/users', {
-    method: 'POST',
-    body: JSON.stringify({
-      email: normalizedEmail,
-      password,
-      email_confirm: true,
-      user_metadata: { name: normalizedName, phone: phone || '' }
-    })
-  });
-
-  const authUser = authRes?.user || authRes;
-  if (!authUser?.id) return res.status(400).json({ error: 'Failed to create auth identity.' });
-
-  const stamp = new Date().toISOString();
-  await identityService.request('/rest/v1/user?on_conflict=id', {
-    method: 'POST',
-    headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
-    body: JSON.stringify({
-      id: authUser.id,
-      email: normalizedEmail,
-      name: normalizedName,
-      phone: phone || null,
-      role: assignedRole,
-      emailVerified: true,
-      phoneNumberVerified: false,
-      createdAt: stamp,
-      updatedAt: stamp
-    })
-  });
-
-  if (assignedRole === 'CUSTOMER') {
-    await identityService.request('/rest/v1/customer?on_conflict=userId', {
-      method: 'POST',
-      headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
-      body: JSON.stringify({
-        id: randomUUID(),
-        userId: authUser.id,
-        name: normalizedName,
-        email: normalizedEmail,
-        phone: phone || null,
-        referralSource: 'SELF',
-        updatedAt: stamp
-      })
-    }).catch(() => null);
-  } else if (assignedRole === 'AGENT') {
-    await identityService.request('/rest/v1/kiosk?on_conflict=agentId', {
-      method: 'POST',
-      headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
-      body: JSON.stringify({
-        id: randomUUID(),
-        agentId: authUser.id,
-        city: 'Main Center',
-        address: 'Assigned Kiosk',
-        latitude: '0.000',
-        longitude: '0.000',
-        createdAt: stamp,
-        updatedAt: stamp
-      })
-    }).catch(() => null);
-  }
-
-  await recordAudit({
-    action: 'USER_CREATED',
-    actorId: req.authUser.id,
-    actorRole: 'ADMIN',
-    entity: 'User',
-    entityId: authUser.id,
-    details: { name: normalizedName, email: normalizedEmail, role: assignedRole }
-  });
-
-  res.status(201).json({
-    success: true,
-    user: { id: authUser.id, email: normalizedEmail, name: normalizedName, role: assignedRole }
-  });
-}));
-
 app.patch('/api/admin/users/:id', requireClientAuth, wrap(async (req, res) => {
   if (req.authUser.role !== 'ADMIN' && req.originalAdmin?.role !== 'ADMIN') {
     return res.status(403).json({ error: 'Administrator access required.' });
   }
   const { id } = req.params;
   const { name, phone, role, status } = req.body || {};
+  if (req.isImpersonating) return res.status(403).json({ error: 'Exit impersonation before changing accounts.' });
+  if (role !== undefined && !['CUSTOMER','AGENT','EMPLOYEE','ADMIN'].includes(role)) return res.status(400).json({ error: 'Invalid account role.' });
+  if (status !== undefined && !['ACTIVE','SUSPENDED','DISABLED','ARCHIVED'].includes(status)) return res.status(400).json({ error: 'Invalid account status.' });
+  if (id === req.authUser.id && (role !== undefined || status !== undefined)) return res.status(409).json({ error: 'Another administrator must change your access.' });
+  if (name !== undefined && (typeof name !== 'string' || !name.trim() || name.length > 120)) return res.status(400).json({ error: 'Enter a valid name.' });
+  if (phone !== undefined && (typeof phone !== 'string' || phone.length > 25)) return res.status(400).json({ error: 'Enter a valid phone number.' });
 
   const beforeRows = await identityService.request(`/rest/v1/user?id=eq.${encodeURIComponent(id)}&select=*&limit=1`);
   const before = beforeRows?.[0];
@@ -295,175 +198,42 @@ app.patch('/api/admin/users/:id', requireClientAuth, wrap(async (req, res) => {
   if (role !== undefined) update.role = role;
   if (status !== undefined) update.status = status;
 
-  await identityService.request(`/rest/v1/user?id=eq.${encodeURIComponent(id)}`, {
-    method: 'PATCH',
-    body: JSON.stringify(update)
-  });
-
-  if (role === 'CUSTOMER') {
-    const custs = await identityService.request(`/rest/v1/customer?userId=eq.${encodeURIComponent(id)}&select=id&limit=1`);
-    if (!custs?.length) {
-      await identityService.request('/rest/v1/customer', {
-        method: 'POST',
-        body: JSON.stringify({
-          id: randomUUID(), userId: id, name: before.name, email: before.email, phone: before.phone, referralSource: 'SELF', updatedAt: new Date().toISOString()
-        })
-      }).catch(() => null);
-    }
-  } else if (role === 'AGENT') {
-    const kiosks = await identityService.request(`/rest/v1/kiosk?agentId=eq.${encodeURIComponent(id)}&select=id&limit=1`);
-    if (!kiosks?.length) {
-      await identityService.request('/rest/v1/kiosk', {
-        method: 'POST',
-        body: JSON.stringify({
-          id: randomUUID(), agentId: id, city: 'Main Center', address: 'Assigned Kiosk', latitude: '0.000', longitude: '0.000', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
-        })
-      }).catch(() => null);
-    }
-  }
-
-  await recordAudit({
-    action: 'USER_UPDATED',
-    actorId: req.authUser.id,
-    actorRole: 'ADMIN',
-    entity: 'User',
-    entityId: id,
-    before,
-    after: update
-  });
-
-  res.json({ success: true, updated: update });
+  await identityService.request('/rest/v1/rpc/portal_change_account',{method:'POST',body:JSON.stringify({actor_id:req.authUser.id,target_id:id,changes:update})});
+  res.json({success:true,updated:update});
 }));
 
-app.post('/api/admin/users/:id/disable', requireClientAuth, wrap(async (req, res) => {
-  if (req.authUser.role !== 'ADMIN' && req.originalAdmin?.role !== 'ADMIN') {
-    return res.status(403).json({ error: 'Administrator access required.' });
-  }
-  const { id } = req.params;
-
-  await identityService.request(`/rest/v1/user?id=eq.${encodeURIComponent(id)}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ updatedAt: new Date().toISOString() })
-  }).catch(() => null);
-
-  await identityService.request(`/auth/v1/admin/users/${encodeURIComponent(id)}`, {
-    method: 'PUT',
-    body: JSON.stringify({
-      ban_duration: '876000h',
-      user_metadata: { status: 'DISABLED' }
-    })
-  }).catch(() => null);
-
-  await recordAudit({
-    action: 'USER_DISABLED',
-    actorId: req.authUser.id,
-    actorRole: 'ADMIN',
-    entity: 'User',
-    entityId: id
-  });
-
-  res.json({ success: true, status: 'DISABLED' });
+for (const [action,status] of [['disable','DISABLED'],['enable','ACTIVE']]) {
+ app.post('/api/admin/users/:id/'+action,requireClientAuth,wrap(async(req,res)=>{
+  if(req.authUser.role!=='ADMIN'||req.isImpersonating)return res.status(403).json({error:'Administrator access required.'});
+  if(req.params.id===req.authUser.id)return res.status(400).json({error:'You cannot change your own account access.'});
+  const rows=await identityService.request('/rest/v1/user?id=eq.'+encodeURIComponent(req.params.id)+'&select=id&limit=1');
+  if(!rows?.length)return res.status(404).json({error:'User not found.'});
+  await identityService.request('/rest/v1/rpc/portal_change_account',{method:'POST',body:JSON.stringify({actor_id:req.authUser.id,target_id:req.params.id,changes:{status}})});
+  res.json({success:true,status});
+ }));
+}
+app.post('/api/admin/users/:id/reset-password',requireClientAuth,wrap(async(req,res)=>{
+ if(req.authUser.role!=='ADMIN'||req.isImpersonating)return res.status(403).json({error:'Administrator access required.'});
+ const rows=await identityService.request('/rest/v1/user?id=eq.'+encodeURIComponent(req.params.id)+'&select=email&limit=1');
+ if(!rows?.[0]?.email)return res.status(404).json({error:'User not found.'});
+ const origin=(process.env.PUBLIC_SITE_URL||'').split(',')[0];
+ if(!origin)return res.status(503).json({error:'Recovery redirect is not configured.'});
+ await identityService.request('/auth/v1/recover?redirect_to='+encodeURIComponent(origin+'/reset-password'),{method:'POST',body:JSON.stringify({email:rows[0].email})});
+ await recordAudit({actorId:req.authUser.id,action:'USER_PASSWORD_RESET_INITIATED',entityId:req.params.id});
+ res.json({success:true,message:'Password recovery email requested.'});
 }));
-
-app.post('/api/admin/users/:id/enable', requireClientAuth, wrap(async (req, res) => {
-  if (req.authUser.role !== 'ADMIN' && req.originalAdmin?.role !== 'ADMIN') {
-    return res.status(403).json({ error: 'Administrator access required.' });
-  }
-  const { id } = req.params;
-
-  await identityService.request(`/rest/v1/user?id=eq.${encodeURIComponent(id)}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ updatedAt: new Date().toISOString() })
-  }).catch(() => null);
-
-  await identityService.request(`/auth/v1/admin/users/${encodeURIComponent(id)}`, {
-    method: 'PUT',
-    body: JSON.stringify({
-      ban_duration: 'none',
-      user_metadata: { status: 'ACTIVE' }
-    })
-  }).catch(() => null);
-
-  await recordAudit({
-    action: 'USER_ENABLED',
-    actorId: req.authUser.id,
-    actorRole: 'ADMIN',
-    entity: 'User',
-    entityId: id
-  });
-
-  res.json({ success: true, status: 'ACTIVE' });
-}));
-
-app.post('/api/admin/users/:id/reset-password', requireClientAuth, wrap(async (req, res) => {
-  if (req.authUser.role !== 'ADMIN' && req.originalAdmin?.role !== 'ADMIN') {
-    return res.status(403).json({ error: 'Administrator access required.' });
-  }
-  const { id } = req.params;
-
-  const rows = await identityService.request(`/rest/v1/user?id=eq.${encodeURIComponent(id)}&select=email&limit=1`);
-  const email = rows?.[0]?.email;
-  if (!email) return res.status(404).json({ error: 'User not found.' });
-
-  const { newPassword } = req.body || {};
-  const { url, key } = identityService.config();
-
-  if (newPassword && newPassword.length >= 8) {
-    const updateRes = await fetch(`${url}/auth/v1/admin/users/${encodeURIComponent(id)}`, {
-      method: 'PUT',
-      headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password: newPassword })
-    });
-    if (!updateRes.ok) {
-      const errTxt = await updateRes.text().catch(() => '');
-      return res.status(400).json({ error: 'Failed to update password: ' + errTxt });
-    }
-  } else {
-    await fetch(`${url}/auth/v1/recover`, {
-      method: 'POST',
-      headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email })
-    }).catch(() => null);
-  }
-
-  await recordAudit({
-    action: newPassword ? 'USER_PASSWORD_OVERRIDDEN' : 'USER_PASSWORD_RESET_INITIATED',
-    actorId: req.authUser.id,
-    actorRole: 'ADMIN',
-    entity: 'User',
-    entityId: id,
-    details: { email }
-  });
-
-  res.json({ success: true, message: newPassword ? 'Password updated successfully.' : 'Password recovery email sent.' });
-}));
-
-app.post('/api/admin/users/:id/revoke-sessions', requireClientAuth, wrap(async (req, res) => {
-  if (req.authUser.role !== 'ADMIN' && req.originalAdmin?.role !== 'ADMIN') {
-    return res.status(403).json({ error: 'Administrator access required.' });
-  }
-  const { id } = req.params;
-
-  await identityService.request(`/auth/v1/admin/users/${encodeURIComponent(id)}/logout`, {
-    method: 'POST'
-  }).catch(() => null);
-
-  await recordAudit({
-    action: 'USER_SESSIONS_REVOKED',
-    actorId: req.authUser.id,
-    actorRole: 'ADMIN',
-    entity: 'User',
-    entityId: id
-  });
-
-  res.json({ success: true });
+app.post('/api/admin/users/:id/revoke-sessions',requireClientAuth,wrap(async(req,res)=>{
+ if(req.authUser.role!=='ADMIN'||req.isImpersonating)return res.status(403).json({error:'Administrator access required.'});
+ await identityService.request('/rest/v1/portal_session_revocations?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({user_id:req.params.id,revoked_before:new Date().toISOString()})});
+ await recordAudit({actorId:req.authUser.id,action:'USER_SESSIONS_REVOKED',entityId:req.params.id});
+ res.json({success:true});
 }));
 
 app.get('/api/admin/audit-logs', requireClientAuth, wrap(async (req, res) => {
   if (req.authUser.role !== 'ADMIN' && req.originalAdmin?.role !== 'ADMIN') {
     return res.status(403).json({ error: 'Administrator access required.' });
   }
-  const logs = await identityService.request('/rest/v1/audit_log?select=*&order=createdAt.desc&limit=100');
+  const logs = await identityService.request('/rest/v1/portal_audit_events?select=*&order=created_at.desc&limit=100');
   res.json({ success: true, auditLogs: logs || [], logs: logs || [] });
 }));
 
@@ -490,8 +260,11 @@ app.get('/api/kiosk/overview', requireClientAuth, wrap(async (req, res) => {
 // ── Central Role Authorization Middleware ─────────────────────────────────
 app.use((req, res, next) => {
   if (req.method === 'OPTIONS' || (req.method === 'GET' && ['/api/health','/health','/api/webhook'].includes(req.path))) return next();
-  requireClientAuth(req, res, () => {
+  const authorize = req.isExtension ? (_req, _res, done) => done() : requireClientAuth;
+  authorize(req, res, () => {
     res.set('Cache-Control', 'no-store');
+
+    if (req.path.startsWith('/api/portal/')) return next();
 
     // 1. Client routes: Permitted for CUSTOMER (or ADMIN impersonating)
     if (req.path.startsWith('/api/client/') || req.path.startsWith('/api/portal/') || req.path === '/api/auth/resolve-google') {

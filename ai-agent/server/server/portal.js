@@ -14,6 +14,7 @@ function installPortal(app, { wrap, store = createStore() }) {
     const row = records[0];
     if (!row) return null;
     if (admin(req) || row.customerId === req.clientId) return row;
+    if (req.authUser.role === 'EMPLOYEE' && row.assignedToUserId === req.authUser.id) return row;
     // Agents only see requests submitted by a kiosk they own.
     if (req.authUser.role === 'AGENT' && row.submittedByKioskId) {
       const kiosks = await store.rows(`kiosk?id=eq.${row.submittedByKioskId}&agentId=eq.${req.authUser.id}&select=id`);
@@ -29,11 +30,13 @@ function installPortal(app, { wrap, store = createStore() }) {
     let scope;
     if (admin(req)) scope = '';
     else if (req.authUser.role === 'CUSTOMER' && req.clientId) scope = `&customerId=eq.${req.clientId}`;
+    else if (req.authUser.role === 'EMPLOYEE') scope = `&assignedToUserId=eq.${req.authUser.id}`;
     else if (req.authUser.role === 'AGENT') {
       const kiosks = await store.rows(`kiosk?agentId=eq.${req.authUser.id}&select=id`);
       scope = kiosks.length ? `&submittedByKioskId=in.(${kiosks.map(k=>k.id).join(',')})` : '&id=eq.00000000-0000-0000-0000-000000000000';
     } else return res.status(403).json({error:'No account is linked to this portal.'});
     const requests = await store.rows('service_request?select=*,service:serviceId(id,name),customer:customerId(id,name,email)&order=createdAt.desc,id.asc' + scope);
+    if(req.isExtension)return res.json({requests});
     let paymentScope = admin(req) ? '' : req.authUser.role === 'CUSTOMER' ? `&customerId=eq.${req.clientId}` : null;
     let payments = [];
     if (paymentScope !== null) payments = await store.rows('payment?select=*&order=createdAt.desc,id.asc'+paymentScope);
@@ -41,23 +44,29 @@ function installPortal(app, { wrap, store = createStore() }) {
     // Do not expose gateway payloads, signatures or third-party metadata.
     payments = payments.map(({id,serviceRequestId,customerId,baseAmount,taxAmount,discountAmount,totalAmount,currency,method,status,taxBreakdown,paidAt,refundAmount,createdAt})=>({id,serviceRequestId,customerId,baseAmount,taxAmount,discountAmount,totalAmount,currency,method,status,taxBreakdown,paidAt,refundAmount,createdAt}));
     const services = await store.rows('service?select=id,name,description&isActive=eq.true&order=name,id');
-    const customers = admin(req) ? await store.rows('customer?select=id,name,email,phone&order=name,id') : [];
+    const customers = admin(req) ? await store.rows('customer?select=id,name,email,phone&order=name,id') : req.authUser.role === 'AGENT' && req.kioskId ? await store.rows(`customer?referredByKioskId=eq.${req.kioskId}&select=id,name,email,phone&order=name,id`) : [];
     res.json({ user:req.authUser, customer:req.client, requests,payments,services,customers,summary:paymentSummary(payments),updatedAt:new Date().toISOString() });
   }));
   app.post('/api/portal/requests', wrap(async(req,res)=>{
     const {serviceId,notes='',requestId,customerId}=req.body||{};
-    const target=admin(req)?customerId:req.clientId;
+    const target=admin(req)||req.authUser.role==='AGENT'?customerId:req.clientId;
     if (!uuid(serviceId)||!uuid(target)||!uuid(requestId)||typeof notes!=='string'||notes.length>3000) return res.status(400).json({error:'Select a service and customer, and enter a valid request.'});
-    if (!admin(req)&&req.authUser.role!=='CUSTOMER') return res.status(403).json({error:'Use the assigned kiosk request workflow.'});
+    if (!admin(req)&&!['CUSTOMER','AGENT'].includes(req.authUser.role)) return res.status(403).json({error:'You cannot create applications.'});
+    if (req.authUser.role==='AGENT') {
+      if (!req.kioskId) return res.status(403).json({error:'No kiosk is assigned to your account.'});
+      const owned = await store.rows(`customer?id=eq.${target}&referredByKioskId=eq.${req.kioskId}&select=id`);
+      if (!owned.length) return res.status(404).json({error:'Assigned customer not found.'});
+    }
     const exists=await store.rows(`service_request?id=eq.${requestId}&select=*`);
     if(exists.length){ if(exists[0].customerId!==target||exists[0].serviceId!==serviceId) return res.status(409).json({error:'Request identifier already used.'}); return res.json({success:true,request:exists[0]}); }
     const service=await store.rows(`service?id=eq.${serviceId}&isActive=eq.true&select=id`);
     if(!service.length)return res.status(400).json({error:'This service is no longer available.'});
-    const rows=await store.insert('service_request',{id:requestId,serviceId,customerId:target,notes:notes.trim(),status:'PENDING'});
+    const schema=await store.rows(`service_document?serviceId=eq.${serviceId}&select=*,type:documentTypeId(id,name,fields:document_field(*))`);
+    const rows=await store.insert('service_request',{id:requestId,serviceId,customerId:target,notes:notes.trim(),status:'PENDING',document_schema:schema,submittedByKioskId:req.authUser.role==='AGENT'?req.kioskId:null});
     res.status(201).json({success:true,request:rows[0]});
   }));
   app.patch('/api/portal/requests/:id',wrap(async(req,res)=>{
-    if(!admin(req))return res.status(403).json({error:'Administrator access required.'});
+    if(!admin(req)&&req.authUser.role!=='EMPLOYEE')return res.status(403).json({error:'Employee or administrator access required.'});
     const row=await ownRequest(req,req.params.id);
     if(!row)return res.status(404).json({error:'Request not found.'});
     if(!states.includes(req.body.status))return res.status(400).json({error:'Select a valid request status.'});
@@ -68,13 +77,14 @@ function installPortal(app, { wrap, store = createStore() }) {
   app.get('/api/portal/requests/:id/documents',wrap(async(req,res)=>{
     const row=await ownRequest(req,req.params.id);
     if(!row)return res.status(404).json({error:'Request not found.'});
-    const [documents,deliverables,requirements]=await Promise.all([
+    const [documents,deliverables,requirements,history]=await Promise.all([
       store.rows(`service_request_document?serviceRequestId=eq.${row.id}&select=*,type:documentTypeId(id,name,fields:document_field(*)),values:document_field_value(*)`),
       store.rows(`service_deliverable?serviceRequestId=eq.${row.id}&select=id,label,fileName,fileSize,createdAt`),
-      store.rows(`service_document?serviceId=eq.${row.serviceId}&select=*,type:documentTypeId(id,name,fields:document_field(*))`)
+      row.document_schema || store.rows(`service_document?serviceId=eq.${row.serviceId}&select=*,type:documentTypeId(id,name,fields:document_field(*))`),
+      store.rows(`document_submission_history?request_id=eq.${row.id}&select=*&order=created_at.desc`)
     ]);
     // Storage paths are never public download permissions.
-    res.json({documents:documents.map(d=>({...d,values:d.values.map(({fileUrl,...v})=>v)})),deliverables,requirements});
+    res.json({documents:documents.map(d=>({...d,values:d.values.map(({fileUrl,...v})=>v)})),deliverables,requirements,history:history.map(h=>({...h,field_values:h.field_values.map(({fileUrl,...v})=>v)}))});
   }));
   app.post('/api/portal/requests/:id/documents',wrap(async(req,res)=>{
     const row=await ownRequest(req,req.params.id);
@@ -82,9 +92,9 @@ function installPortal(app, { wrap, store = createStore() }) {
     if(['COMPLETED','CANCELLED','REJECTED'].includes(row.status))return res.status(409).json({error:'This request is closed. Contact support to reopen it.'});
     const {documentTypeId,values}=req.body||{};
     if(!uuid(documentTypeId)||!Array.isArray(values)||values.length>30)return res.status(400).json({error:'Invalid document submission.'});
-    const requirements=await store.rows(`service_document?serviceId=eq.${row.serviceId}&documentTypeId=eq.${documentTypeId}&select=documentTypeId`);
+    const requirements=row.document_schema ? row.document_schema.filter(d=>d.documentTypeId===documentTypeId) : await store.rows(`service_document?serviceId=eq.${row.serviceId}&documentTypeId=eq.${documentTypeId}&select=documentTypeId`);
     if(!requirements.length)return res.status(400).json({error:'This document is not required by the service.'});
-    const fields=await store.rows(`document_field?documentTypeId=eq.${documentTypeId}&select=*`);
+    const fields=requirements[0]?.type?.fields || await store.rows(`document_field?documentTypeId=eq.${documentTypeId}&select=*`);
     const normalized=[];
     for(const field of fields){
       const value=values.find(v=>v.fieldId===field.id)||{};
@@ -124,6 +134,11 @@ function installPortal(app, { wrap, store = createStore() }) {
       const docs=await store.rows(`service_request_document?serviceRequestId=eq.${row.id}&select=id`);
       for(const doc of docs){files=await store.rows(`document_field_value?id=eq.${req.params.fileId}&serviceRequestDocumentId=eq.${doc.id}&select=fileUrl,fileName`);if(files.length)break;}
     }
+    if(!files.length){
+      const versions=await store.rows(`document_submission_history?request_id=eq.${row.id}&select=field_values`);
+      const previous=versions.flatMap(v=>v.field_values||[]).find(v=>v.id===req.params.fileId);
+      if(previous)files=[previous];
+    }
     if(!files[0]?.fileUrl)return res.status(404).json({error:'File not found.'});
     let path=files[0].fileUrl;
     if(/^https?:/i.test(path)){
@@ -138,11 +153,60 @@ function installPortal(app, { wrap, store = createStore() }) {
     res.json({url:new URL(url.startsWith('/object/')?'/storage/v1'+url:url,process.env.SUPABASE_URL).href});
   }));
   app.post('/api/portal/customers',wrap(async(req,res)=>{
-    if(!admin(req))return res.status(403).json({error:'Administrator access required.'});
+    if(!admin(req)&&!(req.authUser.role==='AGENT'&&req.kioskId))return res.status(403).json({error:'Assigned kiosk or administrator access required.'});
     const {name,email,phone}=req.body||{};
     if(typeof name!=='string'||name.trim().length<2||name.length>120||!/^\S+@\S+\.\S+$/.test(email||''))return res.status(400).json({error:'Enter a name and valid email.'});
-    const rows=await store.insert('customer',{name:name.trim(),email:email.trim().toLowerCase(),phone:String(phone||'').slice(0,25),referralSource:'SELF'});
+    const rows=await store.insert('customer',{name:name.trim(),email:email.trim().toLowerCase(),phone:String(phone||'').slice(0,25),referralSource:req.authUser.role==='AGENT'?'AGENT':'SELF',referredByKioskId:req.authUser.role==='AGENT'?req.kioskId:null});
     res.status(201).json({success:true,customer:rows[0]});
+  }));
+  app.post('/api/portal/notifications/:id/retry',wrap(async(req,res)=>{
+    if(!admin(req)||req.isImpersonating)return res.status(403).json({error:'Administrator access required.'});
+    if(!uuid(req.params.id))return res.status(400).json({error:'Invalid notification.'});
+    const rows=await store.call(`/rest/v1/portal_email_outbox?id=eq.${req.params.id}&status=eq.failed&provider_message_id=is.null`,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({status:'pending',attempts:0,last_error:null,available_at:new Date().toISOString(),claimed_at:null})});
+    if(!rows?.length)return res.status(409).json({error:'Only failed messages that were not accepted by the provider can be retried.'});
+    res.json({success:true,status:'pending'});
+  }));
+  require('./billing').installBilling(app,{wrap,store,ownRequest});
+  require('./admin-operations').installAdminOperations(app,{wrap,store});
+  require('./admin-assistant').installAdminAssistant(app,{wrap,store});
+  app.get('/api/portal/requests/:id/history',wrap(async(req,res)=>{
+    const row=await ownRequest(req,req.params.id);
+    if(!row)return res.status(404).json({error:'Request not found.'});
+    res.json(await store.rows(`application_history?request_id=eq.${row.id}&select=*&order=created_at.desc`));
+  }));
+  app.patch('/api/portal/requests/:id/documents/:documentId',wrap(async(req,res)=>{
+    if(!admin(req)&&req.authUser.role!=='EMPLOYEE')return res.status(403).json({error:'Reviewer access required.'});
+    const row=await ownRequest(req,req.params.id);
+    if(!row||!uuid(req.params.documentId))return res.status(404).json({error:'Document not found.'});
+    const {status,reason}=req.body||{};
+    if(!['APPROVED','REJECTED'].includes(status)||typeof reason!=='string'||reason.length>2000||(status==='REJECTED'&&!reason.trim()))return res.status(400).json({error:'Choose a review decision and provide a reason for rejection.'});
+    const result=await store.patch(`service_request_document?id=eq.${req.params.documentId}&serviceRequestId=eq.${row.id}`,{status,reviewNote:reason.trim(),reviewedBy:req.authUser.id,reviewedAt:new Date().toISOString()});
+    if(!result.length)return res.status(404).json({error:'Document not found.'});
+    res.json({success:true,document:result[0]});
+  }));
+  app.post('/api/portal/requests/:id/deliverables',wrap(async(req,res)=>{
+    if(!admin(req)&&req.authUser.role!=='EMPLOYEE')return res.status(403).json({error:'Employee or administrator access required.'});
+    const row=await ownRequest(req,req.params.id);
+    if(!row)return res.status(404).json({error:'Application not found.'});
+    if(row.status!=='COMPLETED')return res.status(409).json({error:'Complete the application before delivering final documents.'});
+    const {data,mimeType,fileName,label}=req.body||{};
+    if(typeof data!=='string'||data.length>4200000||typeof fileName!=='string'||!fileName.trim()||fileName.length>120||typeof label!=='string'||label.length>200)return res.status(400).json({error:'Select a file and enter a short label.'});
+    const buffer=Buffer.from(data,'base64');
+    const valid=mimeType==='application/pdf'?buffer.subarray(0,5).toString()==='%PDF-':mimeType==='image/png'?buffer.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):mimeType==='image/jpeg'&&buffer[0]===255&&buffer[1]===216&&buffer[2]===255;
+    if(!valid||!buffer.length||buffer.length>3*1024*1024)return res.status(400).json({error:'Upload a PDF, PNG or JPG up to 3 MB.'});
+    const key=`${row.customerId}/${row.id}/delivered/${randomUUID()}`;
+    await store.call('/storage/v1/object/documents/'+key,{method:'POST',headers:{'Content-Type':mimeType,'x-upsert':'false'},body:buffer});
+    const result=await store.insert('service_deliverable',{serviceRequestId:row.id,uploadedBy:req.authUser.id,fileUrl:key,fileName,fileSize:buffer.length,mimeType,label});
+    res.status(201).json({success:true,id:result[0].id});
+  }));
+  app.post('/api/portal/requests/:id/assign',wrap(async(req,res)=>{
+    if(!admin(req))return res.status(403).json({error:'Administrator access required.'});
+    const row=await ownRequest(req,req.params.id);
+    if(!row||!uuid(req.body?.userId))return res.status(400).json({error:'Select an application and employee.'});
+    const staff=await store.rows(`user?id=eq.${req.body.userId}&role=eq.EMPLOYEE&status=eq.ACTIVE&select=id`);
+    if(!staff.length)return res.status(400).json({error:'Select an active employee.'});
+    const result=await store.patch(`service_request?id=eq.${row.id}`,{assignedToUserId:req.body.userId});
+    res.json({success:true,request:result[0]});
   }));
 }
 module.exports={installPortal};

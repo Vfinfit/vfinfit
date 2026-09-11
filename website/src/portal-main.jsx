@@ -5,9 +5,9 @@ import './index.css';
 import './new-site/new-site.css';
 import './portal.css';
 import Dialog from './new-site/Dialog';
-import { OSProvider } from './os/context/OSContext';
-import OSShell from './os/components/layout/OSShell';
-import KioskWorkspace from './os/workspaces/KioskWorkspace';
+import AdminMfa from './components/AdminMfa';
+import OperationsWorkspace from './components/OperationsWorkspace';
+import BillingPanel from './components/BillingPanel';
 
 const money = value => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(value || 0));
 const date = value => value ? new Date(value).toLocaleDateString('en-IN') : '—';
@@ -15,9 +15,9 @@ const label = value => String(value || '').replaceAll('_', ' ');
 
 async function api(path, options = {}) {
   const authHeaders = await authService.getAuthHeaders();
-  if (!authHeaders.Authorization) throw new Error('Your session has expired. Please sign in again.');
   const response = await fetch('/api/portal' + path, {
     ...options,
+    credentials: 'same-origin',
     headers: { ...authHeaders, ...options.headers },
     signal: AbortSignal.timeout(25000),
     cache: 'no-store'
@@ -29,11 +29,21 @@ async function api(path, options = {}) {
 
 // ─── 1. Dedicated Password Reset Screen ──────────────────────────────────────
 function PasswordResetView() {
+  const [ready, setReady] = useState(false);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  useEffect(() => {
+    let active = true;
+    authService.getSession().then(session => {
+      if (!active) return;
+      if (session?.access_token) setReady(true);
+      else setError('This recovery link is missing, expired, or already used. Request a new password reset email.');
+    }).catch(() => { if (active) setError('Unable to verify this recovery link. Request a new password reset email.'); });
+    return () => { active = false; };
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -115,7 +125,7 @@ function PasswordResetView() {
             </div>
             <button
               type="submit"
-              disabled={busy}
+              disabled={busy || !ready}
               className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl shadow transition-all disabled:opacity-75"
             >
               {busy ? 'Updating Password...' : 'Save New Password'}
@@ -128,48 +138,6 @@ function PasswordResetView() {
 }
 
 // ─── 2. Dedicated Kiosk Workspace Shell ──────────────────────────────────────
-function KioskWorkspaceContainer({ identity }) {
-  async function signOut() {
-    await authService.signOut();
-    window.location.href = '/new.html?login=staff';
-  }
-
-  return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col font-sans">
-      <header className="sticky top-0 z-40 bg-slate-900 text-white border-b border-slate-800 shadow-md">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center space-x-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center font-extrabold text-white text-base shadow-md">
-              VF
-            </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <span className="font-extrabold text-sm tracking-tight text-white">VFinFit Kiosk Workspace</span>
-                <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 uppercase">
-                  Walk-in &amp; Field Terminal
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400">
-                Agent: {identity.user.name || identity.user.email} {identity.kiosk?.name ? `• ${identity.kiosk.name}` : ''}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center space-x-3">
-            <a href="/new.html" className="px-3 py-1.5 text-xs text-slate-300 hover:text-white transition-colors">Website</a>
-            <button onClick={signOut} className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition-all cursor-pointer">
-              Sign Out
-            </button>
-          </div>
-        </div>
-      </header>
-      <main className="flex-1 max-w-[1600px] w-full mx-auto p-4 sm:p-6 lg:p-8">
-        <KioskWorkspace />
-      </main>
-    </div>
-  );
-}
-
-// ─── 3. Client Portal Component ──────────────────────────────────────────────
 function Portal({ identity }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -352,6 +320,7 @@ function Portal({ identity }) {
               )}
 
               {view === 'payments' && (
+                <><BillingPanel requests={data.requests} role={data.user.role}/>
                 <div className="portal-panel">
                   <h2>Payments &amp; saved charges</h2>
                   <p>Amounts below come from saved payment records. Select a record to see its fee, discount and tax breakdown.</p>
@@ -385,9 +354,9 @@ function Portal({ identity }) {
                       </table>
                     </div>
                   ) : (
-                    <Empty>No payments have been recorded for this account.</Empty>
+                    <Empty>No legacy payments have been recorded for this account.</Empty>
                   )}
-                </div>
+                </div></>
               )}
 
               {view === 'customers' && isAdmin && (
@@ -783,8 +752,8 @@ function PortalApp() {
 
         if (!idRes.success || !idRes.user) {
           // Unauthenticated redirect based on requested surface
-          if (pathname.startsWith('/admin') || pathname.startsWith('/kiosk')) {
-            window.location.replace('/new.html?login=staff');
+          if (pathname.startsWith('/admin') || pathname.startsWith('/kiosk') || pathname.startsWith('/employee')) {
+            window.location.replace('/?login=staff');
           } else {
             window.location.replace('/new.html?login=client');
           }
@@ -807,6 +776,8 @@ function PortalApp() {
             window.location.replace(idRes.targetWorkspace || '/client');
             return;
           }
+        } else if (pathname.startsWith('/employee')) {
+          if (role !== 'EMPLOYEE') { window.location.replace(idRes.targetWorkspace || '/client'); return; }
         } else if (pathname.startsWith('/client')) {
           if (role !== 'CUSTOMER' && !isImp) {
             window.location.replace(idRes.targetWorkspace || '/admin');
@@ -818,6 +789,7 @@ function PortalApp() {
             if (role === 'CUSTOMER') window.history.replaceState(null, '', '/client');
             else if (role === 'AGENT') window.history.replaceState(null, '', '/kiosk');
             else if (role === 'ADMIN') window.history.replaceState(null, '', '/admin');
+            else if (role === 'EMPLOYEE') window.history.replaceState(null, '', '/employee');
           }
         }
       } catch (err) {
@@ -874,6 +846,7 @@ function PortalApp() {
   }
 
   const role = identity.user.role;
+  if (identity.mfaRequired) return <AdminMfa />;
   const isImpersonating = !!identity.impersonating;
 
   return (
@@ -905,14 +878,8 @@ function PortalApp() {
 
       {/* ── Surface Routing Based on Authoritative Role ── */}
       <div className="flex-1">
-        {role === 'ADMIN' && !isImpersonating ? (
-          <OSProvider>
-            <OSShell onExitToWebsite={() => { window.location.href = '/new.html'; }} />
-          </OSProvider>
-        ) : role === 'AGENT' ? (
-          <OSProvider>
-            <KioskWorkspaceContainer identity={identity} />
-          </OSProvider>
+        {['ADMIN', 'AGENT', 'EMPLOYEE'].includes(role) ? (
+          <OperationsWorkspace identity={identity} />
         ) : (
           <Portal identity={identity} />
         )}

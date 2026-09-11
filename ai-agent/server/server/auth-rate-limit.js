@@ -1,0 +1,30 @@
+// Local burst protection complements Supabase Auth's provider-level limits.
+// Never retain email addresses or passwords in limiter keys.
+async function distributedAllowed(req,{limit=30,windowMs=60000,scope='auth'}={}) {
+  if(process.env.VERCEL!=='1'&&process.env.NODE_ENV!=='production')return true;
+  const {createHmac}=require('node:crypto');
+  if(!process.env.CRON_SECRET)throw new Error('Rate limiting is not configured.');
+  const address=process.env.VERCEL==='1'?String(req.headers?.['x-vercel-forwarded-for']||req.headers?.['x-forwarded-for']||req.socket?.remoteAddress||'unknown').split(',')[0].trim():req.socket?.remoteAddress||'unknown';
+  const key=createHmac('sha256',process.env.CRON_SECRET).update(scope+':'+address).digest('hex');
+  return require('./store').createStore().call('/rest/v1/rpc/portal_rate_limit',{method:'POST',body:JSON.stringify({bucket_key:key,max_attempts:limit,window_seconds:Math.ceil(windowMs/1000)})});
+}
+function authRateLimit({ now = Date.now, limit = 30, windowMs = 60000 } = {}) {
+  const buckets = new Map();
+  return async (req, res, next) => {
+    if (req.method !== 'POST') return next();
+    try{if(!await distributedAllowed(req,{limit,windowMs}))return res.status(429).json({error:'Too many attempts. Please try again shortly.'});}
+    catch{return res.status(503).json({error:'Sign-in is temporarily unavailable. Please retry.'});}
+    const timestamp = now();
+    for (const [key, value] of buckets) if (value.reset <= timestamp) buckets.delete(key);
+    const key = req.ip || req.socket?.remoteAddress || 'unknown';
+    const bucket = buckets.get(key) || { count: 0, reset: timestamp + windowMs };
+    if (buckets.size >= 10000 && !buckets.has(key)) return res.status(429).json({ error: 'Please try again shortly.' });
+    buckets.set(key, bucket);
+    if (++bucket.count > limit) {
+      res.set('Retry-After', String(Math.max(1, Math.ceil((bucket.reset - timestamp) / 1000))));
+      return res.status(429).json({ error: 'Too many attempts. Please try again shortly.' });
+    }
+    next();
+  };
+}
+module.exports = { authRateLimit, distributedAllowed };

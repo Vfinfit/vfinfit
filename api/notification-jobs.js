@@ -1,3 +1,4 @@
+require('../ai-agent/server/server/runtime-config').loadRuntimeConfig();
 const {createStore}=require('../ai-agent/server/server/store');
 const {sendEmail}=require('../ai-agent/server/server/email');
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -20,7 +21,11 @@ async function dispatch({store=createStore(),send=sendEmail}={}){
 async function handler(req,res){
  if(!process.env.CRON_SECRET||req.headers.authorization!==`Bearer ${process.env.CRON_SECRET}`)return res.status(401).json({error:'Unauthorized'});
  if(process.env.NOTIFICATIONS_DRY_RUN==='true')return res.status(503).json({error:'Notification dispatch disabled for testing.'});
- if(!process.env.RESEND_API_KEY||!process.env.EMAIL_FROM)return res.status(503).json({error:'Email provider is not configured.'});
- try{return res.json({results:await dispatch()});}catch{return res.status(503).json({error:'Notification queue could not be processed.'});}
+ try{
+  const emailConfigured=Boolean(process.env.RESEND_API_KEY&&process.env.EMAIL_FROM);
+  const results=emailConfigured?await dispatch():[];
+  const deliveries=await require('../ai-agent/server/server/delivery-worker').dispatchDeliveries();
+  return res.json({results,deliveries,...(!emailConfigured?{emailWarning:'Email provider is not configured; queued emails remain pending.'}:{})});
+ }catch{return res.status(503).json({error:'Notification queue could not be processed.'});}
 }
 module.exports=handler;module.exports.dispatch=dispatch;

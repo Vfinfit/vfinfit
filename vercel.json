@@ -54,6 +54,10 @@
       "dest": "/dashboard.html"
     },
     {
+      "src": "/employee",
+      "dest": "/dashboard.html"
+    },
+    {
       "src": "/reset-password",
       "dest": "/dashboard.html"
     },

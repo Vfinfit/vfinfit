@@ -1,0 +1,104 @@
+const { ACCESS, REFRESH, cookies, writeSession, clearSession, browserOrigin } = require('./session-cookies');
+
+function installWebAuth(app, { identityService, env = process.env, clientFactory }) {
+  const { createClient } = require('@supabase/supabase-js');
+  const publicConfig = require('../../../config/public-auth.json');
+  const client = clientFactory || (() => createClient(env.SUPABASE_URL || publicConfig.url, env.SUPABASE_ANON_KEY || publicConfig.anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+  }));
+  const email = value => String(value || '').trim().toLowerCase();
+  const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 254;
+  const route = fn => async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    if (!browserOrigin(req, env)) return res.status(403).json({ error: 'Request origin is not allowed.' });
+    try { await fn(req, res); } catch { res.status(503).json({ error: 'Authentication is temporarily unavailable. Please retry.' }); }
+  };
+  async function complete(res, session) {
+    if (!session) return res.status(401).json({ error: 'The code or credentials are invalid or expired.' });
+    const identity = await identityService.identity(session.access_token);
+    if (identity.error) return res.status(identity.status || 403).json({ error: identity.error });
+    writeSession(res, session, env);
+    res.json({ success: true, ...identity, targetWorkspace: { CUSTOMER: '/client', AGENT: '/kiosk', EMPLOYEE: '/employee', ADMIN: '/admin' }[identity.user.role] });
+  }
+  app.post('/api/auth/login', route(async (req, res) => {
+    if (!validEmail(email(req.body?.email)) || typeof req.body?.password !== 'string' || req.body.password.length > 128) return res.status(400).json({ error: 'Enter a valid email and password.' });
+    const { data, error } = await client().auth.signInWithPassword({ email: email(req.body.email), password: req.body.password });
+    if (error) return res.status(401).json({ error: 'Email or password is incorrect.' });
+    await complete(res, data.session);
+  }));
+  app.post('/api/auth/otp', route(async (req, res) => {
+    const address = email(req.body?.email);
+    if (!validEmail(address)) return res.status(400).json({ error: 'Enter a valid email.' });
+    const { error } = await client().auth.signInWithOtp({ email: address, options: { shouldCreateUser: false } });
+    if (error && (error.status === 429 || error.status >= 500)) return res.status(error.status === 429 ? 429 : 503).json({ error: 'Unable to send a code right now. Please try later.' });
+    res.json({ success: true, message: 'If this account is eligible, a sign-in code will arrive by email.' });
+  }));
+  app.post('/api/auth/verify-otp', route(async (req, res) => {
+    if (!validEmail(email(req.body?.email)) || !/^\d{6,10}$/.test(String(req.body?.token || ''))) return res.status(400).json({ error: 'Enter your email and the code from your email.' });
+    const { data, error } = await client().auth.verifyOtp({ email: email(req.body.email), token: String(req.body.token), type: 'email' });
+    if (error) return res.status(401).json({ error: 'This code is invalid or expired. Request a new code.' });
+    await complete(res, data.session);
+  }));
+  app.post('/api/auth/recover', route(async (req, res) => {
+    const address = email(req.body?.email);
+    if (!validEmail(address)) return res.status(400).json({ error: 'Enter a valid email.' });
+    const { error } = await client().auth.resetPasswordForEmail(address, { redirectTo: req.get('origin') + '/reset-password' });
+    if (error && (error.status === 429 || error.status >= 500)) return res.status(error.status === 429 ? 429 : 503).json({ error: 'Unable to send recovery email right now. Please try later.' });
+    res.json({ success: true, message: 'If an account exists, recovery instructions will arrive by email.' });
+  }));
+  app.post('/api/auth/resend', route(async (req, res) => {
+    if (!validEmail(email(req.body?.email))) return res.status(400).json({ error: 'Enter a valid email.' });
+    const { error } = await client().auth.resend({ type: 'signup', email: email(req.body.email), options: { emailRedirectTo: req.get('origin') + '/dashboard.html' } });
+    if (error && (error.status === 429 || error.status >= 500)) return res.status(error.status === 429 ? 429 : 503).json({ error: 'Unable to resend verification right now.' });
+    res.json({ success: true });
+  }));
+  app.post('/api/auth/session', route(async (req, res) => {
+    // Exchange an existing SDK callback session for HttpOnly cookies. Verify it first.
+    if (typeof req.body?.access_token !== 'string' || typeof req.body?.refresh_token !== 'string') return res.status(400).json({ error: 'Invalid session.' });
+    const { data, error } = await client().auth.setSession({ access_token: req.body.access_token, refresh_token: req.body.refresh_token });
+    if (error) return res.status(401).json({ error: 'Session expired. Please sign in again.' });
+    await complete(res, data.session);
+  }));
+  app.post('/api/auth/refresh', route(async (req, res) => {
+    const refresh_token = cookies(req)[REFRESH];
+    if (!refresh_token) return res.status(401).json({ error: 'Please sign in.' });
+    const { data, error } = await client().auth.refreshSession({ refresh_token });
+    if (error) { clearSession(res, env); return res.status(401).json({ error: 'Session expired. Please sign in again.' }); }
+    await complete(res, data.session);
+  }));
+  app.post('/api/auth/logout', route(async (req, res) => {
+    const token = cookies(req)[ACCESS];
+    clearSession(res, env);
+    if (token) await identityService.request('/auth/v1/logout?scope=local', { method: 'POST' }, token);
+    res.json({ success: true });
+  }));
+  app.post('/api/auth/mfa/setup', route(async (req, res) => {
+    const token = cookies(req)[ACCESS];
+    if (!token) return res.status(401).json({ error: 'Sign in first.' });
+    const identity = await identityService.identity(token);
+    if (identity.error || identity.user.role !== 'ADMIN') return res.status(403).json({ error: 'Administrator access required.' });
+    const user = await identityService.request('/auth/v1/user', {}, token);
+    const factor = user.factors?.find(f => f.factor_type === 'totp' && f.status === 'verified');
+    if (factor) return res.json({ factorId: factor.id });
+    // Remove unfinished enrollments so retries do not exhaust the factor limit.
+    for (const pending of user.factors || []) if (pending.factor_type === 'totp' && pending.status === 'unverified') {
+      await identityService.request('/auth/v1/factors/' + encodeURIComponent(pending.id), { method: 'DELETE' }, token);
+    }
+    const enrolled = await identityService.request('/auth/v1/factors', { method: 'POST', body: JSON.stringify({ factor_type: 'totp', friendly_name: 'VFinFit admin' }) }, token);
+    res.json({ factorId: enrolled.id, qrCode: enrolled.totp?.qr_code, secret: enrolled.totp?.secret });
+  }));
+  app.post('/api/auth/mfa/verify', route(async (req, res) => {
+    const token = cookies(req)[ACCESS];
+    if (!token || !/^[0-9a-f-]{36}$/i.test(req.body?.factorId || '') || !/^\d{6}$/.test(req.body?.code || '')) return res.status(400).json({ error: 'Enter the six-digit authenticator code.' });
+    const id = encodeURIComponent(req.body.factorId);
+    try {
+      const challenge = await identityService.request(`/auth/v1/factors/${id}/challenge`, { method: 'POST', body: '{}' }, token);
+      const session = await identityService.request(`/auth/v1/factors/${id}/verify`, { method: 'POST', body: JSON.stringify({ challenge_id: challenge.id, code: req.body.code }) }, token);
+      await complete(res, session);
+    } catch (error) {
+      if (error.status >= 400 && error.status < 500) return res.status(401).json({ error: 'Invalid or expired authenticator code.' });
+      throw error;
+    }
+  }));
+}
+module.exports = { installWebAuth };

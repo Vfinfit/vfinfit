@@ -9,6 +9,8 @@ export default function StaffLoginModal({ isOpen, onClose, onSwitchToClient }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [otpMode, setOtpMode] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
 
   // Keyboard Escape listener
   useEffect(() => {
@@ -32,7 +34,13 @@ export default function StaffLoginModal({ isOpen, onClose, onSwitchToClient }) {
 
     const emailToUse = (userId && userId.includes('@')) ? userId : userId.trim();
 
-    const res = await authService.signIn({
+    if (otpMode && !otpSent) {
+      const sent = await authService.sendOTP(emailToUse);
+      setLoading(false);
+      if (!sent.success) { setError(sent.error); return; }
+      setOtpSent(true); setPassword(''); setSuccess('If this account is eligible, a sign-in code will arrive by email.'); return;
+    }
+    const res = otpMode ? await authService.verifyOTP(emailToUse, password) : await authService.signIn({
       email: emailToUse,
       password: password,
       roleHint: role,
@@ -131,10 +139,10 @@ export default function StaffLoginModal({ isOpen, onClose, onSwitchToClient }) {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="text-xs font-bold text-slate-700 block mb-1">
-                STAFF USER ID / REGISTERED EMAIL
+                REGISTERED STAFF EMAIL
               </label>
               <input
-                type="text"
+                type="email"
                 required
                 value={userId}
                 onChange={(e) => setUserId(e.target.value)}
@@ -146,19 +154,25 @@ export default function StaffLoginModal({ isOpen, onClose, onSwitchToClient }) {
             <div>
               <div className="flex justify-between items-center mb-1">
                 <label className="text-xs font-bold text-slate-700">
-                  PASSWORD
+                  {otpMode ? 'EMAIL CODE' : 'PASSWORD'}
                 </label>
                 <button
                   type="button"
-                  onClick={() => alert('Please contact your IT administrator (admin@finfit.io) to reset your staff credentials.')}
+                  onClick={async () => {
+                    setError('');
+                    const result = await authService.resetPasswordForEmail(userId);
+                    if (result.success) setSuccess('If this account exists, password recovery instructions will arrive by email.');
+                    else setError(result.error);
+                  }}
                   className="text-xs font-bold text-blue-600 hover:underline"
                 >
                   Forgot Password?
                 </button>
               </div>
               <input
-                type="password"
-                required
+                type={otpMode ? 'text' : 'password'}
+                required={!otpMode || otpSent}
+                disabled={otpMode && !otpSent}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
@@ -172,13 +186,14 @@ export default function StaffLoginModal({ isOpen, onClose, onSwitchToClient }) {
               className="w-full py-3 bg-[#13294B] hover:bg-[#0B1A33] text-white text-xs font-bold rounded-xl transition-all shadow-md flex items-center justify-center gap-2 mt-2 cursor-pointer disabled:opacity-75"
             >
               <LogIn className="w-4 h-4" />
-              <span>{loading ? 'Authenticating…' : 'Sign In to Dashboard Workspace'}</span>
+              <span>{loading ? 'Please wait…' : otpMode && !otpSent ? 'Send sign-in code' : 'Sign in to workspace'}</span>
             </button>
           </form>
+          <button className="text-blue-700 text-sm underline" onClick={() => { setOtpMode(!otpMode); setOtpSent(false); setPassword(''); setError(''); setSuccess(false); }}>{otpMode ? 'Use a password' : 'Sign in with an email code'}</button>
 
           {/* Footer Note */}
           <div className="pt-3 border-t border-slate-200 text-center text-[11.5px] text-[#6B7686] space-y-1">
-            <div>This login is for Admin & Kiosk staff only.</div>
+            <div>For admin, kiosk and employee accounts.</div>
             <div>
               Looking for your customer account?{' '}
               <button

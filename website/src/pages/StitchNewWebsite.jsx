@@ -65,7 +65,8 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
     if (viewParam === 'client-login' || viewParam === 'client' || viewParam === 'customer' || viewParam === '1') {
       setActiveView('client-login');
     } else if (viewParam === 'kiosk-login' || viewParam === 'kiosk' || viewParam === 'staff' || viewParam === 'employee') {
-      setActiveView('kiosk-login');
+      setActiveView('home');
+      if (viewParam !== 'staff') window.location.replace('/?login=staff');
     } else if (viewParam) {
       setActiveView(viewParam);
     }
@@ -159,6 +160,8 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
 
       if (!res.success) {
         setClientAuthStatus({ type: 'error', msg: res.error || (clientMode === 'signup' ? 'Registration failed. Please try again.' : 'Invalid client credentials.') });
+      } else if (res.requiresEmailConfirmation) {
+        setClientAuthStatus({ type: 'success', msg: 'Check your email to verify your account, then sign in. You can request another verification email if needed.' });
       } else {
         const dest = res.targetWorkspace || '/client';
         const roleMsg = dest === '/admin'
@@ -170,7 +173,7 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
         setClientAuthStatus({
           type: 'success',
           msg: clientMode === 'signup'
-            ? 'Account registered successfully! Welcome email sent. Redirecting...'
+            ? 'Account registered successfully. Redirecting...'
             : roleMsg
         });
         setTimeout(() => {
@@ -224,8 +227,8 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
     setKioskAuthStatus(null);
     try {
       const inputId = kioskAuth.employeeId.trim();
-      const email = inputId.includes('@') ? inputId : `${inputId}@vfinfit.com`;
-      const targetRole = staffMode === 'employee' ? 'ADMIN' : 'AGENT';
+      const email = inputId;
+      const targetRole = staffMode === 'employee' ? 'EMPLOYEE' : 'AGENT';
       
       const res = await authService.signIn({
         email,
@@ -1268,6 +1271,10 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                 {clientAuthStatus && (
                   <div className={`p-3 mb-4 rounded-xl text-xs font-semibold ${clientAuthStatus.type === 'success' ? 'bg-emerald-100/90 text-emerald-900 border border-emerald-300' : 'bg-rose-100/90 text-rose-900 border border-rose-300'}`}>
                     {clientAuthStatus.msg}
+                    {clientMode === 'signup' && clientAuthStatus.type === 'success' && <button type="button" className="block underline mt-2" onClick={async () => {
+                      const result = await authService.resendVerification(clientAuth.emailOrPhone);
+                      setClientAuthStatus({ type: result.success ? 'success' : 'error', msg: result.success ? 'If eligible, a verification email will arrive shortly.' : result.error });
+                    }}>Resend verification email</button>}
                   </div>
                 )}
 
@@ -1571,7 +1578,10 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                       <button
                         type="button"
                         className="text-[11px] text-[#1D24AB] hover:underline cursor-pointer font-bold"
-                        onClick={() => alert('Please contact administrator for staff password reset.')}
+                        onClick={async () => {
+                          const result = await authService.resetPasswordForEmail(kioskAuth.employeeId);
+                          setKioskAuthStatus({ type: result.success ? 'success' : 'error', msg: result.success ? 'If the account exists, recovery instructions will arrive by email.' : result.error });
+                        }}
                       >
                         Forgot Password?
                       </button>

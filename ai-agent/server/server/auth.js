@@ -1,8 +1,8 @@
 const publicConfig = require('../../../config/public-auth.json');
 const { randomUUID } = require('node:crypto');
+const { cookies, ACCESS, writeSession } = require('./session-cookies');
 
-// Hardcoded fallback for Vercel environments where env vars are not set.
-const FALLBACK_SERVICE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNveHN4ZXViY25ta21pbGdraHVzIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4NDExNDA2NCwiZXhwIjoyMDk5NjkwMDY0fQ.PHp-5QWlbI8N5xshje6tXCFXH3L2s35fHhAYAhZs2fc';
+// Privileged credentials must be supplied by the server environment.
 const FALLBACK_URL = 'https://soxsxeubcnmkmilgkhus.supabase.co';
 
 const publicUser = (row) => ({
@@ -20,7 +20,7 @@ const publicUser = (row) => ({
 function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = process.env } = {}) {
   function config() {
     const url = (env.SUPABASE_URL || publicConfig.url || FALLBACK_URL).replace(/\/+$/, '');
-    const key = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_KEY || FALLBACK_SERVICE_KEY;
+    const key = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_KEY || '';
     if (!url || !key) throw new Error('Authentication backend is not configured.');
     return { url, key };
   }
@@ -52,16 +52,22 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
     if (!auth?.id || auth.is_anonymous || !auth.email_confirmed_at) {
       return { status: 401, error: 'Verify your email before signing in.' };
     }
+    if (env.NODE_ENV === 'production' || env.VERCEL === '1') {
+      let sessionId;
+      try { sessionId = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).session_id; } catch {}
+      if (!sessionId) return { status: 401, error: 'A current account session is required.' };
+      const active = await request('/rest/v1/rpc/portal_active_session', { method: 'POST', body: JSON.stringify({ session_id: sessionId, user_id: auth.id }) });
+      if (active !== true) return { status: 401, error: 'This session has ended. Sign in again.' };
+    }
 
     const rows = await request(`/rest/v1/user?id=eq.${encodeURIComponent(auth.id)}&select=*&limit=1`);
     let row = rows?.[0];
-    if (!row || !['CUSTOMER', 'ADMIN', 'AGENT'].includes(row.role)) {
+    if (!row || !['CUSTOMER', 'ADMIN', 'AGENT', 'EMPLOYEE'].includes(row.role)) {
       return { status: 403, error: 'No registered VFinFit account is linked to this sign-in. Create an account first.' };
     }
 
     // Check account status across Supabase Auth and database
     const isBanned = (auth.banned_until && new Date(auth.banned_until) > new Date()) ||
-      auth.user_metadata?.status === 'DISABLED' ||
       auth.app_metadata?.disabled === true ||
       row.status === 'DISABLED' ||
       row.status === 'SUSPENDED';
@@ -69,6 +75,10 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
     if (isBanned) {
       return { status: 403, error: 'Your account has been suspended or disabled. Please contact the administrator.' };
     }
+    // Decode assurance only after the Auth server has verified this token.
+    let assurance = 'aal1';
+    try { assurance = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).aal || 'aal1'; } catch {}
+    const mfaRequired = row.role === 'ADMIN' && assurance !== 'aal2';
 
     // A confirmed auth identity is authoritative for email and verification flags
     const email = (auth.email || '').trim().toLowerCase();
@@ -88,6 +98,7 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
 
     // ── Admin Impersonation Handling ─────────────────────────────────────
     if (impersonateUserId && impersonateUserId !== auth.id) {
+      if (mfaRequired) return { status: 403, error: 'Complete administrator MFA before viewing another account.' };
       if (row.role !== 'ADMIN') {
         return { status: 403, error: 'Only administrators are authorized to perform impersonation.' };
       }
@@ -97,6 +108,7 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
       if (!targetUser) {
         return { status: 404, error: 'Target user for impersonation does not exist.' };
       }
+      if (targetUser.status && targetUser.status !== 'ACTIVE') return { status: 403, error: 'This account is not active.' };
 
       let targetCust = null;
       let targetKiosk = null;
@@ -125,6 +137,7 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
     if (row.role === 'CUSTOMER') {
       const customers = await request(`/rest/v1/customer?userId=eq.${encodeURIComponent(auth.id)}&select=*&limit=1`);
       customer = customers?.[0] || null;
+      if (customer && customer.userId !== auth.id) return { status: 403, error: 'Customer ownership could not be verified.' };
       if (!customer) {
         // Auto-provision customer profile row if missing
         const newCustId = randomUUID();
@@ -145,6 +158,7 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
         const refetched = await request(`/rest/v1/customer?userId=eq.${encodeURIComponent(auth.id)}&select=*&limit=1`);
         customer = refetched?.[0] || null;
       }
+      if (!customer || customer.userId !== auth.id) return { status: 403, error: 'Your customer profile is incomplete. Please contact support.' };
     } else if (row.role === 'AGENT') {
       const kiosks = await request(`/rest/v1/kiosk?agentId=eq.${encodeURIComponent(auth.id)}&select=*&limit=1`);
       kiosk = kiosks?.[0] || null;
@@ -152,6 +166,7 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
 
     return {
       user: publicUser(row),
+      mfaRequired,
       customer,
       kiosk,
       impersonating: false,
@@ -162,13 +177,16 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
   async function requireClientAuth(req, res, next) {
     if (req.authUser) return next();
     const match = /^Bearer\s+(\S+)$/i.exec(req.get('authorization') || '');
-    if (!match) return res.status(401).json({ error: 'Authentication required.' });
+    const token = match?.[1] || cookies(req)[ACCESS];
+    if (!token) return res.status(401).json({ error: 'Authentication required.' });
 
     const impersonateUserId = req.get('x-impersonate-user-id') || null;
 
     try {
-      const result = await identity(match[1], impersonateUserId);
+      const result = await identity(token, impersonateUserId);
       if (result.error) return res.status(result.status || 401).json({ error: result.error });
+      req.mfaRequired = !!result.mfaRequired;
+      if (result.mfaRequired && req.path !== '/api/auth/me') return res.status(403).json({ error: 'Administrator MFA is required.', code: 'MFA_REQUIRED' });
 
       req.authUser = result.user;
       req.client = result.customer;
@@ -236,7 +254,8 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
         access_token: signup.access_token, refresh_token: signup.refresh_token,
         expires_in: signup.expires_in, expires_at: signup.expires_at, token_type: signup.token_type, user: auth
       } : null;
-      return res.status(201).json({ success: true, user: { id: auth.id, email }, session, requiresEmailConfirmation: !session });
+      if (session && auth.email_confirmed_at) writeSession(res, session, env);
+      return res.status(201).json({ success: true, user: { id: auth.id, email }, requiresEmailConfirmation: !session || !auth.email_confirmed_at });
     } catch (error) {
       return res.status(503).json({ success: false, error: 'Account setup could not complete. Retry registration with the same email, or contact support.' });
     }
