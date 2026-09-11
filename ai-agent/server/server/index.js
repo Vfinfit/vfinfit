@@ -191,6 +191,10 @@ app.patch('/api/admin/users/:id', requireClientAuth, wrap(async (req, res) => {
   const beforeRows = await identityService.request(`/rest/v1/user?id=eq.${encodeURIComponent(id)}&select=*&limit=1`);
   const before = beforeRows?.[0];
   if (!before) return res.status(404).json({ error: 'User not found.' });
+  if (before.role === 'ADMIN' && before.status === 'ACTIVE' && ((role && role !== 'ADMIN') || (status && status !== 'ACTIVE'))) {
+    const other = await identityService.request(`/rest/v1/user?role=eq.ADMIN&status=eq.ACTIVE&id=neq.${encodeURIComponent(id)}&select=id&limit=1`);
+    if (!other?.length) return res.status(409).json({ error: 'Cannot demote or deactivate the last active administrator.' });
+  }
 
   const update = { updatedAt: new Date().toISOString() };
   if (name !== undefined) update.name = name;
@@ -206,8 +210,12 @@ for (const [action,status] of [['disable','DISABLED'],['enable','ACTIVE']]) {
  app.post('/api/admin/users/:id/'+action,requireClientAuth,wrap(async(req,res)=>{
   if(req.authUser.role!=='ADMIN'||req.isImpersonating)return res.status(403).json({error:'Administrator access required.'});
   if(req.params.id===req.authUser.id)return res.status(400).json({error:'You cannot change your own account access.'});
-  const rows=await identityService.request('/rest/v1/user?id=eq.'+encodeURIComponent(req.params.id)+'&select=id&limit=1');
+  const rows=await identityService.request('/rest/v1/user?id=eq.'+encodeURIComponent(req.params.id)+'&select=id,role,status&limit=1');
   if(!rows?.length)return res.status(404).json({error:'User not found.'});
+  if (status === 'DISABLED' && rows[0].role === 'ADMIN' && rows[0].status === 'ACTIVE') {
+    const other = await identityService.request(`/rest/v1/user?role=eq.ADMIN&status=eq.ACTIVE&id=neq.${encodeURIComponent(req.params.id)}&select=id&limit=1`);
+    if (!other?.length) return res.status(409).json({ error: 'Cannot disable the last active administrator.' });
+  }
   await identityService.request('/rest/v1/rpc/portal_change_account',{method:'POST',body:JSON.stringify({actor_id:req.authUser.id,target_id:req.params.id,changes:{status}})});
   res.json({success:true,status});
  }));
