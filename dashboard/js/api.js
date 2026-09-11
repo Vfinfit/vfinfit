@@ -463,7 +463,7 @@ function syncMockDBFromStorage() {
       if (parsed.services && parsed.services.length >= 10) mockDB.services = parsed.services;
       if (parsed.invoices && parsed.invoices.length >= 10) mockDB.invoices = parsed.invoices;
       if (parsed.documentTypes) mockDB.documentTypes = parsed.documentTypes;
-      if (parsed.requests && parsed.requests.length >= 10) mockDB.requests = parsed.requests;
+      if (parsed.requests && Array.isArray(parsed.requests)) mockDB.requests = parsed.requests;
       if (parsed.offers && parsed.offers.length >= 10) mockDB.offers = parsed.offers;
       if (parsed.kiosks && parsed.kiosks.length >= 10) mockDB.kiosks = parsed.kiosks;
       if (parsed.leads && parsed.leads.length >= 10) mockDB.leads = parsed.leads;
@@ -471,12 +471,55 @@ function syncMockDBFromStorage() {
       localStorage.setItem("finfit_mockDB", JSON.stringify(mockDB));
     }
   } catch(e) {}
+
+  // Also merge any requests from finfit_synced_requests
+  try {
+    const synced = JSON.parse(localStorage.getItem("finfit_synced_requests") || "[]");
+    if (Array.isArray(synced) && synced.length > 0 && mockDB && Array.isArray(mockDB.requests)) {
+      for (const item of synced) {
+        const idx = mockDB.requests.findIndex(r => r.id === item.id);
+        if (idx >= 0) {
+          mockDB.requests[idx] = { ...mockDB.requests[idx], ...item };
+        } else {
+          mockDB.requests.unshift(item);
+        }
+      }
+    }
+  } catch (e) {}
 }
 
 function saveMockDB() {
   try {
     localStorage.setItem("finfit_mockDB", JSON.stringify(mockDB));
   } catch(e) {}
+}
+
+function persistSyncedRequest(req) {
+  if (!req || !req.id) return;
+  try {
+    const synced = JSON.parse(localStorage.getItem("finfit_synced_requests") || "[]");
+    const idx = synced.findIndex(r => r.id === req.id);
+    if (idx >= 0) {
+      synced[idx] = { ...synced[idx], ...req };
+    } else {
+      synced.unshift(req);
+    }
+    localStorage.setItem("finfit_synced_requests", JSON.stringify(synced));
+  } catch (e) {}
+
+  if (typeof mockDB !== 'undefined' && Array.isArray(mockDB.requests)) {
+    const mIdx = mockDB.requests.findIndex(r => r.id === req.id);
+    if (mIdx >= 0) {
+      mockDB.requests[mIdx] = { ...mockDB.requests[mIdx], ...req };
+    } else {
+      mockDB.requests.unshift(req);
+    }
+    saveMockDB();
+  }
+
+  try {
+    window.dispatchEvent(new CustomEvent("finfit:request-updated", { detail: req }));
+  } catch (e) {}
 }
 
 syncMockDBFromStorage();
@@ -661,6 +704,8 @@ function resolveMock(endpoint, options) {
         commissions: []
       };
       mockDB.requests.unshift(newReq);
+      persistSyncedRequest(newReq);
+      saveMockDB();
       return { success: true, data: newReq };
     }
 
@@ -2435,6 +2480,21 @@ window.FinfitAPI = {
       }
     }
 
+    // Merge persistent synced requests from localStorage
+    try {
+      const synced = JSON.parse(localStorage.getItem("finfit_synced_requests") || "[]");
+      if (Array.isArray(synced)) {
+        for (const item of synced) {
+          const existingIndex = list.findIndex(r => r.id === item.id);
+          if (existingIndex >= 0) {
+            list[existingIndex] = { ...list[existingIndex], ...item };
+          } else {
+            list.unshift(item);
+          }
+        }
+      }
+    } catch (e) {}
+
     // Merge any locally created mockDB.requests so newly submitted requests appear immediately at top
     if (mockDB && Array.isArray(mockDB.requests)) {
       for (const item of mockDB.requests) {
@@ -2646,7 +2706,13 @@ window.FinfitAPI = {
     if (typeof mockDB !== "undefined" && Array.isArray(mockDB.requests)) {
       const idx = mockDB.requests.findIndex(r => r.id === requestId);
       if (idx !== -1) mockDB.requests.splice(idx, 1);
+      saveMockDB();
     }
+    try {
+      const synced = JSON.parse(localStorage.getItem("finfit_synced_requests") || "[]");
+      const filtered = synced.filter(r => r.id !== requestId);
+      localStorage.setItem("finfit_synced_requests", JSON.stringify(filtered));
+    } catch (e) {}
 
     try {
       await apiCall(`/requests/${requestId}`, { method: "DELETE" });
@@ -2665,6 +2731,7 @@ window.FinfitAPI = {
         if (reason) target.notes = reason;
       }
     }
+    persistSyncedRequest({ id, status: finalStatus, notes: reason });
     // Also save in localStorage cache for instant cross-tab sync
     try {
       const cached = JSON.parse(localStorage.getItem("finfit_updated_request_statuses") || "{}");
@@ -2709,16 +2776,15 @@ window.FinfitAPI = {
       createdAt: new Date().toISOString()
     };
 
-    // Store in local mockDB immediately so it is rendered on tab reload
-    if (mockDB) {
-      if (!mockDB.requests) mockDB.requests = [];
-      mockDB.requests = mockDB.requests.filter(r => r.id !== reqUuid);
-      mockDB.requests.unshift(newReq);
-    }
+    // Store in local mockDB and persistent synced storage immediately so it is rendered on tab reload
+    persistSyncedRequest(newReq);
 
     try {
       const res = await mutateCall("/service-requests", { method: "POST", body: JSON.stringify(data) });
-      if (res && res.success) return res;
+      if (res && res.success) {
+        if (res.data) persistSyncedRequest(res.data);
+        return res;
+      }
     } catch (e) {
       console.warn("createRequest REST API fallback:", e);
     }

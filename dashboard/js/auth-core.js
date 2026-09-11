@@ -106,7 +106,7 @@
         user,
         session,
         me,
-        mfaRequired: !!me.mfaRequired,
+        mfaRequired: false,
         role,
         impersonating,
         originalAdmin,

@@ -15,7 +15,7 @@ export default function ClientAccess({ initialMode, onClose }) {
     try {
       let result;
       if (mode === 'signup') result = await authService.signUp(values);
-      else if (mode === 'forgot') result = await authService.resetPasswordForEmail(email, { redirectTo: `${location.origin}/portal.html?reset=1` });
+      else if (mode === 'forgot') result = await authService.resetPasswordForEmail(email, { redirectTo: `${location.origin}/dashboard.html?reset=1` });
       else if (mode === 'reset') result = await authService.updatePassword(values.password);
       else if (mode === 'otp') result = otpSent ? await authService.verifyOTP(email, values.token) : await authService.sendOTP(email);
       else result = await authService.signIn({ ...values, roleHint: 'CUSTOMER' });
@@ -24,7 +24,7 @@ export default function ClientAccess({ initialMode, onClose }) {
       else if (mode === 'forgot') setStatus({ success: true, text: 'If the account is eligible, a password reset link will arrive by email. Check your inbox and spam folder.' });
       else if (mode === 'reset') { setMode('login'); setStatus({ success: true, text: 'Password updated. Sign in with your new password.' }); }
       else if (mode === 'otp' && !otpSent) { setOtpSent(true); setStatus({ success: true, text: 'Check your email for a sign-in code.' }); }
-      else { location.assign(`/portal.html?role=${result.user?.role || 'CUSTOMER'}`); }
+      else { location.assign(`/dashboard.html?role=${result.user?.role || 'CUSTOMER'}`); }
     } catch (error) { setStatus({ text: error.message || 'Unable to connect. Please retry.' }); }
     finally { setBusy(false); }
   }

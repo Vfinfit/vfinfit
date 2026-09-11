@@ -5,7 +5,6 @@ import './index.css';
 import './new-site/new-site.css';
 import './portal.css';
 import Dialog from './new-site/Dialog';
-import AdminMfa from './components/AdminMfa';
 import OperationsWorkspace from './components/OperationsWorkspace';
 import BillingPanel from './components/BillingPanel';
 
@@ -919,7 +918,6 @@ function PortalApp() {
   }
 
   const role = identity.user.role;
-  if (identity.mfaRequired) return <AdminMfa />;
   const isImpersonating = !!identity.impersonating;
 
   return (

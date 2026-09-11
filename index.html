@@ -1423,6 +1423,36 @@
           const custId = crypto.randomUUID();
           const reqId = crypto.randomUUID();
 
+          // Sync into shared persistent local storage so it immediately displays in Admin Dashboard and Client Portal
+          const syncedReq = {
+            id: reqId,
+            serviceId: svc?.id || serviceId || "srv_tax_01",
+            serviceName: serviceName,
+            customerId: custId,
+            customerName: name,
+            customerEmail: email,
+            customerPhone: phone,
+            status: "PENDING",
+            notes: `Date of Birth: ${dob}`,
+            amount: price,
+            taxAmount: Math.round(price * 0.18),
+            totalAmount: Math.round(price * 1.18),
+            createdAt: new Date().toISOString()
+          };
+          try {
+            const synced = JSON.parse(localStorage.getItem("finfit_synced_requests") || "[]");
+            synced.unshift(syncedReq);
+            localStorage.setItem("finfit_synced_requests", JSON.stringify(synced));
+            const mockDbStr = localStorage.getItem("finfit_mockDB");
+            if (mockDbStr) {
+              const mDb = JSON.parse(mockDbStr);
+              if (mDb && Array.isArray(mDb.requests)) {
+                mDb.requests.unshift(syncedReq);
+                localStorage.setItem("finfit_mockDB", JSON.stringify(mDb));
+              }
+            }
+          } catch (e) {}
+
           const { error: custErr } = await sb.from("customer")
             .insert({ id: custId, name, email, phone, referralSource: "SELF" });
           if (custErr) throw custErr;

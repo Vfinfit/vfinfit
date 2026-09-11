@@ -577,6 +577,22 @@ const FinfitApp = {
         this.closeModal();
       }
     });
+
+    // Cross-tab and cross-portal real-time synchronization for service requests
+    const syncRequests = () => {
+      this._allRequestsCache = null;
+      if (this.activeTab === "admin-requests") this.renderAdminRequests();
+      else if (this.activeTab === "customer-requests") this.renderCustomerRequests();
+      else if (this.activeTab === "agent-workstation") this.renderAgentWorkstation();
+      else if (this.activeTab === "admin-overview") this.renderAdminOverview();
+    };
+    window.addEventListener("storage", (e) => {
+      if (e.key === "finfit_synced_requests" || e.key === "finfit_mockDB" || e.key === "finfit_updated_request_statuses") {
+        syncRequests();
+      }
+    });
+    window.addEventListener("finfit:request-updated", () => syncRequests());
+    window.addEventListener("finfit:request-created", () => syncRequests());
   },
 
   // Fills any avatar-shaped element with the user's uploaded photo (if set)
@@ -998,19 +1014,14 @@ const FinfitApp = {
     if (this.activeRole === "ADMIN") {
       items = [
         { id: "admin-overview", label: "Dashboard" },
-        { id: "admin-ceo", label: "CEO Command" },
-        { id: "admin-cto", label: "CTO Tech" },
-        { id: "admin-marketing", label: "Marketing" },
-        { id: "admin-requests", label: "Operations" },
-        { id: "admin-invoices", label: "Invoice Generator" },
+        { id: "admin-requests", label: "Service Requests" },
         { id: "admin-customers", label: "Customers" },
-        { id: "admin-users", label: "Users & Staff" },
+        { id: "admin-users", label: "Users & Roles" },
         { id: "admin-kiosks", label: "Kiosks & Agents" },
         { id: "admin-services", label: "Services" },
         { id: "admin-documents", label: "Document Schemas" },
         { id: "admin-offers", label: "Taxes & Offers" },
-        { id: "admin-wallet", label: "Commissions" },
-        { id: "admin-system-admin", label: "System Admin" }
+        { id: "admin-wallet", label: "Commissions" }
       ];
     } else if (this.activeRole === "AGENT") {
       items = [
@@ -1069,13 +1080,8 @@ const FinfitApp = {
 
     const TAB_ROLES = {
       'admin-overview': ['ADMIN'],
-      'admin-ceo': ['ADMIN'],
-      'admin-cto': ['ADMIN'],
-      'admin-marketing': ['ADMIN'],
-      'admin-system-admin': ['ADMIN'],
       'admin-requests': ['ADMIN'],
       'admin-request-detail': ['ADMIN'],
-      'admin-invoices': ['ADMIN', 'AGENT'],
       'admin-customers': ['ADMIN'],
       'admin-users': ['ADMIN'],
       'admin-kiosks': ['ADMIN'],
@@ -1104,20 +1110,15 @@ const FinfitApp = {
 
     const titles = {
       'admin-overview': 'Administration Dashboard',
-      'admin-ceo': 'CEO Executive Command Center',
-      'admin-cto': 'CTO Technology Infrastructure & Systems',
-      'admin-marketing': 'Marketing & Growth Intelligence',
-      'admin-system-admin': 'System Administration & Security Governance',
-      'admin-requests': 'Operations & Filing Pipeline',
+      'admin-requests': 'Service Requests',
       'admin-request-detail': 'Request Detail & Lifecycle Stage',
-      'admin-invoices': 'Invoice Generator & Billing Register',
       'admin-customers': 'Client Register & 360 Profiles',
-      'admin-users': 'Users & Role Governance',
+      'admin-users': 'Users & Roles',
       'admin-kiosks': 'Kiosks & Agent Network',
-      'admin-services': 'Service Catalogue & Workflow Config',
+      'admin-services': 'Service Catalogue',
       'admin-documents': 'Document Schemas & Checklists',
       'admin-offers': 'Taxes & Promotional Offers',
-      'admin-wallet': 'Agent Commissions & Disbursements',
+      'admin-wallet': 'Commissions & Disbursements',
       'agent-workstation': 'Kiosk Workstation',
       'agent-leads': 'Clients & Leads Management',
       'agent-new-request': 'Submit Service Request',
@@ -1129,14 +1130,14 @@ const FinfitApp = {
     };
     const crumbLabels = {
       'admin-overview': 'Dashboard',
-      'admin-ceo': 'CEO Command',
-      'admin-cto': 'CTO Tech',
-      'admin-marketing': 'Marketing',
-      'admin-system-admin': 'System Admin',
-      'admin-requests': 'Operations',
-      'admin-invoices': 'Invoice Generator',
+      'admin-requests': 'Service Requests',
       'admin-customers': 'Customers',
+      'admin-users': 'Users & Roles',
+      'admin-kiosks': 'Kiosks & Agents',
       'admin-services': 'Services',
+      'admin-documents': 'Document Schemas',
+      'admin-offers': 'Taxes & Offers',
+      'admin-wallet': 'Commissions',
     };
     const headerTitle = document.getElementById("header-page-title");
     if (headerTitle) headerTitle.innerText = titles[tabId] || 'Dashboard';
@@ -1155,13 +1156,8 @@ const FinfitApp = {
 
     try {
       if (tabId === "admin-overview") await this.renderAdminOverview();
-      else if (tabId === "admin-ceo") await this.renderAdminCEO();
-      else if (tabId === "admin-cto") await this.renderAdminCTO();
-      else if (tabId === "admin-marketing") await this.renderAdminMarketing();
-      else if (tabId === "admin-system-admin") await this.renderAdminSystemAdmin();
       else if (tabId === "admin-requests") await this.renderAdminRequests();
       else if (tabId === "admin-request-detail") await this.renderRequestDetail();
-      else if (tabId === "admin-invoices") await this.renderAdminInvoices();
       else if (tabId === "admin-customers") await this.renderAdminCustomers();
       else if (tabId === "admin-users") await this.renderAdminUsers();
       else if (tabId === "admin-kiosks") await this.renderAdminKiosks();
@@ -1324,10 +1320,11 @@ const FinfitApp = {
     const subEl = document.getElementById("op-pagehead-sub");
     if (subEl) subEl.innerText = `Reporting period ${tfData.periodLabel || 'This Month'} · ${(data.serviceRequests?.total || 0)} total requests · Last updated ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}, ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
 
-    const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
-      <div class="op-two-col" style="align-items: flex-start;">
-        <!-- LEFT COLUMN (Green Box area: 3 stat cards + Revenue Chart + Compliance Notices) -->
+      <div style="background:#071747;padding:24px 20px;border-radius:12px;color:#ffffff;position:relative;overflow:hidden;min-height:540px;display:flex;flex-direction:column;">
+        <div style="position:absolute;top:-20px;right:-20px;width:160px;height:160px;background:radial-gradient(circle,rgba(37,99,235,0.25) 0%,transparent 70%);border-radius:50%;pointer-events:none"></div>
+        <div class="op-two-col" style="align-items: flex-start; position:relative; z-index:2;">
+          <!-- LEFT COLUMN (Green Box area: 3 stat cards + Revenue Chart + Compliance Notices) -->
         <div class="op-main-col" style="display:flex; flex-direction:column; gap:16px; min-width:0; flex:1">
           
           <!-- Top Row: 3 Stat Cards (Revenue, Completed, Pending) -->
@@ -1458,6 +1455,7 @@ const FinfitApp = {
           </div>
 
         </div>
+      </div>
       </div>
     `;
 
