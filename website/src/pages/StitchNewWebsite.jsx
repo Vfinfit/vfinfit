@@ -190,18 +190,18 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
   const handleForgotPassword = async () => {
     const input = clientAuth.emailOrPhone.trim();
     if (!input || !input.includes('@')) {
-      alert('Please enter your registered email address in the Email field above, then click Forgot Password.');
+      setClientAuthStatus({ type: 'error', msg: 'Please enter your registered email address above, then click Forgot Password.' });
       return;
     }
     try {
       const res = await authService.resetPasswordForEmail(input);
       if (res.success) {
-        setClientAuthStatus({ type: 'success', msg: `Password reset instructions have been sent to ${input}.` });
+        setClientAuthStatus({ type: 'success', msg: `Password reset instructions have been sent to ${input}. Please check your inbox and spam folder.` });
       } else {
-        alert(res.error || `Password reset link sent to ${input}.`);
+        setClientAuthStatus({ type: 'error', msg: res.error || `Password reset link could not be sent to ${input}.` });
       }
     } catch (e) {
-      alert(`Password reset link sent to ${input}.`);
+      setClientAuthStatus({ type: 'error', msg: e.message || `Password reset link could not be sent to ${input}.` });
     }
   };
 
@@ -1349,23 +1349,28 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                     </div>
                   )}
 
-                  {clientMode === 'login' && (
+                  {(clientMode === 'login' || clientMode === 'signup') && (
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="block text-slate-700 font-bold">Password</label>
-                        <button
-                          type="button"
-                          className="text-[11px] text-[#1D24AB] hover:underline cursor-pointer font-bold"
-                          onClick={handleForgotPassword}
-                        >
-                          Forgot Password?
-                        </button>
+                        <label className="block text-slate-700 font-bold">
+                          {clientMode === 'signup' ? 'Create Password (min. 8 characters)' : 'Password'}
+                        </label>
+                        {clientMode === 'login' && (
+                          <button
+                            type="button"
+                            className="text-[11px] text-[#1D24AB] hover:underline cursor-pointer font-bold"
+                            onClick={handleForgotPassword}
+                          >
+                            Forgot Password?
+                          </button>
+                        )}
                       </div>
                       <div className="relative">
                         <input
                           className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300/80 bg-white/90 text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-2 focus:ring-[#1D24AB] focus:border-[#1D24AB] text-xs outline-none shadow-xs font-medium"
-                          placeholder="••••••••"
+                          placeholder={clientMode === 'signup' ? 'At least 8 characters' : '••••••••'}
                           required
+                          minLength={clientMode === 'signup' ? 8 : 1}
                           type={showClientPassword ? 'text' : 'password'}
                           value={clientAuth.password}
                           onChange={(e) => setClientAuth({ ...clientAuth, password: e.target.value })}

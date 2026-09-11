@@ -160,7 +160,12 @@ export default function StaffLoginModal({ isOpen, onClose, onSwitchToClient }) {
                   type="button"
                   onClick={async () => {
                     setError('');
-                    const result = await authService.resetPasswordForEmail(userId);
+                    const email = userId?.trim();
+                    if (!email || !email.includes('@')) {
+                      setError('Please enter your registered staff email above, then click Forgot Password.');
+                      return;
+                    }
+                    const result = await authService.resetPasswordForEmail(email);
                     if (result.success) setSuccess('If this account exists, password recovery instructions will arrive by email.');
                     else setError(result.error);
                   }}
