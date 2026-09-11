@@ -150,6 +150,7 @@
       .finfit-logo-wrap { animation: none; opacity: 1; transform: none; }
       .finfit-progress::after { animation: none; transform: translateX(50%); }
     }
+  body:not([data-role="ADMIN"]) #role-selector, body[data-role="CUSTOMER"] #role-selector, body[data-role="AGENT"] #role-selector { display: none !important; visibility: hidden !important; pointer-events: none !important; }
   </style>
 
 </head>
@@ -214,7 +215,7 @@
           <div id="user-name-el" class="op-nm">Loading...</div>
           <div id="user-role-badge" class="op-rl">User</div>
         </div>
-        <select id="role-selector" class="op-mh-role-select" title="Switch role (internal QA only)" autocomplete="off">
+        <select id="role-selector" class="op-mh-role-select" style="display:none !important;" title="Switch role (internal QA only)" autocomplete="off">
           <option value="ADMIN">Admin Overview</option>
           <option value="AGENT">Kiosk Workstation</option>
           <option value="CUSTOMER">Customer Portal</option>

@@ -218,25 +218,32 @@ const FinfitApp = {
 
   preHydrateSession() {
     try {
+      const path = (window.location.pathname || '').toLowerCase();
       const urlParams = new URLSearchParams(window.location.search);
-      const urlRoleParam = urlParams.get("role");
+      let urlRoleParam = urlParams.get("role");
       const urlTabParam = urlParams.get("tab");
+
+      if (path.includes("/kiosk")) urlRoleParam = "AGENT";
+      else if (path.includes("/client")) urlRoleParam = "CUSTOMER";
+      else if (path.includes("/admin")) urlRoleParam = "ADMIN";
 
       const stored = JSON.parse(localStorage.getItem("finfit_auth_session") || "null");
       const user = stored?.user || {};
       const storedRole = stored?.role || user?.role || urlRoleParam;
       
       let effectiveRole = normalizeRole(storedRole || "CUSTOMER");
-      if (stored?.role === "CUSTOMER" || urlRoleParam === "CUSTOMER") {
+      if (stored?.role === "CUSTOMER" || urlRoleParam === "CUSTOMER" || user?.role === "CUSTOMER") {
         effectiveRole = "CUSTOMER";
-      } else if (isAdminEmail(user?.email)) {
+      } else if (stored?.role === "AGENT" || urlRoleParam === "AGENT" || user?.role === "AGENT") {
+        effectiveRole = "AGENT";
+      } else if (stored?.role === "ADMIN" || urlRoleParam === "ADMIN" || user?.role === "ADMIN" || isAdminEmail(user?.email)) {
         effectiveRole = "ADMIN";
       }
 
       const initialUser = {
         id: user?.id || (effectiveRole === "ADMIN" ? "usr_admin_01" : effectiveRole === "AGENT" ? "usr_agent_01" : "usr_cust_01"),
-        name: user?.name || (effectiveRole === "ADMIN" ? "Alexander Vance (Admin)" : effectiveRole === "AGENT" ? "Rajesh Kumar (Kiosk Agent)" : "Client"),
-        email: user?.email || (effectiveRole === "ADMIN" ? "admin@finfit.io" : effectiveRole === "AGENT" ? "kiosk@finfit.io" : "client@finfit.io"),
+        name: user?.name || (effectiveRole === "ADMIN" ? "Administrator" : effectiveRole === "AGENT" ? "Kiosk Operator" : "Client"),
+        email: user?.email || (effectiveRole === "ADMIN" ? "admin@finfit.in" : effectiveRole === "AGENT" ? "kiosk@finfit.in" : "client@finfit.in"),
         phone: user?.phone || "+91 9876543210",
         role: effectiveRole,
         emailVerified: true,
@@ -516,15 +523,11 @@ const FinfitApp = {
       return;
     }
 
-    // Non-admins get a locked, hidden selector — no other portal
-    // is reachable from the UI, and switchRole() rejects it either way.
-    [...roleSelector.options].forEach((opt) => {
-      if (opt.value !== normRole) opt.remove();
-    });
-    roleSelector.value = normRole;
-    roleSelector.style.display = "none";
+    // Client and Kiosk portals have NO role switcher at all
+    roleSelector.style.setProperty("display", "none", "important");
+    roleSelector.style.setProperty("visibility", "hidden", "important");
     roleSelector.disabled = true;
-    roleSelector.title = "Only admins can switch portal views";
+    roleSelector.remove();
   },
 
   async redirectToLogin() {
@@ -602,9 +605,13 @@ const FinfitApp = {
 
     if (this.authRole !== "ADMIN" && normRole !== this.authRole) {
       const roleSelector = document.getElementById("role-selector");
-      if (roleSelector) roleSelector.value = this.authRole;
-      this.showToast("Not authorized: only admins can switch portal views", "danger");
+      if (roleSelector) roleSelector.remove();
+      this.showToast("Not authorized to switch portal view", "danger");
       return;
+    }
+    if (normRole !== "ADMIN") {
+      const roleSelector = document.getElementById("role-selector");
+      if (roleSelector) roleSelector.remove();
     }
 
     this.activeRole = normRole;

@@ -9,8 +9,6 @@ const StaffLoginModal = lazy(() => import('./components/StaffLoginModal'));
 const CallbackModal = lazy(() => import('./components/CallbackModal'));
 const VaultAccessSelectorModal = lazy(() => import('./components/VaultAccessSelectorModal'));
 
-// VFinFit Unified Company Operating System
-
 const PageLoader = () => (
   <div className="min-h-[60vh] flex items-center justify-center">
     <div className="w-8 h-8 rounded-full border-2 border-blue-600 border-t-transparent animate-spin"></div>
@@ -52,9 +50,21 @@ export default function App() {
     } catch (e) {}
   }, []);
 
-  // Directly route portal paths (/client, /admin, /kiosk, /dashboard, /reset-password) to dashboard.html
+  // Directly route portal paths to dashboard.html with their dedicated role parameter
   const path = window.location.pathname;
-  if (['/client', '/kiosk', '/employee', '/admin', '/reset-password', '/dashboard'].some(p => path === p || path.startsWith(p + '/'))) {
+  if (path === '/client' || path.startsWith('/client/')) {
+    window.location.replace('/dashboard.html?role=CUSTOMER' + (window.location.search ? '&' + window.location.search.replace(/^\?/, '') : ''));
+    return <PageLoader />;
+  }
+  if (path === '/kiosk' || path.startsWith('/kiosk/')) {
+    window.location.replace('/dashboard.html?role=AGENT' + (window.location.search ? '&' + window.location.search.replace(/^\?/, '') : ''));
+    return <PageLoader />;
+  }
+  if (path === '/admin' || path.startsWith('/admin/')) {
+    window.location.replace('/dashboard.html?role=ADMIN' + (window.location.search ? '&' + window.location.search.replace(/^\?/, '') : ''));
+    return <PageLoader />;
+  }
+  if (['/employee', '/reset-password', '/dashboard'].some(p => path === p || path.startsWith(p + '/'))) {
     window.location.replace('/dashboard.html' + window.location.search);
     return <PageLoader />;
   }
@@ -99,13 +109,14 @@ export default function App() {
           <VaultAccessSelectorModal
             isOpen={isVaultSelectorOpen}
             onClose={() => setIsVaultSelectorOpen(false)}
-            onSelectCompanyOS={() => setActivePage('os')}
-            onSelectEmployeeKiosk={() => setIsStaffLoginOpen(true)}
-            onSelectCustomer={openClientLoginView}
+            onSelectAccess={(type) => {
+              setIsVaultSelectorOpen(false);
+              if (type === 'client') openClientLoginView();
+              else setIsStaffLoginOpen(true);
+            }}
           />
         )}
       </Suspense>
     </div>
   );
 }
-
