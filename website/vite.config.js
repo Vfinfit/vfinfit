@@ -33,7 +33,7 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 600,
     rollupOptions: {
-      input: { main: path.resolve(__dirname, 'index.html'), new: path.resolve(__dirname, 'new.html'), dashboard: path.resolve(__dirname, 'dashboard.html') },
+      input: { main: path.resolve(__dirname, 'index.html'), new: path.resolve(__dirname, 'new.html'), dashboard: path.resolve(__dirname, 'dashboard.html'), portal: path.resolve(__dirname, 'portal.html') },
       output: {
         manualChunks: {
           'vendor-react': ['react', 'react-dom'],
