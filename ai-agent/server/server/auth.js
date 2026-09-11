@@ -70,7 +70,7 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
     const isBanned = (auth.banned_until && new Date(auth.banned_until) > new Date()) ||
       auth.app_metadata?.disabled === true ||
       row.status === 'DISABLED' ||
-      row.status === 'SUSPENDED';
+      row.status === 'SUSPENDED' || row.status === 'ARCHIVED';
 
     if (isBanned) {
       return { status: 403, error: 'Your account has been suspended or disabled. Please contact the administrator.' };

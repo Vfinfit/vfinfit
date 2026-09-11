@@ -8,6 +8,7 @@ env.UPI_PAYEE_NAME=env.UPI_PAYEE_NAME||env.BUSINESS_UPI_PAYEE_NAME;
 const cli=path.join(process.env.APPDATA,'npm/node_modules/vercel/dist/index.js');
 const keys=['SUPABASE_URL','SUPABASE_ANON_KEY','SUPABASE_SERVICE_ROLE_KEY','PUBLIC_SITE_URL','RESEND_API_KEY','EMAIL_FROM','RESEND_WEBHOOK_SECRET','CRON_SECRET','UPI_PAYEE_VPA','UPI_PAYEE_NAME','META_WHATSAPP_CLOUD_API_TOKEN','META_WHATSAPP_PHONE_NUMBER_ID','WHATSAPP_INVOICE_TEMPLATE_NAME','OPENAI_API_KEY','N8N_CALLBACK_WEBHOOK_URL','GOOGLE_SHEET_WEBHOOK_URL'];
 for(const key of keys){
+ if(process.argv.length>2&&!process.argv.slice(2).includes(key))continue;
  if(!env[key])continue;
  const result=spawnSync(process.execPath,[cli,'env','add',key,'production','--force','--yes','--sensitive'],{input:env[key],encoding:'utf8',timeout:45000});
  console.log(key+': '+(result.status===0?'configured':'failed'));

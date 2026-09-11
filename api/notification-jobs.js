@@ -7,11 +7,22 @@ async function dispatch({store=createStore(),send=sendEmail}={}){
  const results=[];
  for(const job of jobs){
   const p=job.payload||{};
-  const subject={ACCOUNT_VERIFIED:'Your vFINFIT account is verified',REQUEST_RECEIVED:'We received your service request',REQUEST_STATUS:'An update on your service request',PAYMENT_REQUESTED:'Your payment details are ready',PAYMENT_RECEIVED:'Your payment has been received',PAYMENT_REFUNDED:'Your refund record has been updated'}[job.event_type]||'Your vFINFIT account update';
+  const subject={INVOICE_ISSUED:'Your VFinFit invoice',RECEIPT_ISSUED:'Your VFinFit payment receipt',ACCOUNT_VERIFIED:'Your vFINFIT account is verified',REQUEST_RECEIVED:'We received your service request',REQUEST_STATUS:'An update on your service request',PAYMENT_REQUESTED:'Your payment details are ready',PAYMENT_RECEIVED:'Your payment has been received',PAYMENT_REFUNDED:'Your refund record has been updated'}[job.event_type]||'Your vFINFIT account update';
   const details=Object.entries(p).map(([k,v])=>`<p><strong>${esc(k.replaceAll('_',' '))}:</strong> ${esc(v)}</p>`).join('');
   const html=`<div style="font-family:Arial,sans-serif;max-width:600px;padding:24px"><h1 style="color:#1D24AB">${esc(subject)}</h1>${details}<p>Sign in to your client portal for details.</p><a href="${esc(process.env.PUBLIC_SITE_URL||'https://www.vfinfit.com')}/dashboard.html">Open client portal</a></div>`;
   let result;
-  try{result=await send(job.recipient,subject,html,undefined,job.id);}catch{result={ok:false,error:'Provider connection failed.'};}
+  try{
+   let attachments;
+   if(['INVOICE_ISSUED','RECEIPT_ISSUED'].includes(job.event_type)){
+    const invoices=await store.rows(`billing_invoices?number=eq.${encodeURIComponent(p.invoice_number)}&select=*`);
+    if(!invoices[0])throw new Error('Invoice unavailable.');
+    const receipt=job.event_type==='RECEIPT_ISSUED'?(await store.rows(`billing_receipts?number=eq.${encodeURIComponent(p.receipt_number)}&invoice_id=eq.${invoices[0].id}&select=*`))[0]:undefined;
+    if(job.event_type==='RECEIPT_ISSUED'&&!receipt)throw new Error('Receipt unavailable.');
+    const pdf=await require('../ai-agent/server/server/billing-pdf').billingPdf(invoices[0],receipt);
+    attachments=[{filename:(receipt?.number||invoices[0].number)+'.pdf',content:pdf.toString('base64')}];
+   }
+   result=await send(job.recipient,subject,html,attachments,job.id);
+  }catch{result={ok:false,error:'Notification preparation or provider connection failed.'};}
   const status=result.ok?'accepted':job.attempts>=5?'failed':'pending';
   await store.call(`/rest/v1/portal_email_outbox?id=eq.${job.id}&status=eq.sending&attempts=eq.${job.attempts}`,{method:'PATCH',body:JSON.stringify({status,provider_message_id:result.id||null,last_error:result.ok?null:result.error,accepted_at:result.ok?new Date().toISOString():null,available_at:new Date(Date.now()+Math.min(3600000,60000*2**job.attempts)).toISOString()})});
   results.push({id:job.id,status});
