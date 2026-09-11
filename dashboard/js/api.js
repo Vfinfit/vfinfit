@@ -1817,6 +1817,7 @@ window.FinfitAPI = {
         console.warn("[FinfitAPI] fetchClientRequests backend call failed, falling back:", err);
       }
     }
+    // Fallback: use fetchRequests but caller must filter by customer
     return FinfitAPI.fetchRequests();
   },
 
