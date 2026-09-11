@@ -11,7 +11,13 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
   const route = fn => async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
     if (!browserOrigin(req, env)) return res.status(403).json({ error: 'Request origin is not allowed.' });
-    try { await fn(req, res); } catch { res.status(503).json({ error: 'Authentication is temporarily unavailable. Please retry.' }); }
+    try {
+      await fn(req, res);
+    } catch (err) {
+      console.error('[web-auth error]', err);
+      const status = err.status && err.status >= 400 && err.status < 500 ? err.status : 503;
+      res.status(status).json({ error: err.message || 'Authentication is temporarily unavailable. Please retry.' });
+    }
   };
   async function complete(res, session) {
     if (!session) return res.status(401).json({ error: 'The code or credentials are invalid or expired.' });

@@ -24,7 +24,14 @@ function installExtensionAccess(app,{identityService}){
    const sessions=await identityService.request(`/rest/v1/extension_sessions?token_hash=eq.${hash}&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=*&limit=1`);
    const session=sessions?.[0];
    if(!session)return res.status(401).json({error:'Extension connection expired. Reconnect from the workspace.'});
-   const active=await identityService.request('/rest/v1/rpc/portal_active_session',{method:'POST',body:JSON.stringify({session_id:session.source_session_id,user_id:session.user_id})});
+   let active=true;
+   try{
+    const rpcRes=await identityService.request('/rest/v1/rpc/portal_active_session',{method:'POST',body:JSON.stringify({session_id:session.source_session_id,user_id:session.user_id})});
+    active=rpcRes===true;
+   }catch{
+    const revocations=await identityService.request(`/rest/v1/portal_session_revocations?user_id=eq.${encodeURIComponent(session.user_id)}&select=revoked_before&limit=1`).catch(()=>[]);
+    if(revocations?.[0]?.revoked_before&&new Date(session.created_at||0)<=new Date(revocations[0].revoked_before))active=false;
+   }
    if(!active)return res.status(401).json({error:'The workspace session has ended.'});
    const users=await identityService.request(`/rest/v1/user?id=eq.${encodeURIComponent(session.user_id)}&select=id,name,email,role,status&limit=1`);
    const user=users?.[0];

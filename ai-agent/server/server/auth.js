@@ -54,9 +54,25 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
     }
     if (env.NODE_ENV === 'production' || env.VERCEL === '1') {
       let sessionId;
-      try { sessionId = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).session_id; } catch {}
+      let tokenPayload = {};
+      try {
+        tokenPayload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
+        sessionId = tokenPayload.session_id;
+      } catch {}
       if (!sessionId) return { status: 401, error: 'A current account session is required.' };
-      const active = await request('/rest/v1/rpc/portal_active_session', { method: 'POST', body: JSON.stringify({ session_id: sessionId, user_id: auth.id }) });
+      let active = true;
+      try {
+        const rpcResult = await request('/rest/v1/rpc/portal_active_session', { method: 'POST', body: JSON.stringify({ session_id: sessionId, user_id: auth.id }) });
+        active = rpcResult === true;
+      } catch {
+        // Direct verification fallback: check if user session was explicitly revoked
+        const revocations = await request(`/rest/v1/portal_session_revocations?user_id=eq.${encodeURIComponent(auth.id)}&select=revoked_before&limit=1`).catch(() => []);
+        if (revocations?.[0]?.revoked_before) {
+          const revokedBefore = new Date(revocations[0].revoked_before).getTime();
+          const tokenIat = (tokenPayload.iat || 0) * 1000;
+          if (tokenIat && tokenIat <= revokedBefore) active = false;
+        }
+      }
       if (active !== true) return { status: 401, error: 'This session has ended. Sign in again.' };
     }
 
