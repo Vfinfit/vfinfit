@@ -299,10 +299,10 @@ Deliverable: launch checklist signed off with test evidence.
 | Client OTP login | Existing client receives and verifies an email code. | **Verified live** |
 | Client forgot password | Recovery link opens the reset flow and requires fresh login. | **Verified live** |
 | Client portal data | Services, applications, invoices and vault data are scoped to the authenticated client. | **Verified live** |
-| Kiosk, employee and admin login | Role-specific workspace and assignment rules work for each staff role. | **Implemented; run role-specific production test before launch sign-off** |
+| Kiosk, employee and admin login | Role-specific workspace and assignment rules work for each staff role. | **Kiosk/admin live role gate verified; employee credential journey still requires a dedicated live account** |
 | Callback, documents and notifications | Business event, ownership, delivery and retry records are connected end to end. | **Backend capability present; provider-specific verification required** |
 | Payment | QR/link payment is confirmed through a provider or authorized reconciliation. | **Payment gateway intentionally excluded** |
-| Admin changes | Role, schema, offer and application decisions are audited. | **Implemented; verify against live admin account** |
+| Admin changes | Role, schema, offer and application decisions are audited. | **Implemented; admin MFA gate verified live; AAL2 mutation journey requires authenticator code** |
 
 ## What the finished experience looks like
 

@@ -13,6 +13,12 @@ test('employee data query always includes their assignment',async t=>{
  const {request,calls}=await harness(t,'EMPLOYEE',()=>[]);const response=await request('/data');assert.equal(response.status,200,await response.text());
  assert.ok(calls.find(q=>q.startsWith('service_request?')).includes('assignedToUserId=eq.'+userId));
 });
+test('kiosk data is allowed but scoped to assigned kiosk requests',async t=>{
+ const {request,calls}=await harness(t,'AGENT',q=>q.startsWith('kiosk?')?[{id:userId}]:[]);
+ const response=await request('/data');assert.equal(response.status,200,await response.text());
+ const query=calls.find(q=>q.startsWith('service_request?'));
+ assert.ok(query.includes('submittedByKioskId=in.('+userId+')'));
+});
 test('employee cannot read documents for another assignee',async t=>{
  const {request}=await harness(t,'EMPLOYEE',q=>q.startsWith('service_request?')?[{id:requestId,customerId:otherId,assignedToUserId:otherId}]:[]);
  assert.equal((await request(`/requests/${requestId}/documents`)).status,404);

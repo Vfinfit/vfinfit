@@ -29,7 +29,9 @@ const FALLBACK_URL = 'https://soxsxeubcnmkmilgkhus.supabase.co';
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || FALLBACK_URL).replace(/\/+$/, "");
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || '';
-const MODE = SUPABASE_URL && SUPABASE_KEY ? "supabase" : "demo";
+const MODE = SUPABASE_URL && SUPABASE_KEY
+  ? "supabase"
+  : (process.env.NODE_ENV === "production" || process.env.VERCEL ? "unconfigured" : "demo");
 const DOCS_BUCKET = "documents";
 
 const TODAY = () => new Date().toISOString().slice(0, 10);
@@ -1852,7 +1854,7 @@ module.exports = {
   extractDocInfo:          async (a) => extractDocInfo(a),
   markPaymentReceived:     async (args) => LIVE ? liveMarkPaymentReceived(args) : { error: "Marking payments as received needs Supabase live mode." },
   createClient:            async (b) => LIVE ? liveCreateClient(b) : { error: "Client creation needs Supabase live mode." },
-  updateApplicationStatus: async (args) => LIVE ? liveUpdateApplicationStatus(args) : demoUpdateApplicationStatus(args),
+  updateApplicationStatus: async (args) => LIVE ? liveUpdateApplicationStatus(args) : { error: "Live database is not configured." },
 
   // --- Restricted operations (dashboard-only) ---
   updateClient:        async (b) => ({ error: "Client updates are handled via dashboard." }),

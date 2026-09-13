@@ -7,6 +7,7 @@ import './portal.css';
 import Dialog from './new-site/Dialog';
 import OperationsWorkspace from './components/OperationsWorkspace';
 import BillingPanel from './components/BillingPanel';
+import AdminMfa from './components/AdminMfa';
 
 const money = value => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(value || 0));
 const date = value => value ? new Date(value).toLocaleDateString('en-IN') : '—';
@@ -833,6 +834,7 @@ function PortalApp() {
         }
 
         setIdentity(idRes);
+        if (idRes.mfaRequired && pathname.startsWith('/admin')) return;
 
         // Authoritative Route Boundary Check
         const role = idRes.user.role;
@@ -919,6 +921,10 @@ function PortalApp() {
 
   const role = identity.user.role;
   const isImpersonating = !!identity.impersonating;
+
+  if (identity.mfaRequired && role === 'ADMIN' && pathname.startsWith('/admin')) {
+    return <AdminMfa />;
+  }
 
   return (
     <div className="min-h-screen flex flex-col">

@@ -1515,7 +1515,7 @@ const FinfitApp = {
     modalContent.innerHTML = `<div class="text-center text-xs py-10 flex flex-col items-center gap-2" style="color:var(--op-text-muted)"><i class="fa-solid fa-spinner fa-spin text-lg"></i> Loading financial records...</div>`;
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
 
-    if (!name || name === "Unnamed customer" || name === "Direct Client" || name === "Client") {
+    if (window.FinfitAPI?.isDemoMode?.() && (!name || name === "Unnamed customer" || name === "Direct Client" || name === "Client")) {
       name = "Variz Singh";
       email = email || "singh.variz31@gmail.com";
       phone = phone || "+91 9905358035";
@@ -1570,8 +1570,8 @@ const FinfitApp = {
 
         if (matchingReqs.length > 0) {
           matchingReqs.forEach((r, idx) => {
-            const amt = Number(r.totalAmount || r.amount || r.price || r.service?.price || 1768.82);
-            const serviceName = r.serviceName || r.service?.name || r.service?.title || "Salary / Freelance Tax Filing";
+            const amt = Number(r.totalAmount || r.amount || r.price || r.service?.price || 0);
+            const serviceName = r.serviceName || r.service?.name || r.service?.title || "Service Application";
             const reqStatus = String(r.status || "PENDING").toUpperCase();
             const isPaid = reqStatus === "COMPLETED" || reqStatus === "APPROVED" || reqStatus === "PAID";
             const reqIdShort = String(r.id || idx).slice(0, 8).toUpperCase();
@@ -1596,33 +1596,7 @@ const FinfitApp = {
       console.warn("Could not cross-reference service requests for customer finance:", err);
     }
 
-    // Default billing record for client if payments list is still empty
-    if (!paymentsList.length) {
-      paymentsList = [
-        {
-          id: "inv_default_01",
-          invoiceNumber: "INV-2026-17186837",
-          serviceName: "Book-Keeping & Accounting Services",
-          subtotal: 1500.00,
-          totalAmount: 1500.00,
-          amount: 1500.00,
-          status: "UNPAID",
-          createdAt: new Date().toISOString(),
-          issuedDate: new Date().toISOString().split('T')[0]
-        },
-        {
-          id: "inv_default_02",
-          invoiceNumber: "INV-2026-E6B87AFC",
-          serviceName: "Book-Keeping & Accounting Services",
-          subtotal: 1500.00,
-          totalAmount: 1500.00,
-          amount: 1500.00,
-          status: "UNPAID",
-          createdAt: new Date().toISOString(),
-          issuedDate: new Date().toISOString().split('T')[0]
-        }
-      ];
-    }
+    // Empty means there are no issued invoices. Never invent billing records.
 
     // Read locally recorded client payments
     let localRecordedPayments = [];
@@ -2651,18 +2625,18 @@ const FinfitApp = {
   // both the visible modal and the background email-snapshot flow build an identical URL.
   // invoice-generator.html itself is never touched.
   async buildInvoiceIframeUrl(customerId, name, email, phone, invNo, today) {
-    if (!name || name === "Unnamed customer" || name === "Direct Client" || name === "Client") {
+    if (window.FinfitAPI?.isDemoMode?.() && (!name || name === "Unnamed customer" || name === "Direct Client" || name === "Client")) {
       name = "Variz Singh";
       email = email || "singh.variz31@gmail.com";
       phone = phone || "+91 9905358035";
     }
 
-    let serviceName = "Salary / Freelance Tax Filing";
-    let amount = 1768.82;
-    let address = "Kharar";
-    let city = "Kharar";
-    let pincode = "140301";
-    let state = "Punjab";
+    let serviceName = "Tax & Compliance Filing";
+    let amount = 0;
+    let address = "";
+    let city = "";
+    let pincode = "";
+    let state = "";
 
     try {
       const basis = await this.resolveInvoiceBasisQuiet(customerId);
@@ -2839,22 +2813,16 @@ const FinfitApp = {
         const targetReq = requests.find(r => r.customerId === customerId || (customerName && r.customerName === customerName));
         if (targetReq) {
           if (!serviceName) serviceName = targetReq.serviceName;
-          if (subtotal === null) subtotal = Number(targetReq.amount || targetReq.totalAmount || 1500);
+          if (subtotal === null) subtotal = Number(targetReq.amount || targetReq.totalAmount || 0);
         }
       } catch (e) {}
     }
 
-    // Fallback 2: Default standard fee so prompt dialog is NEVER triggered
-    if (subtotal === null || subtotal <= 0) {
-      subtotal = 1500;
-    }
-    if (!serviceName) {
-      serviceName = "Professional Consultancy & Compliance";
-    }
+    if (subtotal === null || subtotal <= 0 || !serviceName) return null;
 
     const taxAmount = Math.round(subtotal * this.GST_RATE * 100) / 100;
     return {
-      serviceName: serviceName || "Professional Consultancy & Compliance",
+      serviceName,
       subtotal,
       taxAmount,
       totalAmount: Math.round((subtotal + taxAmount) * 100) / 100,
@@ -2896,9 +2864,9 @@ const FinfitApp = {
       if (grandVal > 0 || subtotalVal > 0) {
         basis = {
           serviceName: serviceName || "Income Tax Return (ITR Filing)",
-          subtotal: subtotalVal || 1500,
-          taxAmount: Math.round((subtotalVal || 1500) * 0.18 * 100) / 100,
-          totalAmount: grandVal || Math.round((subtotalVal || 1500) * 1.18 * 100) / 100
+          subtotal: subtotalVal || 0,
+          taxAmount: Math.round((subtotalVal || 0) * 0.18 * 100) / 100,
+          totalAmount: grandVal || Math.round((subtotalVal || 0) * 1.18 * 100) / 100
         };
 
         try {
@@ -3071,50 +3039,6 @@ const FinfitApp = {
       }
     } catch (e) {
       console.warn("Could not load invoices data:", e);
-    }
-
-    if (!invoices.length) {
-      invoices = [
-        {
-          id: "INV-2026-001",
-          customerId: "cust-101",
-          customerName: "Variz Singh",
-          customerEmail: "singh.variz31@gmail.com",
-          customerPhone: "+91 9905358035",
-          serviceName: "Salary / Freelance Tax Filing & GST Compliance",
-          subtotal: 1499.00,
-          taxAmount: 269.82,
-          totalAmount: 1768.82,
-          issuedDate: "30/08/2026",
-          status: "PAID"
-        },
-        {
-          id: "INV-2026-002",
-          customerId: "cust-102",
-          customerName: "Amit Verma",
-          customerEmail: "amit.verma@example.com",
-          customerPhone: "+91 9876543210",
-          serviceName: "Company / LLP Annual MCA Compliance",
-          subtotal: 7500.00,
-          taxAmount: 1350.00,
-          totalAmount: 8850.00,
-          issuedDate: "28/08/2026",
-          status: "PENDING"
-        },
-        {
-          id: "INV-2026-003",
-          customerId: "cust-103",
-          customerName: "Sunita Rao",
-          customerEmail: "sunita.rao@example.com",
-          customerPhone: "+91 9812345678",
-          serviceName: "Trademark Registration & Brand Protection",
-          subtotal: 4500.00,
-          taxAmount: 810.00,
-          totalAmount: 5310.00,
-          issuedDate: "25/08/2026",
-          status: "PAID"
-        }
-      ];
     }
 
     stats.totalInvoices = invoices.length;

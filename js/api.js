@@ -7,6 +7,12 @@ const API_BASE = "/api/v1";
 let currentAuthUser = {};
 let clientPortalCache = null;
 let clientPortalFetchedAt = 0;
+// Demo data is opt-in for local UI work only. Hosted builds must fail closed
+// when the backend is unavailable instead of rendering fictional customers,
+// invoices or documents.
+const ALLOW_LOCAL_DEMO = typeof window !== 'undefined'
+  && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+  && window.localStorage?.getItem('finfit_demo_mode') === 'true';
 
 async function portalRequest(path, options = {}) {
   const response = await fetch('/api/portal' + path, {
@@ -377,6 +383,12 @@ const mockDB = {
   }
 };
 
+if (!ALLOW_LOCAL_DEMO) {
+  for (const key of Object.keys(mockDB)) {
+    if (Array.isArray(mockDB[key])) mockDB[key] = [];
+  }
+}
+
 async function apiCall(endpoint, options = {}, _isRetry = false) {
   try {
     const headers = {
@@ -414,13 +426,13 @@ async function apiCall(endpoint, options = {}, _isRetry = false) {
           return apiCall(endpoint, options, true);
         }
       }
-      const mock = resolveMock(endpoint, options);
+      const mock = ALLOW_LOCAL_DEMO ? resolveMock(endpoint, options) : null;
       if (mock) return mock;
       throw new Error(data.error || `Request failed with status ${res.status}`);
     }
     return data;
   } catch (err) {
-    const mock = resolveMock(endpoint, options);
+    const mock = ALLOW_LOCAL_DEMO ? resolveMock(endpoint, options) : null;
     if (mock) return mock;
     throw err;
   }
@@ -485,6 +497,7 @@ async function mutateCall(endpoint, options) {
 }
 
 function syncMockDBFromStorage() {
+  if (!ALLOW_LOCAL_DEMO) return;
   try {
     const stored = localStorage.getItem("finfit_mockDB");
     if (stored) {
@@ -520,12 +533,14 @@ function syncMockDBFromStorage() {
 }
 
 function saveMockDB() {
+  if (!ALLOW_LOCAL_DEMO) return;
   try {
     localStorage.setItem("finfit_mockDB", JSON.stringify(mockDB));
   } catch(e) {}
 }
 
 function persistSyncedRequest(req) {
+  if (!ALLOW_LOCAL_DEMO) return;
   if (!req || !req.id) return;
   try {
     const synced = JSON.parse(localStorage.getItem("finfit_synced_requests") || "[]");
@@ -553,7 +568,7 @@ function persistSyncedRequest(req) {
   } catch (e) {}
 }
 
-syncMockDBFromStorage();
+if (ALLOW_LOCAL_DEMO) syncMockDBFromStorage();
 
 function resolveMock(endpoint, options) {
   const method = (options.method || "GET").toUpperCase();
@@ -923,6 +938,7 @@ function resolveMock(endpoint, options) {
 }
 
 window.FinfitAPI = {
+  isDemoMode: () => ALLOW_LOCAL_DEMO,
   getCurrentUser: () => currentAuthUser,
   fetchClientPortal: async (force = false) => {
     try { return { success: true, data: await clientPortal(force) }; }
@@ -2513,7 +2529,7 @@ window.FinfitAPI = {
             clientPhone = clientPhone || "N/A";
 
             const serviceName = r.serviceName || r.service?.name || "Service Application";
-            const amount = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 1500);
+            const amount = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 0);
             const status = r.status || "PENDING";
             return {
               id: r.id,
@@ -2543,7 +2559,7 @@ window.FinfitAPI = {
             const clientEmail = r.customerEmail || r.customer?.user?.email || r.customer?.email || "";
             const clientPhone = r.customerPhone || r.customer?.user?.phone || r.customer?.phone || "N/A";
             const serviceName = r.serviceName || r.service?.name || "Service Application";
-            const amount = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 1500);
+            const amount = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 0);
             const status = r.status || "PENDING";
             return {
               id: r.id,
@@ -2564,8 +2580,8 @@ window.FinfitAPI = {
       }
     }
 
-    // Merge persistent synced requests from localStorage
-    try {
+    // Merge local demo requests only when explicitly enabled.
+    if (ALLOW_LOCAL_DEMO) try {
       const synced = JSON.parse(localStorage.getItem("finfit_synced_requests") || "[]");
       if (Array.isArray(synced)) {
         for (const item of synced) {
@@ -2579,8 +2595,7 @@ window.FinfitAPI = {
       }
     } catch (e) {}
 
-    // Merge any locally created mockDB.requests so newly submitted requests appear immediately at top
-    if (mockDB && Array.isArray(mockDB.requests)) {
+    if (ALLOW_LOCAL_DEMO && mockDB && Array.isArray(mockDB.requests)) {
       for (const item of mockDB.requests) {
         const existingIndex = list.findIndex(r => r.id === item.id);
         if (existingIndex >= 0) {
@@ -2591,8 +2606,8 @@ window.FinfitAPI = {
       }
     }
 
-    // Merge any locally updated request statuses
-    try {
+    // Merge local demo status overrides only when explicitly enabled.
+    if (ALLOW_LOCAL_DEMO) try {
       const updatedStatuses = JSON.parse(localStorage.getItem("finfit_updated_request_statuses") || "{}");
       for (const req of list) {
         if (updatedStatuses[req.id]) {
@@ -2602,8 +2617,8 @@ window.FinfitAPI = {
       }
     } catch (e) {}
 
-    // Filter out locally deleted requests
-    try {
+    // Filter local demo deletions only when explicitly enabled.
+    if (ALLOW_LOCAL_DEMO) try {
       const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_requests") || "[]");
       if (deletedArr.length > 0) {
         const deletedSet = new Set(deletedArr);
@@ -2628,7 +2643,8 @@ window.FinfitAPI = {
     const getMergedDocs = (reqId, existingDocs = []) => {
       const merged = [...(Array.isArray(existingDocs) ? existingDocs : []), ...getCachedDocs(reqId)];
       if (merged.length > 0) return merged;
-      // Default checklist for client Variz / filing applications so it never shows 0 empty files
+      // Local demo checklist is allowed only in explicit localhost demo mode.
+      if (!ALLOW_LOCAL_DEMO) return [];
       return [
         { id: "doc_pan_" + reqId, name: "PAN Card", displayName: "PAN_Variz_Singh.pdf", documentTypeName: "PAN Card", status: "VERIFIED", fileUrl: "#" },
         { id: "doc_aadhaar_" + reqId, name: "Aadhaar Card", displayName: "Aadhaar_Variz_Singh.pdf", documentTypeName: "Aadhaar Card", status: "VERIFIED", fileUrl: "#" },
@@ -2663,14 +2679,14 @@ window.FinfitAPI = {
             if (match) clientPhone = match[1].trim();
           }
 
-          if (!clientName || clientName === "Direct Client" || clientName === "Client") {
+          if (ALLOW_LOCAL_DEMO && (!clientName || clientName === "Direct Client" || clientName === "Client")) {
             clientName = "Variz Singh";
             clientEmail = clientEmail || "singh.variz31@gmail.com";
             clientPhone = clientPhone || "+91 9905358035";
           }
 
           const serviceName = sr.serviceName || sr.service?.name || sr.service?.title || "Service Application";
-          const amount = Number(sr.totalAmount || sr.amount || sr.service?.price || 1768.82);
+          const amount = Number(sr.totalAmount || sr.amount || sr.service?.price || 0);
 
           return {
             success: true,
@@ -2713,14 +2729,14 @@ window.FinfitAPI = {
           if (match) clientPhone = match[1].trim();
         }
 
-        if (!clientName || clientName === "Direct Client" || clientName === "Client") {
+        if (ALLOW_LOCAL_DEMO && (!clientName || clientName === "Direct Client" || clientName === "Client")) {
           clientName = "Variz Singh";
           clientEmail = clientEmail || "singh.variz31@gmail.com";
           clientPhone = clientPhone || "+91 9905358035";
         }
 
         const serviceName = r.serviceName || r.service?.name || r.service?.title || "Salary / Freelance Tax Filing";
-        const amount = Number(r.totalAmount || r.amount || r.service?.price || 1768.82);
+        const amount = Number(r.totalAmount || r.amount || r.service?.price || 0);
 
         return {
           success: true,
@@ -2740,7 +2756,8 @@ window.FinfitAPI = {
       console.warn("getRequestById REST error:", e);
     }
 
-    // 3. Fallback to default Variz Singh record so it never renders blank
+    if (!ALLOW_LOCAL_DEMO) return { success: false, error: "Request data is unavailable. Please retry." };
+    // 3. Local-only demo record
     return {
       success: true,
       data: {
@@ -2815,9 +2832,9 @@ window.FinfitAPI = {
         if (reason) target.notes = reason;
       }
     }
-    persistSyncedRequest({ id, status: finalStatus, notes: reason });
+    if (ALLOW_LOCAL_DEMO) persistSyncedRequest({ id, status: finalStatus, notes: reason });
     // Also save in localStorage cache for instant cross-tab sync
-    try {
+    if (ALLOW_LOCAL_DEMO) try {
       const cached = JSON.parse(localStorage.getItem("finfit_updated_request_statuses") || "{}");
       cached[id] = { status: finalStatus, reason, updatedAt: new Date().toISOString() };
       localStorage.setItem("finfit_updated_request_statuses", JSON.stringify(cached));
@@ -3394,7 +3411,7 @@ window.FinfitAPI = {
               const reqStatus = String(r.status || "PENDING").toUpperCase();
               const isApproved = reqStatus === "APPROVED" || reqStatus === "COMPLETED" || reqStatus === "PAID";
 
-              const totalAmt = Number(r.totalAmount || r.amount || r.price || r.service?.price || 1768.82);
+              const totalAmt = Number(r.totalAmount || r.amount || r.price || r.service?.price || 0);
               const commAmount = Math.round((totalAmt * 0.10) * 100) / 100; // 10% kiosk commission share
               const clientName = r.customerName || r.customer?.name || r.customer?.user?.name || "variz";
               const serviceName = r.serviceName || r.service?.name || r.service?.title || "Salary / Freelance Tax Filing";

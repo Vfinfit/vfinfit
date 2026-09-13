@@ -15,6 +15,8 @@ The client portal is production-connected and verified end to end:
 - The backend resolves the Supabase identity, role, active status and client ownership for every portal request.
 - Clients can view the live service catalog, submit requests, update their profile, view invoices and open only their own delivered files.
 - Anonymous dashboard access redirects to the client sign-in flow; no demo identity or browser role parameter grants access.
+- Kiosk, employee and admin routes now load the protected operations workspace; admin APIs stay blocked until authenticator MFA is complete.
+- Hosted dashboard assets fail closed when the API is unavailable; demo data and localStorage mock records are opt-in for localhost only.
 - Supabase migrations for profile updates, active-session checks and removal of the retired signup webhook are applied.
 - Resend recovery delivery, live health, production build and browser checks passed.
 
@@ -24,6 +26,7 @@ The client portal is production-connected and verified end to end:
 - `npm run build`: passed; canonical assets synchronized.
 - Production health: database, backend, LLM and email reported configured/online.
 - Live client journey: signup, verification email, password login, OTP login, portal scope, request creation and recovery reset.
+- Live role checks: client `/client`, kiosk `/kiosk`, and admin `/admin` resolve to the correct backend roles; kiosk data is scoped, and admin mutation APIs return the expected MFA gate until AAL2 verification.
 - Disposable verification identities were removed after testing.
 
 ## Scope boundary

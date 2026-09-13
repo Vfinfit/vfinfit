@@ -55,15 +55,15 @@
     },
     {
       "src": "/kiosk",
-      "dest": "/dashboard.html"
+      "dest": "/portal.html"
     },
     {
       "src": "/admin",
-      "dest": "/dashboard.html"
+      "dest": "/portal.html"
     },
     {
       "src": "/employee",
-      "dest": "/dashboard.html"
+      "dest": "/portal.html"
     },
     {
       "src": "/reset-password",
