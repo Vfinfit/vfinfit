@@ -1614,6 +1614,7 @@ body.official-portal {
   max-width: 100% !important;
   min-height: 100vh;
 }
+body.official-portal.auth-pending > * { visibility: hidden; }
 body.official-portal .glass-mesh-bg { display: none; }
 .op-act-link { color: var(--op-navy); }
 .op-act-link:hover { text-decoration: underline; }

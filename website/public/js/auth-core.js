@@ -186,10 +186,14 @@
       }),
       updatePassword: password => guarded(async () => {
         if (!password || password.length < 8) throw new Error('Password must be at least 8 characters.');
-        const { error } = await getClient().auth.updateUser({ password });
-        if (error) throw error;
-        await signOut();
-        return { success: true };
+        const result = await request('/api/auth/password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password })
+        });
+        clear();
+        await getClient().auth.signOut({ scope: 'local' }).catch(() => null);
+        return result;
       }),
       resendVerification: email => guarded(() => request('/api/auth/resend', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })),
       signInWithGoogle: () => guarded(async () => {

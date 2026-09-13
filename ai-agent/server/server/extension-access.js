@@ -5,10 +5,12 @@ function installExtensionAccess(app,{identityService}){
   try{
    const {cookies,ACCESS}=require('./session-cookies');
    const source=cookies(req)[ACCESS];
-   const sessionId=JSON.parse(Buffer.from(source.split('.')[1],'base64url').toString()).session_id;
-   if(!sessionId)return res.status(401).json({error:'Sign in again to connect the extension.'});
+   const claims=JSON.parse(Buffer.from(source.split('.')[1],'base64url').toString());
+   const sessionId=claims.session_id;
+   const sourceIssuedAt=claims.iat?new Date(claims.iat*1000).toISOString():null;
+   if(!sessionId||!sourceIssuedAt)return res.status(401).json({error:'Sign in again to connect the extension.'});
    const token='vfx_'+randomBytes(32).toString('base64url'),expires=new Date(Date.now()+15*60000).toISOString();
-   await identityService.request('/rest/v1/extension_sessions',{method:'POST',body:JSON.stringify({token_hash:createHash('sha256').update(token).digest('hex'),user_id:req.authUser.id,source_session_id:sessionId,role_at_issue:req.authUser.role,expires_at:expires})});
+   await identityService.request('/rest/v1/extension_sessions',{method:'POST',body:JSON.stringify({token_hash:createHash('sha256').update(token).digest('hex'),user_id:req.authUser.id,source_session_id:sessionId,role_at_issue:req.authUser.role,expires_at:expires,created_at:sourceIssuedAt})});
    res.set('Cache-Control','no-store');res.json({token,expiresAt:expires});
   }catch{res.status(503).json({error:'Unable to connect extension.'});}
  });
@@ -26,7 +28,7 @@ function installExtensionAccess(app,{identityService}){
    if(!session)return res.status(401).json({error:'Extension connection expired. Reconnect from the workspace.'});
    let active=true;
    try{
-    const rpcRes=await identityService.request('/rest/v1/rpc/portal_active_session',{method:'POST',body:JSON.stringify({session_id:session.source_session_id,user_id:session.user_id})});
+    const rpcRes=await identityService.request('/rest/v1/rpc/portal_active_session',{method:'POST',body:JSON.stringify({session_id:session.source_session_id,user_id:session.user_id,issued_at:session.created_at})});
     active=rpcRes===true;
    }catch{
     const revocations=await identityService.request(`/rest/v1/portal_session_revocations?user_id=eq.${encodeURIComponent(session.user_id)}&select=revoked_before&limit=1`).catch(()=>[]);

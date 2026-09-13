@@ -1614,6 +1614,7 @@ body.official-portal {
   max-width: 100% !important;
   min-height: 100vh;
 }
+body.official-portal.auth-pending > * { visibility: hidden; }
 body.official-portal .glass-mesh-bg { display: none; }
 .op-act-link { color: var(--op-navy); }
 .op-act-link:hover { text-decoration: underline; }
@@ -2275,25 +2276,7 @@ body.official-portal .cmd-item:hover { background: var(--op-row-hover); }
    Restores the original sharp, flat, deep-navy government/enterprise design
    for the Admin Panel only. Customer Portal and Kiosk Workstation are untouched.
    ========================================================================== */
-body[data-role="ADMIN"] {
-  --op-navy: #0B192C;
-  --op-navy-deep: #081220;
-  --op-page-bg: #F4F6F9;
-  --op-frame-bg: #FFFFFF;
-  --op-panel-bg: #FFFFFF;
-  --op-panel-border: #D7DCE3;
-  --op-row-divider: #EAEFF5;
-  --op-th-bg: #F4F6F9;
-  --op-zebra: #F8FAFC;
-  --op-row-hover: #EDF2F7;
-  --op-text: #111827;
-  --op-text-muted: #4B5563;
-  --op-text-faint: #6B7280;
-  --op-chart-bar-off: #D1D5DB;
-  --op-info: #0B192C;
-  --op-info-bg: #F0F4F8;
-  --op-info-border: #CBD5E1;
-}
+
 
 body[data-role="ADMIN"] .op-frame {
   border-radius: 0 !important;

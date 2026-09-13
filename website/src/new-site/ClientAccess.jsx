@@ -9,6 +9,14 @@ export default function ClientAccess({ initialMode, onClose }) {
   const [otpSent, setOtpSent] = useState(false);
   const [email, setEmail] = useState('');
   function change(next) { setMode(next); setStatus(null); setOtpSent(false); }
+  async function resendVerification() {
+    setBusy(true);
+    const result = await authService.resendVerification(email);
+    setStatus(result?.success
+      ? { success: true, canResend: true, text: 'Verification email sent. Check your inbox and spam folder.' }
+      : { canResend: true, text: result?.error || 'Could not resend verification email.' });
+    setBusy(false);
+  }
   async function submit(event) {
     event.preventDefault(); setBusy(true); setStatus(null);
     const values = Object.fromEntries(new FormData(event.currentTarget));
@@ -20,11 +28,11 @@ export default function ClientAccess({ initialMode, onClose }) {
       else if (mode === 'otp') result = otpSent ? await authService.verifyOTP(email, values.token) : await authService.sendOTP(email);
       else result = await authService.signIn({ ...values, roleHint: 'CUSTOMER' });
       if (!result?.success) throw new Error(result?.error || 'Unable to complete this request. Please retry.');
-      if (mode === 'signup') { setStatus({ success: true, text: result.requiresEmailConfirmation ? 'Account created. Check your email to verify your address, then sign in.' : 'Account created. You can now sign in to your client portal.' }); setMode('login'); }
+      if (mode === 'signup') { setStatus({ success: true, canResend: !!result.requiresEmailConfirmation, text: result.requiresEmailConfirmation ? 'Account created. Check your email to verify your address, then sign in.' : 'Account created. You can now sign in to your client portal.' }); setMode('login'); }
       else if (mode === 'forgot') setStatus({ success: true, text: 'If the account is eligible, a password reset link will arrive by email. Check your inbox and spam folder.' });
       else if (mode === 'reset') { setMode('login'); setStatus({ success: true, text: 'Password updated. Sign in with your new password.' }); }
       else if (mode === 'otp' && !otpSent) { setOtpSent(true); setStatus({ success: true, text: 'Check your email for a sign-in code.' }); }
-      else { location.assign(`/dashboard.html?role=${result.user?.role || 'CUSTOMER'}`); }
+      else { location.assign(result.targetWorkspace || '/client'); }
     } catch (error) { setStatus({ text: error.message || 'Unable to connect. Please retry.' }); }
     finally { setBusy(false); }
   }

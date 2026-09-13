@@ -2,10 +2,14 @@ const { ACCESS, REFRESH, cookies, writeSession, clearSession, browserOrigin } = 
 
 function installWebAuth(app, { identityService, env = process.env, clientFactory }) {
   const { createClient } = require('@supabase/supabase-js');
+  const { sendEmail } = require('./email');
   const publicConfig = require('../../../config/public-auth.json');
   const client = clientFactory || (() => createClient(env.SUPABASE_URL || publicConfig.url, env.SUPABASE_ANON_KEY || publicConfig.anonKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
   }));
+  const adminClient = () => createClient(env.SUPABASE_URL || publicConfig.url, env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+  });
   const email = value => String(value || '').trim().toLowerCase();
   const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 254;
   const route = fn => async (req, res) => {
@@ -48,8 +52,17 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
   app.post('/api/auth/recover', route(async (req, res) => {
     const address = email(req.body?.email);
     if (!validEmail(address)) return res.status(400).json({ error: 'Enter a valid email.' });
-    const { error } = await client().auth.resetPasswordForEmail(address, { redirectTo: req.get('origin') + '/reset-password' });
-    if (error && (error.status === 429 || error.status >= 500)) return res.status(error.status === 429 ? 429 : 503).json({ error: 'Unable to send recovery email right now. Please try later.' });
+    try {
+      const { data, error } = await adminClient().auth.admin.generateLink({ type: 'recovery', email: address, options: { redirectTo: req.get('origin') + '/reset-password' } });
+      const link = data?.properties?.action_link;
+      if (!error && link) {
+        const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:28px"><h2 style="color:#1D24AB">Reset your VFinFit password</h2><p>Use this secure, single-use link to choose a new password.</p><p><a href="${link}" style="display:inline-block;background:#1D24AB;color:white;padding:12px 20px;border-radius:6px;text-decoration:none">Reset password</a></p><p style="color:#64748b;font-size:12px">If you did not request this, you can ignore this email.</p></div>`;
+        const delivery = await sendEmail(address, 'Reset your VFinFit password', html, null, `auth-recovery:${data.user?.id || address}:${Date.now()}`);
+        if (!delivery.ok) console.error('[web-auth recovery] Email delivery failed:', delivery.error);
+      }
+    } catch (error) {
+      console.error('[web-auth recovery] Link generation failed:', error.message);
+    }
     res.json({ success: true, message: 'If an account exists, recovery instructions will arrive by email.' });
   }));
   app.post('/api/auth/resend', route(async (req, res) => {
@@ -64,6 +77,19 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
     const { data, error } = await client().auth.setSession({ access_token: req.body.access_token, refresh_token: req.body.refresh_token });
     if (error) return res.status(401).json({ error: 'Session expired. Please sign in again.' });
     await complete(res, data.session);
+  }));
+  app.post('/api/auth/password', route(async (req, res) => {
+    const token = cookies(req)[ACCESS];
+    const password = req.body?.password;
+    if (!token) return res.status(401).json({ error: 'Open a valid recovery link or sign in first.' });
+    if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
+      return res.status(400).json({ error: 'Password must be between 8 and 128 characters.' });
+    }
+    const identity = await identityService.identity(token);
+    if (identity.error) return res.status(identity.status || 401).json({ error: identity.error });
+    await identityService.request('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password }) }, token);
+    clearSession(res, env);
+    res.json({ success: true, requiresLogin: true });
   }));
   app.post('/api/auth/refresh', route(async (req, res) => {
     const refresh_token = cookies(req)[REFRESH];

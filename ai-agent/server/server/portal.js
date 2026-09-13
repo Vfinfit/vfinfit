@@ -43,13 +43,24 @@ function installPortal(app, { wrap, store = createStore() }) {
     else for (let i=0;i<requests.length;i+=50) payments.push(...await store.rows(`payment?select=*&serviceRequestId=in.(${requests.slice(i,i+50).map(r=>r.id).join(',')})&order=createdAt.desc,id.asc`));
     // Do not expose gateway payloads, signatures or third-party metadata.
     payments = payments.map(({id,serviceRequestId,customerId,baseAmount,taxAmount,discountAmount,totalAmount,currency,method,status,taxBreakdown,paidAt,refundAmount,createdAt})=>({id,serviceRequestId,customerId,baseAmount,taxAmount,discountAmount,totalAmount,currency,method,status,taxBreakdown,paidAt,refundAmount,createdAt}));
-    const services = await store.rows('service?select=id,name,description&isActive=eq.true&order=name,id');
+    const services = (await store.rows('service?select=id,name,description,isActive,category,displayOrder,service_pricing(basePrice,isActive)&isActive=eq.true&order=displayOrder,id')).filter(service => service.category !== 'INTERNAL' && !String(service.description || '').startsWith('DUMMY_SEED')).map(service => {
+      const pricing = (service.service_pricing || []).find(row => row.isActive) || service.service_pricing?.[0];
+      const { service_pricing, ...clean } = service;
+      return { ...clean, price: pricing?.basePrice == null ? null : Number(pricing.basePrice) };
+    });
     const customers = admin(req) ? await store.rows('customer?select=id,name,email,phone&order=name,id') : req.authUser.role === 'AGENT' && req.kioskId ? await store.rows(`customer?referredByKioskId=eq.${req.kioskId}&select=id,name,email,phone&order=name,id`) : [];
     let deliverables = [];
     if (requests.length) {
       for (let i=0;i<requests.length;i+=50) deliverables.push(...await store.rows(`service_deliverable?serviceRequestId=in.(${requests.slice(i,i+50).map(r=>r.id).join(',')})&select=id,serviceRequestId,label,fileName,fileSize,createdAt&order=createdAt.desc`));
     }
     res.json({ user:req.authUser, customer:req.client, requests,payments,services,customers,deliverables,summary:paymentSummary(payments),updatedAt:new Date().toISOString() });
+  }));
+  app.patch('/api/portal/profile', wrap(async(req,res)=>{
+    if(req.authUser.role!=='CUSTOMER'||!req.clientId)return res.status(403).json({error:'Client portal access required.'});
+    const name=String(req.body?.name||'').trim(),phone=String(req.body?.phone||'').trim();
+    if(name.length<2||name.length>120||phone.length>25||phone&&!/^[0-9+() -]{7,25}$/.test(phone))return res.status(400).json({error:'Enter a valid name and phone number.'});
+    const result=await store.call('/rest/v1/rpc/portal_update_client_profile',{method:'POST',body:JSON.stringify({actor_user_id:req.authUser.id,display_name:name,phone_number:phone})});
+    res.json(result);
   }));
   app.post('/api/portal/requests', wrap(async(req,res)=>{
     const {serviceId,notes='',requestId,customerId}=req.body||{};

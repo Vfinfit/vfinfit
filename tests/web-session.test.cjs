@@ -41,6 +41,17 @@ test('refresh uses HttpOnly refresh token and returns no tokens',async t=>{
   const {post,calls}=await harness(t);const response=await post('refresh',{}, {cookie:'vfinfit_refresh=existing-refresh'});
   assert.equal(response.status,200);assert.equal(calls[0].refresh_token,'existing-refresh');assert.ok(!(await response.text()).includes('private-refresh'));
 });
+test('password update requires session, changes provider password, and clears cookies',async t=>{
+  const {post,calls}=await harness(t);
+  const response=await post('password',{password:'NewSecurePassword#42'},{cookie:'vfinfit_access=existing-access'});
+  assert.equal(response.status,200,await response.text());
+  assert.ok(calls.some(([path,options,token])=>path==='/auth/v1/user'&&options.method==='PUT'&&token==='existing-access'));
+  const cookie=response.headers.get('set-cookie');
+  assert.match(cookie,/vfinfit_access=;/);assert.match(cookie,/Expires=Thu, 01 Jan 1970/);
+});
+test('password update without recovery or login session is rejected',async t=>{
+  const {post}=await harness(t);assert.equal((await post('password',{password:'NewSecurePassword#42'})).status,401);
+});
 test('cookie mutation with no Origin is blocked',()=>{
   const req={method:'POST',get:name=>name==='cookie'?'vfinfit_access=test':undefined};
   const res={status(n){this.code=n;return this;},json(){}};let next=false;

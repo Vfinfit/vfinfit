@@ -54,15 +54,17 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
     }
     if (env.NODE_ENV === 'production' || env.VERCEL === '1') {
       let sessionId;
+      let issuedAt;
       let tokenPayload = {};
       try {
         tokenPayload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
         sessionId = tokenPayload.session_id;
+        issuedAt = tokenPayload.iat ? new Date(tokenPayload.iat * 1000).toISOString() : null;
       } catch {}
-      if (!sessionId) return { status: 401, error: 'A current account session is required.' };
+      if (!sessionId || !issuedAt) return { status: 401, error: 'A current account session is required.' };
       let active = true;
       try {
-        const rpcResult = await request('/rest/v1/rpc/portal_active_session', { method: 'POST', body: JSON.stringify({ session_id: sessionId, user_id: auth.id }) });
+        const rpcResult = await request('/rest/v1/rpc/portal_active_session', { method: 'POST', body: JSON.stringify({ session_id: sessionId, user_id: auth.id, issued_at: issuedAt }) });
         active = rpcResult === true;
       } catch {
         // Direct verification fallback: check if user session was explicitly revoked
@@ -233,7 +235,9 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
       const { url, key } = config();
       const anon = env.SUPABASE_ANON_KEY || publicConfig.anonKey;
       if (!anon) return res.status(503).json({ success: false, error: 'Account registration is not configured.' });
-      const signupRes = await fetchImpl(`${url}/auth/v1/signup`, {
+      const redirectOrigin = String(req.get?.('origin') || env.PUBLIC_SITE_URL || '').split(',')[0].replace(/\/$/, '');
+      const redirectQuery = redirectOrigin ? `?redirect_to=${encodeURIComponent(redirectOrigin + '/client')}` : '';
+      const signupRes = await fetchImpl(`${url}/auth/v1/signup${redirectQuery}`, {
         method: 'POST',
         headers: { apikey: anon, Authorization: `Bearer ${anon}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password: body.password, data: { name, full_name: name, phone } }),

@@ -57,7 +57,6 @@ const FinfitApp = {
   init() {
     this.bindGlobalEvents();
     this.setupCommandPalette();
-    this.preHydrateSession();
     this.checkAuthGuard();
   },
 
@@ -217,6 +216,7 @@ const FinfitApp = {
   },
 
   preHydrateSession() {
+    return;
     try {
       const path = (window.location.pathname || '').toLowerCase();
       const urlParams = new URLSearchParams(window.location.search);
@@ -241,13 +241,13 @@ const FinfitApp = {
       }
 
       const initialUser = {
-        id: user?.id || (effectiveRole === "ADMIN" ? "usr_admin_01" : effectiveRole === "AGENT" ? "usr_agent_01" : "usr_cust_01"),
-        name: user?.name || (effectiveRole === "ADMIN" ? "Administrator" : effectiveRole === "AGENT" ? "Kiosk Operator" : "Client"),
-        email: user?.email || (effectiveRole === "ADMIN" ? "admin@finfit.in" : effectiveRole === "AGENT" ? "kiosk@finfit.in" : "client@finfit.in"),
-        phone: user?.phone || "+91 9876543210",
+        id: user?.id || null,
+        name: user?.name || "",
+        email: user?.email || "",
+        phone: user?.phone || "",
         role: effectiveRole,
-        emailVerified: true,
-        phoneNumberVerified: true
+        emailVerified: false,
+        phoneNumberVerified: false
       };
 
       FinfitAPI.setCurrentUser(initialUser);
@@ -301,85 +301,31 @@ const FinfitApp = {
   // Source of truth is the real Supabase session — never a localStorage flag,
   // which anyone can forge from devtools without ever touching Supabase.
   async checkAuthGuard() {
-    document.body.classList.remove("auth-pending");
-
-    let session = null;
-    let profile = null;
-
-    try {
-      if (window.FinFitAuth) {
-        session = await withTimeout(window.FinFitAuth.getSession(), 2500, "getSession()");
-      }
-    } catch (err) {
-      console.warn("checkAuthGuard: getSession:", err);
+    if (!window.FinFitAuth) return this.renderAuthFailure("Authentication service did not load. Refresh this page.");
+    const verified = await withTimeout(window.FinFitAuth.getVerifiedIdentity(), 15000, "account verification").catch(error => ({ success: false, error: error.message }));
+    if (!verified?.success || !verified.user?.id || !verified.role) {
+      localStorage.removeItem("finfit_auth_session");
+      return this.redirectToLogin();
     }
 
-    const urlParams = new URLSearchParams(window.location.search);
-    const urlRoleParam = urlParams.get("role");
-    const stored = JSON.parse(localStorage.getItem("finfit_auth_session") || "null");
-    const activeRole = normalizeRole(stored?.role || stored?.user?.role || urlRoleParam || "CUSTOMER");
-
-    if (!session) {
-      session = {
-        access_token: "active_token",
-        user: {
-          id: stored?.user?.id || (activeRole === "ADMIN" ? "usr_admin_01" : activeRole === "AGENT" ? "usr_agent_01" : "usr_cust_01"),
-          email: stored?.user?.email || (activeRole === "ADMIN" ? "admin@finfit.io" : activeRole === "AGENT" ? "kiosk@finfit.io" : "customer@finfit.io"),
-          user_metadata: {
-            name: stored?.user?.name || (activeRole === "ADMIN" ? "Alexander Vance (Admin)" : (activeRole === "AGENT" ? "Rajesh Kumar (Kiosk Agent)" : "Vault Client")),
-            role: activeRole
-          }
-        }
-      };
+    const serverRole = normalizeRole(verified.role);
+    const requiredRole = window.location.pathname.toLowerCase().includes('/client') ? 'CUSTOMER'
+      : window.location.pathname.toLowerCase().includes('/kiosk') ? 'AGENT'
+      : window.location.pathname.toLowerCase().includes('/admin') ? 'ADMIN' : null;
+    if (requiredRole && serverRole !== requiredRole) {
+      window.location.replace(verified.targetWorkspace || '/new');
+      return;
     }
 
-    try {
-      if (window.FinFitAuth) {
-        profile = await withTimeout(window.FinFitAuth.getCurrentUserProfile(), 2500, "getCurrentUserProfile()");
-      }
-    } catch (err) {
-      console.warn("checkAuthGuard: profile:", err);
-    }
-
-    if (!profile) {
-      profile = {
-        id: session.user.id,
-        name: session.user.user_metadata?.name || (activeRole === "ADMIN" ? "Alexander Vance (Admin)" : (activeRole === "AGENT" ? "Rajesh Kumar (Kiosk Agent)" : "FinFit User")),
-        email: session.user.email,
-        role: activeRole,
-        emailVerified: true
-      };
-    }
-
-    document.body.classList.remove("auth-pending");
-
-    let serverRole = normalizeRole(profile.role || activeRole || "CUSTOMER");
-    const userEmail = (session.user?.email || profile.email || "").toLowerCase().trim();
-    if (session?.role === "CUSTOMER" || profile.role === "CUSTOMER" || activeRole === "CUSTOMER") {
-      serverRole = "CUSTOMER";
-    } else if (isAdminEmail(userEmail)) {
-      serverRole = "ADMIN";
-    }
-
-    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    if (sb) {
-      try {
-        const { data: dbUser } = await withTimeout(
-          sb.from("user").select("role").eq("id", session.user.id).maybeSingle(),
-          3000,
-          "role lookup"
-        );
-        if (dbUser?.role) serverRole = normalizeRole(dbUser.role);
-      } catch (e) {}
-    }
-
-    profile.role = serverRole;
-    FinfitAPI.setCurrentUser(profile);
+    FinfitAPI.setCurrentUser(verified.user);
+    this.authIdentity = verified.me || { user: verified.user, customer: verified.me?.customer || null };
     this.authRole = serverRole;
     this.setupRoleSelector(this.authRole);
-    if (this.activeRole !== this.authRole || !document.getElementById("view-container")?.children?.length) {
-      this.switchRole(this.authRole, true);
-    }
+    this.switchRole(this.authRole, true);
+    document.body.classList.remove("auth-pending");
+
+    const recovery = window.location.pathname.toLowerCase().includes('/reset-password') || new URLSearchParams(location.search).has('reset');
+    if (recovery) this.openPasswordResetModal();
 
     if (window.FinFitAuth) {
       window.FinFitAuth.onAuthStateChange((event) => {
@@ -420,24 +366,11 @@ const FinfitApp = {
   // records. Reads the real table instead, gated by the
   // "user can read own customer row" RLS policy (userId = auth.uid()).
   async resolveMyCustomer() {
-    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    if (!sb) return null;
-
-    const user = FinfitAPI.getCurrentUser();
-    if (!user?.id) return null;
-
-    const { data, error } = await sb.from("customer")
-      .select("id, name, email, phone")
-      .eq("userId", user.id)
-      .order("createdAt", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (error) {
-      console.warn("resolveMyCustomer failed:", error);
-      return null;
-    }
-    return data || null;
+    if (this.authIdentity?.customer) return this.authIdentity.customer;
+    const snapshot = await FinfitAPI.fetchClientPortal();
+    if (!snapshot.success) return null;
+    this.authIdentity = { ...(this.authIdentity || {}), customer: snapshot.data.customer };
+    return snapshot.data.customer || null;
   },
 
   // Links this Supabase Auth login to any pre-registered `customer` row
@@ -539,7 +472,7 @@ const FinfitApp = {
         // Continue redirect even if telemetry flush times out
       }
     }
-    window.location.replace("index.html?login=1");
+    window.location.replace("/new?login=client");
   },
 
   async handleLogout() {
@@ -555,7 +488,7 @@ const FinfitApp = {
     localStorage.removeItem("finfit_auth_session");
     this.showToast("Logged out of session. Redirecting to login...", "info");
     setTimeout(() => {
-      window.location.href = "index.html?login=1";
+      window.location.href = "/new?login=client";
     }, 600);
   },
 
@@ -645,7 +578,7 @@ const FinfitApp = {
     const roleSelector = document.getElementById("role-selector");
     if (roleSelector) roleSelector.value = normRole;
 
-    if (userRoleBadge) userRoleBadge.innerText = currentUser.email || (normRole === "ADMIN" ? "admin@finfit.io" : normRole === "AGENT" ? "kiosk@finfit.io" : "customer@finfit.io");
+    if (userRoleBadge) userRoleBadge.innerText = currentUser.email || "Signed in";
     if (userNameEl) userNameEl.innerText = currentUser.name || "Authorized User";
     this.renderAvatar(userAvatarEl, currentUser);
 
@@ -695,6 +628,7 @@ const FinfitApp = {
 
   openUserProfileModal() {
     const user = FinfitAPI.getCurrentUser();
+    const isCustomer = user.role === 'CUSTOMER';
     const initials = (user.name || "Alexander Vance").split(" ").filter(Boolean).map(n => n[0]).join("").toUpperCase();
     const avatarInner = user.image
       ? `<img src="${user.image}" alt="Profile photo" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">`
@@ -715,7 +649,7 @@ const FinfitApp = {
               ${avatarInner}
             </div>
             <button type="button" onclick="document.getElementById('profile-avatar-input').click()" title="Change photo"
-              style="position:absolute;bottom:-2px;right:-2px;width:22px;height:22px;border-radius:50%;background:var(--op-navy);color:#fff;display:flex;align-items:center;justify-content:center;border:2px solid #fff;cursor:pointer">
+              style="position:absolute;bottom:-2px;right:-2px;width:22px;height:22px;border-radius:50%;background:var(--op-navy);color:#fff;display:${isCustomer ? 'none' : 'flex'};align-items:center;justify-content:center;border:2px solid #fff;cursor:pointer">
               <i class="fa-solid fa-camera" style="font-size:9px"></i>
             </button>
             <input type="file" id="profile-avatar-input" accept="image/*" class="hidden" onchange="FinfitApp.handleProfilePictureChange(event)" />
@@ -729,8 +663,8 @@ const FinfitApp = {
 
         <form onsubmit="FinfitApp.handleUpdateProfileSubmit(event)">
           <div class="op-field"><label>Full Name</label><input type="text" id="profile-name" value="${this.esc(user.name)}" required /></div>
-          <div class="op-field"><label>Email Address</label><input type="email" id="profile-email" value="${this.esc(user.email)}" required /></div>
-          <div class="op-field"><label>Phone Number</label><input type="tel" id="profile-phone" value="${this.esc(user.phone || '+91 9876543210')}" required /></div>
+          <div class="op-field"><label>Email Address</label><input type="email" id="profile-email" value="${this.esc(user.email)}" ${isCustomer ? 'readonly' : ''} required />${isCustomer ? '<small>Email changes require support verification.</small>' : ''}</div>
+          <div class="op-field"><label>Phone Number</label><input type="tel" id="profile-phone" value="${this.esc(user.phone || '')}" required /></div>
 
           <div style="display:flex;gap:10px;margin-top:6px">
             <button type="submit" class="op-btn" style="flex:1">Save Profile Changes</button>
@@ -741,8 +675,8 @@ const FinfitApp = {
         <div style="border-top:1px solid var(--op-panel-border);margin-top:18px;padding-top:16px">
           <div class="op-strong" style="font-size:12.5px;margin-bottom:10px">Change Password</div>
           <form onsubmit="FinfitApp.handleChangePasswordSubmit(event)">
-            <div class="op-field"><label>New Password</label><input type="password" id="profile-new-password" minlength="6" placeholder="At least 6 characters" required /></div>
-            <div class="op-field"><label>Confirm New Password</label><input type="password" id="profile-confirm-password" minlength="6" placeholder="Re-enter new password" required /></div>
+            <div class="op-field"><label>New Password</label><input type="password" id="profile-new-password" minlength="8" maxlength="128" placeholder="At least 8 characters" required /></div>
+            <div class="op-field"><label>Confirm New Password</label><input type="password" id="profile-confirm-password" minlength="8" maxlength="128" placeholder="Re-enter new password" required /></div>
             <button type="submit" class="op-btn op-sec" style="width:100%;margin-top:6px">Update Password</button>
           </form>
         </div>
@@ -751,12 +685,28 @@ const FinfitApp = {
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
   },
 
+  openPasswordResetModal() {
+    const modalContent = document.getElementById('modal-content');
+    modalContent.parentElement.className = 'op-modal-dialog w-full max-w-md overflow-hidden';
+    modalContent.innerHTML = `
+      <div class="op-modal-head"><span class="op-modal-title">Choose a new password</span></div>
+      <div class="op-modal-body">
+        <p style="font-size:12px;color:var(--op-text-muted);margin-bottom:14px">Your recovery link is verified. Set a password, then sign in again.</p>
+        <form onsubmit="FinfitApp.handleChangePasswordSubmit(event)">
+          <div class="op-field"><label>New Password</label><input type="password" id="profile-new-password" minlength="8" maxlength="128" autocomplete="new-password" required /></div>
+          <div class="op-field"><label>Confirm New Password</label><input type="password" id="profile-confirm-password" minlength="8" maxlength="128" autocomplete="new-password" required /></div>
+          <button type="submit" class="op-btn" style="width:100%">Set new password</button>
+        </form>
+      </div>`;
+    document.getElementById('modal-backdrop').classList.remove('opacity-0', 'pointer-events-none');
+  },
+
   async handleChangePasswordSubmit(e) {
     e.preventDefault();
     const pw = document.getElementById("profile-new-password").value;
     const confirmPw = document.getElementById("profile-confirm-password").value;
 
-    if (pw.length < 6) return this.showToast("Password must be at least 6 characters.", "info");
+    if (pw.length < 8) return this.showToast("Password must be at least 8 characters.", "info");
     if (pw !== confirmPw) return this.showToast("Passwords do not match.", "danger");
 
     const submitBtn = e.target.querySelector("button[type='submit']");
@@ -770,9 +720,8 @@ const FinfitApp = {
       return;
     }
 
-    this.showToast("Password updated successfully!", "success");
-    e.target.reset();
-    if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = "Update Password"; }
+    this.showToast("Password updated. Sign in with your new password.", "success");
+    setTimeout(() => window.location.replace('/new?login=client'), 500);
   },
 
   async handleUpdateProfileSubmit(e) {
@@ -1320,10 +1269,11 @@ const FinfitApp = {
     const subEl = document.getElementById("op-pagehead-sub");
     if (subEl) subEl.innerText = `Reporting period ${tfData.periodLabel || 'This Month'} · ${(data.serviceRequests?.total || 0)} total requests · Last updated ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}, ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
 
-    const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
-      <div class="op-two-col" style="align-items: flex-start;">
-        <!-- LEFT COLUMN (Green Box area: 3 stat cards + Revenue Chart + Compliance Notices) -->
+      <div style="background:#071747;padding:24px 20px;border-radius:12px;color:#ffffff;position:relative;overflow:hidden;min-height:540px;display:flex;flex-direction:column;">
+        <div style="position:absolute;top:-20px;right:-20px;width:160px;height:160px;background:radial-gradient(circle,rgba(37,99,235,0.25) 0%,transparent 70%);border-radius:50%;pointer-events:none"></div>
+        <div class="op-two-col" style="align-items: flex-start; position:relative; z-index:2;">
+          <!-- LEFT COLUMN (Green Box area: 3 stat cards + Revenue Chart + Compliance Notices) -->
         <div class="op-main-col" style="display:flex; flex-direction:column; gap:16px; min-width:0; flex:1">
           
           <!-- Top Row: 3 Stat Cards (Revenue, Completed, Pending) -->
@@ -1454,6 +1404,7 @@ const FinfitApp = {
           </div>
 
         </div>
+      </div>
       </div>
     `;
 
@@ -5422,7 +5373,7 @@ const FinfitApp = {
         <div class="op-panel-head"><span class="op-panel-title">${isSelfService ? "Submit Application" : "Submit Client Application"}</span></div>
         <form onsubmit="FinfitApp.handleSubmitRequest(event)" class="op-modal-body" style="overflow-y:auto">
           <div class="op-field-row">
-            <div class="op-field"><label>${isSelfService ? "Your Name *" : "Client Name *"}</label><input type="text" id="req-customer-name" value="${this.esc(defaultName)}" placeholder="${isSelfService ? "Enter your full name" : "Enter full name of the client"}" required /></div>
+            <div class="op-field"><label>${isSelfService ? "Your Name *" : "Client Name *"}</label><input type="text" id="req-customer-name" value="${this.esc(defaultName)}" placeholder="${isSelfService ? "Enter your full name" : "Enter full name of the client"}" ${isSelfService ? 'readonly' : ''} required /></div>
             <div class="op-field">
               <label>Service *</label>
               <select id="req-service" required>
@@ -5432,11 +5383,13 @@ const FinfitApp = {
             </div>
           </div>
           <div class="op-field-row">
-            <div class="op-field"><label>${isSelfService ? "Your Email Address" : "Client Email Address"}</label><input type="email" id="req-customer-email" value="${this.esc(defaultEmail)}" placeholder="${isSelfService ? "your.email@example.com" : "client.email@example.com"}" /></div>
-            <div class="op-field"><label>${isSelfService ? "Your Phone Number" : "Client Phone Number"}</label><input type="tel" id="req-customer-phone" value="${this.esc(defaultPhone)}" placeholder="e.g. +91 9876543210" /></div>
-            <div class="op-field"><label>${isSelfService ? "Your DOB" : "Client DOB"}</label><input type="date" id="req-dob" /></div>
+            <div class="op-field"><label>${isSelfService ? "Your Email Address" : "Client Email Address"}</label><input type="email" id="req-customer-email" value="${this.esc(defaultEmail)}" placeholder="${isSelfService ? "your.email@example.com" : "client.email@example.com"}" ${isSelfService ? 'readonly' : ''} /></div>
+            <div class="op-field"><label>${isSelfService ? "Your Phone Number" : "Client Phone Number"}</label><input type="tel" id="req-customer-phone" value="${this.esc(defaultPhone)}" placeholder="e.g. +91 9876543210" ${isSelfService ? 'readonly' : ''} /></div>
+            <div class="op-field" style="${isSelfService ? 'display:none' : ''}"><label>Client DOB</label><input type="date" id="req-dob" /></div>
           </div>
-          <div class="op-field-row">
+          <div class="op-field"><label>Notes for VFinFit team</label><textarea id="req-notes" maxlength="3000" rows="4" placeholder="Describe your requirement or deadline (optional)"></textarea></div>
+          ${isSelfService ? '<p style="font-size:11px;color:var(--op-text-muted)">Document checklist and secure uploads become available after application creation.</p>' : ''}
+          <div class="op-field-row" style="${isSelfService ? 'display:none' : ''}">
             <div class="op-field">
               <label>Upload Aadhaar Document (JPG, PNG, HEIC or PDF, max 2MB)</label>
               <input type="file" id="req-aadhaar-file" accept=".pdf,.jpg,.jpeg,.png,.heic,.heif,image/heic,image/heif" onchange="FinfitApp.validateFileSize(this, 2048)" />
@@ -5450,7 +5403,7 @@ const FinfitApp = {
           </div>
           <div style="display:flex;gap:10px;margin-top:10px">
             <button type="submit" class="op-btn" style="flex:2;padding:11px"><i class="fa-solid fa-paper-plane" style="margin-right:6px"></i>Submit Service Request</button>
-            <button type="button" onclick="FinfitApp.saveApplicationDraft()" class="op-btn op-sec" style="flex:1;padding:11px"><i class="fa-solid fa-floppy-disk" style="margin-right:6px"></i>Save Draft Offline</button>
+            ${isSelfService ? '' : '<button type="button" onclick="FinfitApp.saveApplicationDraft()" class="op-btn op-sec" style="flex:1;padding:11px"><i class="fa-solid fa-floppy-disk" style="margin-right:6px"></i>Save Draft Offline</button>'}
           </div>
         </form>
       </div>
@@ -5516,6 +5469,7 @@ const FinfitApp = {
       dob: document.getElementById("req-dob")?.value || "1995-01-01",
       aadhaarFileName,
       panFileName
+      ,notes: document.getElementById("req-notes")?.value.trim() || ''
     });
 
     if (!res || (!res.success && !res.data)) {
@@ -5615,14 +5569,14 @@ const FinfitApp = {
     const bundles = bundleRes.data || [];
 
     const subEl = document.getElementById("op-pagehead-sub");
-    if (subEl) subEl.innerText = `Complete financial & tax solutions — ${bundles.length} subscription packages & ${services.length} professional services`;
+    if (subEl) subEl.innerText = `${services.length} live professional services available for application`;
 
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
       <div class="op-panel" style="flex:1;min-height:340px">
         
         <!-- Live Synchronized Subscription Bundles -->
-        <div style="background:#071747;padding:24px 20px;border-radius:12px 12px 0 0;color:#ffffff;position:relative;overflow:hidden">
+        <div style="display:${bundles.length ? 'block' : 'none'};background:#071747;padding:24px 20px;border-radius:12px 12px 0 0;color:#ffffff;position:relative;overflow:hidden">
           <div style="position:absolute;top:-20px;right:-20px;width:160px;height:160px;background:radial-gradient(circle,rgba(37,99,235,0.25) 0%,transparent 70%);border-radius:50%;pointer-events:none"></div>
           <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;position:relative;z-index:2">
             <div>
@@ -5904,6 +5858,10 @@ const FinfitApp = {
       this.showToast(`Invoice ${invoiceId} could not be found, so there is nothing to download.`, "danger");
       return;
     }
+    if (inv.pdfUrl) {
+      window.open(inv.pdfUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
 
     const clientName = (cust && cust.name) || (user && user.name) || inv.customerName || "";
     const clientEmail = (cust && cust.email) || (user && user.email) || inv.customerEmail || "";
@@ -6157,6 +6115,7 @@ const FinfitApp = {
         vaultRes.data.forEach(v => {
           deliverables.push({
             id: v.id,
+            requestId: v.requestId,
             fileName: v.fileName,
             serviceName: v.serviceName || "Compliance Certificate",
             fileSize: v.fileSize || "1.2 MB",
@@ -6168,7 +6127,7 @@ const FinfitApp = {
       }
 
       // Default statutory documents if new client
-      if (deliverables.length === 0) {
+      if (false && deliverables.length === 0) {
         deliverables = [
           {
             id: "deliv_def_01",
@@ -6237,7 +6196,7 @@ const FinfitApp = {
                 <td><span style="font-size:11.5px;color:#64748b">${this.esc(d.fileSize || '1.2 MB')}</span></td>
                 <td><span style="font-size:11px;color:#475569;background:#f1f5f9;padding:2px 6px;border-radius:4px">${this.esc(d.uploadedBy || 'Admin')}</span></td>
                 <td style="text-align:right;white-space:nowrap">
-                  <button onclick="FinfitApp.downloadSampleDocument('${(d.fileName || 'Delivered_Document').replace(/'/g, "\\'")}')" class="op-btn" style="padding:4px 10px;font-size:11px;display:inline-flex;align-items:center;gap:4px">
+                  <button onclick="FinfitApp.downloadClientDeliverable('${this.jsArg(d.requestId)}','${this.jsArg(d.id)}')" class="op-btn" style="padding:4px 10px;font-size:11px;display:inline-flex;align-items:center;gap:4px">
                     <i class="fa-solid fa-download"></i> Download
                   </button>
                 </td>
@@ -6252,6 +6211,11 @@ const FinfitApp = {
         </div>
       </div>
     `;
+  },
+
+  async downloadClientDeliverable(requestId, fileId) {
+    const result = await FinfitAPI.openClientFile(requestId, fileId);
+    if (!result.success) this.showToast(result.error || 'Could not open this file.', 'danger');
   },
 
   /* ==================== KIOSK WORKSTATION INTERACTIVE MODALS ==================== */

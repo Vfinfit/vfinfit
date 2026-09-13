@@ -67,7 +67,10 @@ app.use('/api/auth', require('./auth-rate-limit').authRateLimit());
 app.post('/api/public/assistant', require('./auth-rate-limit').authRateLimit({limit:20}), require('./public-assistant').publicAssistant());
 require('./web-auth').installWebAuth(app, { identityService });
 app.post('/api/callback', require('../../../api/callback'));
-app.post('/api/auth/register', identityService.register);
+app.post('/api/auth/register', (req, res) => {
+  if (!browserOrigin(req)) return res.status(403).json({ success: false, error: 'Request origin is not allowed.' });
+  return identityService.register(req, res);
+});
 app.post('/api/auth/check-account', (req, res) => res.json({ success: true, message: 'Use sign-in or password recovery to continue.' }));
 const audit = require('./audit');
 const { randomUUID } = require('node:crypto');

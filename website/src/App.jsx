@@ -50,18 +50,18 @@ export default function App() {
     } catch (e) {}
   }, []);
 
-  // Directly route portal paths to dashboard.html with their dedicated role parameter
+  // Directly route portal paths to dashboard.html. Backend identity decides workspace authority.
   const path = window.location.pathname;
   if (path === '/client' || path.startsWith('/client/')) {
-    window.location.replace('/dashboard.html?role=CUSTOMER' + (window.location.search ? '&' + window.location.search.replace(/^\?/, '') : ''));
+    window.location.replace('/dashboard.html' + window.location.search);
     return <PageLoader />;
   }
   if (path === '/kiosk' || path.startsWith('/kiosk/')) {
-    window.location.replace('/dashboard.html?role=AGENT' + (window.location.search ? '&' + window.location.search.replace(/^\?/, '') : ''));
+    window.location.replace('/dashboard.html' + window.location.search);
     return <PageLoader />;
   }
   if (path === '/admin' || path.startsWith('/admin/')) {
-    window.location.replace('/dashboard.html?role=ADMIN' + (window.location.search ? '&' + window.location.search.replace(/^\?/, '') : ''));
+    window.location.replace('/dashboard.html' + window.location.search);
     return <PageLoader />;
   }
   if (['/employee', '/reset-password', '/dashboard'].some(p => path === p || path.startsWith(p + '/'))) {

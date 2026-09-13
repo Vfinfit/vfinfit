@@ -4,15 +4,46 @@
 
 const API_BASE = "/api/v1";
 
-let currentAuthUser = {
-  id: "usr_admin_01",
-  name: "Alexander Vance",
-  email: "admin@finfit.io",
-  phone: "+91 9876543210",
-  role: "ADMIN",
-  emailVerified: true,
-  phoneNumberVerified: true
-};
+let currentAuthUser = {};
+let clientPortalCache = null;
+let clientPortalFetchedAt = 0;
+
+async function portalRequest(path, options = {}) {
+  const response = await fetch('/api/portal' + path, {
+    ...options,
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    signal: AbortSignal.timeout(15000)
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) {
+    const error = new Error(data?.error || 'Client portal is temporarily unavailable. Please retry.');
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+async function clientPortal(force = false) {
+  if (!force && clientPortalCache && Date.now() - clientPortalFetchedAt < 5000) return clientPortalCache;
+  clientPortalCache = await portalRequest('/data');
+  clientPortalFetchedAt = Date.now();
+  return clientPortalCache;
+}
+
+function portalRequestRow(row) {
+  return {
+    ...row,
+    serviceId: row.serviceId || row.service?.id,
+    serviceName: row.serviceName || row.service?.name || 'Service Application',
+    customerId: row.customerId || row.customer?.id,
+    customerName: row.customer?.name || '',
+    customerEmail: row.customer?.email || '',
+    amount: Number(row.totalAmount || 0),
+    totalAmount: Number(row.totalAmount || 0)
+  };
+}
 
 const mockDB = {
   users: [
@@ -893,6 +924,17 @@ function resolveMock(endpoint, options) {
 
 window.FinfitAPI = {
   getCurrentUser: () => currentAuthUser,
+  fetchClientPortal: async (force = false) => {
+    try { return { success: true, data: await clientPortal(force) }; }
+    catch (error) { return { success: false, error: error.message, data: null }; }
+  },
+  openClientFile: async (requestId, fileId) => {
+    try {
+      const result = await portalRequest(`/requests/${encodeURIComponent(requestId)}/files/${encodeURIComponent(fileId)}`);
+      window.open(result.url, '_blank', 'noopener,noreferrer');
+      return { success: true };
+    } catch (error) { return { success: false, error: error.message }; }
+  },
   setCurrentRole: (role) => {
     currentAuthUser.role = role;
   },
@@ -912,6 +954,14 @@ window.FinfitAPI = {
 
   fetchCurrentUser: () => apiCall("/users/me"),
   updateProfile: async (data) => {
+    if (currentAuthUser.role === 'CUSTOMER') {
+      try {
+        const result = await portalRequest('/profile', { method: 'PATCH', body: JSON.stringify({ name: data.name, phone: data.phone }) });
+        currentAuthUser = { ...currentAuthUser, ...(result.user || {}) };
+        clientPortalCache = null;
+        return { success: true, data: currentAuthUser };
+      } catch (error) { return { success: false, error: error.message }; }
+    }
     if (data.name) currentAuthUser.name = data.name;
     if (data.email) currentAuthUser.email = data.email;
     if (data.phone) currentAuthUser.phone = data.phone;
@@ -2123,6 +2173,32 @@ window.FinfitAPI = {
   updateCustomerAttribution: (customerId, data) => apiCall(`/customers/${customerId}`, { method: "PUT", body: JSON.stringify(data) }),
 
   fetchInvoices: async (customerId) => {
+    if (currentAuthUser.role === 'CUSTOMER') {
+      try {
+        const portal = await clientPortal();
+        const results = await Promise.all((portal.requests || []).map(async request => {
+          const billing = await portalRequest(`/requests/${encodeURIComponent(request.id)}/billing`);
+          return (billing.invoices || []).map(invoice => {
+            const paidMinor = (billing.receipts || []).filter(receipt => receipt.invoice_id === invoice.id).reduce((sum, receipt) => sum + Number(receipt.amount_minor || 0), 0);
+            return {
+              id: invoice.id,
+              service_request_id: request.id,
+              serviceName: request.service?.name || 'Service Application',
+              subtotal: Number(invoice.subtotal_minor || 0) / 100,
+              taxAmount: Number(invoice.tax_minor || 0) / 100,
+              discountAmount: Number(invoice.discount_minor || 0) / 100,
+              totalAmount: Number(invoice.total_minor || 0) / 100,
+              amountPaid: paidMinor / 100,
+              status: Number(invoice.balance_minor) <= 0 ? 'PAID' : paidMinor > 0 ? 'PARTIAL' : 'UNPAID',
+              issuedDate: String(invoice.issued_at || invoice.created_at || '').slice(0, 10),
+              dueDate: String(invoice.due_at || '').slice(0, 10),
+              pdfUrl: `/api/portal/requests/${encodeURIComponent(request.id)}/billing/${encodeURIComponent(invoice.id)}/pdf`
+            };
+          });
+        }));
+        return { success: true, data: results.flat() };
+      } catch (error) { return { success: false, error: error.message, data: [] }; }
+    }
     try {
       const endpoint = customerId ? `/invoices?customerId=${encodeURIComponent(customerId)}` : "/invoices";
       const res = await apiCall(endpoint);
@@ -2331,6 +2407,10 @@ window.FinfitAPI = {
      it used to be `price: 1999` stamped onto every row, so the Services tab
      showed ₹1,999 for all of them regardless of what they cost. */
   fetchServices: async ({ includeInternal = false } = {}) => {
+    if (currentAuthUser.role === 'CUSTOMER') {
+      try { return { success: true, data: (await clientPortal()).services || [] }; }
+      catch (error) { return { success: false, error: error.message, data: [] }; }
+    }
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (!sb) return { success: false, error: "Auth client unavailable" };
 
@@ -2392,6 +2472,10 @@ window.FinfitAPI = {
   },
 
   fetchRequests: async () => {
+    if (currentAuthUser.role === 'CUSTOMER') {
+      try { return { success: true, data: ((await clientPortal()).requests || []).map(portalRequestRow) }; }
+      catch (error) { return { success: false, error: error.message, data: [] }; }
+    }
     let list = [];
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
@@ -2761,6 +2845,13 @@ window.FinfitAPI = {
   createRequest: async (data) => {
     const user = FinfitAPI.getCurrentUser();
     const reqUuid = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : 'sr_' + Date.now();
+    if (user?.role === 'CUSTOMER') {
+      try {
+        const result = await portalRequest('/requests', { method: 'POST', body: JSON.stringify({ requestId: reqUuid, serviceId: data.serviceId, notes: String(data.notes || '') }) });
+        clientPortalCache = null;
+        return { success: true, data: portalRequestRow(result.request) };
+      } catch (error) { return { success: false, error: error.message }; }
+    }
     const newReq = {
       id: reqUuid,
       serviceId: data.serviceId || "srv_tax_01",
@@ -3389,6 +3480,7 @@ window.FinfitAPI = {
 
   /* ==================== SUBSCRIPTION BUNDLES (SINGLE SOURCE OF TRUTH) ==================== */
   fetchSubscriptionBundles: async () => {
+    if (currentAuthUser.role === 'CUSTOMER') return { success: true, data: [] };
     const defaultBundles = [
       {
         id: "bundle_tax_shield",
@@ -3483,6 +3575,20 @@ window.FinfitAPI = {
 
   /* ==================== ADMIN CLIENT DELIVERY VAULT (PER CLIENT) ==================== */
   fetchClientDeliveryVault: async (customerId) => {
+    if (currentAuthUser.role === 'CUSTOMER') {
+      try {
+        const portal = await clientPortal();
+        const requestMap = new Map((portal.requests || []).map(request => [request.id, request]));
+        return { success: true, data: (portal.deliverables || []).map(file => ({
+          ...file,
+          requestId: file.serviceRequestId,
+          serviceName: requestMap.get(file.serviceRequestId)?.service?.name || 'Compliance deliverable',
+          fileSize: file.fileSize == null ? '' : `${Math.max(1, Math.ceil(Number(file.fileSize) / 1024))} KB`,
+          uploadedBy: 'VFinFit team',
+          deliveredAt: file.createdAt
+        })) };
+      } catch (error) { return { success: false, error: error.message, data: [] }; }
+    }
     try {
       const cacheKey = "finfit_delivery_vault_" + (customerId || "all");
       const stored = localStorage.getItem(cacheKey);
