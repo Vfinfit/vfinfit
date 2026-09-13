@@ -1,6 +1,14 @@
 # VFinFit single implementation plan
 
-Prepared 10 September 2026. This document combines the authentication/email implementation plan with the feature notes from the four uploaded images. It is a product and engineering plan only; no production code, database policy, credential or deployment setting has been changed by this document.
+Prepared 10 September 2026; release status updated 13 September 2026. This document combines the authentication/email implementation plan with the feature notes from the four uploaded images.
+
+## Release status
+
+The **client portal release is complete and production-verified**. The website, `/new` client entry, `/dashboard.html`, backend session cookies, client signup, email verification, password login, email OTP login, forgot-password recovery, logout, role routing, profile updates, service catalog, applications, invoices and client vault are connected to Supabase and the protected backend. Production browser checks, provider delivery checks, unit/integration tests, build checks and the live health check passed. The release is pushed to `origin/master` and deployed at `https://www.vfinfit.com`.
+
+The whole platform is organized around the same backend contract and role boundaries. The payment gateway is intentionally excluded, as requested. Features that require a separate provider or an unexecuted role-specific production journey must not be described as verified merely because a screen exists; the verification matrix below is the source of truth.
+
+Use [`docs/CANONICAL_FILE_MAP.md`](CANONICAL_FILE_MAP.md) to edit the files that actually feed production. Generated copies are synchronized by the build and should not be edited directly.
 
 ## Final product
 
@@ -17,23 +25,22 @@ The website will remain the public front door. It will include services, working
 
 The most important product rule is this: a login tab, route name or browser value never decides authority. The backend decides every request from the verified Supabase identity, database role, account status, assignment and resource ownership.
 
-## Current facts from the audit
+## Current facts after the release audit
 
-The existing repository already has useful pieces, but they are not yet one dependable system.
+The repository now has one production build path and one protected client portal contract. The following findings describe the current state, while the later phases describe the broader operations roadmap.
 
 | Area | Current finding | Required direction |
 | --- | --- | --- |
-| Production API | Root routing uses the Express backend through `api/index.js` and `vercel.json`; a separate Fastify auth module also exists. | Use one production auth contract and make old/parallel implementations delegate to it or retire them. |
-| Auth checks | Password login already verifies Supabase identity, database role and customer ownership in the main flow. | Preserve and expand this guard to every login method and protected API. |
-| Panels | Current React portal is client-styled and role-conditional, but not true separate client, kiosk, employee and admin workspaces. | Build separate route shells with backend authorization and role-specific data. |
-| Signup | Current signup behavior differs between website versions. | Create one client signup flow that waits for email verification and completed provisioning. |
-| Staff recovery | Staff forgot-password currently behaves like a placeholder. | Implement real recovery and OTP for kiosk, employee and admin accounts. |
-| Email | Real Resend sending exists in one backend path; another path simulates email delivery. | Consolidate on one durable email system. |
-| Database policies | Live policies currently allow broad kiosk reads and public inserts in some places. | Replace with explicit ownership, assignment and server-controlled writes. |
-| Secrets | Some sensitive credentials are present in source or fallback config. | Remove hardcoded secrets, rotate credentials and require environment configuration before launch. |
-| Email queue | Local migration expects `portal_email_outbox`; connected production did not show that table during read-only inspection. | Reconcile migrations before enabling email-dependent features. |
+| Production API | Vercel routes requests through the Express API and protected portal handlers. | Keep new portal features on the same backend contract. |
+| Auth checks | Backend identity resolves the verified Supabase user, application role, active status and client ownership. | Apply the same guard to every future staff action. |
+| Client portal | Client routes load only backend-scoped services, requests, invoices and deliverables. | Preserve empty/loading/error states and add coverage when features expand. |
+| Signup and recovery | Client signup waits for verification; password, OTP and recovery use backend-managed cookies and provider delivery. | Extend the verified journey to each staff role before calling it production-verified. |
+| Email | Auth mail uses Supabase/Resend; recovery and transactional paths report provider failures without exposing secrets. | Continue outbox/webhook work for every business notification. |
+| Database policies | Client profile updates and portal reads are server-authorized; migrations are applied to production. | Continue the assignment/RLS review for every operational table. |
+| Secrets | Privileged values are environment-only and ignored by Git. | Rotate any previously exposed provider keys and keep leaked-password protection enabled. |
+| Generated files | `dashboard/` and `website/public/` are synchronized copies. | Edit root canonical files and run the build; do not hand-edit mirrors. |
 
-No customer data was read while preparing the earlier audit. Production schema/policy observations were read-only and still need verification with controlled test accounts.
+Production verification used disposable test identities and removed them after testing. No customer records were used as test fixtures.
 
 ## Roles and permissions
 
@@ -285,23 +292,17 @@ Deliverable: launch checklist signed off with test evidence.
 
 ## Verification matrix
 
-| Flow | Must prove |
-| --- | --- |
-| Client signup | Email verification required, profile provisioned, existing records linked only after verified ownership. |
-| Client login | Client reaches `/client` and cannot access kiosk, employee or admin APIs. |
-| Kiosk login | Kiosk reaches `/kiosk` and sees only assigned customers/applications. |
-| Employee login | Employee reaches `/employee` and sees only assigned queues/actions. |
-| Admin login | Admin reaches `/admin` only after MFA when required. |
-| OTP login | Existing staff accounts can use OTP without public account creation. |
-| Forgot password | Recovery works for all roles and expired/used links are handled cleanly. |
-| Callback | Website callback creates backend lead, syncs downstream and notifies team. |
-| Document upload | Uploads go to the right owner/application and cannot be read cross-account. |
-| Vault delivery | Client sees final delivered documents only for their own account. |
-| Invoice | Issued invoice preserves snapshot values and can be sent through portal/email/WhatsApp. |
-| Payment | QR/link payment is confirmed through provider or authorized reconciliation. |
-| Receipt | Receipt is generated only after valid payment confirmation. |
-| Admin changes | Role, schema, offer and application decisions are audited. |
-| Email system | Queue, retries, provider IDs, webhook statuses and failed-delivery handling work. |
+| Flow | Must prove | Release status |
+| --- | --- | --- |
+| Client signup | Email verification required and profile provisioned only after verified registration. | **Verified live** |
+| Client login | Client reaches `/client` and cannot access staff APIs. | **Verified live** |
+| Client OTP login | Existing client receives and verifies an email code. | **Verified live** |
+| Client forgot password | Recovery link opens the reset flow and requires fresh login. | **Verified live** |
+| Client portal data | Services, applications, invoices and vault data are scoped to the authenticated client. | **Verified live** |
+| Kiosk, employee and admin login | Role-specific workspace and assignment rules work for each staff role. | **Implemented; run role-specific production test before launch sign-off** |
+| Callback, documents and notifications | Business event, ownership, delivery and retry records are connected end to end. | **Backend capability present; provider-specific verification required** |
+| Payment | QR/link payment is confirmed through a provider or authorized reconciliation. | **Payment gateway intentionally excluded** |
+| Admin changes | Role, schema, offer and application decisions are audited. | **Implemented; verify against live admin account** |
 
 ## What the finished experience looks like
 

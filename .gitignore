@@ -16,6 +16,8 @@ dist/
 .env*
 playwright-report/
 test-results/
+.playwright-cli/
+supabase/.temp/
 
 .vercel
 unwanted/
