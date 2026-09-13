@@ -26,7 +26,7 @@ The client portal is production-connected and verified end to end:
 - `npm run build`: passed; canonical assets synchronized.
 - Production health: database, backend, LLM and email reported configured/online.
 - Live client journey: signup, verification email, password login, OTP login, portal scope, request creation and recovery reset.
-- Live role checks: client `/client`, kiosk `/kiosk`, and admin `/admin` resolve to the correct backend roles; kiosk data is scoped, and admin mutation APIs return the expected MFA gate until AAL2 verification.
+- Live role checks: client `/client`, kiosk `/kiosk`, employee `/employee`, and admin `/admin` resolve to the correct backend roles; kiosk/employee data is scoped, and admin mutation APIs return the expected MFA gate until AAL2 verification.
 - Disposable verification identities were removed after testing.
 
 ## Scope boundary
