@@ -22,8 +22,10 @@ This is the source map for the production build. Edit the canonical files first,
 
 ## Documentation and archives
 
-`docs/VFINFIT_SINGLE_IMPLEMENTATION_PLAN.md` is the authoritative plan. `docs/archive/`, `scratch/`, `output/`, audit exports, and old reports are reference material only and must not be used as implementation sources.
+`docs/VFINFIT_SINGLE_IMPLEMENTATION_PLAN.md` is the authoritative plan. `rarely used/` contains historical snapshots, audit exports, old reports, and scratch material; it has no runtime imports and must not be used as an implementation source. `FINFIT_RND_REPORT.md` remains at the repository root because the backend knowledge loader reads it at startup.
+
+The root `rarely used/` folder is intentionally separate from runtime folders. Keep new code, migrations, tests, and deploy configuration in their canonical locations above; archive only material with no production or build reference.
 
 ## Never commit
 
-Environment files, Playwright sessions, Supabase CLI cache, build output, and deployment metadata are ignored: `extra.env`, `.env*`, `.playwright-cli/`, `supabase/.temp/`, `website/dist/`, and `.vercel/`.
+Environment files, Playwright sessions, Supabase CLI cache, build output, and deployment metadata are ignored: `extra.env`, `.env*`, `.playwright-cli/`, `supabase/.temp/`, `website/dist/`, and `.vercel/`. Local `output/` and `scratch/` folders are also generated or working state and are not part of the deployable source tree.

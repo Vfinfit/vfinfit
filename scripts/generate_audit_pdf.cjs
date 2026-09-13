@@ -4,7 +4,9 @@ const fs = require('fs');
 
 async function generateAuditPdf() {
   const rootDir = path.resolve(__dirname, '..');
-  const outputPath = path.join(rootDir, 'audit.pdf');
+  const outputDir = path.join(rootDir, 'rarely used', 'exports');
+  fs.mkdirSync(outputDir, { recursive: true });
+  const outputPath = path.join(outputDir, 'audit-root.pdf');
   const logoPath = path.join(rootDir, 'website', 'public', 'vfinfit-logo-blue-horizontal.png');
   let logoBase64 = '';
   if (fs.existsSync(logoPath)) {

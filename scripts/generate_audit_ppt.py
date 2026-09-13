@@ -648,7 +648,9 @@ def create_presentation():
             p_i.font.size = Pt(10)
             p_i.font.color.rgb = RGBColor(203, 213, 225)
 
-    output_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'VFinFit_Implementation_Audit_Report.pptx'))
+    output_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'rarely used', 'exports'))
+    os.makedirs(output_dir, exist_ok=True)
+    output_path = os.path.join(output_dir, 'VFinFit_Implementation_Audit_Report.pptx')
     prs.save(output_path)
     print(f"Presentation successfully saved to: {output_path}")
 
