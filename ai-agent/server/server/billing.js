@@ -18,6 +18,11 @@ function invoiceTotals(body) {
   return {items,subtotal_minor:subtotal,discount_minor:discount,tax_minor:tax,total_minor:total,tax_bps:taxBps};
 }
 function installBilling(app,{wrap,store,ownRequest}) {
+  async function portalNotice(eventKey,request,eventType,title,body){
+    const customer=await store.rows(`customer?id=eq.${encodeURIComponent(request.customerId)}&select=userId&limit=1`);
+    if(!customer[0]?.userId)return;
+    await store.call('/rest/v1/portal_notifications?on_conflict=event_key',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify({event_key:eventKey,recipient_user_id:customer[0].userId,event_type:eventType,title,body,request_id:request.id})});
+  }
   const base='/api/portal/requests/:id/billing';
   app.get(base+'/:invoiceId/pdf',wrap(async(req,res)=>{
     const request=await ownRequest(req,req.params.id);
@@ -67,6 +72,7 @@ function installBilling(app,{wrap,store,ownRequest}) {
     let totals;try{totals=invoiceTotals(values);totals.coupon_code=values.couponCode||null;}catch(e){return res.status(400).json({error:e.message});}
     if(!/^[a-f0-9-]{36}$/i.test(req.body?.id||''))return res.status(400).json({error:'Invoice identifier is required.'});
     const result=await store.call('/rest/v1/rpc/portal_issue_invoice',{method:'POST',body:JSON.stringify({invoice_id:req.body.id,request_id:request.id,actor_id:req.authUser.id,details:totals})});
+    await portalNotice('INVOICE_ISSUED:'+result.id,request,'INVOICE_ISSUED','Invoice issued',`Invoice ${result.number} is ready in your portal.`);
     res.status(201).json(result);
   }));
   app.post(base+'/:invoiceId/reconcile',wrap(async(req,res)=>{
@@ -76,6 +82,7 @@ function installBilling(app,{wrap,store,ownRequest}) {
     let amount;try{amount=minor(req.body?.amount);}catch(e){return res.status(400).json({error:e.message});}
     if(!amount||typeof req.body.reference!=='string'||req.body.reference.trim().length<4||req.body.reference.length>150||!['UPI','BANK_TRANSFER','CASH'].includes(req.body.method))return res.status(400).json({error:'Provide the confirmed amount, method and bank or cash reconciliation reference.'});
     const result=await store.call('/rest/v1/rpc/portal_reconcile_invoice',{method:'POST',body:JSON.stringify({invoice_id:req.params.invoiceId,request_id:request.id,actor_id:req.authUser.id,amount_minor:amount,payment_method:req.body.method,payment_reference:req.body.reference.trim()})});
+    await portalNotice('RECEIPT_ISSUED:'+result.id,request,'RECEIPT_ISSUED','Payment receipt issued',`Receipt ${result.number} is ready in your portal.`);
     res.json(result);
   }));
   app.post(base+'/:invoiceId/notify',wrap(async(req,res)=>{
@@ -86,18 +93,19 @@ function installBilling(app,{wrap,store,ownRequest}) {
     if(!rows[0])return res.status(404).json({error:'Invoice not found.'});
     const invoice=rows[0];
     let event='INVOICE_ISSUED',payload={invoice_number:invoice.number,amount:(invoice.total_minor/100).toFixed(2),currency:'INR'};
+    let receipt;
     if(req.body?.kind==='receipt'){
       const receipts=await store.rows(`billing_receipts?invoice_id=eq.${invoice.id}&select=*&order=created_at.desc`);
       if(!receipts.length)return res.status(409).json({error:'No confirmed payment receipt exists for this invoice.'});
-      event='RECEIPT_ISSUED';payload={...payload,receipt_number:receipts[0].number,amount:(receipts[0].amount_minor/100).toFixed(2)};
+      receipt=receipts[0];event='RECEIPT_ISSUED';payload={...payload,receipt_number:receipt.number,receipt_id:receipt.id,amount:(receipt.amount_minor/100).toFixed(2)};
     }
     payload.invoice_id=invoice.id;
     if(req.body?.channel==='whatsapp'){
-      if(event!=='INVOICE_ISSUED')return res.status(400).json({error:'WhatsApp receipt template is not configured.'});
       const phone=String(invoice.customer_snapshot.phone||'').replace(/\D/g,'');
       if(!/^(91)?[6-9]\d{9}$/.test(phone))return res.status(400).json({error:'A valid customer mobile number is required.'});
-      if(!process.env.WHATSAPP_INVOICE_TEMPLATE_NAME)return res.status(503).json({error:'WhatsApp invoice template is not configured.'});
-      await store.call('/rest/v1/portal_delivery_outbox',{method:'POST',body:JSON.stringify({event_key:'INVOICE:'+invoice.id+':'+randomUUID(),channel:'whatsapp',payload:{kind:'invoice',invoice_id:invoice.id,to:phone.length===10?'91'+phone:phone}})});
+      const template=receipt?process.env.WHATSAPP_RECEIPT_TEMPLATE_NAME:process.env.WHATSAPP_INVOICE_TEMPLATE_NAME;
+      if(!template)return res.status(503).json({error:`WhatsApp ${receipt?'receipt':'invoice'} template is not configured.`});
+      await store.call('/rest/v1/portal_delivery_outbox',{method:'POST',body:JSON.stringify({event_key:(receipt?'RECEIPT:'+receipt.id:'INVOICE:'+invoice.id)+':'+randomUUID(),channel:'whatsapp',payload:{kind:receipt?'receipt':'invoice',invoice_id:invoice.id,receipt_id:receipt?.id||null,to:phone.length===10?'91'+phone:phone}})});
     }else await store.call('/rest/v1/portal_email_outbox',{method:'POST',body:JSON.stringify({event_key:event+':REMINDER:'+invoice.id+':'+randomUUID(),event_type:event,recipient:invoice.customer_snapshot.email,payload})});
     res.json({success:true,status:'queued'});
   }));

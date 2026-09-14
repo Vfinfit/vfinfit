@@ -46,3 +46,17 @@ test('client profile update uses authenticated user id only',async t=>{
  const response=await request('/profile','PATCH',{name:'Updated Client',phone:'+91 9876543210',userId:otherId});
  assert.equal(response.status,200,await response.text());assert.equal(payload.actor_user_id,userId);assert.equal(payload.display_name,'Updated Client');
 });
+test('application creation uses the atomic lifecycle RPC and submits explicitly',async t=>{
+ let payload;
+ const {request}=await harness(t,'CUSTOMER',()=>[],async(path,options)=>{assert.match(path,/portal_create_request/);payload=JSON.parse(options.body);return {created:true,request:{id:requestId,status:'SUBMITTED'}};});
+ const response=await request('/requests','POST',{serviceId:requestId,requestId,submit:true});
+ assert.equal(response.status,201,await response.text());assert.equal(payload.p_actor_id,userId);assert.equal(payload.p_customer_id,userId);assert.equal(payload.p_submit,true);
+});
+test('status changes require a reason and use the reason-aware RPC',async t=>{
+ let payload;
+ const row={id:requestId,customerId:userId,status:'DRAFT'};
+ const {request}=await harness(t,'CUSTOMER',q=>q.startsWith('service_request?')?[row]:[],async(path,options)=>{payload=JSON.parse(options.body);return {request:{...row,status:'SUBMITTED'}};});
+ assert.equal((await request(`/requests/${requestId}`,'PATCH',{status:'SUBMITTED'})).status,400);
+ const response=await request(`/requests/${requestId}`,'PATCH',{status:'SUBMITTED',reason:'Client confirmed submission'});
+ assert.equal(response.status,200,await response.text());assert.equal(payload.p_reason,'Client confirmed submission');
+});

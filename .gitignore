@@ -18,6 +18,7 @@ playwright-report/
 test-results/
 .playwright-cli/
 supabase/.temp/
+tmp/
 
 .vercel
 unwanted/

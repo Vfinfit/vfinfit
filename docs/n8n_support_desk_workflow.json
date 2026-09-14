@@ -1,5 +1,5 @@
 {
-  "name": "VFinFit Support Desk -> OpenAI -> WhatsApp Direct Relay",
+  "name": "VFinFit Support Desk to OpenAI to WhatsApp",
   "nodes": [
     {
       "parameters": {
@@ -13,10 +13,7 @@
       "name": "Incoming Support Ticket Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 1,
-      "position": [
-        250,
-        300
-      ]
+      "position": [250, 300]
     },
     {
       "parameters": {
@@ -27,7 +24,7 @@
           "parameters": [
             {
               "name": "Authorization",
-              "value": "Bearer YOUR_OPENAI_API_KEY"
+              "value": "=Bearer {{ $env.OPENAI_API_KEY }}"
             },
             {
               "name": "Content-Type",
@@ -37,30 +34,25 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"model\": \"gpt-4o-mini\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are the VFinFit AI Assistant. Summarize employee technical support tickets and role customization requests into a clean, concise WhatsApp alert message with emojis.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Ticket ID: {{ $json.body.ticketId }}\\nEmployee: {{ $json.body.employeeName }}\\nRole: {{ $json.body.employeeRole }}\\nPhone: {{ $json.body.whatsappNumber }}\\nCategory: {{ $json.body.requestCategory }}\\nPriority: {{ $json.body.priority }}\\nRole Customization Requested: {{ $json.body.roleCustomization }}\\nTechnical Issue: {{ $json.body.issueDescription }}\"\n    }\n  ],\n  \"temperature\": 0.3\n}"
+        "jsonBody": "={\n  \"model\": \"gpt-4o-mini\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"Summarize the VFinFit support ticket as a concise operational alert. Do not invent facts.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Ticket ID: {{ $json.body.ticketId }}\\nEmployee: {{ $json.body.employeeName }}\\nRole: {{ $json.body.employeeRole }}\\nCategory: {{ $json.body.requestCategory }}\\nPriority: {{ $json.body.priority }}\\nRequested change: {{ $json.body.roleCustomization }}\\nIssue: {{ $json.body.issueDescription }}\"\n    }\n  ],\n  \"temperature\": 0.2\n}"
       },
-      "id": "node-openai-3",
-      "name": "Summarize Ticket via OpenAI API",
+      "id": "node-openai-2",
+      "name": "Summarize Ticket",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 3,
-      "position": [
-        500,
-        300
-      ]
+      "position": [500, 300]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "https://graph.facebook.com/v18.0/1178601808679132/messages",
+        "url": "=https://graph.facebook.com/v23.0/{{ $env.WHATSAPP_PHONE_NUMBER_ID }}/messages",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "Authorization",
-              "value": "Bearer EAGHzvnfwkT8BSUihsQosd0zmi6PXlWlDCL9zZCIkWfg9ptmmDjamLjd3zHJB5lxZBXYjKGP8y2E1M5R0mE5V6YjTi9MHV5XL35FybmZBHCiT8mTXfWt2zd74EwkzHIs3GqI5Q4wdTLkKt6X46ZCmdKhHeCGpig9KPUfhZAEYKidcGtRxA2K7Dt6JdevjblGZAVZBQZDZD"
+              "value": "=Bearer {{ $env.WHATSAPP_ACCESS_TOKEN }}"
             },
-
-
             {
               "name": "Content-Type",
               "value": "application/json"
@@ -69,40 +61,31 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"messaging_product\": \"whatsapp\",\n  \"recipient_type\": \"individual\",\n  \"to\": \"919905358035\",\n  \"type\": \"text\",\n  \"text\": {\n    \"preview_url\": false,\n    \"body\": $json.choices[0].message.content\n  }\n}"
+        "jsonBody": "={\n  \"messaging_product\": \"whatsapp\",\n  \"recipient_type\": \"individual\",\n  \"to\": \"{{ $env.WHATSAPP_ADMIN_NUMBER }}\",\n  \"type\": \"text\",\n  \"text\": {\n    \"preview_url\": false,\n    \"body\": \"{{ $json.choices[0].message.content }}\"\n  }\n}"
       },
-      "id": "node-whatsapp-5",
-      "name": "Dispatch to Admin WhatsApp Bot",
+      "id": "node-whatsapp-3",
+      "name": "Send Admin WhatsApp Alert",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 3,
-      "position": [
-        750,
-        300
-      ]
+      "position": [750, 300]
     }
   ],
   "connections": {
     "Incoming Support Ticket Webhook": {
-      "main": [
-        [
-          {
-            "node": "Summarize Ticket via OpenAI API",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
+      "main": [[{
+        "node": "Summarize Ticket",
+        "type": "main",
+        "index": 0
+      }]]
     },
-    "Summarize Ticket via OpenAI API": {
-      "main": [
-        [
-          {
-            "node": "Dispatch to Admin WhatsApp Bot",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
+    "Summarize Ticket": {
+      "main": [[{
+        "node": "Send Admin WhatsApp Alert",
+        "type": "main",
+        "index": 0
+      }]]
     }
-  }
+  },
+  "active": false,
+  "settings": {}
 }

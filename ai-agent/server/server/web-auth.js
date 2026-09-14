@@ -11,6 +11,7 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
   });
   const email = value => String(value || '').trim().toLowerCase();
+  const redirectOrigin = req => String(env.PUBLIC_SITE_URL || req.get('origin') || '').split(',')[0].replace(/\/$/, '');
   const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 254;
   const route = fn => async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
@@ -53,7 +54,7 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
     const address = email(req.body?.email);
     if (!validEmail(address)) return res.status(400).json({ error: 'Enter a valid email.' });
     try {
-      const { data, error } = await adminClient().auth.admin.generateLink({ type: 'recovery', email: address, options: { redirectTo: req.get('origin') + '/reset-password' } });
+      const { data, error } = await adminClient().auth.admin.generateLink({ type: 'recovery', email: address, options: { redirectTo: redirectOrigin(req) + '/reset-password' } });
       const link = data?.properties?.action_link;
       if (!error && link) {
         const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:28px"><h2 style="color:#1D24AB">Reset your VFinFit password</h2><p>Use this secure, single-use link to choose a new password.</p><p><a href="${link}" style="display:inline-block;background:#1D24AB;color:white;padding:12px 20px;border-radius:6px;text-decoration:none">Reset password</a></p><p style="color:#64748b;font-size:12px">If you did not request this, you can ignore this email.</p></div>`;
@@ -67,7 +68,7 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
   }));
   app.post('/api/auth/resend', route(async (req, res) => {
     if (!validEmail(email(req.body?.email))) return res.status(400).json({ error: 'Enter a valid email.' });
-    const { error } = await client().auth.resend({ type: 'signup', email: email(req.body.email), options: { emailRedirectTo: req.get('origin') + '/dashboard.html' } });
+    const { error } = await client().auth.resend({ type: 'signup', email: email(req.body.email), options: { emailRedirectTo: redirectOrigin(req) + '/dashboard.html' } });
     if (error && (error.status === 429 || error.status >= 500)) return res.status(error.status === 429 ? 429 : 503).json({ error: 'Unable to resend verification right now.' });
     res.json({ success: true });
   }));

@@ -12,9 +12,9 @@ export default defineConfig({
       configureServer(server) {
         server.middlewares.use((req, res, next) => {
           const url = (req.url || '').split('?')[0];
-          if (['/client', '/kiosk', '/employee', '/admin', '/reset-password', '/dashboard'].includes(url)) {
+          if (['/client', '/reset-password', '/dashboard'].includes(url)) {
             req.url = '/dashboard.html' + (req.url.includes('?') ? '?' + req.url.split('?')[1] : '');
-          } else if (url === '/portal') {
+          } else if (['/portal','/kiosk','/employee','/admin'].includes(url)) {
             req.url = '/portal.html' + (req.url.includes('?') ? '?' + req.url.split('?')[1] : '');
           }
           next();

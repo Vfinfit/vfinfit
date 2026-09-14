@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
 const { installWebAuth } = require('../ai-agent/server/server/web-auth');
-const { protectCookieWrites } = require('../ai-agent/server/server/session-cookies');
+const { browserOrigin, protectCookieWrites } = require('../ai-agent/server/server/session-cookies');
 const { createIdentityService } = require('../ai-agent/server/server/auth');
 const env = { NODE_ENV:'production', PUBLIC_SITE_URL:'https://finfit.test' };
 async function harness(t, identity = { user:{id:'u1',role:'CUSTOMER'},customer:{id:'c1',userId:'u1'} }) {
@@ -28,6 +28,10 @@ test('web login sets Secure HttpOnly cookies and never returns credentials',asyn
 test('login rejects cross-origin requests before issuing a session',async t=>{
   const {post}=await harness(t);const response=await post('login',{email:'client@example.test',password:'password'},{origin:'https://attacker.test'});
   assert.equal(response.status,403);assert.equal(response.headers.get('set-cookie'),null);
+});
+test('Vercel deployment host is an allowed same-deployment auth origin',()=>{
+ const req={get:name=>name==='origin'?'https://preview.example.vercel.app':undefined};
+ assert.equal(browserOrigin(req,{NODE_ENV:'production',VERCEL:'1',VERCEL_URL:'preview.example.vercel.app'}),true);
 });
 test('unprovisioned identities cannot obtain web cookies',async t=>{
   const {post}=await harness(t,{error:'Unregistered',status:403});const response=await post('login',{email:'client@example.test',password:'password'});

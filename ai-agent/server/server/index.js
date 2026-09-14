@@ -71,6 +71,10 @@ app.post('/api/auth/register', (req, res) => {
   if (!browserOrigin(req)) return res.status(403).json({ success: false, error: 'Request origin is not allowed.' });
   return identityService.register(req, res);
 });
+app.post('/api/auth/change-registration-email', (req, res) => {
+  if (!browserOrigin(req)) return res.status(403).json({ error: 'Request origin is not allowed.' });
+  return identityService.changePendingEmail(req, res);
+});
 app.post('/api/auth/check-account', (req, res) => res.json({ success: true, message: 'Use sign-in or password recovery to continue.' }));
 const audit = require('./audit');
 const { randomUUID } = require('node:crypto');
@@ -92,6 +96,7 @@ app.get('/api/auth/me', requireClientAuth, (req, res) => {
     user: req.authUser,
     customer: req.client,
     kiosk: req.kiosk,
+    employeeProfile: req.employeeProfile,
     auth_user_id: req.authUser.id,
     role: req.authUser.role,
     client_id: req.clientId,
@@ -136,7 +141,7 @@ app.post('/api/admin/impersonate', requireClientAuth, wrap(async (req, res) => {
     details: { targetEmail: targetUser.email, targetRole: targetUser.role }
   });
 
-  const targetWorkspace = targetUser.role === 'ADMIN' ? '/admin' : targetUser.role === 'AGENT' ? '/kiosk' : '/client';
+  const targetWorkspace = { ADMIN:'/admin', AGENT:'/kiosk', EMPLOYEE:'/employee', CUSTOMER:'/client' }[targetUser.role];
   res.json({
     success: true,
     targetUser,
@@ -207,6 +212,7 @@ app.patch('/api/admin/users/:id', requireClientAuth, wrap(async (req, res) => {
   if (status !== undefined) update.status = status;
 
   await identityService.request('/rest/v1/rpc/portal_change_account',{method:'POST',body:JSON.stringify({actor_id:req.authUser.id,target_id:id,changes:update})});
+  if(status==='ACTIVE')await identityService.request('/auth/v1/admin/users/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify({ban_duration:'none'})});
   res.json({success:true,updated:update});
 }));
 
@@ -239,6 +245,33 @@ app.post('/api/admin/users/:id/revoke-sessions',requireClientAuth,wrap(async(req
  await identityService.request('/rest/v1/portal_session_revocations?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({user_id:req.params.id,revoked_before:new Date().toISOString()})});
  await recordAudit({actorId:req.authUser.id,action:'USER_SESSIONS_REVOKED',entityId:req.params.id});
  res.json({success:true});
+}));
+app.post('/api/admin/users/:id/reset-mfa',requireClientAuth,wrap(async(req,res)=>{
+ if(req.authUser.role!=='ADMIN'||req.isImpersonating)return res.status(403).json({error:'Administrator access required.'});
+ if(req.params.id===req.authUser.id)return res.status(409).json({error:'Another administrator must reset your MFA.'});
+ const {createClient}=require('@supabase/supabase-js');
+ const client=createClient(process.env.SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY||process.env.SUPABASE_SERVICE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+ const listed=await client.auth.admin.mfa.listFactors({userId:req.params.id});
+ if(listed.error)throw listed.error;
+ for(const factor of listed.data?.factors||[]){const removed=await client.auth.admin.mfa.deleteFactor({userId:req.params.id,id:factor.id});if(removed.error)throw removed.error;}
+ await identityService.request('/rest/v1/portal_session_revocations?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({user_id:req.params.id,revoked_before:new Date().toISOString()})});
+ await recordAudit({actorId:req.authUser.id,action:'USER_MFA_RESET',entityId:req.params.id,details:{factorCount:listed.data?.factors?.length||0}});
+ res.json({success:true,message:'MFA factors removed. The administrator must enroll again after signing in.'});
+}));
+app.delete('/api/admin/users/:id',requireClientAuth,wrap(async(req,res)=>{
+ if(req.authUser.role!=='ADMIN'||req.isImpersonating)return res.status(403).json({error:'Administrator access required.'});
+ if(req.params.id===req.authUser.id)return res.status(409).json({error:'Another administrator must archive your account.'});
+ const rows=await identityService.request('/rest/v1/user?id=eq.'+encodeURIComponent(req.params.id)+'&select=id,role,status&limit=1');
+ if(!rows?.length)return res.status(404).json({error:'User not found.'});
+ if(rows[0].role==='ADMIN'&&rows[0].status==='ACTIVE'){
+  const other=await identityService.request('/rest/v1/user?role=eq.ADMIN&status=eq.ACTIVE&id=neq.'+encodeURIComponent(req.params.id)+'&select=id&limit=1');
+  if(!other?.length)return res.status(409).json({error:'Cannot archive the last active administrator.'});
+ }
+ await identityService.request('/rest/v1/rpc/portal_change_account',{method:'POST',body:JSON.stringify({actor_id:req.authUser.id,target_id:req.params.id,changes:{status:'ARCHIVED'}})});
+ await identityService.request('/auth/v1/admin/users/'+encodeURIComponent(req.params.id),{method:'PUT',body:JSON.stringify({ban_duration:'876000h'})});
+ await identityService.request('/rest/v1/portal_session_revocations?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({user_id:req.params.id,revoked_before:new Date().toISOString()})});
+ await recordAudit({actorId:req.authUser.id,action:'USER_ARCHIVED',entityId:req.params.id});
+ res.json({success:true,status:'ARCHIVED'});
 }));
 
 app.get('/api/admin/audit-logs', requireClientAuth, wrap(async (req, res) => {
@@ -383,7 +416,9 @@ app.get(["/api/health", "/health"], wrap(async (req, res) => {
   // to "the button did nothing" from the dashboard — report it here so the
   // cause is visible without shell access to the deployment.
   const email = process.env.RESEND_API_KEY ? "configured" : "no-api-key";
-  res.json({ status: "ok", provider: agent.PROVIDER, model: agent.MODEL, db: db.MODE, llm, email, emailFrom: process.env.EMAIL_FROM || null });
+  const assistant=require('./public-assistant').getAssistantHealth();
+  if(assistant.status==='provider-degraded'||assistant.status==='data-degraded')llm='degraded';
+  res.json({ status: "ok", provider: agent.PROVIDER, model: agent.MODEL, db: db.MODE, llm, publicAssistant:assistant, email, emailFrom: process.env.EMAIL_FROM || null });
 }));
 
 // CANONICAL FINANCIAL SERVICE ENDPOINTS (Single Source of Truth)

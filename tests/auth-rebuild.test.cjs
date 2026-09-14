@@ -6,8 +6,9 @@ const path = require('path');
 // Import the production Express app
 const app = require('../ai-agent/server/server/index');
 
-const SUPABASE_URL = 'https://soxsxeubcnmkmilgkhus.supabase.co';
-const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNveHN4ZXViY25ta21pbGdraHVzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxMTQwNjQsImV4cCI6MjA5OTY5MDA2NH0.2iK9x25v9gs-AGEXSEdVlthZAXTUMdVE_ZaoUQ9T4xk';
+const publicConfig = require('../config/public-auth.json');
+const SUPABASE_URL = process.env.SUPABASE_URL || publicConfig.url;
+const ANON_KEY = process.env.SUPABASE_ANON_KEY || publicConfig.anonKey;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY;
 if (!SERVICE_KEY || process.env.RUN_LIVE_AUTH_TESTS !== 'true') throw new Error('Live auth tests require explicit RUN_LIVE_AUTH_TESTS=true and a server credential.');
 
@@ -21,10 +22,11 @@ const BASE_URL = `http://127.0.0.1:${TEST_PORT}`;
 
 // Test Accounts
 const CREDENTIALS = {
-  ADMIN: { email: 'admin@finfit.in', password: 'FinFit@Admin2025!' },
-  KIOSK: { email: 'kiosk_patna@finfit.in', password: 'FinFit@Kiosk2025!' },
-  CLIENT: { email: 'client_test@finfit.in', password: 'FinFit@Client2025!' }
+  ADMIN: { email: process.env.LIVE_TEST_ADMIN_EMAIL, password: process.env.LIVE_TEST_ADMIN_PASSWORD },
+  KIOSK: { email: process.env.LIVE_TEST_KIOSK_EMAIL, password: process.env.LIVE_TEST_KIOSK_PASSWORD },
+  CLIENT: { email: process.env.LIVE_TEST_CLIENT_EMAIL, password: process.env.LIVE_TEST_CLIENT_PASSWORD }
 };
+if(Object.values(CREDENTIALS).some(item=>!item.email||!item.password))throw new Error('Live test account credentials must be supplied through ignored environment variables.');
 
 const results = [];
 

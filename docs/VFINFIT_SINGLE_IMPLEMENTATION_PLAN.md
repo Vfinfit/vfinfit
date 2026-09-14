@@ -1,12 +1,12 @@
 # VFinFit single implementation plan
 
-Prepared 10 September 2026; release status updated 13 September 2026. This document combines the authentication/email implementation plan with the feature notes from the four uploaded images.
+Prepared 10 September 2026; release status updated 14 September 2026. This document combines the authentication/email implementation plan with the feature notes from the four uploaded images.
 
 ## Release status
 
-The **client portal release is complete and production-verified**. The website, `/new` client entry, `/dashboard.html`, backend session cookies, client signup, email verification, password login, email OTP login, forgot-password recovery, logout, role routing, profile updates, service catalog, applications, invoices and client vault are connected to Supabase and the protected backend. Production browser checks, provider delivery checks, unit/integration tests, build checks and the live health check passed. The release is pushed to `origin/master` and deployed at `https://www.vfinfit.com`.
+The **non-payment-gateway platform is implemented and production-verified**. The website, `/new` client entry, `/dashboard.html`, client, kiosk, employee and administrator workspaces, backend sessions, signup, email verification, password login, email OTP, recovery, logout, role routing, assignments, service applications, documents, vault, billing records, callbacks, notification queues, public/admin AI boundaries and browser extension access are connected to Supabase and the protected backend. The production role journeys, real auth email delivery, callback database/Google Sheet delivery, unit/integration tests, build, browser tests and health checks passed at `https://www.vfinfit.com`.
 
-The whole platform is organized around the same backend contract and role boundaries. The payment gateway is intentionally excluded, as requested. Features that require a separate provider or an unexecuted role-specific production journey must not be described as verified merely because a screen exists; the verification matrix below is the source of truth.
+The whole platform uses the same backend contract and role boundaries. The payment gateway is intentionally excluded. Meta WhatsApp delivery is correctly queued and observable but cannot be called provider-complete until a Meta business administrator grants the token's system user the WABA `DEVELOP` task and Meta approves the new callback and receipt templates. Supabase leaked-password protection and provider credential rotation also require the corresponding provider consoles. The verification matrix below separates working application behavior from those external account controls.
 
 Use [`docs/CANONICAL_FILE_MAP.md`](CANONICAL_FILE_MAP.md) to edit the files that actually feed production. Generated copies are synchronized by the build and should not be edited directly.
 
@@ -27,17 +27,18 @@ The most important product rule is this: a login tab, route name or browser valu
 
 ## Current facts after the release audit
 
-The repository now has one production build path and one protected client portal contract. The following findings describe the current state, while the later phases describe the broader operations roadmap.
+The repository now has one production build path and one protected contract for all four roles. The following findings describe the released state and the provider controls that still require account-owner access.
 
 | Area | Current finding | Required direction |
 | --- | --- | --- |
 | Production API | Vercel routes requests through the Express API and protected portal handlers. | Keep new portal features on the same backend contract. |
-| Auth checks | Backend identity resolves the verified Supabase user, application role, active status and client ownership. | Apply the same guard to every future staff action. |
-| Client portal | Client routes load only backend-scoped services, requests, invoices and deliverables. | Preserve empty/loading/error states and add coverage when features expand. |
-| Signup and recovery | Client signup waits for verification; password, OTP and recovery use backend-managed cookies and provider delivery. | Extend the verified journey to each staff role before calling it production-verified. |
-| Email | Auth mail uses Supabase/Resend; recovery and transactional paths report provider failures without exposing secrets. | Continue outbox/webhook work for every business notification. |
-| Database policies | Client profile updates and portal reads are server-authorized; migrations are applied to production. | Continue the assignment/RLS review for every operational table. |
-| Secrets | Privileged values are environment-only and ignored by Git. | Rotate any previously exposed provider keys and keep leaked-password protection enabled. |
+| Auth checks | Backend identity resolves verified email, role, status, MFA, client ownership, kiosk assignment and employee profile. | Preserve the same guard for every future action. |
+| Client portal | Client routes load only backend-scoped services, requests, invoices, notifications and deliverables. | Preserve empty/loading/error states and add coverage when features expand. |
+| Staff workspaces | Kiosk, employee and administrator password sessions and role routes passed the production smoke suite. | Keep staff creation invitation-only and review assignments regularly. |
+| Signup and recovery | Signup waits for verification; password, OTP and recovery use backend-managed cookies and real provider delivery. | Monitor delivery and abuse rate limits. |
+| Email | Auth mail and durable transactional outbox delivery use Supabase/Resend with signed webhook reconciliation. | Monitor bounce/failure activity and rotate provider secrets. |
+| Database policies | Operational browser access is default-deny; backend ownership and assignment checks and migrations are applied to production. | Review new tables/functions before each release. |
+| Secrets | Privileged values are environment-only and ignored by Git; active clients use a modern publishable Supabase key. | Rotate provider keys present in private Git history and enable leaked-password protection through an authorized provider console. |
 | Generated files | `dashboard/` and `website/public/` are synchronized copies. | Edit root canonical files and run the build; do not hand-edit mirrors. |
 
 Production verification used disposable test identities and removed them after testing. No customer records were used as test fixtures.
@@ -299,16 +300,19 @@ Deliverable: launch checklist signed off with test evidence.
 | Client OTP login | Existing client receives and verifies an email code. | **Verified live** |
 | Client forgot password | Recovery link opens the reset flow and requires fresh login. | **Verified live** |
 | Client portal data | Services, applications, invoices and vault data are scoped to the authenticated client. | **Verified live** |
-| Kiosk, employee and admin login | Role-specific workspace and assignment rules work for each staff role. | **Kiosk and employee live journeys verified; admin role gate and MFA requirement verified** |
-| Callback, documents and notifications | Business event, ownership, delivery and retry records are connected end to end. | **Backend capability present; provider-specific verification required** |
+| Kiosk, employee and admin login | Role-specific workspace and assignment rules work for each staff role. | **Verified live for all three staff roles; admin MFA gate verified** |
+| Callback and Google Sheet | Database-first capture and downstream delivery are connected. | **Verified live** |
+| Documents and client vault | Ownership, assignment, file checks, cleanup and final delivery rules are enforced. | **Implemented and covered by authorization/integration tests** |
+| Email notifications | Durable queue, retries, Resend IDs and signed webhook events work. | **Verified live, including real auth-email delivery** |
+| WhatsApp notifications | Durable jobs reach the configured Meta account and use approved templates. | **Application path verified; blocked by Meta WABA `DEVELOP` grant and two pending templates** |
 | Payment | QR/link payment is confirmed through a provider or authorized reconciliation. | **Payment gateway intentionally excluded** |
 | Admin changes | Role, schema, offer and application decisions are audited. | **Implemented; privileged APIs correctly require administrator MFA** |
 
 ## What the finished experience looks like
 
-A client visits the VFinFit website, requests a callback or creates an account, verifies email and enters a clean client panel. They can apply for services, upload documents, track progress, see invoices, pay, download receipts and receive final documents in their vault.
+A client visits the VFinFit website, requests a callback or creates an account, verifies email and enters a clean client panel. They can apply for services, upload documents, track progress, see invoices and reconciled payments, download receipts and receive final documents in their vault.
 
-A kiosk operator logs into the kiosk workspace, registers walk-in clients, creates applications, uploads documents on the client's behalf, collects or initiates payment through approved flows and tracks assigned applications.
+A kiosk operator logs into the kiosk workspace, registers walk-in clients, creates applications, uploads documents on the client's behalf, records approved offline billing steps and tracks assigned applications.
 
 An employee logs into the employee workspace, sees assigned applications, reviews documents, asks for missing files, updates processing states and uploads final deliverables.
 

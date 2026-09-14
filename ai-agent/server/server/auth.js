@@ -1,6 +1,6 @@
 const publicConfig = require('../../../config/public-auth.json');
-const { randomUUID } = require('node:crypto');
-const { cookies, ACCESS, writeSession } = require('./session-cookies');
+const { randomBytes, createHash } = require('node:crypto');
+const { cookies, ACCESS, PENDING_REGISTRATION, writeSession, writePendingRegistration, clearPendingRegistration } = require('./session-cookies');
 
 // Privileged credentials must be supplied by the server environment.
 const FALLBACK_URL = 'https://soxsxeubcnmkmilgkhus.supabase.co';
@@ -78,8 +78,22 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
       if (active !== true) return { status: 401, error: 'This session has ended. Sign in again.' };
     }
 
-    const rows = await request(`/rest/v1/user?id=eq.${encodeURIComponent(auth.id)}&select=*&limit=1`);
+    let rows = await request(`/rest/v1/user?id=eq.${encodeURIComponent(auth.id)}&select=*&limit=1`);
     let row = rows?.[0];
+    if (!row) {
+      const pending = await request(`/rest/v1/portal_pending_registrations?auth_user_id=eq.${encodeURIComponent(auth.id)}&consumed_at=is.null&select=auth_user_id,email&limit=1`).catch(() => []);
+      if (pending?.[0] && pending[0].email === String(auth.email || '').trim().toLowerCase()) {
+        const completed = await request('/rest/v1/rpc/portal_complete_client_registration', {
+          method: 'POST',
+          body: JSON.stringify({ p_auth_user_id: auth.id, p_verified_email: String(auth.email || '').trim().toLowerCase() })
+        });
+        if (completed?.status === 'RECONCILIATION_REQUIRED') {
+          return { status: 409, error: 'Your verified email matches more than one client record. Support has been notified to link the correct record.' };
+        }
+        rows = await request(`/rest/v1/user?id=eq.${encodeURIComponent(auth.id)}&select=*&limit=1`);
+        row = rows?.[0];
+      }
+    }
     if (!row || !['CUSTOMER', 'ADMIN', 'AGENT', 'EMPLOYEE'].includes(row.role)) {
       return { status: 403, error: 'No registered VFinFit account is linked to this sign-in. Create an account first.' };
     }
@@ -130,6 +144,7 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
 
       let targetCust = null;
       let targetKiosk = null;
+      let targetEmployeeProfile = null;
 
       if (targetUser.role === 'CUSTOMER') {
         const custs = await request(`/rest/v1/customer?userId=eq.${encodeURIComponent(targetUser.id)}&select=*&limit=1`);
@@ -137,12 +152,17 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
       } else if (targetUser.role === 'AGENT') {
         const kiosks = await request(`/rest/v1/kiosk?agentId=eq.${encodeURIComponent(targetUser.id)}&select=*&limit=1`);
         targetKiosk = kiosks?.[0] || null;
+      } else if (targetUser.role === 'EMPLOYEE') {
+        const profiles = await request(`/rest/v1/employee_profiles?user_id=eq.${encodeURIComponent(targetUser.id)}&select=*&limit=1`);
+        targetEmployeeProfile = profiles?.[0] || null;
+        if (!targetEmployeeProfile?.active) return { status: 403, error: 'This employee profile is inactive or incomplete.' };
       }
 
       return {
         user: publicUser(targetUser),
         customer: targetCust,
         kiosk: targetKiosk,
+        employeeProfile: targetEmployeeProfile,
         impersonating: true,
         originalAdmin: publicUser(row)
       };
@@ -151,35 +171,21 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
     // ── Normal Session Resolution ────────────────────────────────────────
     let customer = null;
     let kiosk = null;
+    let employeeProfile = null;
 
     if (row.role === 'CUSTOMER') {
       const customers = await request(`/rest/v1/customer?userId=eq.${encodeURIComponent(auth.id)}&select=*&limit=1`);
       customer = customers?.[0] || null;
       if (customer && customer.userId !== auth.id) return { status: 403, error: 'Customer ownership could not be verified.' };
-      if (!customer) {
-        // Auto-provision customer profile row if missing
-        const newCustId = randomUUID();
-        const stamp = new Date().toISOString();
-        await request('/rest/v1/customer?on_conflict=userId', {
-          method: 'POST',
-          headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
-          body: JSON.stringify({
-            id: newCustId,
-            userId: auth.id,
-            name: row.name,
-            email: row.email,
-            phone: row.phone || null,
-            referralSource: 'SELF',
-            updatedAt: stamp
-          })
-        }).catch(() => null);
-        const refetched = await request(`/rest/v1/customer?userId=eq.${encodeURIComponent(auth.id)}&select=*&limit=1`);
-        customer = refetched?.[0] || null;
-      }
       if (!customer || customer.userId !== auth.id) return { status: 403, error: 'Your customer profile is incomplete. Please contact support.' };
     } else if (row.role === 'AGENT') {
       const kiosks = await request(`/rest/v1/kiosk?agentId=eq.${encodeURIComponent(auth.id)}&select=*&limit=1`);
       kiosk = kiosks?.[0] || null;
+      if (!kiosk) return { status: 403, error: 'Your kiosk assignment is incomplete. Please contact an administrator.' };
+    } else if (row.role === 'EMPLOYEE') {
+      const profiles = await request(`/rest/v1/employee_profiles?user_id=eq.${encodeURIComponent(auth.id)}&select=*&limit=1`);
+      employeeProfile = profiles?.[0] || null;
+      if (!employeeProfile?.active) return { status: 403, error: 'Your employee profile is inactive or incomplete. Please contact an administrator.' };
     }
 
     return {
@@ -187,6 +193,7 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
       mfaRequired,
       customer,
       kiosk,
+      employeeProfile,
       impersonating: false,
       originalAdmin: null
     };
@@ -211,6 +218,7 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
       req.clientId = result.customer?.id || null;
       req.kiosk = result.kiosk;
       req.kioskId = result.kiosk?.id || null;
+      req.employeeProfile = result.employeeProfile || null;
       req.isImpersonating = !!result.impersonating;
       req.originalAdmin = result.originalAdmin || null;
       return next();
@@ -231,11 +239,12 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
         typeof body.password !== 'string' || body.password.length < 8 || body.password.length > 128 || phone.length > 25) {
       return res.status(400).json({ success: false, error: 'Enter your name, a valid email and a password of at least 8 characters.' });
     }
+    let candidateId = null;
     try {
       const { url, key } = config();
       const anon = env.SUPABASE_ANON_KEY || publicConfig.anonKey;
       if (!anon) return res.status(503).json({ success: false, error: 'Account registration is not configured.' });
-      const redirectOrigin = String(req.get?.('origin') || env.PUBLIC_SITE_URL || '').split(',')[0].replace(/\/$/, '');
+      const redirectOrigin = String(env.PUBLIC_SITE_URL || req.get?.('origin') || '').split(',')[0].replace(/\/$/, '');
       const redirectQuery = redirectOrigin ? `?redirect_to=${encodeURIComponent(redirectOrigin + '/client')}` : '';
       const signupRes = await fetchImpl(`${url}/auth/v1/signup${redirectQuery}`, {
         method: 'POST',
@@ -249,36 +258,74 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
       if (!candidate.id || !candidate.identities?.length) {
         return res.status(409).json({ success: false, error: 'An account may already exist. Sign in or reset your password.' });
       }
+      candidateId = candidate.id;
       const verified = await request(`/auth/v1/admin/users/${encodeURIComponent(candidate.id)}`);
       const auth = verified.user || verified;
       if (auth.id !== candidate.id || String(auth.email).toLowerCase() !== email) throw new Error('Registration identity mismatch');
-      const stamp = new Date().toISOString();
-      await request('/rest/v1/user?on_conflict=id', {
+      const managementToken = randomBytes(32).toString('base64url');
+      await request('/rest/v1/portal_pending_registrations?on_conflict=auth_user_id', {
         method: 'POST',
-        headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
         body: JSON.stringify({
-          id: auth.id, email, name, phone: phone || null, role: 'CUSTOMER', status: 'ACTIVE',
-          emailVerified: !!auth.email_confirmed_at, phoneNumberVerified: !!auth.phone_confirmed_at, updatedAt: stamp
-        }),
-      });
-      const users = await request(`/rest/v1/user?id=eq.${encodeURIComponent(auth.id)}&select=*&limit=1`);
-      if (users?.[0]?.role !== 'CUSTOMER') return res.status(409).json({ success: false, error: 'This email belongs to a staff account. Please use staff sign-in.' });
-      await request('/rest/v1/customer?on_conflict=userId', {
-        method: 'POST',
-        headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
-        body: JSON.stringify({
-          id: randomUUID(), userId: auth.id, name, email, phone: phone || null, referralSource: 'SELF', updatedAt: stamp
+          auth_user_id: auth.id,
+          email,
+          name,
+          phone: phone || null,
+          management_token_hash: createHash('sha256').update(managementToken).digest('hex'),
+          expires_at: new Date(Date.now() + 7 * 86400000).toISOString(),
+          consumed_at: null
         }),
       });
       const session = signup.access_token ? {
         access_token: signup.access_token, refresh_token: signup.refresh_token,
         expires_in: signup.expires_in, expires_at: signup.expires_at, token_type: signup.token_type, user: auth
       } : null;
-      if (session && auth.email_confirmed_at) writeSession(res, session, env);
+      writePendingRegistration(res, managementToken, env);
+      if (session && auth.email_confirmed_at) {
+        const completed = await request('/rest/v1/rpc/portal_complete_client_registration', { method: 'POST', body: JSON.stringify({ p_auth_user_id: auth.id, p_verified_email: email }) });
+        if (completed?.status === 'RECONCILIATION_REQUIRED') return res.status(409).json({ success: false, error: 'This email matches multiple client records. Support must link the correct record.' });
+        writeSession(res, session, env);
+        clearPendingRegistration(res, env);
+      }
       return res.status(201).json({ success: true, user: { id: auth.id, email }, requiresEmailConfirmation: !session || !auth.email_confirmed_at });
     } catch (error) {
+      if (candidateId) {
+        await request(`/rest/v1/portal_pending_registrations?auth_user_id=eq.${encodeURIComponent(candidateId)}`, { method: 'DELETE' }).catch(() => null);
+        await request(`/auth/v1/admin/users/${encodeURIComponent(candidateId)}`, { method: 'DELETE' }).catch(() => null);
+      }
       return res.status(503).json({ success: false, error: 'Account setup could not complete. Retry registration with the same email, or contact support.' });
     }
+  }
+
+  async function changePendingEmail(req, res) {
+    const newEmail = String(req.body?.email || '').trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(newEmail) || newEmail.length > 254) return res.status(400).json({ error: 'Enter a valid new email address.' });
+    const token = cookies(req)[PENDING_REGISTRATION];
+    if (!token) return res.status(401).json({ error: 'Start account creation again before changing the email.' });
+    const hash = createHash('sha256').update(token).digest('hex');
+    const pending = await request(`/rest/v1/portal_pending_registrations?management_token_hash=eq.${hash}&consumed_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=*&limit=1`);
+    const record = pending?.[0];
+    if (!record) return res.status(401).json({ error: 'This registration session expired. Start account creation again.' });
+    const existing = await request(`/rest/v1/user?email=eq.${encodeURIComponent(newEmail)}&select=id&limit=1`);
+    if (existing.length) return res.status(409).json({ error: 'An account already uses this email. Sign in or reset its password.' });
+    await request(`/auth/v1/admin/users/${encodeURIComponent(record.auth_user_id)}`, { method: 'PUT', body: JSON.stringify({ email: newEmail, email_confirm: false, user_metadata: { name: record.name, full_name: record.name, phone: record.phone } }) });
+    await request(`/rest/v1/portal_pending_registrations?auth_user_id=eq.${encodeURIComponent(record.auth_user_id)}`, { method: 'PATCH', body: JSON.stringify({ email: newEmail }) });
+    const { url } = config();
+    const anon = env.SUPABASE_ANON_KEY || publicConfig.anonKey;
+    const origin = String(env.PUBLIC_SITE_URL || req.get?.('origin') || '').split(',')[0].replace(/\/$/, '');
+    const resend = await fetchImpl(`${url}/auth/v1/resend`, { method: 'POST', headers: { apikey: anon, Authorization: `Bearer ${anon}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'signup', email: newEmail, options: { email_redirect_to: origin + '/client' } }), signal: AbortSignal.timeout(15000) });
+    if (!resend.ok) {
+      console.warn('[registration email change] verification resend rejected with HTTP ' + resend.status);
+      if (resend.status === 429) return res.json({
+        success: true,
+        email: newEmail,
+        verificationSent: false,
+        retryAfterSeconds: 60,
+        message: 'Email changed. Wait one minute, then use Resend verification.'
+      });
+      return res.status(503).json({ error: 'The email was changed, but verification could not be resent. Use Resend verification.' });
+    }
+    return res.json({ success: true, email: newEmail, verificationSent: true });
   }
 
   async function checkAccount(req, res) {
@@ -292,7 +339,7 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
     }
   }
 
-  return { identity, requireClientAuth, register, checkAccount, request, config };
+  return { identity, requireClientAuth, register, changePendingEmail, checkAccount, request, config };
 }
 
 module.exports = { createIdentityService, publicUser };

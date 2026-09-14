@@ -3,6 +3,7 @@ import React, { useState, useEffect, lazy, Suspense } from 'react';
 // New Active Website Page (CEO approved overhaul)
 import StitchNewWebsite from './pages/StitchNewWebsite';
 import PublicAssistant from './components/PublicAssistant';
+import SocialDock from './components/SocialDock';
 
 // System modals & backend tools
 const StaffLoginModal = lazy(() => import('./components/StaffLoginModal'));
@@ -57,14 +58,18 @@ export default function App() {
     return <PageLoader />;
   }
   if (path === '/kiosk' || path.startsWith('/kiosk/')) {
-    window.location.replace('/dashboard.html' + window.location.search);
+    window.location.replace('/portal.html' + window.location.search);
     return <PageLoader />;
   }
   if (path === '/admin' || path.startsWith('/admin/')) {
-    window.location.replace('/dashboard.html' + window.location.search);
+    window.location.replace('/portal.html' + window.location.search);
     return <PageLoader />;
   }
-  if (['/employee', '/reset-password', '/dashboard'].some(p => path === p || path.startsWith(p + '/'))) {
+  if (path === '/employee' || path.startsWith('/employee/')) {
+    window.location.replace('/portal.html' + window.location.search);
+    return <PageLoader />;
+  }
+  if (['/reset-password', '/dashboard'].some(p => path === p || path.startsWith(p + '/'))) {
     window.location.replace('/dashboard.html' + window.location.search);
     return <PageLoader />;
   }
@@ -78,6 +83,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-white text-slate-900 selection:bg-blue-600 selection:text-white font-sans relative">
       <PublicAssistant />
+      <SocialDock />
       
       {/* Primary Active Website Component */}
       <StitchNewWebsite

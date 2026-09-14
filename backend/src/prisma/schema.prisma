@@ -77,11 +77,15 @@ enum DocumentStatus {
 }
 
 enum ServiceRequestStatus {
+  DRAFT
+  SUBMITTED
   PENDING
   IN_REVIEW
   DOCUMENTS_REQUIRED
   PROCESSING
+  PAYMENT_PENDING
   COMPLETED
+  DELIVERED
   REJECTED
   CANCELLED
 }
@@ -161,6 +165,7 @@ model User {
   role     Role      @default(CUSTOMER)
   kiosk    Kiosk?
   customer Customer?
+  employeeProfile EmployeeProfile?
 
   // Documents reviewed by this user (admin/agent)
   reviewedDocuments ServiceRequestDocument[]
@@ -325,6 +330,8 @@ model Service {
   name        String
   description String?
   isActive    Boolean @default(true)
+  category    String?
+  displayOrder Int @default(0)
 
   requiredDocuments ServiceDocument[]
   serviceRequests   ServiceRequest[]
@@ -408,6 +415,7 @@ model ServiceDocument {
 
 model ServiceRequest {
   documentSchema Json? @map("document_schema")
+  statusReason String? @map("status_reason")
   assignedToUserId String?
   id         String               @id @default(uuid())
   customerId String
@@ -431,6 +439,20 @@ model ServiceRequest {
   updatedAt DateTime @updatedAt
 
   @@map("service_request")
+}
+
+model EmployeeProfile {
+  userId          String   @id @map("user_id")
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  team            String
+  skills          String[]
+  permissions     Json
+  assignmentRules Json     @map("assignment_rules")
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("employee_profiles")
 }
 
 // One entry per document type required for the service request
@@ -477,6 +499,7 @@ model DocumentFieldValue {
   fileName String?
   fileSize Int? // bytes
   mimeType String?
+  scanStatus String @default("signature_validated") @map("scan_status")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -500,6 +523,7 @@ model ServiceDeliverable {
   fileSize Int? // bytes
   mimeType String?
   label    String? // Optional human-readable description e.g. "Processed Certificate"
+  scanStatus String @default("signature_validated") @map("scan_status")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

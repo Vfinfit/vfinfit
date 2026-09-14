@@ -31,9 +31,12 @@ if (!SUPABASE_URL || !SERVICE_KEY) {
 }
 
 // ── Admin credentials ────────────────────────────────────────────────────────
-const ADMIN_EMAIL = "admin@finfit.in";
-const ADMIN_PASSWORD = "FinFit@Admin2025!";
-const ADMIN_NAME = "FinFit Admin";
+const ADMIN_EMAIL = env.ADMIN_EMAIL;
+const ADMIN_PASSWORD = env.ADMIN_PASSWORD;
+const ADMIN_NAME = env.ADMIN_NAME || "VFinFit Admin";
+if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
+  throw new Error("ADMIN_EMAIL and ADMIN_PASSWORD must be supplied through the ignored .env.seed file");
+}
 
 // ── Helper: call Supabase Admin Auth API ─────────────────────────────────────
 async function authAdmin(method, path, body) {
@@ -82,6 +85,7 @@ async function main() {
       password: ADMIN_PASSWORD,
       email_confirm: true,          // skip email verification
       user_metadata: { name: ADMIN_NAME },
+      app_metadata: { role: "ADMIN" },
     });
     console.log(`  ✓ Auth user created  id=${authUser.id}`);
   } catch (err) {
@@ -120,7 +124,7 @@ async function main() {
   console.log("║        ADMIN ACCOUNT CREATED         ║");
   console.log("╠══════════════════════════════════════╣");
   console.log(`║  Email    : ${ADMIN_EMAIL.padEnd(26)}║`);
-  console.log(`║  Password : ${ADMIN_PASSWORD.padEnd(26)}║`);
+  console.log("║  Password : stored in ignored env   ║");
   console.log(`║  Role     : ADMIN                    ║`);
   console.log(`║  User ID  : ${userId.slice(0, 26)}║`);
   console.log("╚══════════════════════════════════════╝\n");

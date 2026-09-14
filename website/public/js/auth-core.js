@@ -196,6 +196,7 @@
         return result;
       }),
       resendVerification: email => guarded(() => request('/api/auth/resend', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })),
+      changeRegistrationEmail: email => guarded(() => request('/api/auth/change-registration-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })),
       signInWithGoogle: () => guarded(async () => {
         const { error } = await getClient().auth.signInWithOAuth({
           provider: 'google',

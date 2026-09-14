@@ -2195,7 +2195,11 @@ window.FinfitAPI = {
         const results = await Promise.all((portal.requests || []).map(async request => {
           const billing = await portalRequest(`/requests/${encodeURIComponent(request.id)}/billing`);
           return (billing.invoices || []).map(invoice => {
-            const paidMinor = (billing.receipts || []).filter(receipt => receipt.invoice_id === invoice.id).reduce((sum, receipt) => sum + Number(receipt.amount_minor || 0), 0);
+            const receipts=(billing.receipts || []).filter(receipt => receipt.invoice_id === invoice.id).map(receipt=>({
+              id:receipt.id,number:receipt.number,amount:Number(receipt.amount_minor||0)/100,method:receipt.method,reference:receipt.reference,issuedDate:String(receipt.created_at||'').slice(0,10),
+              pdfUrl:`/api/portal/requests/${encodeURIComponent(request.id)}/billing/${encodeURIComponent(invoice.id)}/receipts/${encodeURIComponent(receipt.id)}/pdf`
+            }));
+            const paidMinor = receipts.reduce((sum, receipt) => sum + Math.round(Number(receipt.amount || 0)*100), 0);
             return {
               id: invoice.id,
               service_request_id: request.id,
@@ -2208,6 +2212,7 @@ window.FinfitAPI = {
               status: Number(invoice.balance_minor) <= 0 ? 'PAID' : paidMinor > 0 ? 'PARTIAL' : 'UNPAID',
               issuedDate: String(invoice.issued_at || invoice.created_at || '').slice(0, 10),
               dueDate: String(invoice.due_at || '').slice(0, 10),
+              receipts,
               pdfUrl: `/api/portal/requests/${encodeURIComponent(request.id)}/billing/${encodeURIComponent(invoice.id)}/pdf`
             };
           });
@@ -2864,7 +2869,7 @@ window.FinfitAPI = {
     const reqUuid = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : 'sr_' + Date.now();
     if (user?.role === 'CUSTOMER') {
       try {
-        const result = await portalRequest('/requests', { method: 'POST', body: JSON.stringify({ requestId: reqUuid, serviceId: data.serviceId, notes: String(data.notes || '') }) });
+        const result = await portalRequest('/requests', { method: 'POST', body: JSON.stringify({ requestId: reqUuid, serviceId: data.serviceId, notes: String(data.notes || ''), submit: true }) });
         clientPortalCache = null;
         return { success: true, data: portalRequestRow(result.request) };
       } catch (error) { return { success: false, error: error.message }; }

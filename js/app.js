@@ -5759,6 +5759,7 @@ const FinfitApp = {
                 <td>Issued: ${this.esc(inv.issuedDate || 'N/A')}<br>Due: ${this.esc(inv.dueDate || 'N/A')}</td>
                 <td><a class="op-act-link" onclick="FinfitApp.downloadInvoicePDF('${this.jsArg(inv.id)}')"><i class="fa-solid fa-file-pdf" style="margin-right:4px"></i>PDF</a></td>
               </tr>
+              ${(inv.receipts||[]).map(receipt=>`<tr><td colspan="2"><strong>Receipt ${this.esc(receipt.number)}</strong><br><span style="color:var(--op-text-muted)">${this.esc(receipt.method)} · Ref ${this.esc(receipt.reference)}</span></td><td class="op-amt" colspan="2">₹${Number(receipt.amount||0).toLocaleString('en-IN')}</td><td><span class="op-status-pill" style="background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)">CONFIRMED</span></td><td>${this.esc(receipt.issuedDate||'')}</td><td><a class="op-act-link" onclick="FinfitApp.downloadReceiptPDF('${this.jsArg(inv.id)}','${this.jsArg(receipt.id)}')"><i class="fa-solid fa-file-pdf" style="margin-right:4px"></i>Receipt PDF</a></td></tr>`).join('')}
             `).join("")}
           </tbody>
         </table></div>
@@ -6140,6 +6141,15 @@ const FinfitApp = {
   async downloadClientDeliverable(requestId, fileId) {
     const result = await FinfitAPI.openClientFile(requestId, fileId);
     if (!result.success) this.showToast(result.error || 'Could not open this file.', 'danger');
+  },
+
+  async downloadReceiptPDF(invoiceId,receiptId) {
+    const cust=await this.resolveMyCustomer().catch(()=>null);
+    const invRes=await FinfitAPI.fetchInvoices(cust?.id||null).catch(()=>({data:[]}));
+    const invoices=(invRes&&(invRes.data?.items||invRes.data))||[];
+    const receipt=invoices.find(item=>item.id===invoiceId)?.receipts?.find(item=>item.id===receiptId);
+    if(!receipt?.pdfUrl){this.showToast('The selected receipt is unavailable.', 'danger');return;}
+    window.open(receipt.pdfUrl,'_blank','noopener,noreferrer');
   },
 
   /* ==================== KIOSK WORKSTATION INTERACTIVE MODALS ==================== */

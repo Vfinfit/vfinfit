@@ -232,13 +232,14 @@ function Portal({ identity }) {
         </a>
         <div>
           <a href="/new.html">Website</a>
+          <a href="/user.pdf" target="_blank" rel="noreferrer">User manual</a>
           <button className="text-button" onClick={signOut}>Sign out</button>
         </div>
       </header>
 
       <div className="portal-layout">
         <nav className="portal-nav" aria-label="Portal navigation">
-          {['overview', 'requests', 'vault', 'payments', ...(isAdmin ? ['customers', 'notifications'] : []), 'account'].map(item => (
+          {['overview', 'requests', 'vault', 'payments', ...(isAdmin ? ['customers'] : []), 'notifications', 'account'].map(item => (
             <button key={item} aria-current={view === item ? 'page' : undefined} onClick={() => setView(item)}>
               {label(item)}
             </button>
@@ -430,7 +431,7 @@ function Portal({ identity }) {
                 </div>
               )}
 
-              {view === 'notifications' && isAdmin && <Notifications />}
+              {view === 'notifications' && <PortalNotifications rows={data.notifications||[]} refresh={load} />}
 
               {view === 'account' && (
                 <div className="portal-panel account-panel">
@@ -558,7 +559,7 @@ function PortalForm({ form, data, close, saved }) {
     try {
       const values = Object.fromEntries(new FormData(e.currentTarget));
       if (form === 'request') {
-        await api('/requests', { method: 'POST', body: JSON.stringify({ ...values, requestId: requestId.current }) });
+        await api('/requests', { method: 'POST', body: JSON.stringify({ ...values, requestId: requestId.current, submit: true }) });
       } else if (form === 'customer') {
         await api('/customers', { method: 'POST', body: JSON.stringify(values) });
       } else {
@@ -604,13 +605,13 @@ function PortalForm({ form, data, close, saved }) {
             <label>Phone<input name="phone" type="tel" /></label>
           </>
         ) : (
-          <label>Status
+          <><label>Status
             <select name="status" defaultValue={form.status}>
-              {['PENDING', 'IN_REVIEW', 'DOCUMENTS_REQUIRED', 'PROCESSING', 'COMPLETED', 'REJECTED', 'CANCELLED'].map(s => (
+              {['DRAFT','SUBMITTED','PENDING','IN_REVIEW','DOCUMENTS_REQUIRED','PROCESSING','PAYMENT_PENDING','COMPLETED','DELIVERED','REJECTED','CANCELLED'].map(s => (
                 <option key={s}>{s}</option>
               ))}
             </select>
-          </label>
+          </label><label>Reason<input name="reason" required minLength={3} maxLength={1000}/></label></>
         )}
         <button className="button" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
       </form>
@@ -752,47 +753,10 @@ function Documents({ docs, close, refresh, download }) {
   );
 }
 
-function Notifications() {
-  const [jobs, setJobs] = useState(null);
-  const [error, setError] = useState('');
-
-  async function load() {
-    try {
-      setJobs(await api('/notifications'));
-    } catch (e) {
-      setError(e.message);
-    }
-  }
-
-  useEffect(() => {
-    load();
-  }, []);
-
-  return (
-    <div className="portal-panel">
-      <h2>Email notifications</h2>
-      <p>Accepted means the provider accepted the message. It does not confirm inbox delivery.</p>
-      {error && <p className="form-alert">{error}</p>}
-      {jobs && (
-        <div className="table-scroll">
-          <table>
-            <thead><tr><th>Event</th><th>State</th><th>Attempts</th><th>Last error</th></tr></thead>
-            <tbody>
-              {jobs.map(j => (
-                <tr key={j.id}>
-                  <td>{label(j.event_type)}</td>
-                  <td>{j.status}</td>
-                  <td>{j.attempts}</td>
-                  <td>{j.last_error || '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <button className="text-button" onClick={load}>Refresh queue</button>
-    </div>
-  );
+function PortalNotifications({rows,refresh}) {
+  const [error,setError]=useState('');
+  async function read(id){try{await api(`/notifications/${id}/read`,{method:'PATCH',body:'{}'});await refresh();}catch(e){setError(e.message);}}
+  return <div className="portal-panel"><h2>Account notifications</h2><p>Application, invoice, receipt, payment and account updates appear here.</p>{error&&<p className="form-alert">{error}</p>}{!rows.length?<Empty>No notifications yet.</Empty>:<div className="notification-list">{rows.map(item=><article key={item.id} className="document-form"><h3>{item.title}</h3><p>{item.body}</p><small>{new Date(item.created_at).toLocaleString('en-IN')}</small>{!item.read_at&&<button className="text-button" onClick={()=>read(item.id)}>Mark as read</button>}</article>)}</div>}</div>;
 }
 
 // ─── 4. Master Application Router & Route Guard ──────────────────────────────
