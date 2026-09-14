@@ -31,7 +31,7 @@ async function settle(store, attempt, payment) {
   return store.call('/rest/v1/rpc/portal_reconcile_cashfree_payment', { method:'POST', body:JSON.stringify({ p_attempt_id:attempt.id, p_cf_payment_id:String(payment.cf_payment_id || payment.order_id || ''), p_bank_reference:String(payment.bank_reference || payment.payment_group || '') }) });
 }
 function installWebhook(app, { wrap, store = createStore() }) {
-  app.post('/api/webhooks/cashfree', wrap(async (req,res) => {
+  app.post(['/api/webhooks/cashfree','/api/cashfree/webhook'], wrap(async (req,res) => {
     const cfg=config();
     const raw=Buffer.isBuffer(req.rawBody)?req.rawBody.toString('utf8'):'';
     if (!cfg.enabled || !validSignature(raw,req.get('x-webhook-timestamp'),req.get('x-webhook-signature'),cfg.secret)) return res.status(401).json({error:'Invalid webhook signature.'});
@@ -56,7 +56,7 @@ function installRoutes(app,{wrap,store,ownRequest}) {
     await store.call('/rest/v1/billing_payment_attempts',{method:'POST',body:JSON.stringify({id:attemptId,order_id:orderId,invoice_id:invoice.id,request_id:request.id,customer_user_id:req.authUser.id,amount_minor:balance,currency:'INR',environment:cfg.mode,status:'CREATED'})});
     try {
       const origin=(process.env.WEBSITE_URL||'https://www.vfinfit.com').replace(/\/$/,'');
-      const result=await provider('/orders',{method:'POST',headers:{'x-idempotency-key':attemptId},body:JSON.stringify({order_id:orderId,order_amount:balance/100,order_currency:'INR',customer_details:{customer_id:req.authUser.id,customer_name:invoice.customer_snapshot.name||'VFinFit client',customer_email:invoice.customer_snapshot.email,customer_phone:String(invoice.customer_snapshot.phone||'9999999999').replace(/\D/g,'').slice(-10)},order_meta:{return_url:`${origin}/client?cashfree_order_id=${encodeURIComponent(orderId)}`,notify_url:`${origin}/api/webhooks/cashfree}`},order_note:`Invoice ${invoice.number}`})});
+      const result=await provider('/orders',{method:'POST',headers:{'x-idempotency-key':attemptId},body:JSON.stringify({order_id:orderId,order_amount:balance/100,order_currency:'INR',customer_details:{customer_id:req.authUser.id,customer_name:invoice.customer_snapshot.name||'VFinFit client',customer_email:invoice.customer_snapshot.email,customer_phone:String(invoice.customer_snapshot.phone||'9999999999').replace(/\D/g,'').slice(-10)},order_meta:{return_url:`${origin}/client?cashfree_order_id=${encodeURIComponent(orderId)}`,notify_url:`${origin}/api/cashfree/webhook`},order_note:`Invoice ${invoice.number}`})});
       await store.call(`/rest/v1/billing_payment_attempts?id=eq.${attemptId}`,{method:'PATCH',body:JSON.stringify({status:'ACTIVE',cf_order_id:String(result.cf_order_id||''),updated_at:new Date().toISOString()})});
       res.status(201).json({paymentSessionId:result.payment_session_id,mode:cfg.mode,orderId});
     } catch(error) { await store.call(`/rest/v1/billing_payment_attempts?id=eq.${attemptId}`,{method:'PATCH',body:JSON.stringify({status:'FAILED',updated_at:new Date().toISOString()})}).catch(()=>{}); throw error; }
