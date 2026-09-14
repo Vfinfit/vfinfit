@@ -198,16 +198,30 @@
       resendVerification: email => guarded(() => request('/api/auth/resend', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })),
       changeRegistrationEmail: email => guarded(() => request('/api/auth/change-registration-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })),
       signInWithGoogle: () => guarded(async () => {
+        clear();
         const { error } = await getClient().auth.signInWithOAuth({
           provider: 'google',
-          options: { redirectTo: location.origin + '/dashboard.html' }
+          options: {
+            redirectTo: location.origin + '/?auth=google',
+            scopes: 'openid email profile',
+            queryParams: { prompt: 'select_account' }
+          }
         });
         if (error) throw error;
         return { success: true };
       }),
       validateGoogleSession: async () => {
         const r = await api.getVerifiedIdentity();
-        return { ...r, eligible: r.success === true, message: r.error };
+        if (!r.success || r.role !== 'CUSTOMER') {
+          await signOut();
+          return {
+            success: false,
+            eligible: false,
+            error: r.success ? 'Google sign-in is available only for client accounts.' : r.error,
+            message: r.success ? 'Google sign-in is available only for client accounts.' : r.error
+          };
+        }
+        return { ...r, eligible: true };
       },
 
       // ── Admin Impersonation API ──────────────────────────────────────────
