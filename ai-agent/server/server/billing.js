@@ -18,6 +18,7 @@ function invoiceTotals(body) {
   return {items,subtotal_minor:subtotal,discount_minor:discount,tax_minor:tax,total_minor:total,tax_bps:taxBps};
 }
 function installBilling(app,{wrap,store,ownRequest}) {
+  require('./cashfree').installRoutes(app,{wrap,store,ownRequest});
   async function portalNotice(eventKey,request,eventType,title,body){
     const customer=await store.rows(`customer?id=eq.${encodeURIComponent(request.customerId)}&select=userId&limit=1`);
     if(!customer[0]?.userId)return;
@@ -49,7 +50,7 @@ function installBilling(app,{wrap,store,ownRequest}) {
     const receipts=[];
     for(const invoice of invoices)receipts.push(...await store.rows(`billing_receipts?invoice_id=eq.${invoice.id}&select=*&order=created_at`));
     const vpa=process.env.UPI_PAYEE_VPA, payee=process.env.UPI_PAYEE_NAME;
-    res.json({invoices:await Promise.all(invoices.map(async invoice=>{
+    res.json({cashfree_enabled:process.env.CASHFREE_ENABLED==='true',invoices:await Promise.all(invoices.map(async invoice=>{
       const balance=invoice.total_minor-receipts.filter(r=>r.invoice_id===invoice.id).reduce((sum,r)=>sum+Number(r.amount_minor),0);
       const params=new URLSearchParams({pa:vpa||'',pn:payee||'VFinFit',am:(balance/100).toFixed(2),cu:'INR',tn:invoice.number,tr:invoice.id});
       const uri=vpa&&payee&&balance>0?'upi://pay?'+params.toString():null;

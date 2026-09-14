@@ -24,8 +24,9 @@ const PORT = process.env.PORT || 3000;
 const { browserOrigin, protectCookieWrites } = require('./session-cookies');
 app.use(cors({ origin: (origin, callback) => callback(null, !origin || browserOrigin({ get: () => origin })), credentials: true }));
 app.use(protectCookieWrites);
-app.use(express.json({ limit: "6mb", verify(req, res, buffer) { if (['/api/email/webhook','/api/webhooks/resend'].includes(req.url.split('?')[0])) req.rawBody = buffer; } }));
+app.use(express.json({ limit: "6mb", verify(req, res, buffer) { if (['/api/email/webhook','/api/webhooks/resend','/api/webhooks/cashfree'].includes(req.url.split('?')[0])) req.rawBody = buffer; } }));
 app.post(['/api/email/webhook','/api/webhooks/resend'], require('./email-webhook').emailWebhook());
+require('./cashfree').installWebhook(app, { wrap: (fn) => async (req,res) => { try { await fn(req,res); } catch (error) { res.status(502).json({error:'Payment verification failed.'}); } } });
 
 // Normalize /api/v1/* to /api/* so all clients hit canonical routes
 app.use((req, res, next) => {

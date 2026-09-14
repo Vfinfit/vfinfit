@@ -12,7 +12,25 @@ export default function BillingPanel({requests,role}) {
   }
   async function load(){setError('');try{setData(await api());}catch(e){setError(e.message);}}
   useEffect(()=>{setData(null);setSelected(null);setInvoiceId(crypto.randomUUID());if(requestId)load();},[requestId]);
+  useEffect(()=>{
+    const orderId=new URLSearchParams(location.search).get('cashfree_order_id');let pending;
+    try{pending=JSON.parse(sessionStorage.getItem('vfinfit_cashfree_pending')||'null');}catch{}
+    if(!orderId||!pending||pending.orderId!==orderId||!requests.some(r=>r.id===pending.requestId))return;
+    setRequestId(pending.requestId);setSelected(pending.invoiceId);setBusy(true);
+    (async()=>{try{const response=await fetch(`/api/portal/requests/${pending.requestId}/billing/${pending.invoiceId}/cashfree/status?order_id=${encodeURIComponent(orderId)}`,{headers:await authService.getAuthHeaders(),credentials:'same-origin',cache:'no-store'});const result=await response.json();if(!response.ok)throw new Error(result.error||'Unable to verify payment.');if(result.status==='PAID')sessionStorage.removeItem('vfinfit_cashfree_pending');setError(result.status==='PAID'?'Payment verified. Your receipt is ready.':'Payment is not complete. No receipt has been issued.');}catch(e){setError(e.message);}finally{setBusy(false);history.replaceState({},'',location.pathname);}})();
+  },[requests]);
   async function action(fn){setBusy(true);setError('');try{await fn();await load();}catch(e){setError(e.message);}finally{setBusy(false);}}
+  async function payCashfree(invoice){
+    setBusy(true);setError('');
+    try{
+      const order=await api('POST',{},`/${invoice.id}/cashfree/order`);
+      sessionStorage.setItem('vfinfit_cashfree_pending',JSON.stringify({orderId:order.orderId,requestId,invoiceId:invoice.id}));
+      if(!window.Cashfree){await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://sdk.cashfree.com/js/v3/cashfree.js';script.onload=resolve;script.onerror=()=>reject(new Error('Secure checkout could not be loaded.'));document.head.appendChild(script);});}
+      const checkout=window.Cashfree({mode:order.mode});
+      const result=await checkout.checkout({paymentSessionId:order.paymentSessionId,redirectTarget:'_self'});
+      if(result?.error)throw new Error(result.error.message||'Checkout could not be opened.');
+    }catch(e){setError(e.message);}finally{setBusy(false);}
+  }
   const invoice=data?.invoices.find(i=>i.id===selected);
   return <section className="bg-white border rounded-xl p-5 space-y-5 text-slate-900">
     <h2 className="text-xl font-semibold">Invoices and receipts</h2>
@@ -30,6 +48,7 @@ export default function BillingPanel({requests,role}) {
       <div className="billing-document border rounded-xl p-6 space-y-4"><h2 className="text-2xl font-bold">VFinFit · Invoice {invoice.number}</h2><p>Issued {new Date(invoice.created_at).toLocaleDateString('en-IN')}</p><p>{invoice.customer_snapshot.name}<br/>{invoice.customer_snapshot.email}<br/>{invoice.customer_snapshot.address}</p><table className="w-full text-left"><thead><tr><th>Item</th><th>Quantity</th><th>Unit price</th><th>Amount</th></tr></thead><tbody>{invoice.items.map((item,i)=><tr key={i}><td>{item.description}</td><td>{item.quantity}</td><td>{money(item.unit_minor)}</td><td>{money(item.quantity*item.unit_minor)}</td></tr>)}</tbody></table><p>Subtotal {money(invoice.subtotal_minor)} · Discount {money(invoice.discount_minor)} · Tax {money(invoice.tax_minor)}</p><p className="font-bold">Total {money(invoice.total_minor)} · Outstanding {money(invoice.balance_minor)}</p>
         {invoice.balance_minor<=0?<div className="p-3 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-lg font-bold text-sm">✓ Paid in Full · No outstanding balance</div>:(
           <>
+            {role==='CUSTOMER'&&data.cashfree_enabled&&<button type="button" disabled={busy} className="block rounded-lg bg-blue-700 px-5 py-3 font-semibold text-white disabled:opacity-60" onClick={()=>payCashfree(invoice)}>{busy?'Opening secure checkout…':`Pay ${money(invoice.balance_minor)} securely`}</button>}
             {invoice.payment_qr&&<div className="space-y-2"><p className="text-sm font-medium text-slate-700">Scan UPI QR to Pay Outstanding Balance:</p><img src={invoice.payment_qr} alt={`UPI payment QR for ${invoice.number}`} width="180" height="180"/></div>}
             {invoice.payment_uri&&<a className="inline-block text-blue-700 font-semibold underline text-sm" href={invoice.payment_uri}>Pay exact outstanding amount ({money(invoice.balance_minor)}) using UPI app</a>}
           </>
