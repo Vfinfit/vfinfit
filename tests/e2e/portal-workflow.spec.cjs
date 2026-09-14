@@ -4,6 +4,7 @@ test('new website exposes complete client account entry points',async({page})=>{
  await expect(page.getByRole('heading',{name:/create your client account/i})).toBeVisible();
  await expect(page.locator('form').getByRole('button',{name:/create account/i})).toBeVisible();
  const dialog=page.getByRole('dialog');await dialog.getByRole('button',{name:'Sign in',exact:true}).click();
+ await expect(dialog.getByRole('button',{name:/continue with google/i})).toBeVisible();
  await expect(dialog.getByRole('button',{name:/forgot password/i})).toBeVisible();
  await dialog.getByRole('button',{name:/sign in with an email code/i}).click();
  await expect(dialog.getByRole('button',{name:/send sign-in code/i})).toBeVisible();
@@ -15,6 +16,7 @@ test('role routes use their canonical shells and unauthenticated destinations',a
  await page.goto('/admin');await expect(page).toHaveURL(/\/\?login=admin/);await expect(page.getByRole('heading',{name:/admin portal/i})).toBeVisible();
  await page.goto('/kiosk');await expect(page).toHaveURL(/\/\?login=kiosk/);await expect(page.getByRole('heading',{name:/kiosk portal/i})).toBeVisible();
  await page.goto('/employee');await expect(page).toHaveURL(/\/\?login=employee/);await expect(page.getByRole('heading',{name:/employee portal/i})).toBeVisible();
+ await expect(page.getByRole('button',{name:/continue with google/i})).toHaveCount(0);
 });
 test('protected API fails closed and public assistant keeps a catalog fallback',async({request})=>{
  const denied=await request.get('/api/portal/data');expect(denied.status()).toBe(401);

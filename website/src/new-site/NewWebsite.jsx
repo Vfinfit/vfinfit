@@ -11,10 +11,11 @@ const icons = { file: FileText, receipt: ReceiptText, book: BookOpen, building: 
 export default function NewWebsite() {
   const params = new URLSearchParams(window.location.search);
   const requestedLogin = params.get('login');
+  const googleReturn = params.get('auth') === 'google' || window.location.hash.includes('access_token=') || params.has('error_description');
   const requestedRole = requestedLogin === 'staff' ? 'employee' : ['client', 'admin', 'employee', 'kiosk'].includes(requestedLogin) ? requestedLogin : 'client';
   const [menuOpen, setMenuOpen] = useState(false);
   const isPasswordRecovery = window.location.pathname.startsWith('/reset-password') || params.has('reset') || window.location.hash.includes('type=recovery');
-  const [authMode, setAuthMode] = useState(isPasswordRecovery ? 'reset' : requestedLogin ? 'login' : params.has('signup') ? 'signup' : null);
+  const [authMode, setAuthMode] = useState(isPasswordRecovery ? 'reset' : (requestedLogin || googleReturn) ? 'login' : params.has('signup') ? 'signup' : null);
   const [authRole, setAuthRole] = useState(requestedRole);
   const [consultation, setConsultation] = useState(null);
   const [audience, setAudience] = useState('All services');
@@ -96,7 +97,7 @@ export default function NewWebsite() {
       <footer className="site-footer container"><div className="footer-top"><div><a className="brand" href="/new.html"><img src="/new-site/logo-icon.png" alt="" width="43" height="43" /><span>vFINFIT<small>TAX & BUSINESS SOLUTIONS</small></span></a><p>Tax, accounting and business compliance.<br />Clear advice. Thoughtful support.</p></div><div className="footer-links"><strong>Explore</strong><a href="#services">Our services</a><a href="#approach">How it works</a><a href="#about">About vFINFIT</a><button className="text-button" onClick={() => openClient('signup')}>Create an account</button></div><address><strong>Let’s connect</strong><a href={contact.phoneHref}><Phone size={15} />{contact.phone}</a><a href={`mailto:${contact.email}`}><Mail size={15} />{contact.email}</a><span><MapPin size={16} />{contact.address}</span></address></div><div className="footer-bottom"><span>© {new Date().getFullYear()} vFINFIT. All rights reserved.</span><div><button className="text-button" onClick={() => setPolicy(true)}>Privacy & account information</button><a href="/?login=staff">Staff access <ArrowUpRight size={13} /></a></div></div></footer>
 
       <Suspense fallback={<div className="modal-loading" role="status">Opening secure form…</div>}>
-        {authMode && <ClientAccess initialMode={authMode} initialRole={authRole} onClose={() => setAuthMode(null)} onPrivacy={() => setPolicy(true)} />}
+        {authMode && <ClientAccess initialMode={authMode} initialRole={googleReturn ? 'client' : authRole} oauthReturn={googleReturn} onClose={() => setAuthMode(null)} onPrivacy={() => setPolicy(true)} />}
         {consultation && <Consultation topic={consultation} onClose={() => setConsultation(null)} />}
         {policy && <Consultation policyOnly onClose={() => setPolicy(false)} />}
       </Suspense>

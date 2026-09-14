@@ -34,3 +34,5 @@
 @media (max-width: 420px) {
   .portal-role-tabs { grid-template-columns: repeat(2, 1fr); }
 }
+
+.auth-divider{display:flex;align-items:center;gap:12px;margin:18px 0;color:var(--muted);font-size:.75rem}.auth-divider::before,.auth-divider::after{content:"";height:1px;background:var(--line);flex:1}.google-auth-button{width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;gap:12px;background:#fff;border:1px solid #b8c0ce;border-radius:5px;color:var(--ink);font-size:.875rem;font-weight:600;transition:background .2s,border-color .2s}.google-auth-button:hover:not(:disabled){background:var(--pale);border-color:#8f99aa}.google-auth-button svg{width:20px;height:20px;flex:none}.google-auth-note{text-align:center;font-size:.7rem!important;line-height:1.45!important;margin:9px 10px 0!important}

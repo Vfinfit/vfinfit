@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Dialog from './Dialog';
 import { authService } from '../services/supabaseAuth';
 
@@ -9,7 +9,7 @@ const roleOptions = [
   ['admin', 'Admin', 'ADMIN'],
 ];
 
-export default function ClientAccess({ initialMode, initialRole = 'client', onClose }) {
+export default function ClientAccess({ initialMode, initialRole = 'client', oauthReturn = false, onClose }) {
   const [mode, setMode] = useState(initialMode);
   const [portalRole, setPortalRole] = useState(initialRole);
   const [busy, setBusy] = useState(false);
@@ -17,6 +17,27 @@ export default function ClientAccess({ initialMode, initialRole = 'client', onCl
   const [otpSent, setOtpSent] = useState(false);
   const [email, setEmail] = useState('');
   const [changingEmail, setChangingEmail] = useState(false);
+  useEffect(() => {
+    if (!oauthReturn) return;
+    let active = true;
+    setBusy(true);
+    const providerError = new URLSearchParams(window.location.search).get('error_description');
+    (async () => {
+      const result = providerError
+        ? { success: false, error: providerError }
+        : await authService.validateGoogleSession();
+      if (!active) return;
+      if (result?.success && result?.role === 'CUSTOMER') {
+        window.history.replaceState({}, '', '/');
+        window.location.assign(result.targetWorkspace || '/client');
+        return;
+      }
+      window.history.replaceState({}, '', '/?login=client');
+      setStatus({ text: result?.error || 'Google sign-in could not be completed. Use the Google account linked to your client profile.' });
+      setBusy(false);
+    })();
+    return () => { active = false; };
+  }, [oauthReturn]);
   function change(next) { setMode(next); setStatus(null); setOtpSent(false); setChangingEmail(false); }
   async function resendVerification() {
     setBusy(true);
@@ -59,6 +80,14 @@ export default function ClientAccess({ initialMode, initialRole = 'client', onCl
     } catch (error) { setStatus({ text: error.message || 'Unable to connect. Please retry.' }); }
     finally { setBusy(false); }
   }
+  async function signInWithGoogle() {
+    setBusy(true); setStatus(null);
+    const result = await authService.signInWithGoogle();
+    if (!result?.success) {
+      setStatus({ text: result?.error || 'Google sign-in could not be started.' });
+      setBusy(false);
+    }
+  }
   const roleLabel = roleOptions.find(([key]) => key === portalRole)?.[1] || 'Client';
   const title = { login: `${roleLabel} portal`, signup: 'Create your client account', otp: `${roleLabel} code sign-in`, forgot: 'Reset your password', reset: 'Choose a new password' }[mode];
   const buttonText = { login: `Sign in to ${roleLabel.toLowerCase()} portal`, signup: 'Create account', forgot: 'Send reset link', reset: 'Update password', otp: otpSent ? 'Verify code & sign in' : 'Send sign-in code' }[mode];
@@ -75,6 +104,7 @@ export default function ClientAccess({ initialMode, initialRole = 'client', onCl
       {mode === 'signup' && <p className="form-note">We use your information to create and manage your account. Service scope and charges are agreed separately.</p>}
       <button disabled={busy} className="button">{busy ? 'Please wait…' : buttonText}</button>
     </form>}
+    {mode === 'login' && portalRole === 'client' && <><div className="auth-divider"><span>or</span></div><button type="button" className="google-auth-button" disabled={busy} onClick={signInWithGoogle} aria-label="Continue with Google"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.4-.18-2.07H12v3.92h5.38a4.6 4.6 0 0 1-2 3.02v2.54h3.24c1.9-1.75 2.98-4.33 2.98-7.41Z"/><path fill="#34A853" d="M12 22c2.7 0 4.97-.9 6.62-2.36l-3.24-2.54c-.9.6-2.05.96-3.38.96-2.61 0-4.82-1.76-5.61-4.13H3.04v2.62A10 10 0 0 0 12 22Z"/><path fill="#FBBC05" d="M6.39 13.93A6 6 0 0 1 6.08 12c0-.67.11-1.32.31-1.93V7.45H3.04A10 10 0 0 0 2 12c0 1.61.38 3.14 1.04 4.55l3.35-2.62Z"/><path fill="#EA4335" d="M12 5.94c1.47 0 2.79.51 3.83 1.5l2.87-2.88A9.64 9.64 0 0 0 12 2a10 10 0 0 0-8.96 5.45l3.35 2.62C7.18 7.7 9.39 5.94 12 5.94Z"/></svg><span>{oauthReturn && busy ? 'Completing Google sign-in…' : 'Continue with Google'}</span></button><p className="google-auth-note">Available only for an existing client account with the same verified email address.</p></>}
     <div className="dialog-foot">{mode === 'login' ? <><button type="button" className="text-button" onClick={() => change('forgot')}>Forgot password?</button><button type="button" className="text-button" onClick={() => change('otp')}>Sign in with an email code</button></> : <button type="button" className="text-button" onClick={() => change('login')}>Back to sign in</button>}</div>
   </Dialog>;
 }
