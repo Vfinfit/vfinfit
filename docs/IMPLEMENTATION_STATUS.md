@@ -24,16 +24,17 @@ The website and four protected workspaces use one Supabase identity system and o
 - Callback requests are saved to Supabase before downstream delivery. The production Google Sheet relay is verified.
 - Public AI returns approved service-catalog information when the OpenAI provider is unavailable. Admin AI is restricted to supported proposals and the normal protected APIs.
 - The document browser extension uses a 15-minute server-issued token tied to the current staff session, role, status, assignment, and limited document endpoints.
-- The public website and every protected workspace link to [`user.pdf`](../user.pdf), the rendered four-role user manual.
+- The four-role user manual source remains internal and is excluded from the production deployment.
 
 ## Verification evidence
 
 - `npm test`: **65/65 passed**.
-- `npm run build`: passed; canonical dashboard assets and `user.pdf` synchronized into production output.
+- `npm run build`: passed; canonical dashboard assets synchronized into production output.
 - `npm run test:e2e`: **3/3 passed** in Chromium.
 - Production live smoke: CUSTOMER, AGENT, EMPLOYEE, and ADMIN password login, role route, Secure HttpOnly cookie, backend data scope, and the admin MFA gate passed.
 - Production client journey: unverified signup gate, email correction, resend behavior, provider verification, client provisioning, OTP request, and password recovery request passed.
 - Resend: confirmation, OTP, and password recovery messages reported **delivered** to `TEST_DELIVERY_EMAIL`.
+- Resend operational test: approval, rejection, generated invoice PDF, and generated manual-payment receipt PDF messages all reported **delivered** to `TEST_DELIVERY_EMAIL`.
 - Production callback: primary database capture and Google Sheet delivery reported **accepted**; temporary test database rows were removed.
 - Production routes `/`, `/new`, `/dashboard.html`, `/client`, `/kiosk`, `/employee`, `/admin`, and `/api/health` returned HTTP 200.
 - Latest production deployment had no error/fatal runtime log entries during verification.

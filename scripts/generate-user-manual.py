@@ -26,7 +26,7 @@ from reportlab.platypus import (
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "docs" / "VFINFIT_USER_MANUAL.md"
-OUTPUT = ROOT / "user.pdf"
+OUTPUT = ROOT / "scratch" / "user.pdf"
 BLUE = colors.HexColor("#1428A0")
 NAVY = colors.HexColor("#0B1739")
 PALE = colors.HexColor("#EEF3FF")

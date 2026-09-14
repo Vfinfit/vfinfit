@@ -19,6 +19,7 @@ test-results/
 .playwright-cli/
 supabase/.temp/
 tmp/
+user.pdf
 
 .vercel
 unwanted/

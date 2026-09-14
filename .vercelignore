@@ -16,7 +16,6 @@ deploy-support-desk
 *.artifact.md
 *.zip
 *.pdf
-!user.pdf
 *.log
 design_system_extracted
 design_system_2_extracted

@@ -232,7 +232,6 @@ function Portal({ identity }) {
         </a>
         <div>
           <a href="/new.html">Website</a>
-          <a href="/user.pdf" target="_blank" rel="noreferrer">User manual</a>
           <button className="text-button" onClick={signOut}>Sign out</button>
         </div>
       </header>
