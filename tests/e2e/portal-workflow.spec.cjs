@@ -9,6 +9,17 @@ test('new website exposes complete client account entry points',async({page})=>{
  await dialog.getByRole('button',{name:/sign in with an email code/i}).click();
  await expect(dialog.getByRole('button',{name:/send sign-in code/i})).toBeVisible();
 });
+test('subscription plans preserve billing choice in the consultation flow',async({page})=>{
+ await page.goto('/#pricing');
+ await expect(page.getByRole('heading',{name:/choose the support/i})).toBeVisible();
+ await expect(page.locator('.subscription-card')).toHaveCount(3);
+ await expect(page.locator('.subscription-card').filter({hasText:'Growth'})).toContainText('₹2,999');
+ await page.getByRole('button',{name:/annual save 20%/i}).click();
+ const growth=page.locator('.subscription-card').filter({hasText:'Growth'});
+ await expect(growth).toContainText('₹2,399');
+ await growth.getByRole('button',{name:/discuss this plan/i}).click();
+ await expect(page.getByRole('dialog').locator('select[name="topic"]')).toHaveValue('Growth subscription — annual billing');
+});
 test('role routes use their canonical shells and unauthenticated destinations',async({page,request})=>{
  const clientShell=await (await request.get('/client')).text();expect(clientShell).toMatch(/dashboard-main\.js|js\/app\.js/);
  const adminShell=await (await request.get('/admin')).text();expect(adminShell).toMatch(/portal-main\.jsx/);

@@ -14,6 +14,31 @@ export const services = [
   { title: 'Payroll & TDS', category: 'Businesses', description: 'Support with salary processing, deductions and regular TDS compliance.', includes: ['Payroll preparation', 'TDS return filing', 'Salary & deduction records'], icon: 'users' },
 ];
 
+export const subscriptionPlans = [
+  {
+    name: 'Basic',
+    monthlyPrice: 999,
+    annualMonthlyPrice: 799,
+    description: 'For individuals and salaried professionals.',
+    features: ['ITR filing for one return', 'Basic tax planning and deductions', 'Email and portal support', 'Form 16 and 26AS assistance', 'Secure document vault'],
+  },
+  {
+    name: 'Growth',
+    monthlyPrice: 2999,
+    annualMonthlyPrice: 2399,
+    description: 'For growing businesses, startups and MSMEs.',
+    popular: true,
+    features: ['Monthly GST compliance (GSTR-1 and 3B)', 'Business income-tax return support', 'Quarterly TDS and TCS returns', 'ITC 2B reconciliation support', 'Dedicated tax specialist support'],
+  },
+  {
+    name: 'Enterprise',
+    monthlyPrice: 9999,
+    annualMonthlyPrice: 7999,
+    description: 'For companies needing broader, ongoing compliance support.',
+    features: ['ROC and MCA compliance support', 'Dedicated CA and virtual CFO desk', 'ERP and billing coordination', 'Multi-state GST filing support', 'Dedicated account manager'],
+  },
+];
+
 export const questions = [
   ['Where should I start?', 'Request a consultation and tell us what you need help with. Our team will explain the documents, scope of work and fees before you decide to proceed.'],
   ['How much will my service cost?', 'Fees depend on the service, the complexity of your situation and the documents involved. Ask for a quote so the scope, service fee and any applicable taxes or government charges are clear before work begins.'],

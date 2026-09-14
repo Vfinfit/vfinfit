@@ -3,6 +3,7 @@ import { ArrowRight, ArrowUpRight, BookOpen, Building2, Check, ChevronDown, File
 import { contact, questions, services } from './content';
 import PublicAssistant from '../components/PublicAssistant';
 import SocialDock from '../components/SocialDock';
+import SubscriptionPlans from './SubscriptionPlans.jsx';
 
 const ClientAccess = lazy(() => import('./ClientAccess.jsx'));
 const Consultation = lazy(() => import('./Consultation.jsx'));
@@ -41,11 +42,11 @@ export default function NewWebsite() {
       <header className="site-header">
         <div className="container header-inner">
           <a className="brand" href="/" aria-label="vFINFIT home"><img src="/new-site/logo-icon.png" alt="" width="43" height="43" /><span>vFINFIT<small>TAX & BUSINESS SOLUTIONS</small></span></a>
-          <nav className="desktop-nav" aria-label="Main navigation"><a href="#services">Our services</a><a href="#approach">How it works</a><a href="#about">Why vFINFIT</a></nav>
+          <nav className="desktop-nav" aria-label="Main navigation"><a href="#services">Our services</a><a href="#pricing">Plans</a><a href="#approach">How it works</a><a href="#about">Why vFINFIT</a></nav>
           <div className="header-actions"><button className="text-button client-button" onClick={() => openClient()}><LockKeyhole size={15} /> Client portal</button><button className="button button-small" onClick={() => openConsultation()}>Talk to an expert <ArrowUpRight size={16} /></button></div>
           <button className="icon-button menu-toggle" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="mobile-menu" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
         </div>
-        {menuOpen && <nav className="mobile-nav container" id="mobile-menu" aria-label="Mobile navigation"><a onClick={() => setMenuOpen(false)} href="#services">Our services</a><a onClick={() => setMenuOpen(false)} href="#approach">How it works</a><a onClick={() => setMenuOpen(false)} href="#about">Why vFINFIT</a><button className="text-button" onClick={() => openClient()}>Client portal</button><button className="button" onClick={() => openConsultation()}>Talk to an expert <ArrowRight size={16} /></button></nav>}
+        {menuOpen && <nav className="mobile-nav container" id="mobile-menu" aria-label="Mobile navigation"><a onClick={() => setMenuOpen(false)} href="#services">Our services</a><a onClick={() => setMenuOpen(false)} href="#pricing">Plans</a><a onClick={() => setMenuOpen(false)} href="#approach">How it works</a><a onClick={() => setMenuOpen(false)} href="#about">Why vFINFIT</a><button className="text-button" onClick={() => openClient()}>Client portal</button><button className="button" onClick={() => openConsultation()}>Talk to an expert <ArrowRight size={16} /></button></nav>}
       </header>
 
       <main id="main">
@@ -72,6 +73,8 @@ export default function NewWebsite() {
           <div className="service-grid" aria-live="polite">{shownServices.map((service) => { const Icon = icons[service.icon]; return <article className="service-card" key={service.title}><div className="service-icon"><Icon size={24} strokeWidth={1.5} /></div><h3>{service.title}</h3><p>{service.description}</p><ul>{service.includes.map((item) => <li key={item}><Check size={14} />{item}</li>)}</ul><button className="service-link" onClick={() => openConsultation(service.title)}>Discuss your requirements <ArrowUpRight size={18} /></button></article>; })}</div>
           <div className="service-help"><span>Not sure which service you need? We’ll help you work it out.</span><button className="text-button" onClick={() => openConsultation()}>Let’s talk <ArrowRight size={17} /></button></div>
         </section>
+
+        <SubscriptionPlans onSelect={openConsultation} />
 
         <section className="process-section" id="approach" aria-labelledby="process-heading"><div className="container section">
           <div className="section-heading"><div><p className="eyebrow">A SIMPLE WAY FORWARD</p><h2 id="process-heading">Less back and forth.<br />More getting things done.</h2></div><p>You should always know what’s needed, what it costs and where things stand.</p></div>
