@@ -91,7 +91,7 @@ function PasswordResetView() {
               ✓ Your password has been successfully updated!
             </div>
             <a
-              href="/new.html?login=client"
+              href="/?login=client"
               className="block w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold text-center rounded-xl text-xs shadow transition-all"
             >
               Sign In to Your Account
@@ -194,7 +194,7 @@ function Portal({ identity }) {
 
   async function signOut() {
     await authService.signOut();
-    location.replace('/new.html?login=client');
+    location.replace('/?login=client');
   }
 
   async function openDocs(request) {
@@ -226,12 +226,12 @@ function Portal({ identity }) {
   return (
     <div className="portal-page">
       <header className="portal-header">
-        <a className="brand" href="/new.html">
+        <a className="brand" href="/">
           <img src="/new-site/logo-icon.png" width="37" height="37" alt="" />
           <span>vFINFIT<small>YOUR CLIENT PORTAL</small></span>
         </a>
         <div>
-          <a href="/new.html">Website</a>
+          <a href="/">Website</a>
           <button className="text-button" onClick={signOut}>Sign out</button>
         </div>
       </header>
@@ -259,7 +259,7 @@ function Portal({ identity }) {
 
           {error && (
             <div role="alert" className="form-alert">
-              {error} {!data && <a href="/new.html?login=client">Sign in to your account</a>}
+              {error} {!data && <a href="/?login=client">Sign in to your account</a>}
             </div>
           )}
 
@@ -449,7 +449,7 @@ function Portal({ identity }) {
                     ))}
                   </dl>
                   <p>Account permissions are verified by the server. Contact support to correct your profile or link an existing service record.</p>
-                  <a className="button button-outline" href="/new.html?login=client">Manage sign-in</a>
+                  <a className="button button-outline" href="/?login=client">Manage sign-in</a>
                 </div>
               )}
             </>
@@ -767,6 +767,8 @@ function PortalApp() {
   const pathname = window.location.pathname.toLowerCase();
   const search = window.location.search.toLowerCase();
   const hash = window.location.hash.toLowerCase();
+  const requestedPortal = pathname.startsWith('/admin') ? 'admin' : pathname.startsWith('/kiosk') ? 'kiosk' : pathname.startsWith('/employee') ? 'employee' : 'client';
+  const signInUrl = `/?login=${requestedPortal}`;
 
   // Check if current flow is password reset/recovery
   const isResetMode = pathname.includes('reset-password') || search.includes('type=recovery') || hash.includes('type=recovery');
@@ -788,11 +790,7 @@ function PortalApp() {
 
         if (!idRes.success || !idRes.user) {
           // Unauthenticated redirect based on requested surface
-          if (pathname.startsWith('/admin') || pathname.startsWith('/kiosk') || pathname.startsWith('/employee')) {
-            window.location.replace('/?login=staff');
-          } else {
-            window.location.replace('/new.html?login=client');
-          }
+          window.location.replace(signInUrl);
           return;
         }
 
@@ -872,7 +870,7 @@ function PortalApp() {
             {error || 'Your security session has expired or requires re-authentication.'}
           </p>
           <a
-            href="/new.html?login=client"
+            href={signInUrl}
             className="inline-block px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl transition-all shadow"
           >
             Return to Sign In

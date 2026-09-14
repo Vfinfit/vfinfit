@@ -313,7 +313,7 @@ const FinfitApp = {
       : window.location.pathname.toLowerCase().includes('/kiosk') ? 'AGENT'
       : window.location.pathname.toLowerCase().includes('/admin') ? 'ADMIN' : null;
     if (requiredRole && serverRole !== requiredRole) {
-      window.location.replace(verified.targetWorkspace || '/new');
+      window.location.replace(verified.targetWorkspace || '/');
       return;
     }
 
@@ -472,7 +472,7 @@ const FinfitApp = {
         // Continue redirect even if telemetry flush times out
       }
     }
-    window.location.replace("/new?login=client");
+    window.location.replace("/?login=client");
   },
 
   async handleLogout() {
@@ -488,7 +488,7 @@ const FinfitApp = {
     localStorage.removeItem("finfit_auth_session");
     this.showToast("Logged out of session. Redirecting to login...", "info");
     setTimeout(() => {
-      window.location.href = "/new?login=client";
+      window.location.href = "/?login=client";
     }, 600);
   },
 
@@ -721,7 +721,7 @@ const FinfitApp = {
     }
 
     this.showToast("Password updated. Sign in with your new password.", "success");
-    setTimeout(() => window.location.replace('/new?login=client'), 500);
+    setTimeout(() => window.location.replace('/?login=client'), 500);
   },
 
   async handleUpdateProfileSubmit(e) {

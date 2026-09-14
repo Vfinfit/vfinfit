@@ -1,0 +1,36 @@
+.portal-role-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  padding: 5px;
+  margin: 18px 0;
+  background: var(--pale);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.portal-role-tabs button {
+  min-height: 44px;
+  padding: 8px 5px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: .75rem;
+  font-weight: 600;
+}
+
+.portal-role-tabs button[aria-pressed="true"] {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: white;
+}
+
+.portal-role-tabs button:focus-visible {
+  outline: 3px solid #7077ec;
+  outline-offset: 2px;
+}
+
+@media (max-width: 420px) {
+  .portal-role-tabs { grid-template-columns: repeat(2, 1fr); }
+}

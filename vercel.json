@@ -15,7 +15,13 @@
   "routes": [
     {
       "src": "/new",
-      "dest": "/new.html"
+      "status": 308,
+      "headers": { "Location": "/" }
+    },
+    {
+      "src": "/new.html",
+      "status": 308,
+      "headers": { "Location": "/" }
     },
     {
       "src": "/portal",
@@ -67,7 +73,7 @@
     },
     {
       "src": "/reset-password",
-      "dest": "/dashboard.html"
+      "dest": "/index.html"
     },
     {
       "src": "/invoice-generator",

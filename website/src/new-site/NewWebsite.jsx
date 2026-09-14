@@ -10,8 +10,12 @@ const icons = { file: FileText, receipt: ReceiptText, book: BookOpen, building: 
 
 export default function NewWebsite() {
   const params = new URLSearchParams(window.location.search);
+  const requestedLogin = params.get('login');
+  const requestedRole = requestedLogin === 'staff' ? 'employee' : ['client', 'admin', 'employee', 'kiosk'].includes(requestedLogin) ? requestedLogin : 'client';
   const [menuOpen, setMenuOpen] = useState(false);
-  const [authMode, setAuthMode] = useState(params.has('reset') ? 'reset' : params.get('login') === 'client' ? 'login' : params.has('signup') ? 'signup' : null);
+  const isPasswordRecovery = window.location.pathname.startsWith('/reset-password') || params.has('reset') || window.location.hash.includes('type=recovery');
+  const [authMode, setAuthMode] = useState(isPasswordRecovery ? 'reset' : requestedLogin ? 'login' : params.has('signup') ? 'signup' : null);
+  const [authRole, setAuthRole] = useState(requestedRole);
   const [consultation, setConsultation] = useState(null);
   const [audience, setAudience] = useState('All services');
   const [policy, setPolicy] = useState(false);
@@ -23,7 +27,8 @@ export default function NewWebsite() {
   }, []);
 
   const openConsultation = (topic = 'Help choosing a service') => { setMenuOpen(false); setConsultation(topic); };
-  const openClient = (mode = 'login') => { setMenuOpen(false); setAuthMode(mode); };
+  const openAccess = (role = 'client', mode = 'login') => { setMenuOpen(false); setAuthRole(role); setAuthMode(mode); };
+  const openClient = (mode = 'login') => openAccess('client', mode);
   const shownServices = audience === 'All services' ? services : services.filter((service) => service.category === audience);
 
   return (
@@ -34,7 +39,7 @@ export default function NewWebsite() {
       <div className="utility-bar"><div className="container utility-inner"><span>Finance fit. Business hit.</span><a href={contact.phoneHref}><Phone size={13} /> {contact.phone}</a></div></div>
       <header className="site-header">
         <div className="container header-inner">
-          <a className="brand" href="/new.html" aria-label="vFINFIT home"><img src="/new-site/logo-icon.png" alt="" width="43" height="43" /><span>vFINFIT<small>TAX & BUSINESS SOLUTIONS</small></span></a>
+          <a className="brand" href="/" aria-label="vFINFIT home"><img src="/new-site/logo-icon.png" alt="" width="43" height="43" /><span>vFINFIT<small>TAX & BUSINESS SOLUTIONS</small></span></a>
           <nav className="desktop-nav" aria-label="Main navigation"><a href="#services">Our services</a><a href="#approach">How it works</a><a href="#about">Why vFINFIT</a></nav>
           <div className="header-actions"><button className="text-button client-button" onClick={() => openClient()}><LockKeyhole size={15} /> Client portal</button><button className="button button-small" onClick={() => openConsultation()}>Talk to an expert <ArrowUpRight size={16} /></button></div>
           <button className="icon-button menu-toggle" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="mobile-menu" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
@@ -91,7 +96,7 @@ export default function NewWebsite() {
       <footer className="site-footer container"><div className="footer-top"><div><a className="brand" href="/new.html"><img src="/new-site/logo-icon.png" alt="" width="43" height="43" /><span>vFINFIT<small>TAX & BUSINESS SOLUTIONS</small></span></a><p>Tax, accounting and business compliance.<br />Clear advice. Thoughtful support.</p></div><div className="footer-links"><strong>Explore</strong><a href="#services">Our services</a><a href="#approach">How it works</a><a href="#about">About vFINFIT</a><button className="text-button" onClick={() => openClient('signup')}>Create an account</button></div><address><strong>Let’s connect</strong><a href={contact.phoneHref}><Phone size={15} />{contact.phone}</a><a href={`mailto:${contact.email}`}><Mail size={15} />{contact.email}</a><span><MapPin size={16} />{contact.address}</span></address></div><div className="footer-bottom"><span>© {new Date().getFullYear()} vFINFIT. All rights reserved.</span><div><button className="text-button" onClick={() => setPolicy(true)}>Privacy & account information</button><a href="/?login=staff">Staff access <ArrowUpRight size={13} /></a></div></div></footer>
 
       <Suspense fallback={<div className="modal-loading" role="status">Opening secure form…</div>}>
-        {authMode && <ClientAccess initialMode={authMode} onClose={() => setAuthMode(null)} onPrivacy={() => setPolicy(true)} />}
+        {authMode && <ClientAccess initialMode={authMode} initialRole={authRole} onClose={() => setAuthMode(null)} onPrivacy={() => setPolicy(true)} />}
         {consultation && <Consultation topic={consultation} onClose={() => setConsultation(null)} />}
         {policy && <Consultation policyOnly onClose={() => setPolicy(false)} />}
       </Suspense>
