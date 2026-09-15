@@ -73,9 +73,49 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
     res.json({ success: true, message: 'If an account exists, recovery instructions will arrive by email.' });
   }));
   app.post('/api/auth/resend', route(async (req, res) => {
-    if (!validEmail(email(req.body?.email))) return res.status(400).json({ error: 'Enter a valid email.' });
-    const { error } = await client().auth.resend({ type: 'signup', email: email(req.body.email), options: { emailRedirectTo: redirectOrigin(req) + '/dashboard.html' } });
-    if (error && (error.status === 429 || error.status >= 500)) return res.status(error.status === 429 ? 429 : 503).json({ error: 'Unable to resend verification right now.' });
+    const address = email(req.body?.email);
+    if (!validEmail(address)) return res.status(400).json({ error: 'Enter a valid email.' });
+    const { error } = await client().auth.resend({ type: 'signup', email: address, options: { emailRedirectTo: redirectOrigin(req) + '/dashboard.html' } });
+    if (error && (error.status === 429 || error.status >= 500)) {
+      try {
+        const { data: linkData, error: linkErr } = await adminClient().auth.admin.generateLink({
+          type: 'signup',
+          email: address,
+          options: { redirectTo: redirectOrigin(req) + '/client' }
+        });
+        const link = linkData?.properties?.action_link;
+        if (!linkErr && link) {
+          const { sendEmail } = require('./email');
+          const html = `
+            <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 24px auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
+              <div style="background: #1D24AB; padding: 24px 24px; text-align: left;">
+                <h2 style="margin: 0; color: #ffffff; font-size: 20px;">vFINFIT Financial Services</h2>
+                <p style="margin: 6px 0 0 0; color: #ffffff; font-size: 13px; opacity: 0.9;">Authorised Tax &amp; GST Compliance Partner</p>
+              </div>
+              <div style="padding: 32px 24px; color: #1e293b;">
+                <h1 style="margin: 0 0 12px 0; font-size: 20px; font-weight: 700; color: #0f172a;">Verify Your Account Email</h1>
+                <p style="margin: 0 0 16px 0; font-size: 14px; line-height: 1.6; color: #334155;">
+                  Please click the button below to confirm your email address and activate your vFinfit client portal access:
+                </p>
+                <div style="text-align: center; margin: 28px 0;">
+                  <a href="${link}" style="background: #1D24AB; color: #ffffff; padding: 13px 28px; border-radius: 6px; font-size: 14px; font-weight: 600; text-decoration: none; display: inline-block; box-shadow: 0 2px 4px rgba(29,36,171,0.2);">
+                    Verify Email &amp; Activate Account &rarr;
+                  </a>
+                </div>
+                <p style="font-size: 12px; color: #64748b; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 12px;">
+                  If you did not request this, you can safely ignore this email.
+                </p>
+              </div>
+            </div>
+          `;
+          const delivery = await sendEmail(address, 'Verify your vFinfit account', html, null, `auth-resend:${address}:${Date.now()}`);
+          if (delivery.ok) return res.json({ success: true });
+        }
+      } catch (err) {
+        console.warn('[web-auth resend] Fallback delivery failed:', err.message);
+      }
+      return res.status(error.status === 429 ? 429 : 503).json({ error: 'Unable to resend verification right now.' });
+    }
     res.json({ success: true });
   }));
   app.post('/api/auth/session', route(async (req, res) => {

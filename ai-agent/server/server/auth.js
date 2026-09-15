@@ -297,7 +297,65 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
         }),
         signal: AbortSignal.timeout(15000)
       });
-      if (!resend.ok) throw new Error('Registration verification email could not be sent');
+      let verificationSent = resend.ok;
+      if (!verificationSent && (env.RESEND_API_KEY || (typeof process !== 'undefined' && process.env?.RESEND_API_KEY))) {
+        try {
+          const genRes = await fetchImpl(`${url}/auth/v1/admin/generate_link`, {
+            method: 'POST',
+            headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              type: 'signup',
+              email,
+              password: body.password,
+              options: {
+                redirectTo: redirectOrigin ? redirectOrigin + '/client' : undefined
+              }
+            }),
+            signal: AbortSignal.timeout(15000)
+          });
+          const genData = await genRes.json().catch(() => ({}));
+          const actionLink = genData?.action_link || genData?.properties?.action_link;
+          const emailOtp = genData?.email_otp || genData?.properties?.email_otp;
+          if (genRes.ok && actionLink) {
+            const { sendEmail } = require('./email');
+            const html = `
+              <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 24px auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
+                <div style="background: #1D24AB; padding: 24px 24px; text-align: left;">
+                  <h2 style="margin: 0; color: #ffffff; font-size: 20px;">vFINFIT Financial Services</h2>
+                  <p style="margin: 6px 0 0 0; color: #ffffff; font-size: 13px; opacity: 0.9;">Authorised Tax &amp; GST Compliance Partner</p>
+                </div>
+                <div style="padding: 32px 24px; color: #1e293b;">
+                  <h1 style="margin: 0 0 12px 0; font-size: 20px; font-weight: 700; color: #0f172a;">Verify Your Account Email</h1>
+                  <p style="margin: 0 0 16px 0; font-size: 14px; line-height: 1.6; color: #334155;">
+                    Hi <strong>${name || 'there'}</strong>, thank you for registering with vFinfit. Please click the button below to confirm your email and activate your client portal access:
+                  </p>
+                  <div style="text-align: center; margin: 28px 0;">
+                    <a href="${actionLink}" style="background: #1D24AB; color: #ffffff; padding: 13px 28px; border-radius: 6px; font-size: 14px; font-weight: 600; text-decoration: none; display: inline-block; box-shadow: 0 2px 4px rgba(29,36,171,0.2);">
+                      Verify Email &amp; Activate Account &rarr;
+                    </a>
+                  </div>
+                  ${emailOtp ? `<p style="font-size: 13px; color: #475569; text-align: center;">Verification code: <strong style="font-family: monospace; font-size: 16px; color: #1D24AB; letter-spacing: 2px;">${emailOtp}</strong></p>` : ''}
+                  <p style="font-size: 12px; color: #64748b; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 12px;">
+                    If you did not request this account, you can safely ignore this email.
+                  </p>
+                </div>
+                <div style="background: #0B1528; padding: 16px 24px; text-align: center; color: rgba(255,255,255,0.7); font-size: 11.5px;">
+                  vFINFIT Financial Services Pvt. Ltd. · Finance Fit. Business Hit.
+                </div>
+              </div>
+            `;
+            const delivery = await sendEmail(email, 'Verify your vFinfit account', html, null, `auth-signup:${auth.id}:${Date.now()}`);
+            if (delivery.ok) {
+              verificationSent = true;
+            } else {
+              console.warn('[register] Transactional verification email failed:', delivery.error);
+            }
+          }
+        } catch (e) {
+          console.warn('[register] Verification fallback failed:', e.message);
+        }
+      }
+      if (!verificationSent) throw new Error('Registration verification email could not be sent');
       writePendingRegistration(res, managementToken, env);
       return res.status(201).json({ success: true, user: { id: auth.id, email }, requiresEmailConfirmation: true });
     } catch (error) {
@@ -326,7 +384,53 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
     const anon = env.SUPABASE_ANON_KEY || publicConfig.anonKey;
     const origin = String(env.PUBLIC_SITE_URL || req.get?.('origin') || '').split(',')[0].replace(/\/$/, '');
     const resend = await fetchImpl(`${url}/auth/v1/resend`, { method: 'POST', headers: { apikey: anon, Authorization: `Bearer ${anon}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'signup', email: newEmail, options: { email_redirect_to: origin + '/client' } }), signal: AbortSignal.timeout(15000) });
-    if (!resend.ok) {
+    let verificationSent = resend.ok;
+    if (!verificationSent && (env.RESEND_API_KEY || (typeof process !== 'undefined' && process.env?.RESEND_API_KEY))) {
+      try {
+        const genRes = await fetchImpl(`${url}/auth/v1/admin/generate_link`, {
+          method: 'POST',
+          headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'signup',
+            email: newEmail,
+            options: { redirectTo: origin ? origin + '/client' : undefined }
+          }),
+          signal: AbortSignal.timeout(15000)
+        });
+        const genData = await genRes.json().catch(() => ({}));
+        const actionLink = genData?.action_link || genData?.properties?.action_link;
+        if (genRes.ok && actionLink) {
+          const { sendEmail } = require('./email');
+          const html = `
+            <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 24px auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
+              <div style="background: #1D24AB; padding: 24px 24px; text-align: left;">
+                <h2 style="margin: 0; color: #ffffff; font-size: 20px;">vFINFIT Financial Services</h2>
+                <p style="margin: 6px 0 0 0; color: #ffffff; font-size: 13px; opacity: 0.9;">Authorised Tax &amp; GST Compliance Partner</p>
+              </div>
+              <div style="padding: 32px 24px; color: #1e293b;">
+                <h1 style="margin: 0 0 12px 0; font-size: 20px; font-weight: 700; color: #0f172a;">Verify Your Account Email</h1>
+                <p style="margin: 0 0 16px 0; font-size: 14px; line-height: 1.6; color: #334155;">
+                  Hi <strong>${record.name || 'there'}</strong>, your registration email has been updated. Please click the button below to verify your new email address:
+                </p>
+                <div style="text-align: center; margin: 28px 0;">
+                  <a href="${actionLink}" style="background: #1D24AB; color: #ffffff; padding: 13px 28px; border-radius: 6px; font-size: 14px; font-weight: 600; text-decoration: none; display: inline-block; box-shadow: 0 2px 4px rgba(29,36,171,0.2);">
+                    Verify New Email &rarr;
+                  </a>
+                </div>
+                <p style="font-size: 12px; color: #64748b; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 12px;">
+                  If you did not request this, you can safely ignore this email.
+                </p>
+              </div>
+            </div>
+          `;
+          const delivery = await sendEmail(newEmail, 'Verify your new vFinfit account email', html, null, `auth-change-email:${record.auth_user_id}:${Date.now()}`);
+          if (delivery.ok) verificationSent = true;
+        }
+      } catch (err) {
+        console.warn('[registration email change] Fallback delivery failed:', err.message);
+      }
+    }
+    if (!verificationSent) {
       console.warn('[registration email change] verification resend rejected with HTTP ' + resend.status);
       if (resend.status === 429) return res.json({
         success: true,
