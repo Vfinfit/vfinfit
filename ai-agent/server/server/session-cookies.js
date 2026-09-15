@@ -30,13 +30,18 @@ function clearPendingRegistration(res, env = process.env) {
   res.clearCookie(PENDING_REGISTRATION, options);
 }
 function browserOrigin(req, env = process.env) {
+  const origin = req.get('origin');
+  if (!origin) return false;
+  if (env.NODE_ENV !== 'production' && env.VERCEL !== '1') {
+    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
+  }
   const allowed = String(env.PUBLIC_SITE_URL || '').split(',').map(x => x.trim()).filter(Boolean);
   allowed.push(...String(env.EXTENSION_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean));
   allowed.push(...String(env.TRUSTED_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean));
   if (env.VERCEL_URL) allowed.push('https://' + String(env.VERCEL_URL).replace(/^https?:\/\//, '').replace(/\/$/, ''));
   if (env.VERCEL_BRANCH_URL) allowed.push('https://' + String(env.VERCEL_BRANCH_URL).replace(/^https?:\/\//, '').replace(/\/$/, ''));
   if (env.NODE_ENV !== 'production' && env.VERCEL !== '1') allowed.push('http://localhost:5173', 'http://localhost:3000', 'http://127.0.0.1:5173', 'http://127.0.0.1:3000');
-  return allowed.includes(req.get('origin'));
+  return allowed.includes(origin);
 }
 function protectCookieWrites(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();

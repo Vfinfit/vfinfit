@@ -105,8 +105,26 @@ export default function ClientAccess({ initialMode, initialRole = 'client', oaut
   async function verifyAdminMfa(event) {
     event.preventDefault(); setBusy(true); setStatus(null);
     const result = await authService.verifyAdminMfa(mfaFactor?.factorId, mfaCode);
-    if (result?.success && result?.role === 'ADMIN' && !result.mfaRequired) location.assign(result.targetWorkspace || '/admin');
-    else { setStatus({ text: result?.error || 'The authenticator code could not be verified.' }); setBusy(false); }
+    const role = result?.role || result?.user?.role;
+    if (result?.success && role === 'ADMIN' && !result.mfaRequired) {
+      location.assign(result.targetWorkspace || '/admin');
+    } else {
+      setStatus({ text: result?.error || 'The authenticator code could not be verified.' });
+      setBusy(false);
+    }
+  }
+  async function resetAdminMfa() {
+    setBusy(true); setStatus(null); setMfaCode('');
+    try {
+      const setup = await authService.setupAdminMfa({ reset: true });
+      if (!setup?.success || !setup.factorId) throw new Error(setup?.error || 'Unable to prepare new authenticator key.');
+      setMfaFactor(setup);
+      setStatus({ success: true, text: 'New authenticator key generated. Scan the new QR code or enter the key in your app.' });
+    } catch (error) {
+      setStatus({ text: error.message || 'Unable to reset authenticator.' });
+    } finally {
+      setBusy(false);
+    }
   }
   async function cancelAdminMfa(close = false) {
     await authService.signOut();
@@ -120,12 +138,16 @@ export default function ClientAccess({ initialMode, initialRole = 'client', oaut
     <p>Administrator accounts require a six-digit code from an authenticator app.</p>
     {mfaFactor.qrCode && <div className="mfa-setup"><p>Scan this QR code with Google Authenticator, Microsoft Authenticator, Authy, or another TOTP app.</p><img src={mfaFactor.qrCode} alt="Administrator authenticator setup QR code" /></div>}
     {mfaFactor.secret && <div className="mfa-secret"><span>Manual setup key</span><code>{mfaFactor.secret}</code></div>}
-    {status && <p role="alert" className="form-alert">{status.text}</p>}
+    {status && <p role="alert" className={`form-alert ${status.success ? 'success' : ''}`}>{status.text}</p>}
     <form onSubmit={verifyAdminMfa}>
       <label>Authenticator code<input required name="mfaCode" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={mfaCode} onChange={event => setMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6))} /></label>
+      <p className="form-note" style={{ margin: '4px 0 12px' }}>Make sure your device time is set to automatic.</p>
       <button disabled={busy || mfaCode.length !== 6} className="button">{busy ? 'Verifying…' : 'Verify and open admin portal'}</button>
     </form>
-    <div className="dialog-foot"><button type="button" className="text-button" disabled={busy} onClick={() => cancelAdminMfa(false)}>Return to sign in</button></div>
+    <div className="dialog-foot">
+      <button type="button" className="text-button" disabled={busy} onClick={() => cancelAdminMfa(false)}>Return to sign in</button>
+      <button type="button" className="text-button" disabled={busy} onClick={resetAdminMfa}>Reset setup key / Use new device</button>
+    </div>
   </Dialog>;
   return <Dialog title={title} onClose={onClose}>
     <p>{mode === 'signup' ? 'One account for your service requests, documents and invoices.' : 'Use your registered account. Your verified role determines the workspace that opens.'}</p>

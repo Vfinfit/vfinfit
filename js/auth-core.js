@@ -181,19 +181,32 @@
           throw e;
         }
       }),
-      setupAdminMfa: () => guarded(async () => ({
+      setupAdminMfa: (options = {}) => guarded(async () => ({
         success: true,
         ...await request('/api/auth/mfa/setup', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: '{}'
+          body: JSON.stringify(options)
         })
       })),
-      verifyAdminMfa: (factorId, code) => guarded(() => request('/api/auth/mfa/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ factorId, code: String(code || '').trim() })
-      })),
+      verifyAdminMfa: (factorId, code) => guarded(async () => {
+        const response = await request('/api/auth/mfa/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ factorId, code: String(code || '').trim() })
+        });
+        const resolved = await resolve(null).catch(() => null);
+        const role = response?.role || response?.user?.role || resolved?.role || resolved?.user?.role || 'ADMIN';
+        const targetWorkspace = response?.targetWorkspace || resolved?.targetWorkspace || '/admin';
+        return {
+          success: true,
+          ...response,
+          ...(resolved || {}),
+          role,
+          targetWorkspace,
+          mfaRequired: false
+        };
+      }),
       resetPasswordForEmail: (email, options = {}) => guarded(async () => {
         return request('/api/auth/recover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
       }),

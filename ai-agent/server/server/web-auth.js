@@ -29,7 +29,13 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
     const identity = await identityService.identity(session.access_token);
     if (identity.error) return res.status(identity.status || 403).json({ error: identity.error });
     writeSession(res, session, env);
-    res.json({ success: true, ...identity, targetWorkspace: { CUSTOMER: '/client', AGENT: '/kiosk', EMPLOYEE: '/employee', ADMIN: '/admin' }[identity.user.role] });
+    const role = identity.user?.role;
+    res.json({
+      success: true,
+      ...identity,
+      role,
+      targetWorkspace: { CUSTOMER: '/client', AGENT: '/kiosk', EMPLOYEE: '/employee', ADMIN: '/admin' }[role]
+    });
   }
   app.post('/api/auth/login', route(async (req, res) => {
     if (!validEmail(email(req.body?.email)) || typeof req.body?.password !== 'string' || req.body.password.length > 128) return res.status(400).json({ error: 'Enter a valid email and password.' });
@@ -106,16 +112,25 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
     res.json({ success: true });
   }));
   app.post('/api/auth/mfa/setup', route(async (req, res) => {
-    const token = cookies(req)[ACCESS];
+    const token = cookies(req)[ACCESS] || (/^Bearer\s+(\S+)$/i.exec(req.get('authorization') || '')?.[1]);
     if (!token) return res.status(401).json({ error: 'Sign in first.' });
     const identity = await identityService.identity(token);
     if (identity.error || identity.user.role !== 'ADMIN') return res.status(403).json({ error: 'Administrator access required.' });
     const user = await identityService.request('/auth/v1/user', {}, token);
-    const factor = user.factors?.find(f => f.factor_type === 'totp' && f.status === 'verified');
-    if (factor) return res.json({ factorId: factor.id });
+    const reset = req.body?.reset === true;
+    if (reset) {
+      for (const f of user.factors || []) {
+        await identityService.request(`/auth/v1/admin/users/${encodeURIComponent(user.id)}/factors/${encodeURIComponent(f.id)}`, { method: 'DELETE' }).catch(async () => {
+          await identityService.request(`/auth/v1/factors/${encodeURIComponent(f.id)}`, { method: 'DELETE' }, token).catch(() => null);
+        });
+      }
+    } else {
+      const factor = user.factors?.find(f => f.factor_type === 'totp' && f.status === 'verified');
+      if (factor) return res.json({ factorId: factor.id });
+    }
     // Remove unfinished enrollments so retries do not exhaust the factor limit.
     for (const pending of user.factors || []) if (pending.factor_type === 'totp' && pending.status === 'unverified') {
-      await identityService.request('/auth/v1/factors/' + encodeURIComponent(pending.id), { method: 'DELETE' }, token);
+      await identityService.request('/auth/v1/factors/' + encodeURIComponent(pending.id), { method: 'DELETE' }, token).catch(() => null);
     }
     const enrolled = await identityService.request('/auth/v1/factors', { method: 'POST', body: JSON.stringify({ factor_type: 'totp', friendly_name: 'VFinFit admin' }) }, token);
     const rawQr = enrolled.totp?.qr_code;
@@ -123,7 +138,7 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
     res.json({ factorId: enrolled.id, qrCode, secret: enrolled.totp?.secret });
   }));
   app.post('/api/auth/mfa/verify', route(async (req, res) => {
-    const token = cookies(req)[ACCESS];
+    const token = cookies(req)[ACCESS] || (/^Bearer\s+(\S+)$/i.exec(req.get('authorization') || '')?.[1]);
     if (!token || !/^[0-9a-f-]{36}$/i.test(req.body?.factorId || '') || !/^\d{6}$/.test(req.body?.code || '')) return res.status(400).json({ error: 'Enter the six-digit authenticator code.' });
     const id = encodeURIComponent(req.body.factorId);
     try {
@@ -131,7 +146,10 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
       const session = await identityService.request(`/auth/v1/factors/${id}/verify`, { method: 'POST', body: JSON.stringify({ challenge_id: challenge.id, code: req.body.code }) }, token);
       await complete(res, session);
     } catch (error) {
-      if (error.status >= 400 && error.status < 500) return res.status(401).json({ error: 'Invalid or expired authenticator code.' });
+      console.error('[mfa verify error]', error?.data || error?.message || error);
+      if (error.status >= 400 && error.status < 500) {
+        return res.status(401).json({ error: error.data?.msg || error.data?.message || error.message || 'Invalid or expired authenticator code.' });
+      }
       throw error;
     }
   }));

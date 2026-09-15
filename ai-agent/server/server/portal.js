@@ -60,7 +60,29 @@ function installPortal(app, { wrap, store = createStore() }) {
       for (let i=0;i<requests.length;i+=50) deliverables.push(...await store.rows(`service_deliverable?serviceRequestId=in.(${requests.slice(i,i+50).map(r=>r.id).join(',')})&select=id,serviceRequestId,label,fileName,fileSize,createdAt&order=createdAt.desc`));
     }
     const notifications=await store.rows(`portal_notifications?recipient_user_id=eq.${encodeURIComponent(req.authUser.id)}&select=id,event_type,title,body,request_id,read_at,created_at&order=created_at.desc`);
-    res.json({ user:req.authUser, employeeProfile:req.employeeProfile, customer:req.client, requests,payments,services,customers,deliverables,notifications,summary:paymentSummary(payments),updatedAt:new Date().toISOString() });
+    // Load billing invoices and receipts across all of the user's requests.
+    let invoices = [], receipts = [];
+    if (admin(req)) {
+      invoices = await store.rows('billing_invoices?select=id,number,request_id,customer_id,items,subtotal_minor,discount_minor,tax_minor,total_minor,coupon_code,customer_snapshot,created_at&order=created_at.desc');
+    } else if (requests.length) {
+      for (let i=0;i<requests.length;i+=50) invoices.push(...await store.rows(`billing_invoices?request_id=in.(${requests.slice(i,i+50).map(r=>r.id).join(',')})&select=id,number,request_id,customer_id,items,subtotal_minor,discount_minor,tax_minor,total_minor,coupon_code,customer_snapshot,created_at&order=created_at.desc`));
+    }
+    if (invoices.length) {
+      for (let i=0;i<invoices.length;i+=50) receipts.push(...await store.rows(`billing_receipts?invoice_id=in.(${invoices.slice(i,i+50).map(inv=>inv.id).join(',')})&select=id,number,invoice_id,amount_minor,method,reference,created_at&order=created_at.desc`));
+    }
+    const receiptsByInvoice = receipts.reduce((acc, r) => {
+      acc[r.invoice_id] = (acc[r.invoice_id] || 0) + Number(r.amount_minor);
+      return acc;
+    }, {});
+    invoices = invoices.map(inv => ({
+      ...inv,
+      paid_minor: receiptsByInvoice[inv.id] || 0,
+      balance_minor: Math.max(0, Number(inv.total_minor) - (receiptsByInvoice[inv.id] || 0))
+    }));
+    const totalInvoiced = invoices.reduce((sum, inv) => sum + Number(inv.total_minor), 0);
+    const totalPaid = receipts.reduce((sum, r) => sum + Number(r.amount_minor), 0);
+    const billingSummary = { totalInvoiced: totalInvoiced / 100, totalPaid: totalPaid / 100, totalOutstanding: Math.max(0, totalInvoiced - totalPaid) / 100, currency: 'INR' };
+    res.json({ user:req.authUser, employeeProfile:req.employeeProfile, customer:req.client, requests,payments,services,customers,deliverables,notifications,invoices,receipts,summary:paymentSummary(payments),billingSummary,updatedAt:new Date().toISOString() });
   }));
   app.patch('/api/portal/profile', wrap(async(req,res)=>{
     if(req.authUser.role!=='CUSTOMER'||!req.clientId)return res.status(403).json({error:'Client portal access required.'});

@@ -147,6 +147,8 @@ function Portal({ identity }) {
   const [docs, setDocs] = useState(null);
   const [invoice, setInvoice] = useState(null);
   const [notice, setNotice] = useState('');
+  const [selectedBillingRequest, setSelectedBillingRequest] = useState('');
+  const [selectedBillingInvoice, setSelectedBillingInvoice] = useState('');
   const sequence = useRef(0);
 
   async function load() {
@@ -279,9 +281,10 @@ function Portal({ identity }) {
                   <div className="metric-grid">
                     {[
                       ['Service requests', data.requests.length],
-                      ['Net payments', money(data.summary.net)],
-                      ['Pending payments', money(data.summary.pending)],
-                      ['Refunds', money(data.summary.refunds)]
+                      ['Invoiced total', money(data.billingSummary?.totalInvoiced ?? data.summary.net)],
+                      ['Amount paid', money(data.billingSummary?.totalPaid ?? (data.summary.net - data.summary.pending))],
+                      ['Outstanding balance', money(data.billingSummary?.totalOutstanding ?? data.summary.pending)],
+                      ...(data.summary.refunds > 0 ? [['Refunds', money(data.summary.refunds)]] : [])
                     ].map(([name, value]) => (
                       <article className="metric" key={name}>
                         <span>{name}</span>
@@ -289,7 +292,7 @@ function Portal({ identity }) {
                       </article>
                     ))}
                   </div>
-                  <p className="portal-caption">Net payments are completed collections less refunds. Pending payments exclude failed or cancelled attempts.</p>
+                  <p className="portal-caption">Total invoiced and outstanding balance reflect real-time billing records across all your applications.</p>
                   <div className="portal-panel">
                     <div className="panel-heading">
                       <h2>Your service requests</h2>
@@ -301,6 +304,64 @@ function Portal({ identity }) {
                     </div>
                     <RequestTable rows={data.requests.slice(0, 5)} openDocs={openDocs} admin={isAdmin} change={request => setForm(request)} />
                   </div>
+
+                  {data.invoices && data.invoices.length > 0 && (
+                    <div className="portal-panel">
+                      <div className="panel-heading">
+                        <h2>Recent Invoices &amp; Receipts</h2>
+                        <button className="button button-small" onClick={() => setView('payments')}>
+                          View all billing
+                        </button>
+                      </div>
+                      <div className="table-scroll">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>Invoice #</th>
+                              <th>Date</th>
+                              <th>Service Application</th>
+                              <th>Total Amount</th>
+                              <th>Balance</th>
+                              <th>Status</th>
+                              <th>Action</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {data.invoices.slice(0, 5).map(inv => {
+                              const req = data.requests.find(r => r.id === inv.request_id);
+                              const isPaid = inv.balance_minor <= 0;
+                              return (
+                                <tr key={inv.id}>
+                                  <td><strong>{inv.number}</strong></td>
+                                  <td>{date(inv.created_at)}</td>
+                                  <td>{req?.service?.name || req?.id?.slice(0, 8) || 'Application'}</td>
+                                  <td>{money(inv.total_minor / 100)}</td>
+                                  <td><strong className={isPaid ? 'text-emerald-600' : 'text-amber-600'}>{money(inv.balance_minor / 100)}</strong></td>
+                                  <td>
+                                    <span className="status-badge">
+                                      {isPaid ? 'Paid' : 'Payment Due'}
+                                    </span>
+                                  </td>
+                                  <td>
+                                    <button
+                                      className="button button-small"
+                                      onClick={() => {
+                                        setSelectedBillingRequest(inv.request_id);
+                                        setSelectedBillingInvoice(inv.id);
+                                        setView('payments');
+                                      }}
+                                    >
+                                      {isPaid ? 'View Receipt' : 'Pay Now'}
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
                   <p className="portal-caption">Last refreshed {new Date(data.updatedAt).toLocaleString('en-IN')}.</p>
                 </>
               )}
@@ -367,43 +428,121 @@ function Portal({ identity }) {
               )}
 
               {view === 'payments' && (
-                <><BillingPanel requests={data.requests} role={data.user.role}/>
-                <div className="portal-panel">
-                  <h2>Payments &amp; saved charges</h2>
-                  <p>Amounts below come from saved payment records. Select a record to see its fee, discount and tax breakdown.</p>
-                  {data.payments.length ? (
-                    <div className="table-scroll">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>Date</th>
-                            <th>Reference</th>
-                            <th>Service</th>
-                            <th>Amount</th>
-                            <th>Refunded</th>
-                            <th>Status</th>
-                            <th>Details</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {data.payments.map(p => (
-                            <tr key={p.id}>
-                              <td>{date(p.createdAt)}</td>
-                              <td>{p.id.slice(0, 8)}</td>
-                              <td>{data.requests.find(r => r.id === p.serviceRequestId)?.service?.name || 'Service request'}</td>
-                              <td>{money(p.totalAmount)}</td>
-                              <td>{money(p.refundAmount)}</td>
-                              <td><span className="status-badge">{label(p.status)}</span></td>
-                              <td><button className="text-button" onClick={() => setInvoice(p)}>View</button></td>
+                <>
+                  <div className="metric-grid">
+                    {[
+                      ['Total Invoiced', money(data.billingSummary?.totalInvoiced ?? 0)],
+                      ['Total Paid', money(data.billingSummary?.totalPaid ?? 0)],
+                      ['Outstanding Balance', money(data.billingSummary?.totalOutstanding ?? 0)],
+                      ['Invoices Count', (data.invoices || []).length]
+                    ].map(([name, value]) => (
+                      <article className="metric" key={name}>
+                        <span>{name}</span>
+                        <strong>{value}</strong>
+                      </article>
+                    ))}
+                  </div>
+
+                  {data.invoices && data.invoices.length > 0 && (
+                    <div className="portal-panel">
+                      <div className="panel-heading">
+                        <h2>All Invoices &amp; Receipts</h2>
+                        <span className="portal-caption">Click an invoice to open its payment details, scan UPI QR, or download receipts.</span>
+                      </div>
+                      <div className="table-scroll">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>Invoice #</th>
+                              <th>Date</th>
+                              <th>Service Application</th>
+                              <th>Total Amount</th>
+                              <th>Paid</th>
+                              <th>Outstanding</th>
+                              <th>Status</th>
+                              <th>Action</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody>
+                            {data.invoices.map(inv => {
+                              const req = data.requests.find(r => r.id === inv.request_id);
+                              const isPaid = inv.balance_minor <= 0;
+                              const isSelected = selectedBillingInvoice === inv.id || (selectedBillingRequest === inv.request_id && !selectedBillingInvoice);
+                              return (
+                                <tr key={inv.id} className={isSelected ? 'bg-blue-50' : undefined}>
+                                  <td><strong>{inv.number}</strong></td>
+                                  <td>{date(inv.created_at)}</td>
+                                  <td>{req?.service?.name || req?.id?.slice(0, 8) || 'Application'}</td>
+                                  <td>{money(inv.total_minor / 100)}</td>
+                                  <td>{money((inv.paid_minor || 0) / 100)}</td>
+                                  <td><strong className={isPaid ? 'text-emerald-600' : 'text-amber-600'}>{money(inv.balance_minor / 100)}</strong></td>
+                                  <td>
+                                    <span className="status-badge">
+                                      {isPaid ? 'Paid' : 'Payment Due'}
+                                    </span>
+                                  </td>
+                                  <td>
+                                    <button
+                                      className="button button-small"
+                                      onClick={() => {
+                                        setSelectedBillingRequest(inv.request_id);
+                                        setSelectedBillingInvoice(inv.id);
+                                      }}
+                                    >
+                                      {isPaid ? 'View Receipt' : 'Pay / Manage'}
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
                     </div>
-                  ) : (
-                    <Empty>No legacy payments have been recorded for this account.</Empty>
                   )}
-                </div></>
+
+                  <BillingPanel
+                    requests={data.requests}
+                    role={data.user.role}
+                    initialRequestId={selectedBillingRequest}
+                    initialInvoiceId={selectedBillingInvoice}
+                  />
+
+                  {data.payments && data.payments.length > 0 && (
+                    <div className="portal-panel">
+                      <h2>Legacy payments &amp; saved charges</h2>
+                      <p>Amounts below come from saved payment records. Select a record to see its fee, discount and tax breakdown.</p>
+                      <div className="table-scroll">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>Date</th>
+                              <th>Reference</th>
+                              <th>Service</th>
+                              <th>Amount</th>
+                              <th>Refunded</th>
+                              <th>Status</th>
+                              <th>Details</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {data.payments.map(p => (
+                              <tr key={p.id}>
+                                <td>{date(p.createdAt)}</td>
+                                <td>{p.id.slice(0, 8)}</td>
+                                <td>{data.requests.find(r => r.id === p.serviceRequestId)?.service?.name || 'Service request'}</td>
+                                <td>{money(p.totalAmount)}</td>
+                                <td>{money(p.refundAmount)}</td>
+                                <td><span className="status-badge">{label(p.status)}</span></td>
+                                <td><button className="text-button" onClick={() => setInvoice(p)}>View</button></td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
 
               {view === 'customers' && isAdmin && (

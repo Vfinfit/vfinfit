@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { authService } from '../services/supabaseAuth';
 const money=value=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(value/100);
-export default function BillingPanel({requests,role}) {
-  const [requestId,setRequestId]=useState(''),[data,setData]=useState(null),[selected,setSelected]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+export default function BillingPanel({requests,role,initialRequestId,initialInvoiceId}) {
+  const [requestId,setRequestId]=useState(initialRequestId||(requests.length===1?requests[0].id:'')),[data,setData]=useState(null),[selected,setSelected]=useState(initialInvoiceId||null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [items,setItems]=useState([{description:'',quantity:1,unitPrice:''}]);
   const [invoiceId,setInvoiceId]=useState(()=>crypto.randomUUID());
   const input='border rounded-lg p-2 bg-white text-slate-900';
@@ -10,8 +10,21 @@ export default function BillingPanel({requests,role}) {
     const response=await fetch(`/api/portal/requests/${requestId}/billing${suffix}`,{method,headers:await authService.getAuthHeaders(),credentials:'same-origin',cache:'no-store',body:body?JSON.stringify(body):undefined});
     const result=await response.json();if(!response.ok)throw new Error(result.error||'Unable to load billing.');return result;
   }
-  async function load(){setError('');try{setData(await api());}catch(e){setError(e.message);}}
-  useEffect(()=>{setData(null);setSelected(null);setInvoiceId(crypto.randomUUID());if(requestId)load();},[requestId]);
+  async function load(){
+    setError('');
+    try{
+      const res=await api();
+      setData(res);
+      if(initialInvoiceId&&res?.invoices?.some(i=>i.id===initialInvoiceId)){
+        setSelected(initialInvoiceId);
+      }else if(res?.invoices?.length===1&&!selected){
+        setSelected(res.invoices[0].id);
+      }
+    }catch(e){setError(e.message);}
+  }
+  useEffect(()=>{if(initialRequestId)setRequestId(initialRequestId);},[initialRequestId]);
+  useEffect(()=>{if(initialInvoiceId)setSelected(initialInvoiceId);},[initialInvoiceId]);
+  useEffect(()=>{setData(null);if(!initialInvoiceId)setSelected(null);setInvoiceId(crypto.randomUUID());if(requestId)load();},[requestId]);
   useEffect(()=>{
     const orderId=new URLSearchParams(location.search).get('cashfree_order_id');let pending;
     try{pending=JSON.parse(sessionStorage.getItem('vfinfit_cashfree_pending')||'null');}catch{}
