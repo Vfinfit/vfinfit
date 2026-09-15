@@ -118,7 +118,9 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
       await identityService.request('/auth/v1/factors/' + encodeURIComponent(pending.id), { method: 'DELETE' }, token);
     }
     const enrolled = await identityService.request('/auth/v1/factors', { method: 'POST', body: JSON.stringify({ factor_type: 'totp', friendly_name: 'VFinFit admin' }) }, token);
-    res.json({ factorId: enrolled.id, qrCode: enrolled.totp?.qr_code, secret: enrolled.totp?.secret });
+    const rawQr = enrolled.totp?.qr_code;
+    const qrCode = rawQr && !rawQr.startsWith('data:') ? `data:image/svg+xml;utf-8,${rawQr}` : rawQr;
+    res.json({ factorId: enrolled.id, qrCode, secret: enrolled.totp?.secret });
   }));
   app.post('/api/auth/mfa/verify', route(async (req, res) => {
     const token = cookies(req)[ACCESS];
