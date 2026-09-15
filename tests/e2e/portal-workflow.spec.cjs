@@ -21,13 +21,46 @@ test('subscription plans preserve billing choice in the consultation flow',async
  await expect(page.getByRole('dialog').locator('select[name="topic"]')).toHaveValue('Growth subscription — annual billing');
 });
 test('role routes use their canonical shells and unauthenticated destinations',async({page,request})=>{
- const clientShell=await (await request.get('/client')).text();expect(clientShell).toMatch(/dashboard-main\.js|js\/app\.js/);
- const adminShell=await (await request.get('/admin')).text();expect(adminShell).toMatch(/portal-main\.jsx/);
+ for(const route of ['/client','/dashboard.html','/kiosk','/admin','/employee','/portal']){
+  const shell=await (await request.get(route)).text();
+  expect(shell,`${route} must use the original dashboard shell`).toMatch(/dashboard-main\.js|js\/app\.js/);
+  expect(shell,`${route} must bypass the standalone React operations portal`).not.toMatch(/portal-main\.jsx/);
+ }
  await page.goto('/client');await expect(page).toHaveURL(/\/\?login=client/);await expect(page.getByRole('heading',{name:/client portal/i})).toBeVisible();
  await page.goto('/admin');await expect(page).toHaveURL(/\/\?login=admin/);await expect(page.getByRole('heading',{name:/admin portal/i})).toBeVisible();
  await page.goto('/kiosk');await expect(page).toHaveURL(/\/\?login=kiosk/);await expect(page.getByRole('heading',{name:/kiosk portal/i})).toBeVisible();
  await page.goto('/employee');await expect(page).toHaveURL(/\/\?login=employee/);await expect(page.getByRole('heading',{name:/employee portal/i})).toBeVisible();
  await expect(page.getByRole('button',{name:/continue with google/i})).toHaveCount(0);
+});
+test('server roles select the original dashboard workspace and wrong-role URLs self-correct',async({page})=>{
+ let role='CUSTOMER';
+ const targets={CUSTOMER:'/client',AGENT:'/kiosk',ADMIN:'/admin',EMPLOYEE:'/employee'};
+ await page.route('**/js/supabase-auth.js',route=>route.fulfill({
+  contentType:'application/javascript',
+  body:`window.FinFitAuth={
+   getVerifiedIdentity:async()=>{const role=${JSON.stringify(role)};return {success:true,role,user:{id:'00000000-0000-4000-8000-000000000001',name:'Role Test',email:'role-test@vfinfit.test',role},me:{user:{id:'00000000-0000-4000-8000-000000000001',role}},targetWorkspace:${JSON.stringify(targets)}[role]};},
+   getClient:()=>null,getAccessToken:async()=>null,onAuthStateChange:()=>{},signOut:async()=>({success:true})
+  };`
+ }));
+
+ for(const expected of [
+  {role:'CUSTOMER',route:'/client',panel:'CUSTOMER',title:'Service Marketplace'},
+  {role:'AGENT',route:'/kiosk',panel:'AGENT',title:'Kiosk Workstation'},
+  {role:'ADMIN',route:'/admin',panel:'ADMIN',title:'Administration Dashboard'},
+  {role:'EMPLOYEE',route:'/employee',panel:'ADMIN',title:'Administration Dashboard'}
+ ]){
+  role=expected.role;
+  await page.goto(expected.route);
+  await expect(page.locator('body')).toHaveAttribute('data-role',expected.panel);
+  await expect(page.locator('#header-page-title')).toHaveText(expected.title);
+  if(role==='EMPLOYEE')await expect(page.locator('#role-selector')).toBeHidden();
+ }
+
+ role='CUSTOMER';
+ await page.goto('/admin');
+ await expect(page).toHaveURL(/\/client$/);
+ await expect(page.locator('body')).toHaveAttribute('data-role','CUSTOMER');
+ await expect(page.locator('#header-page-title')).toHaveText('Service Marketplace');
 });
 test('protected API fails closed and public assistant keeps a catalog fallback',async({request})=>{
  const denied=await request.get('/api/portal/data');expect(denied.status()).toBe(401);

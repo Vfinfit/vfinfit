@@ -51,22 +51,13 @@ export default function App() {
     } catch (e) {}
   }, []);
 
-  // Directly route portal paths to dashboard.html. Backend identity decides workspace authority.
+  // dashboard.html is the single authenticated portal. Backend identity and
+  // js/app.js decide which role workspace is authorised and rendered.
   const path = window.location.pathname;
-  if (path === '/client' || path.startsWith('/client/')) {
-    window.location.replace('/dashboard.html' + window.location.search);
-    return <PageLoader />;
-  }
-  if (path === '/kiosk' || path.startsWith('/kiosk/')) {
-    window.location.replace('/portal.html' + window.location.search);
-    return <PageLoader />;
-  }
-  if (path === '/admin' || path.startsWith('/admin/')) {
-    window.location.replace('/portal.html' + window.location.search);
-    return <PageLoader />;
-  }
-  if (path === '/employee' || path.startsWith('/employee/')) {
-    window.location.replace('/portal.html' + window.location.search);
+  if (['/client', '/kiosk', '/admin', '/employee', '/portal', '/portal.html'].some(p => path === p || path.startsWith(p + '/'))) {
+    const roleParam = path.startsWith('/client') ? 'role=CUSTOMER' : path.startsWith('/kiosk') ? 'role=AGENT' : path.startsWith('/admin') ? 'role=ADMIN' : '';
+    const qs = roleParam ? (window.location.search ? `${window.location.search}&${roleParam}` : `?${roleParam}`) : window.location.search;
+    window.location.replace('/dashboard.html' + qs);
     return <PageLoader />;
   }
   if (['/reset-password', '/dashboard'].some(p => path === p || path.startsWith(p + '/'))) {

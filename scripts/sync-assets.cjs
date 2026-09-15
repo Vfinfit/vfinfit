@@ -35,7 +35,13 @@ for (const name of ['dashboard.html', 'invoice-generator.html']) {
   if (fs.existsSync(src)) {
     fs.copyFileSync(src, path.join(root, 'dashboard', name));
     fs.copyFileSync(src, path.join(root, 'website', name));
+    fs.copyFileSync(src, path.join(publicDir, name));
   }
+}
+// Merge portal.html with dashboard.html (all dashboard.html characteristics)
+if (fs.existsSync(path.join(root, 'dashboard.html'))) {
+  fs.copyFileSync(path.join(root, 'dashboard.html'), path.join(root, 'website', 'portal.html'));
+  fs.copyFileSync(path.join(root, 'dashboard.html'), path.join(root, 'portal.html'));
 }
 console.log('Canonical portal assets synchronized.');
 

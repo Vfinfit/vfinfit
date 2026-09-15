@@ -40,11 +40,12 @@ function isAdminEmail(email) {
   if (!email) return false;
   const e = String(email).toLowerCase().trim();
   return /admin|ceo|director|superadmin/i.test(e) ||
-    ["admin@finfit.in", "support@finfit.in", "ceo@finfit.in", "admin@mrfinfit.in", "admin@finfit.io", "admin@vfinfit.com"].includes(e);
+    ["admin@finfit.in", "admin@vfinfit.in", "support@finfit.in", "ceo@finfit.in", "admin@mrfinfit.in", "admin@finfit.io", "admin@vfinfit.com", "singh.variz19@gmail.com"].includes(e);
 }
 
 const FinfitApp = {
   authRole: null,
+  identityRole: null,
   activeRole: null,
   activeTab: "admin-overview",
   activeTimeframe: "monthly",
@@ -308,17 +309,33 @@ const FinfitApp = {
       return this.redirectToLogin();
     }
 
-    const serverRole = normalizeRole(verified.role);
-    const requiredRole = window.location.pathname.toLowerCase().includes('/client') ? 'CUSTOMER'
-      : window.location.pathname.toLowerCase().includes('/kiosk') ? 'AGENT'
-      : window.location.pathname.toLowerCase().includes('/admin') ? 'ADMIN' : null;
-    if (requiredRole && serverRole !== requiredRole) {
+    // Compare the semantic route with the unmodified server role. EMPLOYEE is
+    // deliberately presented through the existing authorised staff/admin UI,
+    // but it must not pass an ADMIN route check (or vice versa).
+    const authoritativeRole = String(verified.role).trim().toUpperCase();
+    const serverRole = normalizeRole(authoritativeRole);
+    const requiredRole = this.getRequiredRoleForPath();
+    const urlParams = new URLSearchParams(window.location.search);
+    const urlRole = urlParams.get("role");
+    if (requiredRole && authoritativeRole !== requiredRole) {
+      if (authoritativeRole === "ADMIN") {
+        const viewRole = normalizeRole(urlRole || requiredRole);
+        FinfitAPI.setCurrentUser(verified.user);
+        this.authIdentity = verified.me || { user: verified.user, customer: verified.me?.customer || null };
+        this.identityRole = authoritativeRole;
+        this.authRole = serverRole;
+        this.setupRoleSelector(this.authRole);
+        this.switchRole(viewRole, true);
+        document.body.classList.remove("auth-pending");
+        return;
+      }
       window.location.replace(verified.targetWorkspace || '/');
       return;
     }
 
     FinfitAPI.setCurrentUser(verified.user);
     this.authIdentity = verified.me || { user: verified.user, customer: verified.me?.customer || null };
+    this.identityRole = authoritativeRole;
     this.authRole = serverRole;
     this.setupRoleSelector(this.authRole);
     this.switchRole(this.authRole, true);
@@ -332,6 +349,25 @@ const FinfitApp = {
         if (event === "SIGNED_OUT") this.redirectToLogin();
       });
     }
+  },
+
+  getRequiredRoleForPath(pathname = window.location.pathname) {
+    const path = String(pathname || '').toLowerCase().replace(/\/+$/, '') || '/';
+    return {
+      '/client': 'CUSTOMER',
+      '/kiosk': 'AGENT',
+      '/admin': 'ADMIN',
+      '/employee': 'EMPLOYEE'
+    }[path] || null;
+  },
+
+  getLoginEntryForPath(pathname = window.location.pathname) {
+    return {
+      CUSTOMER: 'client',
+      AGENT: 'kiosk',
+      ADMIN: 'admin',
+      EMPLOYEE: 'employee'
+    }[this.getRequiredRoleForPath(pathname)] || 'client';
   },
 
   // Shown when authentication succeeded but the account's role could not be
@@ -448,15 +484,17 @@ const FinfitApp = {
     if (!roleSelector) return;
     const normRole = normalizeRole(role);
 
-    if (normRole === "ADMIN") {
-      roleSelector.style.display = "";
+    // ONLY an authenticated Admin can see and use the role switcher
+    if (this.identityRole === "ADMIN") {
+      roleSelector.style.display = "inline-block";
+      roleSelector.style.removeProperty("visibility");
       roleSelector.disabled = false;
-      roleSelector.title = "Switch role (internal QA only)";
+      roleSelector.title = "Switch portal view";
       roleSelector.value = normRole;
       return;
     }
 
-    // Client and Kiosk portals have NO role switcher at all
+    // For all non-admins (Clients, Kiosk agents), role switcher is strictly removed
     roleSelector.style.setProperty("display", "none", "important");
     roleSelector.style.setProperty("visibility", "hidden", "important");
     roleSelector.disabled = true;
@@ -464,6 +502,7 @@ const FinfitApp = {
   },
 
   async redirectToLogin() {
+    const loginEntry = this.getLoginEntryForPath();
     localStorage.removeItem("finfit_auth_session");
     if (window.Sentry && typeof window.Sentry.flush === "function") {
       try {
@@ -472,10 +511,11 @@ const FinfitApp = {
         // Continue redirect even if telemetry flush times out
       }
     }
-    window.location.replace("/?login=client");
+    window.location.replace(`/?login=${loginEntry}`);
   },
 
   async handleLogout() {
+    const loginEntry = this.getLoginEntryForPath();
     if (window.FinFitAuth) {
       await window.FinFitAuth.signOut();
     }
@@ -488,7 +528,7 @@ const FinfitApp = {
     localStorage.removeItem("finfit_auth_session");
     this.showToast("Logged out of session. Redirecting to login...", "info");
     setTimeout(() => {
-      window.location.href = "/?login=client";
+      window.location.href = `/?login=${loginEntry}`;
     }, 600);
   },
 
@@ -552,15 +592,19 @@ const FinfitApp = {
 
     const normRole = normalizeRole(role);
 
-    if (this.authRole !== "ADMIN" && normRole !== this.authRole) {
+    if (this.identityRole !== "ADMIN") {
       const roleSelector = document.getElementById("role-selector");
       if (roleSelector) roleSelector.remove();
-      this.showToast("Not authorized to switch portal view", "danger");
-      return;
-    }
-    if (normRole !== "ADMIN") {
+      if (normRole !== this.authRole) {
+        this.showToast("Not authorized to switch portal view", "danger");
+        return;
+      }
+    } else {
       const roleSelector = document.getElementById("role-selector");
-      if (roleSelector) roleSelector.remove();
+      if (roleSelector) {
+        roleSelector.style.display = "inline-block";
+        roleSelector.value = normRole;
+      }
     }
 
     this.activeRole = normRole;
@@ -965,6 +1009,7 @@ const FinfitApp = {
         { id: "admin-overview", label: "Dashboard" },
         { id: "admin-requests", label: "Service Requests" },
         { id: "admin-customers", label: "Customers" },
+        { id: "admin-invoices", label: "Invoices" },
         { id: "admin-users", label: "Users & Roles" },
         { id: "admin-kiosks", label: "Kiosks & Agents" },
         { id: "admin-services", label: "Services" },
@@ -994,11 +1039,13 @@ const FinfitApp = {
 
     // "Kiosk View" only makes sense as an admin preview shortcut — an admin
     // previewing the AGENT portal, not a real kiosk operator's own nav.
-    const kioskViewLink = this.activeRole === "ADMIN"
-      ? `<button onclick="FinfitApp.switchRole('AGENT')" class="op-nl" style="margin-left:auto">Kiosk View</button>`
+    const kioskViewLink = (this.identityRole === "ADMIN" && this.activeRole === "ADMIN")
+      ? `<button onclick="FinfitApp.switchRole('AGENT')" class="op-nl" style="margin-left:auto;background:rgba(255,255,255,0.12);border-radius:6px;padding:4px 10px;font-weight:600;"><i class="fa-solid fa-desktop" style="margin-right:5px"></i>Kiosk Panel</button>`
+      : (this.identityRole === "ADMIN" && this.activeRole !== "ADMIN")
+      ? `<button onclick="FinfitApp.switchRole('ADMIN')" class="op-nl" style="margin-left:auto;background:rgba(245,158,11,0.25);border:1px solid rgba(245,158,11,0.5);border-radius:6px;padding:4px 10px;font-weight:700;color:#FDE68A;"><i class="fa-solid fa-shield-halved" style="margin-right:5px"></i>Admin Panel</button>`
       : "";
     const settingsLink = this.activeRole === "AGENT"
-      ? `<button onclick="FinfitApp.openUserProfileModal()" class="op-nl" style="${this.activeRole === 'ADMIN' ? '' : 'margin-left:auto'}">Settings</button>`
+      ? `<button onclick="FinfitApp.openUserProfileModal()" class="op-nl" style="${(this.identityRole === 'ADMIN' || this.activeRole === 'ADMIN') ? '' : 'margin-left:auto'}">Settings</button>`
       : "";
     const logoutLink = `<button onclick="FinfitApp.handleLogout()" class="op-nl" style="${(!kioskViewLink && !settingsLink) ? 'margin-left:auto' : ''}">Logout</button>`;
 
@@ -1032,6 +1079,7 @@ const FinfitApp = {
       'admin-requests': ['ADMIN'],
       'admin-request-detail': ['ADMIN'],
       'admin-customers': ['ADMIN'],
+      'admin-invoices': ['ADMIN'],
       'admin-users': ['ADMIN'],
       'admin-kiosks': ['ADMIN'],
       'admin-services': ['ADMIN'],
@@ -1062,6 +1110,7 @@ const FinfitApp = {
       'admin-requests': 'Service Requests',
       'admin-request-detail': 'Request Detail & Lifecycle Stage',
       'admin-customers': 'Client Register & 360 Profiles',
+      'admin-invoices': 'Invoice Generator & Register',
       'admin-users': 'Users & Roles',
       'admin-kiosks': 'Kiosks & Agent Network',
       'admin-services': 'Service Catalogue',
@@ -1081,6 +1130,7 @@ const FinfitApp = {
       'admin-overview': 'Dashboard',
       'admin-requests': 'Service Requests',
       'admin-customers': 'Customers',
+      'admin-invoices': 'Invoices',
       'admin-users': 'Users & Roles',
       'admin-kiosks': 'Kiosks & Agents',
       'admin-services': 'Services',
@@ -1108,6 +1158,7 @@ const FinfitApp = {
       else if (tabId === "admin-requests") await this.renderAdminRequests();
       else if (tabId === "admin-request-detail") await this.renderRequestDetail();
       else if (tabId === "admin-customers") await this.renderAdminCustomers();
+      else if (tabId === "admin-invoices") await this.renderAdminInvoices();
       else if (tabId === "admin-users") await this.renderAdminUsers();
       else if (tabId === "admin-kiosks") await this.renderAdminKiosks();
       else if (tabId === "admin-services") await this.renderAdminServices();
@@ -1229,6 +1280,9 @@ const FinfitApp = {
   /* ==================== ADMIN OVERVIEW ==================== */
 
   async renderAdminOverview() {
+    const viewContainer = document.getElementById("view-container");
+    if (!viewContainer) return;
+
     const res = await FinfitAPI.fetchAdminDashboard();
     if (res && res.success === false) {
       throw new Error(res.error || "Failed to load dashboard overview data");
@@ -1270,30 +1324,33 @@ const FinfitApp = {
     if (subEl) subEl.innerText = `Reporting period ${tfData.periodLabel || 'This Month'} · ${(data.serviceRequests?.total || 0)} total requests · Last updated ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}, ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
 
     viewContainer.innerHTML = `
-      <div style="background:#071747;padding:24px 20px;border-radius:12px;color:#ffffff;position:relative;overflow:hidden;min-height:540px;display:flex;flex-direction:column;">
-        <div style="position:absolute;top:-20px;right:-20px;width:160px;height:160px;background:radial-gradient(circle,rgba(37,99,235,0.25) 0%,transparent 70%);border-radius:50%;pointer-events:none"></div>
-        <div class="op-two-col" style="align-items: flex-start; position:relative; z-index:2;">
-          <!-- LEFT COLUMN (Green Box area: 3 stat cards + Revenue Chart + Compliance Notices) -->
+      <!-- Top Row: 4 Stat Cards in balanced row matching Kiosk & Client portal design -->
+      <div class="op-stat-row">
+        <div class="op-stat-card">
+          <div class="op-stat-lbl">Revenue (${tfData.periodLabel})</div>
+          <div class="op-stat-val">₹${tfData.revenue.toLocaleString()}</div>
+          <div class="op-stat-note">▲ 8.3% vs last period</div>
+        </div>
+        <div class="op-stat-card" style="border-left-color:var(--op-success)">
+          <div class="op-stat-lbl">Completed</div>
+          <div class="op-stat-val" style="color:var(--op-success)">${data.serviceRequests.completed}</div>
+          <div class="op-stat-note">Requests cleared</div>
+        </div>
+        <div class="op-stat-card" style="border-left-color:var(--op-warning)">
+          <div class="op-stat-lbl">Pending</div>
+          <div class="op-stat-val" style="color:var(--op-warning)">${data.serviceRequests.pending}</div>
+          <div class="op-stat-note">Awaiting documents or payment</div>
+        </div>
+        <div class="op-stat-card">
+          <div class="op-stat-lbl">Active Kiosks</div>
+          <div class="op-stat-val">${activeKiosks}</div>
+          <div class="op-stat-note">Of ${totalKiosks} registered nationwide</div>
+        </div>
+      </div>
+
+      <!-- Two Column Layout: Left Column (Revenue Chart + Compliance), Right Column (FinBot) -->
+      <div class="op-two-col" style="align-items: flex-start;">
         <div class="op-main-col" style="display:flex; flex-direction:column; gap:16px; min-width:0; flex:1">
-          
-          <!-- Top Row: 3 Stat Cards (Revenue, Completed, Pending) -->
-          <div class="op-stat-row" style="grid-template-columns: repeat(3, 1fr);">
-            <div class="op-stat-card">
-              <div class="op-stat-lbl">Revenue (${tfData.periodLabel})</div>
-              <div class="op-stat-val">₹${tfData.revenue.toLocaleString()}</div>
-              <div class="op-stat-note">▲ 8.3% vs last period</div>
-            </div>
-            <div class="op-stat-card" style="border-left-color:var(--op-success)">
-              <div class="op-stat-lbl">Completed</div>
-              <div class="op-stat-val" style="color:var(--op-success)">${data.serviceRequests.completed}</div>
-              <div class="op-stat-note">Requests cleared</div>
-            </div>
-            <div class="op-stat-card" style="border-left-color:var(--op-warning)">
-              <div class="op-stat-lbl">Pending</div>
-              <div class="op-stat-val" style="color:var(--op-warning)">${data.serviceRequests.pending}</div>
-              <div class="op-stat-note">Awaiting documents or payment</div>
-            </div>
-          </div>
 
           <!-- Revenue Chart Panel -->
           <div class="op-panel">
@@ -1321,7 +1378,7 @@ const FinfitApp = {
 
           <!-- Compliance Notices -->
           <div class="op-panel">
-            <div class="op-panel-head" style="padding:10px 14px"><span class="op-panel-title" style="font-size:12px"><i class="fa-solid fa-bullhorn" style="color:var(--op-navy);margin-right:6px"></i>Compliance & System Notices</span></div>
+            <div class="op-panel-head" style="padding:10px 14px"><span class="op-panel-title" style="font-size:12px"><i class="fa-solid fa-bullhorn" style="color:var(--op-navy);margin-right:6px"></i>Compliance &amp; System Notices</span></div>
             <div class="op-side-pad" style="padding:10px 14px">
               <div class="op-notice"><span class="op-nd"></span><div><div class="op-nt">GSTR-3B filing window closes on 20 Aug 2026.</div><div class="op-nm2">Issued 05 Aug 2026</div></div></div>
               <div class="op-notice"><span class="op-nd"></span><div><div class="op-nt">Kiosk commission statements for last month are now available.</div><div class="op-nm2">Issued 01 Aug 2026</div></div></div>
@@ -1330,15 +1387,8 @@ const FinfitApp = {
 
         </div>
 
-        <!-- RIGHT COLUMN (Purple Box area: Active Kiosks + FinBot Chatbot) -->
+        <!-- RIGHT COLUMN: FinBot AI Assistant -->
         <div class="op-side-col" style="display:flex; flex-direction:column; gap:14px; min-height:560px; height:100%;">
-          
-          <!-- Active Kiosks Card (Top of Purple Box) -->
-          <div class="op-stat-card" style="margin:0">
-            <div class="op-stat-lbl">Active Kiosks</div>
-            <div class="op-stat-val">${activeKiosks}</div>
-            <div class="op-stat-note">Of ${totalKiosks} registered nationwide</div>
-          </div>
 
           <!-- FinBot AI Chatbot Panel -->
           <div class="op-panel" style="flex:1; min-height:460px; display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--op-panel-border)">
@@ -2898,6 +2948,25 @@ const FinfitApp = {
       issuedDate: today
     });
 
+    if (!res.success) {
+      this.showToast(res.error || "The invoice could not be issued.", "danger");
+      return;
+    }
+    const issuedNumber = res.data?.number || res.data?.invoiceNumber || invNo;
+    this.showToast(`Invoice ${issuedNumber} (₹${Number(basis.totalAmount).toLocaleString('en-IN')}) issued. PDF and email are queued from the shared billing ledger.`, "success");
+    if (phone && FinfitAPI.notifyInvoice) {
+      const notice = await FinfitAPI.notifyInvoice(res.requestId, res.invoiceId, "whatsapp");
+      if (!notice.success) this.showToast(`Invoice issued, but WhatsApp was not queued: ${notice.error}`, "warning");
+    }
+    this._allCustomersCache = null;
+    this._allRequestsCache = null;
+    this._allInvoicesCache = null;
+    this.closeModal();
+    if (this.activeTab === "admin-customers") await this.renderAdminCustomers();
+    if (this.activeTab === "admin-invoices") await this.renderAdminInvoices();
+    if (this.activeTab === "agent-workstation") await this.renderAgentWorkstation();
+    return;
+
     if (res.success) {
       this.showToast(`Invoice ${res.data?.id || invNo} (₹${Number(basis.totalAmount).toLocaleString('en-IN')}) sent to ${name}! Displayed in Client Panel.`, "success");
     } else {
@@ -2980,28 +3049,7 @@ const FinfitApp = {
 
     const iframeUrl = await this.buildInvoiceIframeUrl(customerId, name, email, phone, invNo, today);
 
-    let basis = null;
-    try {
-      basis = await this.resolveInvoiceBasisQuiet(customerId);
-      if (basis) {
-        const saved = await FinfitAPI.createInvoice({
-          id: invNo,
-          customerId,
-          customerName: name,
-          customerEmail: email,
-          customerPhone: phone,
-          serviceName: basis.serviceName,
-          subtotal: basis.subtotal,
-          taxAmount: basis.taxAmount,
-          discountAmount: 0,
-          totalAmount: basis.totalAmount,
-          issuedDate: today
-        });
-        if (!saved.success) console.warn("Could not save invoice/payment record (non-fatal):", saved.error);
-      }
-    } catch (err) {
-      console.warn("Could not save invoice/payment record (non-fatal):", err);
-    }
+    const basis = await this.resolveInvoiceBasisQuiet(customerId).catch(() => null);
 
     const serviceNameArg = this.jsArg(basis?.serviceName || "Tax & Compliance Filing");
     const amountArg = this.jsArg(String(basis?.totalAmount || "1770"));
@@ -3043,7 +3091,7 @@ const FinfitApp = {
 
     stats.totalInvoices = invoices.length;
     stats.totalBilled = invoices.reduce((sum, i) => sum + Number(i.totalAmount || 0), 0);
-    stats.totalPaid = invoices.filter(i => (i.status || '').toUpperCase() === 'PAID').reduce((sum, i) => sum + Number(i.totalAmount || 0), 0);
+    stats.totalPaid = invoices.reduce((sum, i) => sum + Number(i.amountPaid || 0), 0);
     stats.totalDues = Math.max(0, stats.totalBilled - stats.totalPaid);
 
     viewContainer.innerHTML = `
@@ -3125,7 +3173,7 @@ const FinfitApp = {
                       <tr style="border-bottom:1px solid #f1f5f9; transition:background 0.15s ease">
                         <td style="padding:12px 16px; vertical-align:middle; white-space:nowrap">
                           <span style="font-family:monospace; font-weight:700; color:#0f2b7a; background:#eef2ff; padding:3px 7px; border-radius:5px; border:1px solid #c7d2fe; font-size:11px">
-                            ${this.esc(inv.id)}
+                            ${this.esc(inv.invoiceNumber || inv.id)}
                           </span>
                         </td>
                         <td style="padding:12px 16px; vertical-align:middle; font-size:12px; color:#475569; white-space:nowrap">

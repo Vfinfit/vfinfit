@@ -801,16 +801,12 @@ function PortalApp() {
         const role = idRes.user.role;
         const isImp = !!idRes.impersonating;
 
-        if (pathname.startsWith('/admin')) {
-          if (role !== 'ADMIN' && !isImp) {
-            window.location.replace(idRes.targetWorkspace || '/client');
-            return;
-          }
-        } else if (pathname.startsWith('/kiosk')) {
-          if (role !== 'AGENT' && !isImp) {
-            window.location.replace(idRes.targetWorkspace || '/client');
-            return;
-          }
+        if (role === 'ADMIN') {
+          window.location.replace('/dashboard.html?role=ADMIN');
+          return;
+        } else if (role === 'AGENT') {
+          window.location.replace('/dashboard.html?role=AGENT');
+          return;
         } else if (pathname.startsWith('/employee')) {
           if (role !== 'EMPLOYEE') { window.location.replace(idRes.targetWorkspace || '/client'); return; }
         } else if (pathname.startsWith('/client')) {

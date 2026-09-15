@@ -41,7 +41,7 @@ function installPortal(app, { wrap, store = createStore() }) {
       const kiosks = await store.rows(`kiosk?agentId=eq.${req.authUser.id}&select=id`);
       scope = kiosks.length ? `&submittedByKioskId=in.(${kiosks.map(k=>k.id).join(',')})` : '&id=eq.00000000-0000-0000-0000-000000000000';
     } else return res.status(403).json({error:'No account is linked to this portal.'});
-    const requests = await store.rows('service_request?select=*,service:serviceId(id,name),customer:customerId(id,name,email)&order=createdAt.desc,id.asc' + scope);
+    const requests = await store.rows('service_request?select=*,service:serviceId(id,name),customer:customerId(id,name,email,phone)&order=createdAt.desc,id.asc' + scope);
     if(req.isExtension)return res.json({requests});
     let paymentScope = admin(req) ? '' : req.authUser.role === 'CUSTOMER' ? `&customerId=eq.${req.clientId}` : null;
     let payments = [];

@@ -14,10 +14,10 @@ export default defineConfig({
           const url = (req.url || '').split('?')[0];
           if (url === '/reset-password') {
             req.url = '/index.html' + (req.url.includes('?') ? '?' + req.url.split('?')[1] : '');
-          } else if (['/client', '/dashboard'].includes(url)) {
+          } else if (['/client', '/dashboard', '/portal', '/portal.html', '/kiosk', '/employee', '/admin'].includes(url)) {
+            // dashboard.html owns every authenticated role workspace. Keeping
+            // the semantic URL lets js/app.js enforce the required role.
             req.url = '/dashboard.html' + (req.url.includes('?') ? '?' + req.url.split('?')[1] : '');
-          } else if (['/portal','/kiosk','/employee','/admin'].includes(url)) {
-            req.url = '/portal.html' + (req.url.includes('?') ? '?' + req.url.split('?')[1] : '');
           }
           next();
         });

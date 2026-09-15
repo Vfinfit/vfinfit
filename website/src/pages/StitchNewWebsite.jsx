@@ -239,7 +239,11 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
       if (!res.success) {
         setKioskAuthStatus({ type: 'error', msg: res.error || `Invalid ${staffMode === 'employee' ? 'Employee ID' : 'Kiosk ID'} or password.` });
       } else {
-        const dest = res.targetWorkspace || (targetRole === 'ADMIN' ? '/admin' : '/kiosk');
+        const dest = (targetRole === 'ADMIN' || res.user?.role === 'ADMIN')
+          ? '/dashboard.html?role=ADMIN'
+          : (targetRole === 'AGENT' || res.user?.role === 'AGENT')
+          ? '/dashboard.html?role=AGENT'
+          : (res.targetWorkspace || '/kiosk');
         const roleMsg = dest === '/client'
           ? 'Client credentials recognized. Routing strictly to Client Portal...'
           : `Authenticated successfully! Redirecting to ${dest === '/admin' ? 'Company OS' : 'Kiosk Workspace'}...`;

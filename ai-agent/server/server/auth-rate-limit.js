@@ -13,7 +13,12 @@ function authRateLimit({ now = Date.now, limit = 30, windowMs = 60000 } = {}) {
   return async (req, res, next) => {
     if (req.method !== 'POST') return next();
     try{if(!await distributedAllowed(req,{limit,windowMs}))return res.status(429).json({error:'Too many attempts. Please try again shortly.'});}
-    catch{return res.status(503).json({error:'Sign-in is temporarily unavailable. Please retry.'});}
+    catch(error){
+      // Supabase Auth enforces provider-level limits and the in-process limiter
+      // below still protects this instance. A transient RPC outage must not
+      // disable every login and registration request.
+      console.warn('[auth rate limit] distributed limiter unavailable:', error.message);
+    }
     const timestamp = now();
     for (const [key, value] of buckets) if (value.reset <= timestamp) buckets.delete(key);
     const key = req.ip || req.socket?.remoteAddress || 'unknown';

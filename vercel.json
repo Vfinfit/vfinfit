@@ -25,11 +25,11 @@
     },
     {
       "src": "/portal",
-      "dest": "/portal.html"
+      "dest": "/dashboard.html"
     },
     {
       "src": "/portal.html",
-      "dest": "/portal.html"
+      "dest": "/dashboard.html"
     },
     {
       "src": "/api/notification-jobs",
@@ -61,15 +61,15 @@
     },
     {
       "src": "/kiosk",
-      "dest": "/portal.html"
+      "dest": "/dashboard.html"
     },
     {
       "src": "/admin",
-      "dest": "/portal.html"
+      "dest": "/dashboard.html"
     },
     {
       "src": "/employee",
-      "dest": "/portal.html"
+      "dest": "/dashboard.html"
     },
     {
       "src": "/reset-password",

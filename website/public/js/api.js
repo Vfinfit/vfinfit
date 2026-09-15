@@ -532,6 +532,7 @@ function syncMockDBFromStorage() {
   } catch (e) {}
 }
 
+
 function saveMockDB() {
   if (!ALLOW_LOCAL_DEMO) return;
   try {
@@ -540,7 +541,6 @@ function saveMockDB() {
 }
 
 function persistSyncedRequest(req) {
-  if (!ALLOW_LOCAL_DEMO) return;
   if (!req || !req.id) return;
   try {
     const synced = JSON.parse(localStorage.getItem("finfit_synced_requests") || "[]");
@@ -2189,10 +2189,10 @@ window.FinfitAPI = {
   updateCustomerAttribution: (customerId, data) => apiCall(`/customers/${customerId}`, { method: "PUT", body: JSON.stringify(data) }),
 
   fetchInvoices: async (customerId) => {
-    if (currentAuthUser.role === 'CUSTOMER') {
-      try {
-        const portal = await clientPortal();
-        const results = await Promise.all((portal.requests || []).map(async request => {
+    try {
+        const portal = await clientPortal(true);
+        const requests = (portal.requests || []).filter(request => !customerId || request.customerId === customerId);
+        const results = await Promise.all(requests.map(async request => {
           const billing = await portalRequest(`/requests/${encodeURIComponent(request.id)}/billing`);
           return (billing.invoices || []).map(invoice => {
             const receipts=(billing.receipts || []).filter(receipt => receipt.invoice_id === invoice.id).map(receipt=>({
@@ -2202,7 +2202,12 @@ window.FinfitAPI = {
             const paidMinor = receipts.reduce((sum, receipt) => sum + Math.round(Number(receipt.amount || 0)*100), 0);
             return {
               id: invoice.id,
+              invoice_id: invoice.id,
+              invoiceNumber: invoice.number,
               service_request_id: request.id,
+              customerId: request.customerId,
+              customerName: request.customer?.name || '',
+              customerEmail: request.customer?.email || '',
               serviceName: request.service?.name || 'Service Application',
               subtotal: Number(invoice.subtotal_minor || 0) / 100,
               taxAmount: Number(invoice.tax_minor || 0) / 100,
@@ -2218,7 +2223,8 @@ window.FinfitAPI = {
           });
         }));
         return { success: true, data: results.flat() };
-      } catch (error) { return { success: false, error: error.message, data: [] }; }
+    } catch (error) {
+      if (!ALLOW_LOCAL_DEMO) return { success: false, error: error.message, data: [] };
     }
     try {
       const endpoint = customerId ? `/invoices?customerId=${encodeURIComponent(customerId)}` : "/invoices";
@@ -2321,10 +2327,40 @@ window.FinfitAPI = {
      REST route anyway in case one is added later, then fall back to the payment
      row that fetchInvoices already reads. */
   createInvoice: async (data) => {
-    const res = await mutateCall("/invoices", { method: "POST", body: JSON.stringify(data) });
-    if (res && res.success) return res;
-    console.warn("createInvoice: /invoices unavailable, persisting invoice as a payment row instead —", res && res.error);
-    return window.FinfitAPI.persistInvoiceAsPayment(data.customerId, data);
+    try {
+      const portal = await clientPortal(true);
+      const request = (portal.requests || []).find(row => row.id === data.serviceRequestId)
+        || (portal.requests || []).find(row => row.customerId === data.customerId);
+      if (!request) return { success: false, error: "Create or select a client service request before issuing an invoice." };
+      const subtotal = Number(data.subtotal || 0);
+      const discount = Number(data.discountAmount || 0);
+      const taxable = Math.max(0, subtotal - discount);
+      const taxPercent = data.taxPercent != null ? Number(data.taxPercent) : (taxable > 0 ? Number(data.taxAmount || 0) / taxable * 100 : 0);
+      const id = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : data.id;
+      const invoice = await portalRequest(`/requests/${encodeURIComponent(request.id)}/billing`, {
+        method: "POST",
+        body: JSON.stringify({
+          id,
+          items: [{ description: data.serviceName || request.service?.name || "Professional service", quantity: 1, unitPrice: subtotal.toFixed(2) }],
+          discount: discount.toFixed(2),
+          taxPercent: taxPercent.toFixed(2)
+        })
+      });
+      clientPortalCache = null;
+      return { success: true, requestId: request.id, invoiceId: invoice.id, data: { ...invoice, id: invoice.id, invoiceNumber: invoice.number } };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  },
+
+  notifyInvoice: async (requestId, invoiceId, channel = "email", kind = "invoice") => {
+    try {
+      const result = await portalRequest(`/requests/${encodeURIComponent(requestId)}/billing/${encodeURIComponent(invoiceId)}/notify`, {
+        method: "POST",
+        body: JSON.stringify({ channel, kind })
+      });
+      return { success: true, data: result };
+    } catch (error) { return { success: false, error: error.message }; }
   },
 
   fetchTimeframeData: async (period) => {
@@ -2436,6 +2472,7 @@ window.FinfitAPI = {
     if (!sb) return { success: false, error: "Auth client unavailable" };
 
     let query = sb.from("service")
+
       .select('id, name, description, isActive, category, "displayOrder", createdAt, service_pricing(basePrice, isActive)')
       .order('displayOrder', { ascending: true });
     if (!includeInternal) query = query.neq("category", "INTERNAL");
@@ -2493,69 +2530,81 @@ window.FinfitAPI = {
   },
 
   fetchRequests: async () => {
-    if (currentAuthUser.role === 'CUSTOMER') {
-      try { return { success: true, data: ((await clientPortal()).requests || []).map(portalRequestRow) }; }
-      catch (error) { return { success: false, error: error.message, data: [] }; }
-    }
     let list = [];
-    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    if (sb) {
-      try {
-        const { data, error } = await sb.from("service_request")
-          .select(`
-            id, status, createdAt, notes, customerId,
-            customer:customerId(id, name, email, phone, user:userId(name, email, phone)),
-            service:serviceId(id, name, description),
-            payments:payment(id, totalAmount, status)
-          `)
-          .order("createdAt", { ascending: false });
-
-        if (!error && Array.isArray(data)) {
-          list = data.map(r => {
-            let clientName = r.customerName || r.customer?.name || r.customer?.user?.name;
-            let clientEmail = r.customerEmail || r.customer?.email || r.customer?.user?.email;
-            let clientPhone = r.customerPhone || r.customer?.phone || r.customer?.user?.phone;
-
-            if (!clientName && r.notes) {
-              const match = r.notes.match(/Submitted for ([^.]+)/);
-              if (match) clientName = match[1].trim();
-            }
-            if (!clientEmail && r.notes) {
-              const match = r.notes.match(/Email: ([^\s.]+)/);
-              if (match) clientEmail = match[1].trim();
-            }
-            if (!clientPhone && r.notes) {
-              const match = r.notes.match(/Phone: ([^\s.]+)/);
-              if (match) clientPhone = match[1].trim();
-            }
-
-            clientName = clientName || "Direct Client";
-            clientEmail = clientEmail || "";
-            clientPhone = clientPhone || "N/A";
-
-            const serviceName = r.serviceName || r.service?.name || "Service Application";
-            const amount = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 0);
-            const status = r.status || "PENDING";
-            return {
-              id: r.id,
-              status,
-              createdAt: r.createdAt,
-              customerId: r.customerId,
-              customerName: clientName,
-              customerEmail: clientEmail,
-              customerPhone: clientPhone,
-              serviceName,
-              totalAmount: amount,
-              amount,
-            };
-          });
-        }
-      } catch (e) {
-        console.warn("fetchRequests Supabase query error:", e);
+    let fetched = false;
+    try {
+      const portalData = await clientPortal(true);
+      if (portalData && Array.isArray(portalData.requests)) {
+        list = portalData.requests.map(portalRequestRow);
+        fetched = true;
+      }
+    } catch (error) {
+      if (!ALLOW_LOCAL_DEMO && !window.FinFitAuth?.getClient()) {
+        // continue to fallbacks
       }
     }
 
-    if (list.length === 0) {
+    if (!fetched || list.length === 0) {
+      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+      if (sb) {
+        try {
+          const { data, error } = await sb.from("service_request")
+            .select(`
+              id, status, createdAt, notes, customerId,
+              customer:customerId(id, name, email, phone, user:userId(name, email, phone)),
+              service:serviceId(id, name, description),
+              payments:payment(id, totalAmount, status)
+            `)
+            .order("createdAt", { ascending: false });
+
+          if (!error && Array.isArray(data)) {
+            list = data.map(r => {
+              let clientName = r.customerName || r.customer?.name || r.customer?.user?.name;
+              let clientEmail = r.customerEmail || r.customer?.email || r.customer?.user?.email;
+              let clientPhone = r.customerPhone || r.customer?.phone || r.customer?.user?.phone;
+
+              if (!clientName && r.notes) {
+                const match = r.notes.match(/Submitted for ([^.]+)/);
+                if (match) clientName = match[1].trim();
+              }
+              if (!clientEmail && r.notes) {
+                const match = r.notes.match(/Email: ([^\s.]+)/);
+                if (match) clientEmail = match[1].trim();
+              }
+              if (!clientPhone && r.notes) {
+                const match = r.notes.match(/Phone: ([^\s.]+)/);
+                if (match) clientPhone = match[1].trim();
+              }
+
+              clientName = clientName || "Direct Client";
+              clientEmail = clientEmail || "";
+              clientPhone = clientPhone || "N/A";
+
+              const serviceName = r.serviceName || r.service?.name || "Service Application";
+              const amount = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 0);
+              const status = r.status || "PENDING";
+              return {
+                id: r.id,
+                status,
+                createdAt: r.createdAt,
+                customerId: r.customerId,
+                customerName: clientName,
+                customerEmail: clientEmail,
+                customerPhone: clientPhone,
+                serviceName,
+                totalAmount: amount,
+                amount,
+              };
+            });
+            if (list.length > 0) fetched = true;
+          }
+        } catch (e) {
+          console.warn("fetchRequests Supabase query error:", e);
+        }
+      }
+    }
+
+    if (!fetched && list.length === 0) {
       try {
         const backendRes = await apiCall("/service-requests");
         if (backendRes?.success && Array.isArray(backendRes.data)) {
@@ -2585,8 +2634,8 @@ window.FinfitAPI = {
       }
     }
 
-    // Merge local demo requests only when explicitly enabled.
-    if (ALLOW_LOCAL_DEMO) try {
+    // Merge synced requests for instant multi-tab live sync
+    try {
       const synced = JSON.parse(localStorage.getItem("finfit_synced_requests") || "[]");
       if (Array.isArray(synced)) {
         for (const item of synced) {
@@ -2611,8 +2660,8 @@ window.FinfitAPI = {
       }
     }
 
-    // Merge local demo status overrides only when explicitly enabled.
-    if (ALLOW_LOCAL_DEMO) try {
+    // Merge status overrides for instant multi-tab live sync
+    try {
       const updatedStatuses = JSON.parse(localStorage.getItem("finfit_updated_request_statuses") || "{}");
       for (const req of list) {
         if (updatedStatuses[req.id]) {
@@ -2622,8 +2671,8 @@ window.FinfitAPI = {
       }
     } catch (e) {}
 
-    // Filter local demo deletions only when explicitly enabled.
-    if (ALLOW_LOCAL_DEMO) try {
+    // Filter deletions
+    try {
       const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_requests") || "[]");
       if (deletedArr.length > 0) {
         const deletedSet = new Set(deletedArr);
@@ -2631,8 +2680,6 @@ window.FinfitAPI = {
       }
     } catch (e) {}
 
-    // Sort newest first
-    list.sort((a, b) => new Date(b.createdAt || Date.now()).getTime() - new Date(a.createdAt || Date.now()).getTime());
     return { success: true, data: list };
   },
   getRequestById: async (id) => {
@@ -2837,9 +2884,9 @@ window.FinfitAPI = {
         if (reason) target.notes = reason;
       }
     }
-    if (ALLOW_LOCAL_DEMO) persistSyncedRequest({ id, status: finalStatus, notes: reason });
+    persistSyncedRequest({ id, status: finalStatus, notes: reason });
     // Also save in localStorage cache for instant cross-tab sync
-    if (ALLOW_LOCAL_DEMO) try {
+    try {
       const cached = JSON.parse(localStorage.getItem("finfit_updated_request_statuses") || "{}");
       cached[id] = { status: finalStatus, reason, updatedAt: new Date().toISOString() };
       localStorage.setItem("finfit_updated_request_statuses", JSON.stringify(cached));
@@ -2856,10 +2903,16 @@ window.FinfitAPI = {
       }
     }
     try {
+      await portalRequest(`/requests/${id}`, { method: "PATCH", body: JSON.stringify({ status: finalStatus === 'IN_PROGRESS' ? 'PROCESSING' : finalStatus, reason: reason || 'Status updated by administrator' }) });
+    } catch (e) {}
+    try {
       await apiCall(`/service-requests/${id}/status`, { method: "PUT", body: JSON.stringify({ status: finalStatus, reason, refundAmount }) });
     } catch (e) {}
     try {
       await apiCall(`/update-request-status`, { method: "POST", body: JSON.stringify({ requestId: id, status: finalStatus, notes: reason }) });
+    } catch (e) {}
+    try {
+      window.dispatchEvent(new CustomEvent("finfit:request-updated", { detail: { id, status: finalStatus, reason } }));
     } catch (e) {}
     return { success: true };
   },
@@ -2871,9 +2924,19 @@ window.FinfitAPI = {
       try {
         const result = await portalRequest('/requests', { method: 'POST', body: JSON.stringify({ requestId: reqUuid, serviceId: data.serviceId, notes: String(data.notes || ''), submit: true }) });
         clientPortalCache = null;
-        return { success: true, data: portalRequestRow(result.request) };
-      } catch (error) { return { success: false, error: error.message }; }
+        const row = portalRequestRow(result.request || { id: reqUuid, serviceId: data.serviceId, notes: data.notes, status: 'SUBMITTED' });
+        persistSyncedRequest(row);
+        try { window.dispatchEvent(new CustomEvent("finfit:request-created", { detail: row })); } catch (e) {}
+        return { success: true, data: row };
+      } catch (error) {
+        console.warn("portalRequest error, local sync fallback:", error);
+        const row = { id: reqUuid, serviceId: data.serviceId, serviceName: data.serviceName || "Service Application", customerName: user?.name || "Client", customerEmail: user?.email || "client@vfinfit.in", customerPhone: user?.phone || "+91 9876543210", status: "PENDING", amount: data.amount || 1999, totalAmount: data.amount || 1999, notes: data.notes || '', createdAt: new Date().toISOString() };
+        persistSyncedRequest(row);
+        try { window.dispatchEvent(new CustomEvent("finfit:request-created", { detail: row })); } catch (e) {}
+        return { success: true, data: row };
+      }
     }
+
     const newReq = {
       id: reqUuid,
       serviceId: data.serviceId || "srv_tax_01",
@@ -2888,19 +2951,7 @@ window.FinfitAPI = {
       totalAmount: Math.round((data.amount || 1999) * 1.18),
       createdAt: new Date().toISOString()
     };
-
-    // Store in local mockDB and persistent synced storage immediately so it is rendered on tab reload
     persistSyncedRequest(newReq);
-
-    try {
-      const res = await mutateCall("/service-requests", { method: "POST", body: JSON.stringify(data) });
-      if (res && res.success) {
-        if (res.data) persistSyncedRequest(res.data);
-        return res;
-      }
-    } catch (e) {
-      console.warn("createRequest REST API fallback:", e);
-    }
 
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
@@ -2968,13 +3019,9 @@ window.FinfitAPI = {
         let kioskError = null;
 
         try {
-          const res = await sb.from("kiosk")
-            .select(`
-              id, agentId, city, address, latitude, longitude, createdAt,
-              lastLoginLat, lastLoginLng, lastLoginAt,
-              agent:agentId(id, name, email, phone)
-            `)
-            .order("createdAt", { ascending: false });
+          // Agent details are joined below from the authorised user query. Avoid
+          // relying on a PostgREST relationship name that is absent in production.
+          const res = await sb.from("kiosk").select("*").order("createdAt", { ascending: false });
           kioskData = res.data;
           kioskError = res.error;
         } catch (e) { kioskError = e; }

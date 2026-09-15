@@ -54,7 +54,11 @@ export default function StaffLoginModal({ isOpen, onClose, onSwitchToClient }) {
 
     // Authoritative role resolution & strict workspace routing
     const userRole = res.user?.role || (res.targetWorkspace === '/admin' ? 'ADMIN' : res.targetWorkspace === '/kiosk' ? 'AGENT' : res.targetWorkspace === '/employee' ? 'EMPLOYEE' : 'CUSTOMER');
-    const targetUrl = res.targetWorkspace || '/dashboard.html';
+    const targetUrl = userRole === 'ADMIN'
+      ? '/dashboard.html?role=ADMIN'
+      : userRole === 'AGENT'
+      ? '/dashboard.html?role=AGENT'
+      : (res.targetWorkspace || '/dashboard.html');
 
     let msg = `✓ Authenticated as ${userRole}. Redirecting to Dashboard…`;
     if (userRole === 'CUSTOMER') {

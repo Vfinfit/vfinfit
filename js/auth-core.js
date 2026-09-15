@@ -181,6 +181,19 @@
           throw e;
         }
       }),
+      setupAdminMfa: () => guarded(async () => ({
+        success: true,
+        ...await request('/api/auth/mfa/setup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}'
+        })
+      })),
+      verifyAdminMfa: (factorId, code) => guarded(() => request('/api/auth/mfa/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ factorId, code: String(code || '').trim() })
+      })),
       resetPasswordForEmail: (email, options = {}) => guarded(async () => {
         return request('/api/auth/recover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
       }),

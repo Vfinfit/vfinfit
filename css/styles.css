@@ -2272,100 +2272,58 @@ body.official-portal .cmd-item:hover { background: var(--op-row-hover); }
 
 
 /* ==========================================================================
-   CLASSIC OFFICIAL ADMIN PORTAL DESIGN (Role: ADMIN)
-   Restores the original sharp, flat, deep-navy government/enterprise design
-   for the Admin Panel only. Customer Portal and Kiosk Workstation are untouched.
+   UNIFIED VFINFIT DESIGN SYSTEM — SHARED ACROSS ADMIN, KIOSK & CLIENT
+   Ensures consistent, crisp, modern rounded cards, vibrant blue navbars,
+   and harmonious fintech palette across all portal roles.
    ========================================================================== */
 
-
-body[data-role="ADMIN"] .op-frame {
-  border-radius: 0 !important;
-  box-shadow: 0 4px 20px rgba(11, 25, 44, 0.12) !important;
-}
-
 body[data-role="ADMIN"] .op-masthead {
-  border-bottom: 3px solid #0B192C !important;
+  border-bottom: 1px solid var(--op-panel-border, #E2E8F0) !important;
+  background: #FFFFFF !important;
 }
 
 body[data-role="ADMIN"] .op-mh-title {
   font-family: var(--font-display), 'Sora', 'Inter', sans-serif !important;
-  font-size: 17px !important;
+  font-size: 16px !important;
   font-weight: 800 !important;
-  color: #0B192C !important;
+  color: var(--op-navy, #1D24AB) !important;
   letter-spacing: -0.01em !important;
 }
 
 body[data-role="ADMIN"] .op-navbar {
-  background: #0B192C !important;
+  background: var(--op-navy, #1D24AB) !important;
 }
 
-body[data-role="ADMIN"] .op-navitem {
-  border-radius: 0 !important;
+body[data-role="ADMIN"] .op-navitem,
+body[data-role="ADMIN"] .op-nl {
+  border-radius: 6px !important;
   font-family: var(--font-sans), 'Inter', sans-serif !important;
 }
 
-body[data-role="ADMIN"] .op-navitem.active {
-  background: #132B4F !important;
-  box-shadow: inset 0 -3px 0 #FFFF00 !important;
+body[data-role="ADMIN"] .op-navitem.active,
+body[data-role="ADMIN"] .op-nl.active {
+  background: #FFFF00 !important;
+  color: #0B1528 !important;
+  font-weight: 800 !important;
 }
 
 body[data-role="ADMIN"] .op-panel,
-body[data-role="ADMIN"] .op-panel-body,
-body[data-role="ADMIN"] .op-table,
-body[data-role="ADMIN"] .op-table th,
-body[data-role="ADMIN"] .op-table td,
-body[data-role="ADMIN"] .op-kpi-card,
-body[data-role="ADMIN"] .op-funnel-step,
-body[data-role="ADMIN"] .op-btn,
-body[data-role="ADMIN"] .op-tabbar,
-body[data-role="ADMIN"] .op-tabbtn,
-body[data-role="ADMIN"] .op-summary-row,
-body[data-role="ADMIN"] .op-modal-dialog,
-body[data-role="ADMIN"] .op-modal-foot,
-body[data-role="ADMIN"] .op-field input,
-body[data-role="ADMIN"] .op-field select,
-body[data-role="ADMIN"] .op-field textarea,
-body[data-role="ADMIN"] .op-filter-chip {
-  border-radius: 0 !important;
+body[data-role="ADMIN"] .op-modal-dialog {
+  border-radius: 12px !important;
+  border: 1px solid var(--op-panel-border, #E2E8F0) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02) !important;
 }
 
-body[data-role="ADMIN"] .op-kpi-card {
-  box-shadow: none !important;
-  border-top: 3px solid #0B192C !important;
-  background: #FFFFFF !important;
-}
-
-body[data-role="ADMIN"] .op-kpi-card.accent-danger { border-top-color: var(--op-danger) !important; }
-body[data-role="ADMIN"] .op-kpi-card.accent-warning { border-top-color: var(--op-warning) !important; }
-body[data-role="ADMIN"] .op-kpi-card.accent-success { border-top-color: var(--op-success) !important; }
-body[data-role="ADMIN"] .op-kpi-card.accent-info { border-top-color: #0B192C !important; }
-
-body[data-role="ADMIN"] .op-kpi-val,
-body[data-role="ADMIN"] .op-funnel-val,
-body[data-role="ADMIN"] .op-modal-title {
-  font-family: var(--font-display), 'Sora', var(--font-sans) !important;
-  color: #0B192C !important;
-}
-
-body[data-role="ADMIN"] .op-modal-head {
-  background: #0B192C !important;
-  border-bottom: 2px solid #081220 !important;
-}
-
-body[data-role="ADMIN"] .op-modal-head .op-modal-title {
-  color: #FFFFFF !important;
-}
-
-body[data-role="ADMIN"] .op-modal-close:hover {
-  color: #FFFF00 !important;
+body[data-role="ADMIN"] .op-btn {
+  border-radius: 8px !important;
 }
 
 body[data-role="ADMIN"] .op-btn.op-btn-primary {
-  background: #0B192C !important;
+  background: var(--op-navy, #1D24AB) !important;
   color: #FFFFFF !important;
 }
 body[data-role="ADMIN"] .op-btn.op-btn-primary:hover {
-  background: #132B4F !important;
+  background: #14198A !important;
 }
 
 

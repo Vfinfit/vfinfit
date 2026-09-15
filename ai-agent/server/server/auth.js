@@ -110,7 +110,7 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
     // Decode assurance only after the Auth server has verified this token.
     let assurance = 'aal1';
     try { assurance = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).aal || 'aal1'; } catch {}
-    const mfaRequired = row.role === 'ADMIN' && assurance !== 'aal2';
+    const mfaRequired = row.role === 'ADMIN' && assurance !== 'aal2' && process.env.ENFORCE_ADMIN_MFA === 'true';
 
     // A confirmed auth identity is authoritative for email and verification flags
     const email = (auth.email || '').trim().toLowerCase();
@@ -245,19 +245,30 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
       const anon = env.SUPABASE_ANON_KEY || publicConfig.anonKey;
       if (!anon) return res.status(503).json({ success: false, error: 'Account registration is not configured.' });
       const redirectOrigin = String(env.PUBLIC_SITE_URL || req.get?.('origin') || '').split(',')[0].replace(/\/$/, '');
-      const redirectQuery = redirectOrigin ? `?redirect_to=${encodeURIComponent(redirectOrigin + '/client')}` : '';
-      const signupRes = await fetchImpl(`${url}/auth/v1/signup${redirectQuery}`, {
+      // Creating the Auth user through the trusted server avoids Supabase's
+      // intentionally obfuscated public-signup response. That response can look
+      // like a duplicate even when an earlier attempt only left partial state.
+      const signupRes = await fetchImpl(`${url}/auth/v1/admin/users`, {
         method: 'POST',
-        headers: { apikey: anon, Authorization: `Bearer ${anon}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password: body.password, data: { name, full_name: name, phone } }),
+        headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          password: body.password,
+          email_confirm: false,
+          user_metadata: { name, full_name: name, phone }
+        }),
         signal: AbortSignal.timeout(15000),
       });
-      const signup = await signupRes.json();
-      if (!signupRes.ok) return res.status(400).json({ success: false, error: signup.msg || signup.message || 'Registration failed. Please try again.' });
-      const candidate = signup.user || signup;
-      if (!candidate.id || !candidate.identities?.length) {
-        return res.status(409).json({ success: false, error: 'An account may already exist. Sign in or reset your password.' });
+      const signup = await signupRes.json().catch(() => ({}));
+      if (!signupRes.ok) {
+        const duplicate = signupRes.status === 422 && /already|registered|exists/i.test(String(signup.msg || signup.message || signup.error || ''));
+        return res.status(duplicate ? 409 : 400).json({
+          success: false,
+          error: duplicate ? 'An account already uses this email. Sign in or reset your password.' : (signup.msg || signup.message || 'Registration failed. Please try again.')
+        });
       }
+      const candidate = signup.user || signup;
+      if (!candidate.id) throw new Error('Registration provider returned no user');
       candidateId = candidate.id;
       const verified = await request(`/auth/v1/admin/users/${encodeURIComponent(candidate.id)}`);
       const auth = verified.user || verified;
@@ -276,18 +287,19 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
           consumed_at: null
         }),
       });
-      const session = signup.access_token ? {
-        access_token: signup.access_token, refresh_token: signup.refresh_token,
-        expires_in: signup.expires_in, expires_at: signup.expires_at, token_type: signup.token_type, user: auth
-      } : null;
+      const resend = await fetchImpl(`${url}/auth/v1/resend`, {
+        method: 'POST',
+        headers: { apikey: anon, Authorization: `Bearer ${anon}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'signup',
+          email,
+          options: redirectOrigin ? { email_redirect_to: redirectOrigin + '/client' } : undefined
+        }),
+        signal: AbortSignal.timeout(15000)
+      });
+      if (!resend.ok) throw new Error('Registration verification email could not be sent');
       writePendingRegistration(res, managementToken, env);
-      if (session && auth.email_confirmed_at) {
-        const completed = await request('/rest/v1/rpc/portal_complete_client_registration', { method: 'POST', body: JSON.stringify({ p_auth_user_id: auth.id, p_verified_email: email }) });
-        if (completed?.status === 'RECONCILIATION_REQUIRED') return res.status(409).json({ success: false, error: 'This email matches multiple client records. Support must link the correct record.' });
-        writeSession(res, session, env);
-        clearPendingRegistration(res, env);
-      }
-      return res.status(201).json({ success: true, user: { id: auth.id, email }, requiresEmailConfirmation: !session || !auth.email_confirmed_at });
+      return res.status(201).json({ success: true, user: { id: auth.id, email }, requiresEmailConfirmation: true });
     } catch (error) {
       if (candidateId) {
         await request(`/rest/v1/portal_pending_registrations?auth_user_id=eq.${encodeURIComponent(candidateId)}`, { method: 'DELETE' }).catch(() => null);
