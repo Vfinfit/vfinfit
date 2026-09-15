@@ -6173,7 +6173,7 @@ const FinfitApp = {
                     <div class="co-name">FINT FIT TAXEX TAX SOLUTION OPC PVT LTD</div>
                     <div class="co-block">
                       54/Bhub 5th floor maurya lok complex.<br>
-                      Mobile: 9155790532<br>
+                      Mobile: 9155790632<br>
                       State Name: Bihar, Code: 10<br>
                       E-Mail: finfitmr@gmail.com
                     </div>

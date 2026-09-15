@@ -35,7 +35,6 @@ export default function NewWebsite() {
 
   return (
     <>
-      <PublicAssistant />
       <SocialDock />
       <a className="skip-link" href="#main">Skip to content</a>
       <div className="utility-bar"><div className="container utility-inner"><span>Finance fit. Business hit.</span><a href={contact.phoneHref}><Phone size={13} /> {contact.phone}</a></div></div>

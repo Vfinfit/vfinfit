@@ -110,7 +110,7 @@ class KioskProfileSheet extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.support_agent, color: Color(0xFF475569)),
               title: const Text('HQ Support Line', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: navy)),
-              subtitle: const Text('+91 9155790532 · finfitmr@gmail.com', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+              subtitle: const Text('+91 9155790632 · finfitmr@gmail.com', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
             ),
             const SizedBox(height: 20),
 

@@ -73,7 +73,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-white text-slate-900 selection:bg-blue-600 selection:text-white font-sans relative">
-      <PublicAssistant />
       <SocialDock />
       
       {/* Primary Active Website Component */}

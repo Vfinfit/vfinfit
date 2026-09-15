@@ -1,6 +1,4 @@
-import React,{useState} from 'react';
-export default function PublicAssistant(){
- const [open,setOpen]=useState(false),[message,setMessage]=useState(''),[reply,setReply]=useState(''),[busy,setBusy]=useState(false);
- async function submit(event){event.preventDefault();setBusy(true);try{const res=await fetch('/api/public/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message})});const data=await res.json();setReply(data.reply||data.error);}catch{setReply('Unable to connect. Please request a callback.');}finally{setBusy(false);}}
- return <aside className="fixed bottom-5 right-5 z-40 text-slate-900">{open&&<section className="bg-white border rounded-2xl shadow-xl p-5 mb-3 w-80 max-w-[90vw] space-y-3"><h2 className="font-bold text-lg">VFinFit Trust Agent</h2><p className="text-sm">Ask about services and requirements.</p>{reply&&<p role="status" className="whitespace-pre-wrap text-sm max-h-64 overflow-auto">{reply}</p>}<form onSubmit={submit} className="space-y-2"><textarea className="border rounded-lg w-full p-2" aria-label="Your question" required maxLength={2000} value={message} onChange={e=>setMessage(e.target.value)}/><button className="bg-blue-700 text-white rounded-lg px-4 py-2" disabled={busy}>{busy?'Checking…':'Ask'}</button></form></section>}<button aria-expanded={open} className="bg-blue-700 text-white rounded-full px-5 py-3 shadow-lg" onClick={()=>setOpen(!open)}>{open?'Close assistant':'Ask Trust Agent'}</button></aside>;
+import React from 'react';
+export default function PublicAssistant() {
+  return null;
 }

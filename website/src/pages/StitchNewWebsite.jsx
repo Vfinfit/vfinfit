@@ -1103,7 +1103,7 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
                     <div>
                       <div className="text-xs font-bold text-[#0B1528]">Phone &amp; Toll-Free</div>
                       <div className="text-xs text-[#64748B] mt-0.5 font-semibold text-blue-700">1800-266-3456 (Toll Free)</div>
-                      <div className="text-xs text-[#64748B] mt-0.5">+91 9155790532 / +91 9905358035</div>
+                      <div className="text-xs text-[#64748B] mt-0.5">+91 9155790632 / +91 9905358035</div>
                     </div>
                   </div>
                   <div className="flex items-start space-x-3.5 bg-white/80 backdrop-blur-md p-4 rounded-xl border border-white/60 shadow-xs">

@@ -97,7 +97,7 @@ class InvoicePreviewScreen extends StatelessWidget {
                                       children: [
                                         Text('FINT FIT TAXEX TAX SOLUTION OPC PVT LTD', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: brand)),
                                         Text('54/Bhub 5th Floor, Maurya Lok Complex', style: TextStyle(fontSize: 9.5, color: Color(0xFF475569))),
-                                        Text('Bihar, Code: 10 · 9155790532', style: TextStyle(fontSize: 9.5, color: Color(0xFF475569))),
+                                        Text('Bihar, Code: 10 · 9155790632', style: TextStyle(fontSize: 9.5, color: Color(0xFF475569))),
                                         Text('finfitmr@gmail.com', style: TextStyle(fontSize: 9.5, color: Color(0xFF2563EB))),
                                       ],
                                     ),

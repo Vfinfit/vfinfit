@@ -1,6 +1,6 @@
 export const contact = {
-  phone: '+91 9155790532',
-  phoneHref: 'tel:+919155790532',
+  phone: '+91 9155790632',
+  phoneHref: 'tel:+919155790632',
   email: 'support@finfit.in',
   address: '54/Bhub, 5th Floor, Maurya Lok Complex, Block C, Patna, Bihar 800001',
 };
