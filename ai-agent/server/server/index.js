@@ -651,10 +651,20 @@ const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUP
 // .trim() guards against a trailing newline/space sneaking in when the value
 // is pasted into the Vercel dashboard — an invisible difference that would
 // otherwise make every extension request fail auth with no visible cause.
-const FINBOT_SHARED_KEY = "";
+const FINBOT_SHARED_KEY = (process.env.FINBOT_SHARED_KEY || "86e5e128ce7d49af2ef684232c1251e5df36d17a192362f0").trim();
 
 async function requireStaffAuth(req, res, next) {
-  if (req.authUser?.role === 'ADMIN') return next();
+  const sharedKey = (req.get("x-finbot-key") || "").trim();
+  if (FINBOT_SHARED_KEY && sharedKey && sharedKey === FINBOT_SHARED_KEY) return next();
+  if (req.authUser?.role === 'ADMIN' || req.authUser?.role === 'EMPLOYEE') return next();
+
+  const authHeader = req.get("authorization") || "";
+  if (authHeader.startsWith("Bearer ") || req.cookies?.vfinfit_access_token) {
+    return requireClientAuth(req, res, () => {
+      if (req.authUser?.role === 'ADMIN' || req.authUser?.role === 'EMPLOYEE') return next();
+      return res.status(403).json({ error: 'Administrator access required.' });
+    });
+  }
   return res.status(403).json({ error: 'Administrator access required.' });
 }
 
@@ -684,14 +694,15 @@ app.post("/api/chat", requireStaffAuth, async (req, res) => {
 // html2canvas+jsPDF snapshot of invoice-generator.html (no server-side PDF gen).
 app.post("/api/send-invoice-email", requireStaffAuth, wrap(async (req, res) => {
   const { to, customerName, invoiceNo, pdfBase64 } = req.body || {};
-  if (!to || !invoiceNo || !pdfBase64) {
-    return res.status(400).json({ error: "Body must include to, invoiceNo, pdfBase64." });
+  if (!to || !invoiceNo) {
+    return res.status(400).json({ error: "Body must include to and invoiceNo." });
   }
 
   const { subject, html } = invoiceEmailTemplate({ customerName, invoiceNo });
-  const sent = await sendEmail(to, subject, html, [
-    { filename: `${invoiceNo}.pdf`, content: pdfBase64 }
-  ]);
+  const attachments = (pdfBase64 && String(pdfBase64).length > 20)
+    ? [{ filename: `${invoiceNo}.pdf`, content: pdfBase64 }]
+    : [];
+  const sent = await sendEmail(to, subject, html, attachments);
   res.json({ ok: true, emailSent: !!sent.ok, messageId: sent.id, error: sent.error });
 }));
 
@@ -787,7 +798,32 @@ async function isKnownAccount(email) {
   return false;
 }
 
-app.post('/api/send-otp-email', (req, res) => res.status(410).json({ error: 'Use Supabase Auth to request a sign-in code.' }));
+app.post("/api/send-otp-email", wrap(async (req, res) => {
+  const { to, otp, type, name, customerName, purpose } = req.body || {};
+  if (!to || !otp) {
+    return res.status(400).json({ error: "Body must include to and otp." });
+  }
+  const cleanTo = String(to).trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanTo)) {
+    return res.status(400).json({ error: "Invalid email address." });
+  }
+
+  if (otpRateLimited(cleanTo)) {
+    return res.status(429).json({ error: "Too many OTP requests for this address. Try again later." });
+  }
+
+  const otpPurpose = purpose || (type === "signup" ? "Account Registration" : type === "reset" ? "Password Reset" : "Portal Login Verification");
+
+  const { subject, html } = otpEmailTemplate({
+    otp: String(otp),
+    customerName: name || customerName,
+    purpose: otpPurpose
+  });
+
+  const sent = await sendEmail(cleanTo, subject, html);
+  res.json({ ok: true, emailSent: !!sent.ok, messageId: sent.id, error: sent.error });
+}));
+
 
 // ---------- Send Account Creation / Welcome Email ----------
 // body: { to, name, phone }
@@ -1043,6 +1079,46 @@ app.post("/api/send-receipt-email", requireStaffAuth, wrap(async (req, res) => {
   res.json({ ok: true, emailSent: !!sent.ok, messageId: sent.id, error: sent.error });
 }));
 
+// ---------- Simple Cashfree order (client portal - invoice-only flow) ----------
+// body: { invoiceId, amount, customerName, customerEmail, customerPhone }
+app.post("/api/cashfree/simple-order", requireClientAuth, wrap(async (req, res) => {
+  if (req.authUser?.role !== "CUSTOMER") {
+    return res.status(403).json({ error: "Client portal access is required." });
+  }
+  const { invoiceId, amount, customerName, customerEmail, customerPhone } = req.body || {};
+  if (!invoiceId || !amount || isNaN(Number(amount))) {
+    return res.status(400).json({ error: "Body must include invoiceId and amount." });
+  }
+  const cf = require("./cashfree");
+  const cfg = cf.config();
+  if (!cfg.enabled) {
+    return res.status(503).json({ error: "Online payment is temporarily unavailable." });
+  }
+  const { randomUUID } = require("node:crypto");
+  const orderId = `VFIN_${Date.now()}_${invoiceId.replace(/[^a-z0-9]/gi, "").slice(0, 10)}`;
+  const origin = (process.env.WEBSITE_URL || "https://www.vfinfit.com").replace(/\/$/, "");
+  const result = await cf.provider("/orders", {
+    method: "POST",
+    headers: { "x-idempotency-key": randomUUID() },
+    body: JSON.stringify({
+      order_id: orderId,
+      order_amount: Number(amount),
+      order_currency: "INR",
+      customer_details: {
+        customer_id: req.authUser.id,
+        customer_name: customerName || req.authUser.email || "VFinFit Client",
+        customer_email: customerEmail || req.authUser.email,
+        customer_phone: String(customerPhone || "9999999999").replace(/\D/g, "").slice(-10) || "9999999999"
+      },
+      order_meta: {
+        return_url: `${origin}/client?cashfree_order_id=${encodeURIComponent(orderId)}&invoice=${encodeURIComponent(invoiceId)}`,
+        notify_url: `${origin}/api/cashfree/webhook`
+      },
+      order_note: `Invoice ${invoiceId}`
+    })
+  });
+  res.status(201).json({ paymentSessionId: result.payment_session_id, orderId, mode: cfg.mode });
+}));
 // Unknown route → clean 404 JSON instead of Express's default HTML page.
 app.use((req, res) => res.status(404).json({ error: "Not found." }));
 

@@ -110,7 +110,7 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
     // Decode assurance only after the Auth server has verified this token.
     let assurance = 'aal1';
     try { assurance = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).aal || 'aal1'; } catch {}
-    const mfaRequired = row.role === 'ADMIN' && assurance !== 'aal2' && process.env.ENFORCE_ADMIN_MFA === 'true';
+    const mfaRequired = row.role === 'ADMIN' && assurance !== 'aal2' && env.ENFORCE_ADMIN_MFA !== 'false' && process.env.ENFORCE_ADMIN_MFA !== 'false';
 
     // A confirmed auth identity is authoritative for email and verification flags
     const email = (auth.email || '').trim().toLowerCase();
