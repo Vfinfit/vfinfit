@@ -305,7 +305,12 @@ app.get('/api/kiosk/overview', requireClientAuth, wrap(async (req, res) => {
 
 // ── Central Role Authorization Middleware ─────────────────────────────────
 app.use((req, res, next) => {
-  if (req.method === 'OPTIONS' || (req.method === 'GET' && ['/api/health','/health','/api/webhook'].includes(req.path))) return next();
+  if (
+    req.method === 'OPTIONS' ||
+    (req.method === 'GET' && ['/api/health','/health','/api/webhook'].includes(req.path)) ||
+    req.path.startsWith('/api/webhooks/') ||
+    req.path === '/api/cashfree/webhook'
+  ) return next();
   const authorize = req.isExtension ? (_req, _res, done) => done() : requireClientAuth;
   authorize(req, res, () => {
     res.set('Cache-Control', 'no-store');
@@ -313,7 +318,12 @@ app.use((req, res, next) => {
     if (req.path.startsWith('/api/portal/')) return next();
 
     // 1. Client routes: Permitted for CUSTOMER (or ADMIN impersonating)
-    if (req.path.startsWith('/api/client/') || req.path.startsWith('/api/portal/') || req.path === '/api/auth/resolve-google') {
+    if (
+      req.path.startsWith('/api/client/') ||
+      req.path.startsWith('/api/portal/') ||
+      req.path.startsWith('/api/cashfree/') ||
+      req.path === '/api/auth/resolve-google'
+    ) {
       if (req.authUser.role !== 'CUSTOMER' && req.authUser.role !== 'ADMIN') {
         return res.status(403).json({ error: 'Client portal access required.' });
       }
