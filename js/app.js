@@ -5,14 +5,6 @@ const FINFIT_BRAND_LOGO_B64 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABOY
  * ZERO modifications to invoice-generator.html or invoice generator.html.
  */
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", () => {
-    FinfitApp.init();
-  });
-} else {
-  FinfitApp.init();
-}
-
 // Race any promise against a timeout instead of letting a stalled network
 // call (a Supabase request that never resolves or rejects, just hangs) block
 // checkAuthGuard forever — which left the dashboard stuck on its static
@@ -8246,5 +8238,13 @@ const FinfitApp = {
 };
 
 window.FinfitApp = FinfitApp;
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => {
+    FinfitApp.init();
+  });
+} else {
+  FinfitApp.init();
+}
 
 
