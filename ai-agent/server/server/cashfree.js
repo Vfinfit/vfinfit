@@ -28,7 +28,16 @@ async function settle(store, attempt, payment) {
   const amount = Math.round(Number(payment.payment_amount || payment.order_amount) * 100);
   if (payment.payment_status !== 'SUCCESS' && payment.order_status !== 'PAID') return attempt;
   if (amount !== Number(attempt.amount_minor) || String(payment.payment_currency || payment.order_currency) !== 'INR') throw new Error('Payment amount or currency does not match the invoice.');
-  return store.call('/rest/v1/rpc/portal_reconcile_cashfree_payment', { method:'POST', body:JSON.stringify({ p_attempt_id:attempt.id, p_cf_payment_id:String(payment.cf_payment_id || payment.order_id || ''), p_bank_reference:String(payment.bank_reference || payment.payment_group || '') }) });
+  const reconcileResult = await store.call('/rest/v1/rpc/portal_reconcile_cashfree_payment', { method:'POST', body:JSON.stringify({ p_attempt_id:attempt.id, p_cf_payment_id:String(payment.cf_payment_id || payment.order_id || ''), p_bank_reference:String(payment.bank_reference || payment.payment_group || '') }) });
+  try {
+    const notificationJobs = require('../../../api/notification-jobs');
+    if (notificationJobs && notificationJobs.dispatch) {
+      await notificationJobs.dispatch({ store }).catch(e => console.warn('[settle] immediate receipt dispatch error:', e));
+    }
+  } catch (e) {
+    console.warn('[settle] notification dispatch error:', e);
+  }
+  return reconcileResult;
 }
 function installWebhook(app, { wrap, store = createStore() }) {
   app.post(['/api/webhooks/cashfree','/api/cashfree/webhook'], wrap(async (req,res) => {

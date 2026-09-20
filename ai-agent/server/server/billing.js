@@ -25,6 +25,27 @@ function installBilling(app,{wrap,store,ownRequest}) {
     await store.call('/rest/v1/portal_notifications?on_conflict=event_key',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify({event_key:eventKey,recipient_user_id:customer[0].userId,event_type:eventType,title,body,request_id:request.id})});
   }
   const base='/api/portal/requests/:id/billing';
+  app.get('/api/portal/invoices/:invoiceId/pdf', wrap(async (req, res) => {
+    const invoiceId = String(req.params.invoiceId || '');
+    let invoices = await store.rows(`billing_invoices?id=eq.${encodeURIComponent(invoiceId)}&select=*`);
+    if (!invoices[0]) {
+      invoices = await store.rows(`billing_invoices?number=eq.${encodeURIComponent(invoiceId)}&select=*`);
+    }
+    if (!invoices[0]) return res.status(404).json({ error: 'Invoice not found.' });
+    const invoice = invoices[0];
+    if (req.authUser && req.authUser.role === 'CUSTOMER') {
+      const isOwner = (invoice.customer_snapshot?.email && invoice.customer_snapshot.email.toLowerCase() === req.authUser.email.toLowerCase()) ||
+        invoice.customer_id === req.authUser.id || invoice.actor_id === req.authUser.id;
+      if (!isOwner) {
+        const request = await ownRequest(req, invoice.request_id);
+        if (!request) return res.status(403).json({ error: 'Access denied.' });
+      }
+    }
+    const pdf = await require('./billing-pdf').billingPdf(invoice);
+    res.set('Content-Type', 'application/pdf');
+    res.set('Content-Disposition', 'attachment; filename="' + invoice.number.replace(/[^A-Za-z0-9-]/g, '') + '.pdf"');
+    res.send(pdf);
+  }));
   app.get(base+'/:invoiceId/pdf',wrap(async(req,res)=>{
     const request=await ownRequest(req,req.params.id);
     if(!request)return res.status(404).json({error:'Application not found.'});

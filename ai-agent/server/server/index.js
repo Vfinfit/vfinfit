@@ -1105,29 +1105,123 @@ app.post("/api/cashfree/simple-order", requireClientAuth, wrap(async (req, res) 
     return res.status(503).json({ error: "Online payment is temporarily unavailable." });
   }
   const { randomUUID } = require("node:crypto");
-  const orderId = `VFIN_${Date.now()}_${invoiceId.replace(/[^a-z0-9]/gi, "").slice(0, 10)}`;
+  const { createStore } = require("./store");
+  const store = createStore();
+
+  let invoice = (await store.rows(`billing_invoices?id=eq.${encodeURIComponent(invoiceId)}&select=*`))[0];
+  if (!invoice) {
+    invoice = (await store.rows(`billing_invoices?number=eq.${encodeURIComponent(invoiceId)}&select=*`))[0];
+  }
+
+  const attemptId = randomUUID();
+  const orderId = `VFIN_${attemptId.replaceAll("-", "")}`;
   const origin = (process.env.WEBSITE_URL || "https://www.vfinfit.com").replace(/\/$/, "");
-  const result = await cf.provider("/orders", {
-    method: "POST",
-    headers: { "x-idempotency-key": randomUUID() },
-    body: JSON.stringify({
-      order_id: orderId,
-      order_amount: Number(amount),
-      order_currency: "INR",
-      customer_details: {
-        customer_id: req.authUser.id,
-        customer_name: customerName || req.authUser.email || "VFinFit Client",
-        customer_email: customerEmail || req.authUser.email,
-        customer_phone: String(customerPhone || "9999999999").replace(/\D/g, "").slice(-10) || "9999999999"
-      },
-      order_meta: {
-        return_url: `${origin}/client?cashfree_order_id=${encodeURIComponent(orderId)}&invoice=${encodeURIComponent(invoiceId)}`,
-        notify_url: `${origin}/api/cashfree/webhook`
-      },
-      order_note: `Invoice ${invoiceId}`
-    })
+
+  let balance = Math.round(Number(amount) * 100);
+  if (invoice) {
+    const receipts = await store.rows(`billing_receipts?invoice_id=eq.${invoice.id}&select=amount_minor`);
+    const remaining = Number(invoice.total_minor) - receipts.reduce((sum, row) => sum + Number(row.amount_minor), 0);
+    if (remaining <= 0) {
+      return res.status(409).json({ error: "This invoice is already paid." });
+    }
+    balance = remaining;
+
+    await store.call('/rest/v1/billing_payment_attempts', {
+      method: 'POST',
+      body: JSON.stringify({
+        id: attemptId,
+        order_id: orderId,
+        invoice_id: invoice.id,
+        request_id: invoice.request_id,
+        customer_user_id: req.authUser.id,
+        amount_minor: balance,
+        currency: 'INR',
+        environment: cfg.mode,
+        status: 'CREATED'
+      })
+    });
+  }
+
+  try {
+    const result = await cf.provider("/orders", {
+      method: "POST",
+      headers: { "x-idempotency-key": attemptId },
+      body: JSON.stringify({
+        order_id: orderId,
+        order_amount: balance / 100,
+        order_currency: "INR",
+        customer_details: {
+          customer_id: req.authUser.id,
+          customer_name: (invoice?.customer_snapshot?.name) || customerName || req.authUser.email || "VFinFit Client",
+          customer_email: (invoice?.customer_snapshot?.email) || customerEmail || req.authUser.email,
+          customer_phone: String((invoice?.customer_snapshot?.phone) || customerPhone || "9999999999").replace(/\D/g, "").slice(-10) || "9999999999"
+        },
+        order_meta: {
+          return_url: `${origin}/client?cashfree_order_id=${encodeURIComponent(orderId)}&invoice=${encodeURIComponent(invoice ? invoice.id : invoiceId)}`,
+          notify_url: `${origin}/api/cashfree/webhook`
+        },
+        order_note: `Invoice ${invoice ? invoice.number : invoiceId}`
+      })
+    });
+
+    if (invoice) {
+      await store.call(`/rest/v1/billing_payment_attempts?id=eq.${attemptId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: 'ACTIVE',
+          cf_order_id: String(result.cf_order_id || ''),
+          updated_at: new Date().toISOString()
+        })
+      });
+    }
+
+    res.status(201).json({ paymentSessionId: result.payment_session_id, orderId, mode: cfg.mode });
+  } catch (error) {
+    if (invoice) {
+      await store.call(`/rest/v1/billing_payment_attempts?id=eq.${attemptId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: 'FAILED', updated_at: new Date().toISOString() })
+      }).catch(() => {});
+    }
+    throw error;
+  }
+}));
+
+app.get("/api/cashfree/order-status", requireClientAuth, wrap(async (req, res) => {
+  const orderId = String(req.query.order_id || '');
+  if (!orderId) return res.status(400).json({ error: "order_id query parameter is required." });
+  const { createStore } = require("./store");
+  const store = createStore();
+  const cf = require("./cashfree");
+
+  const attempts = await store.rows(`billing_payment_attempts?order_id=eq.${encodeURIComponent(orderId)}&select=*`);
+  if (!attempts[0]) {
+    return res.status(404).json({ error: "Payment attempt not found." });
+  }
+  const attempt = attempts[0];
+  if (req.authUser.role !== 'ADMIN' && attempt.customer_user_id !== req.authUser.id) {
+    return res.status(403).json({ error: "Access denied." });
+  }
+
+  if (attempt.status !== 'PAID') {
+    try {
+      const order = await cf.provider('/orders/' + encodeURIComponent(orderId));
+      if (order.order_status === 'PAID') {
+        await cf.settle(store, attempt, order);
+      }
+    } catch (e) {
+      console.warn('[order-status] Cashfree status verification error:', e.message);
+    }
+  }
+
+  const current = (await store.rows(`billing_payment_attempts?id=eq.${attempt.id}&select=*`))[0];
+  const receipts = await store.rows(`billing_receipts?invoice_id=eq.${attempt.invoice_id}&select=*&order=created_at.desc`);
+  res.json({
+    orderId,
+    status: current.status,
+    paid: current.status === 'PAID',
+    receipt: receipts[0] || null
   });
-  res.status(201).json({ paymentSessionId: result.payment_session_id, orderId, mode: cfg.mode });
 }));
 // Unknown route → clean 404 JSON instead of Express's default HTML page.
 app.use((req, res) => res.status(404).json({ error: "Not found." }));

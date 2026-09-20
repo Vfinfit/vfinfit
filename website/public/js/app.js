@@ -51,6 +51,7 @@ const FinfitApp = {
     this.bindGlobalEvents();
     this.setupCommandPalette();
     this.checkAuthGuard();
+    this.checkCashfreeReturn();
   },
 
   bindGlobalEvents() {
@@ -5799,6 +5800,7 @@ const FinfitApp = {
         }
       }
     }
+    this._customerInvoices = invoices;
 
     const subEl = document.getElementById("op-pagehead-sub");
     if (subEl) subEl.innerText = `${invoices.length} invoice${invoices.length === 1 ? '' : 's'} & receipts on record`;
@@ -5935,6 +5937,40 @@ const FinfitApp = {
     modalBackdrop.classList.remove("opacity-0", "pointer-events-none");
   },
 
+  async checkCashfreeReturn() {
+    const params = new URLSearchParams(window.location.search);
+    const orderId = params.get("cashfree_order_id");
+    if (!orderId) return;
+
+    this.showToast("Verifying Cashfree payment...", "info");
+    try {
+      const apiBase = localStorage.getItem("finbot_api_url") ||
+        (location.protocol === "file:" ? "http://localhost:3000" : "");
+      const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
+
+      const res = await fetch(`${apiBase}/api/cashfree/order-status?order_id=${encodeURIComponent(orderId)}`, {
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data.paid) {
+        this.showToast("Payment verified! Receipt generated and emailed to your address.", "success");
+        sessionStorage.removeItem("vfinfit_cashfree_pending");
+        // Clear query parameter from URL
+        window.history.replaceState({}, document.title, window.location.pathname);
+        // Switch to Invoices & Receipts tab and refresh
+        this.loadTab("customer-invoices");
+      } else if (data.status === "ACTIVE" || data.status === "PENDING") {
+        this.showToast("Payment is pending confirmation from the bank.", "info");
+      } else {
+        this.showToast("Payment status: " + (data.status || "Incomplete"), "warning");
+      }
+    } catch (err) {
+      console.warn("Cashfree return verification error:", err);
+    }
+  },
+
   async triggerCashfreePayment(invoiceId, amount) {
     this.showToast("Initializing Cashfree checkout...", "info");
     try {
@@ -5973,8 +6009,9 @@ const FinfitApp = {
       });
 
       if (orderRes.ok) {
-        const { paymentSessionId, mode } = await orderRes.json();
-        const cashfree = Cashfree({ mode: mode || "sandbox" });
+        const { paymentSessionId, orderId, mode } = await orderRes.json();
+        sessionStorage.setItem("vfinfit_cashfree_pending", JSON.stringify({ orderId, invoiceId }));
+        const cashfree = window.Cashfree({ mode: mode || "production" });
         cashfree.checkout({
           paymentSessionId,
           redirectTarget: "_self"
@@ -6052,254 +6089,54 @@ const FinfitApp = {
   },
 
   async downloadInvoicePDF(invoiceId) {
-    const cust = await this.resolveMyCustomer().catch(() => null);
-    const user = FinfitAPI.getCurrentUser();
-    const invRes = await FinfitAPI.fetchInvoices(cust ? cust.id : null).catch(() => ({ data: [] }));
-    const invoices = (invRes && (invRes.data?.items || invRes.data)) || [];
-    // A missing invoice used to be replaced with an invented one — Rs.1,500 +
-    // Rs.269.82 tax marked COMPLETED — and, worse, the client fields fell back
-    // to a specific real person ("variz" / finfitmr@gmail.com / 9905358035).
-    // Whoever clicked Download got a PDF that looked like a genuine paid bill
-    // carrying someone else's name and phone number. Refuse instead.
-    const inv = invoices.find(i => i.id === invoiceId);
-    if (!inv) {
-      this.showToast(`Invoice ${invoiceId} could not be found, so there is nothing to download.`, "danger");
-      return;
-    }
-    if (inv.pdfUrl) {
-      window.open(inv.pdfUrl, '_blank', 'noopener,noreferrer');
-      return;
-    }
+    this.showToast("Downloading invoice PDF...", "info");
+    try {
+      const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
+      let res = await fetch(`/api/portal/invoices/${encodeURIComponent(invoiceId)}/pdf`, {
+        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        credentials: "same-origin"
+      });
 
-    const clientName = (cust && cust.name) || (user && user.name) || inv.customerName || "";
-    const clientEmail = (cust && cust.email) || (user && user.email) || inv.customerEmail || "";
-    const clientPhone = (cust && cust.phone) || (user && user.phone) || inv.customerPhone || "";
-
-    function numToWords(n) {
-      if (!n || n === 0) return "Zero Rupees Only";
-      const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ', 'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ', 'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
-      const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
-      const num = Math.floor(n);
-      if (num > 99999) return `Rupees ${num.toLocaleString("en-IN")} Only`;
-      let str = '';
-      if (Math.floor(num / 1000) > 0) {
-        str += numToWords(Math.floor(num / 1000)).replace(" Rupees Only", "") + 'Thousand ';
+      if (!res.ok && this._customerInvoices) {
+        const inv = this._customerInvoices.find(i => i.id === invoiceId || i.invoiceNumber === invoiceId);
+        if (inv && inv.pdfUrl) {
+          res = await fetch(inv.pdfUrl, {
+            headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+            credentials: "same-origin"
+          });
+        }
       }
-      const hundred = Math.floor((num % 1000) / 100);
-      if (hundred > 0) str += a[hundred] + 'Hundred ';
-      const tens = num % 100;
-      if (tens < 20) str += a[tens];
-      else str += b[Math.floor(tens / 10)] + ' ' + a[tens % 10];
-      return str.trim() + " Rupees Only";
-    }
 
-    const words = numToWords(inv.totalAmount || 1768.82);
-
-    const win = window.open("", "_blank");
-    if (!win) {
-      return this.showToast("Popup blocked! Please allow popups to download your invoice PDF.", "warning");
-    }
-
-    win.document.write(`
-      <!DOCTYPE html>
-      <html lang="en">
-      <head>
-      <meta charset="UTF-8">
-      <title>BILL_OF_SUPPLY_${inv.id}.pdf</title>
-      <style>
-        :root {
-          --ink:#1a1f1e; --muted:#5b6664; --line:#c9d0ce; --bg:#f4f6f5;
-          --brand:#0f6b5c; --brand-ink:#0a4a3f; --paper:#ffffff;
+      if (!res.ok) {
+        const invRes = await FinfitAPI.fetchInvoices().catch(() => ({ data: [] }));
+        const list = (invRes && (invRes.data?.items || invRes.data)) || [];
+        const found = list.find(i => i.id === invoiceId || i.invoice_id === invoiceId);
+        if (found && found.pdfUrl) {
+          res = await fetch(found.pdfUrl, {
+            headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+            credentials: "same-origin"
+          });
         }
-        * { box-sizing:border-box; }
-        body { margin:0; font-family:Arial,Helvetica,sans-serif; background:#ffffff; color:var(--ink); padding:20px; }
-        .sheet { background:var(--paper); border:2px solid var(--brand); box-shadow:0 0 0 4px #fff, 0 0 0 5px var(--line); border-radius:10px; padding:24px 26px; max-width:900px; margin:0 auto; }
-        .inv-title { text-align:center; font-size:22px; font-weight:800; letter-spacing:.02em; margin:0 0 14px; text-transform:uppercase; color:#0f6b5c; }
-        table.frame { width:100%; border-collapse:collapse; font-size:10px; table-layout:fixed; }
-        table.frame td { border:1px solid var(--line); padding:6px 8px; vertical-align:top; }
-        .co-header { display:flex; gap:10px; align-items:flex-start; min-width:0; }
-        .co-logo-box { width:54px; height:54px; background:#0f6b5c; color:#fff; font-weight:800; font-size:11px; border-radius:8px; display:flex; align-items:center; justify-content:center; text-align:center; padding:4px; flex-shrink:0; }
-        .co-name { font-weight:700; font-size:11px; line-height:1.25; color:#0f6b5c; }
-        .co-block { font-size:9px; color:var(--muted); line-height:1.4; margin-top:3px; }
-        .label { font-size:9px; color:var(--muted); text-transform:none; letter-spacing:0; }
-        .val { font-size:9px; margin-top:1px; line-height:1.45; font-weight:600; }
-        .party-name { font-weight:700; font-size:10px; color:#111; }
-        table.items { width:100%; border-collapse:collapse; margin-top:-1px; font-size:10px; }
-        table.items th { background:#eef3f1; border:1px solid var(--line); padding:6px; font-size:9px; text-transform:none; color:var(--brand-ink); text-align:left; font-weight:700; }
-        table.items td { border:1px solid var(--line); padding:6px; }
-        table.items td.num, table.items th.num { text-align:right; }
-        .totals-row td { border:none; padding:2px 6px; font-size:10px; }
-        .totals-row td:first-child { text-align:right; color:var(--muted); }
-        .totals-row td:last-child { text-align:right; font-weight:600; }
-        .grand td { font-weight:800; border-top:1px solid var(--line); color:#0f6b5c; font-size:11px; }
-        .words { margin-top:8px; font-size:10px; }
-        .words b { font-weight:700; }
-        .foot-grid { display:grid; grid-template-columns:1.4fr 1fr; gap:0; margin-top:14px; border:1px solid var(--line); }
-        .foot-grid > div { padding:8px 10px; font-size:9px; color:var(--muted); line-height:1.45; }
-        .foot-grid > div:first-child { border-right:1px solid var(--line); }
-        .bank-qr-wrap { display:flex; justify-content:space-between; gap:10px; }
-        .qr-box { flex:0 0 auto; text-align:center; font-size:9px; color:var(--muted); font-weight:700; }
-        .qr-box img { width:64px; height:64px; object-fit:contain; border:1px solid var(--line); border-radius:4px; padding:2px; background:#fff; }
-        .gen-note { text-align:center; font-size:8.5px; color:var(--muted); margin-top:8px; }
-        @page { margin: 5mm; }
-        @media print {
-          body { background:#fff; padding:0; }
-          .no-print { display:none !important; }
-          .sheet { border:none; box-shadow:none; padding:0; max-width:none; width:100%; }
-        }
-      </style>
-      </head>
-      <body>
-        <div class="no-print" style="max-width:900px; margin:0 auto 16px auto; display:flex; justify-content:space-between; align-items:center;">
-          <div style="font-size:13px; font-weight:700; color:#0f6b5c;">Official Bill of Supply Invoice</div>
-          <button onclick="window.print()" style="padding:8px 20px; background:#0f6b5c; color:#fff; border:none; border-radius:6px; font-weight:700; font-size:12px; cursor:pointer;">Print / Save as PDF</button>
-        </div>
-        <div class="sheet">
-          <p class="inv-title">BILL OF SUPPLY</p>
-          <table class="frame">
-            <tr>
-              <td rowspan="4" style="width:48%;">
-                <div class="co-header" style="display:flex;align-items:center;gap:12px">
-                  <img src="/vfinfit-logo-blue.png" alt="vFINFIT" style="width:auto;height:40px;max-width:120px;object-fit:contain;flex-shrink:0" />
-                  <div class="co-text">
-                    <div class="co-name">FINT FIT TAXEX TAX SOLUTION OPC PVT LTD</div>
-                    <div class="co-block">
-                      54/Bhub 5th floor maurya lok complex.<br>
-                      Mobile: 9155790632<br>
-                      State Name: Bihar, Code: 10<br>
-                      E-Mail: finfitmr@gmail.com
-                    </div>
-                  </div>
-                </div>
-              </td>
-              <td><div class="label">Invoice No.</div><div class="val party-name">${inv.id}</div></td>
-              <td><div class="label">Invoice Date</div><div class="val">${inv.issuedDate || '01/08/2026'}</div></td>
-            </tr>
-            <tr>
-              <td><div class="label">Delivery Note</div><div class="val">-</div></td>
-              <td><div class="label">Terms of Payment</div><div class="val">Online / UPI</div></td>
-            </tr>
-            <tr>
-              <td><div class="label">Reference No. & Date</div><div class="val">-</div></td>
-              <td><div class="label">Other References</div><div class="val">-</div></td>
-            </tr>
-            <tr>
-              <td><div class="label">Buyer's Order No.</div><div class="val">-</div></td>
-              <td><div class="label">Buyer's Order Date</div><div class="val">-</div></td>
-            </tr>
-            <tr>
-              <td>
-                <div class="label">Consignee (Ship to)</div>
-                <div class="val party-name">${clientName}</div>
-                <div class="val">Mobile: ${clientPhone}</div>
-                <div class="val">State Name: Punjab / Bihar</div>
-              </td>
-              <td><div class="label">Dispatch Doc No.</div><div class="val">-</div></td>
-              <td><div class="label">Delivery Note Date</div><div class="val">-</div></td>
-            </tr>
-            <tr>
-              <td>
-                <div class="label">Buyer (Bill to)</div>
-                <div class="val party-name">${clientName}</div>
-                <div class="val">Email: ${clientEmail}</div>
-                <div class="val">Mobile: ${clientPhone}</div>
-              </td>
-              <td><div class="label">Dispatched through</div><div class="val">Digital Delivery</div></td>
-              <td><div class="label">Destination</div><div class="val">Client Portal</div></td>
-            </tr>
-          </table>
+      }
 
-          <table class="items">
-            <thead>
-              <tr>
-                <th style="width:6%;">S no.</th>
-                <th>Description of Goods / Services</th>
-                <th class="num" style="width:8%;">Qty</th>
-                <th style="width:8%;">Unit</th>
-                <th class="num" style="width:12%;">Rate</th>
-                <th class="num" style="width:10%;">Disc.</th>
-                <th class="num" style="width:14%;">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>1.</td>
-                <td><b>${inv.serviceName || 'Financial & Tax Advisory Services'}</b></td>
-                <td class="num">1</td>
-                <td>unit</td>
-                <td class="num">₹${Number(inv.subtotal || 1500).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
-                <td class="num">₹0.00</td>
-                <td class="num">₹${Number(inv.subtotal || 1500).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
-              </tr>
-              <tr class="totals-row">
-                <td colspan="5" rowspan="4" style="vertical-align:bottom; border:none; padding-bottom:6px;">
-                  <div class="words">Chargeable Amount (in words): <b>${words}</b></div>
-                </td>
-                <td>Subtotal</td>
-                <td class="num">₹${Number(inv.subtotal || 1500).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
-              </tr>
-              <tr class="totals-row">
-                <td>GST (18%)</td>
-                <td class="num">₹${Number(inv.taxAmount || 269.82).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
-              </tr>
-              <tr class="totals-row">
-                <td>Round Off</td>
-                <td class="num">₹0.00</td>
-              </tr>
-              <tr class="totals-row grand">
-                <td>Grand Total</td>
-                <td class="num">₹${Number(inv.totalAmount || 1768.82).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
-              </tr>
-              <tr class="totals-row">
-                <td colspan="5" style="border:none;"></td>
-                <td style="color:#16a34a; font-weight:700;">Paid</td>
-                <td class="num" style="color:#16a34a; font-weight:700;">₹${Number(inv.status === 'PAID' || inv.status === 'COMPLETED' ? (inv.totalAmount || 1768.82) : 0).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
-              </tr>
-              <tr class="totals-row">
-                <td colspan="5" style="border:none;"></td>
-                <td style="color:#dc2626; font-weight:700;">Due</td>
-                <td class="num" style="color:#dc2626; font-weight:700;">₹${Number(inv.status === 'PAID' || inv.status === 'COMPLETED' ? 0 : (inv.totalAmount || 1768.82)).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
-              </tr>
-            </tbody>
-          </table>
+      if (!res.ok) {
+        throw new Error(`Invoice PDF could not be downloaded.`);
+      }
 
-          <div class="foot-grid">
-            <div>
-              <b>*Terms & Conditions</b>
-              <ol>
-                <li>Payment due upon receipt of this invoice.</li>
-                <li>Fees are non-refundable once work has commenced.</li>
-                <li>Government fees and third-party charges are extra unless specified.</li>
-                <li>Services are limited to the scope mentioned in this invoice.</li>
-              </ol>
-            </div>
-            <div>
-              <div class="bank-qr-wrap">
-                <div>
-                  <b>Company's Bank Details</b><br>
-                  Account name: State Bank Of India<br>
-                  Account number: 20530601838<br>
-                  IFSC Code: SBIN0006552
-                </div>
-                <div class="qr-box">
-                  <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=20530601838@sbi&pn=FINT%20FIT%20TAXEX&am=${inv.totalAmount || 1768.82}" alt="QR">
-                  <div>SCAN TO PAY</div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="gen-note">This is a computer-generated Bill of Supply issued by FINT FIT TAXEX TAX SOLUTION OPC PVT LTD.</div>
-        </div>
-        <script>
-          window.onload = function() {
-            setTimeout(function() { window.print(); }, 400);
-          };
-        </script>
-      </body>
-      </html>
-    `);
-    win.document.close();
-    this.showToast(`Generating Bill of Supply PDF for #${inv.id}`, "success");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Invoice_${invoiceId.slice(0, 12)}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      this.showToast("Invoice PDF downloaded!", "success");
+    } catch (err) {
+      console.warn("downloadInvoicePDF error:", err);
+      this.showToast(err.message || "Unable to download invoice PDF.", "danger");
+    }
   },
 
   async renderCustomerVault() {
@@ -6432,7 +6269,27 @@ const FinfitApp = {
     const invoices=(invRes&&(invRes.data?.items||invRes.data))||[];
     const receipt=invoices.find(item=>item.id===invoiceId)?.receipts?.find(item=>item.id===receiptId);
     if(!receipt?.pdfUrl){this.showToast('The selected receipt is unavailable.', 'danger');return;}
-    window.open(receipt.pdfUrl,'_blank','noopener,noreferrer');
+    try {
+      this.showToast('Downloading receipt PDF...', 'info');
+      const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
+      const res = await fetch(receipt.pdfUrl, {
+        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        credentials: 'same-origin'
+      });
+      if (!res.ok) throw new Error('Could not download receipt PDF.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = (receipt.number || 'Receipt') + '.pdf';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      this.showToast('Receipt downloaded!', 'success');
+    } catch (e) {
+      window.open(receipt.pdfUrl, '_blank', 'noopener,noreferrer');
+    }
   },
 
   /* ==================== KIOSK WORKSTATION INTERACTIVE MODALS ==================== */
