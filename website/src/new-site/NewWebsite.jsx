@@ -4,7 +4,6 @@ import { contact, questions, services } from './content';
 import PublicAssistant from '../components/PublicAssistant';
 import SocialDock from '../components/SocialDock';
 import SubscriptionPlans from './SubscriptionPlans.jsx';
-import MobileClientPortal from './MobileClientPortal.jsx';
 
 const ClientAccess = lazy(() => import('./ClientAccess.jsx'));
 const Consultation = lazy(() => import('./Consultation.jsx'));
@@ -13,13 +12,11 @@ const icons = { file: FileText, receipt: ReceiptText, book: BookOpen, building: 
 export default function NewWebsite() {
   const params = new URLSearchParams(window.location.search);
   const requestedLogin = params.get('login');
-  const requestedPortal = params.get('portal') === 'client' || window.location.pathname === '/client-portal';
   const googleReturn = params.get('auth') === 'google' || window.location.hash.includes('access_token=') || params.has('error_description');
   const requestedRole = requestedLogin === 'staff' ? 'employee' : ['client', 'admin', 'employee', 'kiosk'].includes(requestedLogin) ? requestedLogin : 'client';
   const [menuOpen, setMenuOpen] = useState(false);
   const isPasswordRecovery = window.location.pathname.startsWith('/reset-password') || params.has('reset') || window.location.hash.includes('type=recovery');
   const [authMode, setAuthMode] = useState(isPasswordRecovery ? 'reset' : (requestedLogin || googleReturn) ? 'login' : params.has('signup') ? 'signup' : null);
-  const [mobilePortalOpen, setMobilePortalOpen] = useState(requestedPortal);
   const [authRole, setAuthRole] = useState(requestedRole);
   const [consultation, setConsultation] = useState(null);
   const [audience, setAudience] = useState('All services');
@@ -33,12 +30,8 @@ export default function NewWebsite() {
 
   const openConsultation = (topic = 'Help choosing a service') => { setMenuOpen(false); setConsultation(topic); };
   const openAccess = (role = 'client', mode = 'login') => { setMenuOpen(false); setAuthRole(role); setAuthMode(mode); };
-  const openClient = () => { setMenuOpen(false); setMobilePortalOpen(true); };
+  const openClient = (mode = 'login') => openAccess('client', mode);
   const shownServices = audience === 'All services' ? services : services.filter((service) => service.category === audience);
-
-  if (mobilePortalOpen) {
-    return <MobileClientPortal onExit={() => setMobilePortalOpen(false)} />;
-  }
 
   return (
     <>
