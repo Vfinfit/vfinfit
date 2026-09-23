@@ -653,8 +653,10 @@ function Empty({ children }) {
 }
 
 const workflowSteps = {
-  DRAFT: ['Intake', 0], SUBMITTED: ['Intake', 25], PENDING: ['Intake', 25],
-  PAYMENT_PENDING: ['Payment pending', 25], IN_REVIEW: ['Under CA Review', 50],
+  DRAFT: ['Intake', 0], INTAKE: ['Intake', 25], SUBMITTED: ['Intake', 25], PENDING: ['Intake', 25],
+  CA_REVIEW: ['Under CA Review', 50], IN_REVIEW: ['Under CA Review', 50],
+  CA_APPROVED: ['CA Approved — Payment required', 50], APPROVED: ['CA Approved — Payment required', 50],
+  PAYMENT_PENDING: ['CA Approved — Payment required', 50],
   PROCESSING: ['Processing Documents', 75], COMPLETED: ['Completed & Delivered', 100],
 };
 
@@ -681,7 +683,7 @@ function RequestTable({ rows, invoices, openBilling, openDocs, admin, change, re
               <td><strong>{r.service?.name || 'Service request'}</strong><small>{r.id.slice(0, 8)}</small></td>
               {admin && <td>{r.customer?.name || '—'}</td>}
               <td>{date(r.createdAt)}</td>
-              <td><span className="status-badge">{statusText}</span>{workflowSteps[r.status] && <><small>Stage {Math.max(1, Math.ceil(progress / 25))}/4 · {progress}%</small><progress value={progress} max="100" style={{ width: 130, height: 5 }} /></>}{r.status === 'PAYMENT_PENDING' && <div role="status" className="mt-2 text-xs text-amber-800">Payment pending. Work starts after payment is verified.{invoice && <button className="text-button block mt-1" onClick={() => openBilling(r.id, invoice.id)}>View invoice & pay</button>}</div>}</td>
+              <td><span className="status-badge">{statusText}</span>{workflowSteps[r.status] && <><small>Stage {Math.max(1, Math.ceil(progress / 25))}/4 · {progress}%</small><progress value={progress} max="100" style={{ width: 130, height: 5 }} /></>}{['PAYMENT_PENDING','CA_APPROVED','APPROVED'].includes(r.status) && <div role="status" className="mt-2 text-xs text-amber-800">CA approved. Payment required before processing.{invoice && <button className="text-button block mt-1" onClick={() => openBilling(r.id, invoice.id)}>View invoice & pay</button>}</div>}</td>
               <td><button className="text-button" onClick={() => openDocs(r)}>View documents</button></td>
               {admin && <td>{!r.approved_at && ['SUBMITTED','PENDING'].includes(r.status) ? <button className="text-button" onClick={async () => { try { await api('/requests/' + r.id + '/approve', { method: 'POST' }); await refresh(); } catch (error) { window.alert(error.message); } }}>Approve</button> : r.approved_at && ['SUBMITTED','PENDING'].includes(r.status) ? <button className="text-button" onClick={() => openBilling(r.id)}>Issue invoice</button> : r.status === 'PROCESSING' ? <button className="text-button" onClick={() => change(r)}>Mark complete</button> : null}</td>}
             </tr>

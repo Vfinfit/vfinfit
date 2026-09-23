@@ -2465,8 +2465,15 @@ window.FinfitAPI = {
      showed ₹1,999 for all of them regardless of what they cost. */
   fetchServices: async ({ includeInternal = false } = {}) => {
     if (currentAuthUser.role === 'CUSTOMER') {
-      try { return { success: true, data: (await clientPortal()).services || [] }; }
-      catch (error) { return { success: false, error: error.message, data: [] }; }
+      // Customer portal has no service rows in some deployments. Keep marketplace
+      // useful by showing active brochure catalogue while backend sync catches up.
+      try {
+        const portalServices = (await clientPortal()).services || [];
+        const services = portalServices.length ? portalServices : mockDB.services;
+        return { success: true, data: services.filter(s => s.isActive !== false && (includeInternal || s.category !== 'INTERNAL')) };
+      } catch (error) {
+        return { success: true, data: mockDB.services.filter(s => s.isActive !== false) };
+      }
     }
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (!sb) return { success: false, error: "Auth client unavailable" };
@@ -2924,13 +2931,13 @@ window.FinfitAPI = {
       try {
         const result = await portalRequest('/requests', { method: 'POST', body: JSON.stringify({ requestId: reqUuid, serviceId: data.serviceId, notes: String(data.notes || ''), submit: true }) });
         clientPortalCache = null;
-        const row = portalRequestRow(result.request || { id: reqUuid, serviceId: data.serviceId, notes: data.notes, status: 'SUBMITTED' });
+        const row = portalRequestRow(result.request || { id: reqUuid, serviceId: data.serviceId, notes: data.notes, status: 'INTAKE' });
         persistSyncedRequest(row);
         try { window.dispatchEvent(new CustomEvent("finfit:request-created", { detail: row })); } catch (e) {}
         return { success: true, data: row };
       } catch (error) {
         console.warn("portalRequest error, local sync fallback:", error);
-        const row = { id: reqUuid, serviceId: data.serviceId, serviceName: data.serviceName || "Service Application", customerName: user?.name || "Client", customerEmail: user?.email || "client@vfinfit.in", customerPhone: user?.phone || "+91 9876543210", status: "PENDING", amount: data.amount || 1999, totalAmount: data.amount || 1999, notes: data.notes || '', createdAt: new Date().toISOString() };
+        const row = { id: reqUuid, serviceId: data.serviceId, serviceName: data.serviceName || "Service Application", customerName: user?.name || "Client", customerEmail: user?.email || "client@vfinfit.in", customerPhone: user?.phone || "+91 9876543210", status: "INTAKE", amount: data.amount || 1999, totalAmount: data.amount || 1999, notes: data.notes || '', createdAt: new Date().toISOString() };
         persistSyncedRequest(row);
         try { window.dispatchEvent(new CustomEvent("finfit:request-created", { detail: row })); } catch (e) {}
         return { success: true, data: row };
@@ -3549,15 +3556,14 @@ window.FinfitAPI = {
 
   /* ==================== SUBSCRIPTION BUNDLES (SINGLE SOURCE OF TRUTH) ==================== */
   fetchSubscriptionBundles: async () => {
-    if (currentAuthUser.role === 'CUSTOMER') return { success: true, data: [] };
     const defaultBundles = [
       {
-        id: "bundle_tax_shield",
-        name: "Individual Tax Shield Bundle",
-        tagline: "Complete annual ITR-1/4 filing with continuous notice defense & AI advisor",
-        tier: "Starter",
-        price: 2499,
-        period: "year",
+        id: "bundle_basic",
+        name: "Basic",
+        tagline: "For individuals and salaried professionals.",
+        tier: "Individuals",
+        price: 999,
+        period: "month",
         category: "INDIVIDUAL",
         services: ["Income Tax Return (ITR-1/4)", "CBDT Notice Defense Protection", "24/7 FinBot AI Tax Consultant", "26AS & AIS Reconciliation"],
         highlight: "Most Popular for Salaried & Freelancers",
@@ -3565,12 +3571,12 @@ window.FinfitAPI = {
         createdAt: new Date().toISOString()
       },
       {
-        id: "bundle_startup_360",
-        name: "MSME & Startup 360 Compliance",
-        tagline: "All-in-one GST, payroll TDS, Udyam MSME, and annual ROC secretarial bundle",
-        tier: "Professional",
-        price: 7999,
-        period: "quarter",
+        id: "bundle_growth",
+        name: "Growth",
+        tagline: "For growing businesses, startups and MSMEs.",
+        tier: "Most popular",
+        price: 2999,
+        period: "month",
         category: "BUSINESS",
         services: ["Monthly GST Returns (GSTR-1 & 3B)", "Corporate Payroll & TDS Filing", "MSME Udyam & ZED Certification", "Annual ROC Secretarial Audit", "Priority CA Verification"],
         highlight: "Best for Startups & Small Businesses",
@@ -3578,12 +3584,12 @@ window.FinfitAPI = {
         createdAt: new Date().toISOString()
       },
       {
-        id: "bundle_enterprise_retainer",
-        name: "Enterprise Treasury & Retainer",
-        tagline: "Dedicated compliance team, Merkle audit certification & multi-entity management",
+        id: "bundle_enterprise",
+        name: "Enterprise",
+        tagline: "For companies needing broader, ongoing compliance support.",
         tier: "Enterprise",
-        price: 19999,
-        period: "year",
+        price: 9999,
+        period: "month",
         category: "BUSINESS",
         services: ["Dedicated Senior CA & Legal Lead", "Statutory Merkle Root Audit", "Pass-Through DICGC Custody Setup", "Full Financial Audit & Certification", "Unlimited Statutory Filings"],
         highlight: "For Scale-ups & Corporate Treasury",
@@ -3596,7 +3602,11 @@ window.FinfitAPI = {
       const stored = localStorage.getItem("finfit_subscription_bundles");
       if (stored) {
         const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) return { success: true, data: parsed };
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          // Replace legacy seed bundles, keep admin-created bundles untouched.
+          const legacy = parsed.some(b => ['bundle_tax_shield', 'bundle_startup_360', 'bundle_enterprise_retainer'].includes(b.id));
+          if (!legacy) return { success: true, data: parsed };
+        }
       }
       localStorage.setItem("finfit_subscription_bundles", JSON.stringify(defaultBundles));
       return { success: true, data: defaultBundles };
