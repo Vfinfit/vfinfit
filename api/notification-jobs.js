@@ -11,11 +11,13 @@ async function dispatch({store=createStore(),send=sendEmail}={}){
    const rows=await store.rows(`billing_invoices?number=eq.${encodeURIComponent(p.invoice_number)}&select=id,request_id`);
    if(rows[0]){p.invoice_id=rows[0].id;p.request_id=rows[0].request_id;}
   }
-  const subject={INVOICE_ISSUED:'Your VFinFit invoice',RECEIPT_ISSUED:'Your VFinFit payment receipt',ACCOUNT_VERIFIED:'Your vFINFIT account is verified',REQUEST_RECEIVED:'We received your service request',REQUEST_STATUS:'An update on your service request',PAYMENT_REQUESTED:'Your payment details are ready',PAYMENT_RECEIVED:'Your payment has been received',PAYMENT_REFUNDED:'Your refund record has been updated'}[job.event_type]||'Your vFINFIT account update';
+  const requestStatus=String(p.status||'').toUpperCase();
+  const statusSubject={APPROVED:'Your service application was approved',REJECTED:'Your service application was rejected',PAYMENT_PENDING:'Payment is required to continue your service',PROCESSING:'Your service is now processing',COMPLETED:'Your service is complete',DELIVERED:'Your documents are ready'}[requestStatus];
+  const subject={INVOICE_ISSUED:'Your VFinFit invoice',RECEIPT_ISSUED:'Your VFinFit payment receipt',ACCOUNT_VERIFIED:'Your vFINFIT account is verified',REQUEST_RECEIVED:'We received your service request',REQUEST_STATUS:statusSubject||'An update on your service request',PAYMENT_REQUESTED:'Your payment details are ready',PAYMENT_RECEIVED:'Your payment has been received',PAYMENT_REFUNDED:'Your refund record has been updated'}[job.event_type]||'Your vFINFIT account update';
   const details=Object.entries(p).map(([k,v])=>`<p><strong>${esc(k.replaceAll('_',' '))}:</strong> ${esc(v)}</p>`).join('');
   let link=(process.env.PUBLIC_SITE_URL||'https://www.vfinfit.com').replace(/\/$/,'')+'/client';
   if(job.event_type==='INVOICE_ISSUED'&&p.invoice_id&&p.request_id)link+=`?tab=customer-invoices&requestId=${encodeURIComponent(p.request_id)}&invoiceId=${encodeURIComponent(p.invoice_id)}`;
-  const action=job.event_type==='INVOICE_ISSUED'?'Your application is approved. Please pay this invoice to start CA review.':'Sign in to your client portal for details.';
+  const action=job.event_type==='INVOICE_ISSUED'?'Your application is approved. Please pay this invoice to start CA review.':job.event_type==='REQUEST_STATUS'&&requestStatus==='REJECTED'?'Please sign in to review the reason and contact support if you need help.':job.event_type==='REQUEST_STATUS'&&['COMPLETED','DELIVERED'].includes(requestStatus)?'Your completed documents are available in the Delivery Vault.':'Sign in to your client portal for details.';
   const html=`<div style="font-family:Arial,sans-serif;max-width:600px;padding:24px"><h1 style="color:#1D24AB">${esc(subject)}</h1>${details}<p>${esc(action)}</p><a href="${esc(link)}">${job.event_type==='INVOICE_ISSUED'?'View invoice and pay':'Open client portal'}</a></div>`;
   let result;
   try{

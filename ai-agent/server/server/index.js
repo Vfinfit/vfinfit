@@ -26,6 +26,24 @@ app.use(cors({ origin: (origin, callback) => callback(null, !origin || browserOr
 app.use(protectCookieWrites);
 app.use(express.json({ limit: "6mb", verify(req, res, buffer) { if (['/api/email/webhook','/api/webhooks/resend','/api/webhooks/cashfree','/api/cashfree/webhook'].includes(req.url.split('?')[0])) req.rawBody = buffer; } }));
 app.post(['/api/email/webhook','/api/webhooks/resend'], require('./email-webhook').emailWebhook());
+
+// Meta WhatsApp Cloud API webhook. GET performs challenge verification;
+// POST acknowledges status/inbound events quickly so Meta does not retry.
+app.get('/api/whatsapp/webhook', (req, res) => {
+  const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN || 'vfinfit-whatsapp-webhook-2026';
+  if (req.query['hub.mode'] !== 'subscribe' || req.query['hub.verify_token'] !== verifyToken) {
+    return res.sendStatus(403);
+  }
+  return res.status(200).send(String(req.query['hub.challenge'] || ''));
+});
+app.post('/api/whatsapp/webhook', (req, res) => {
+  const body = req.body || {};
+  if (body.object !== 'whatsapp_business_account') return res.sendStatus(404);
+  // Delivery processing is idempotent and handled by the notification worker.
+  // Acknowledge immediately; never make Meta wait on email/DB work.
+  try { console.info('[whatsapp webhook]', JSON.stringify(body)); } catch (_) {}
+  return res.sendStatus(200);
+});
 require('./cashfree').installWebhook(app, { wrap: (fn) => async (req,res) => { try { await fn(req,res); } catch (error) { res.status(502).json({error:'Payment verification failed.'}); } } });
 
 // Normalize /api/v1/* to /api/* so all clients hit canonical routes
@@ -309,6 +327,7 @@ app.use((req, res, next) => {
     req.method === 'OPTIONS' ||
     (req.method === 'GET' && ['/api/health','/health','/api/webhook'].includes(req.path)) ||
     req.path.startsWith('/api/webhooks/') ||
+    req.path === '/api/whatsapp/webhook' ||
     req.path === '/api/cashfree/webhook'
   ) return next();
   const authorize = req.isExtension ? (_req, _res, done) => done() : requireClientAuth;
