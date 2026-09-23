@@ -7,9 +7,16 @@ async function dispatch({store=createStore(),send=sendEmail}={}){
  const results=[];
  for(const job of jobs){
   const p=job.payload||{};
+  if(job.event_type==='INVOICE_ISSUED'&&p.invoice_number){
+   const rows=await store.rows(`billing_invoices?number=eq.${encodeURIComponent(p.invoice_number)}&select=id,request_id`);
+   if(rows[0]){p.invoice_id=rows[0].id;p.request_id=rows[0].request_id;}
+  }
   const subject={INVOICE_ISSUED:'Your VFinFit invoice',RECEIPT_ISSUED:'Your VFinFit payment receipt',ACCOUNT_VERIFIED:'Your vFINFIT account is verified',REQUEST_RECEIVED:'We received your service request',REQUEST_STATUS:'An update on your service request',PAYMENT_REQUESTED:'Your payment details are ready',PAYMENT_RECEIVED:'Your payment has been received',PAYMENT_REFUNDED:'Your refund record has been updated'}[job.event_type]||'Your vFINFIT account update';
   const details=Object.entries(p).map(([k,v])=>`<p><strong>${esc(k.replaceAll('_',' '))}:</strong> ${esc(v)}</p>`).join('');
-  const html=`<div style="font-family:Arial,sans-serif;max-width:600px;padding:24px"><h1 style="color:#1D24AB">${esc(subject)}</h1>${details}<p>Sign in to your client portal for details.</p><a href="${esc(process.env.PUBLIC_SITE_URL||'https://www.vfinfit.com')}/dashboard.html">Open client portal</a></div>`;
+  let link=(process.env.PUBLIC_SITE_URL||'https://www.vfinfit.com').replace(/\/$/,'')+'/client';
+  if(job.event_type==='INVOICE_ISSUED'&&p.invoice_id&&p.request_id)link+=`?tab=customer-invoices&requestId=${encodeURIComponent(p.request_id)}&invoiceId=${encodeURIComponent(p.invoice_id)}`;
+  const action=job.event_type==='INVOICE_ISSUED'?'Your application is approved. Please pay this invoice to start CA review.':'Sign in to your client portal for details.';
+  const html=`<div style="font-family:Arial,sans-serif;max-width:600px;padding:24px"><h1 style="color:#1D24AB">${esc(subject)}</h1>${details}<p>${esc(action)}</p><a href="${esc(link)}">${job.event_type==='INVOICE_ISSUED'?'View invoice and pay':'Open client portal'}</a></div>`;
   let result;
   try{
    let attachments;
@@ -32,13 +39,14 @@ async function dispatch({store=createStore(),send=sendEmail}={}){
 async function handler(req,res){
  if(!process.env.CRON_SECRET||req.headers.authorization!==`Bearer ${process.env.CRON_SECRET}`)return res.status(401).json({error:'Unauthorized'});
  if(process.env.NOTIFICATIONS_DRY_RUN==='true')return res.status(503).json({error:'Notification dispatch disabled for testing.'});
- try{
+  try{
   const store=createStore();
+  const reviewAdvancements=await store.call('/rest/v1/rpc/portal_advance_due_reviews',{method:'POST',body:'{}'});
   const emailConfigured=Boolean(process.env.RESEND_API_KEY&&process.env.EMAIL_FROM);
   const results=emailConfigured?await dispatch({store}):[];
   const deliveries=await require('../ai-agent/server/server/delivery-worker').dispatchDeliveries();
   await store.cleanupExpiredSessions();
-  return res.json({results,deliveries,...(!emailConfigured?{emailWarning:'Email provider is not configured; queued emails remain pending.'}:{})});
+  return res.json({results,deliveries,reviewAdvancements,...(!emailConfigured?{emailWarning:'Email provider is not configured; queued emails remain pending.'}:{})});
  }catch{return res.status(503).json({error:'Notification queue could not be processed.'});}
 }
 module.exports=handler;module.exports.dispatch=dispatch;

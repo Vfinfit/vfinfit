@@ -4,7 +4,7 @@ const userId='11111111-1111-4111-8111-111111111111',requestId='22222222-2222-422
 async function harness(t,role,rows,call=async()=>{throw new Error('Unexpected RPC');}) {
  const app=express();app.use(express.json());const calls=[];
  app.use((req,res,next)=>{req.authUser={id:userId,role};req.client=null;req.clientId=role==='CUSTOMER'?userId:null;req.kioskId=role==='AGENT'?userId:null;next();});
- const store={rows:async query=>{calls.push(query);return rows(query);},patch:async()=>{throw new Error('Unexpected mutation');},call:async(...args)=>{calls.push(args[0]);return call(...args);}};
+ const store={rows:async query=>{calls.push(query);return rows(query);},patch:async()=>{throw new Error('Unexpected mutation');},call:async(...args)=>{calls.push(args[0]);return args[0].includes('portal_advance_due_reviews')?0:call(...args);}};
  installPortal(app,{store,wrap:fn=>async(req,res)=>{try{await fn(req,res);}catch(e){res.status(500).json({error:e.message});}}});
  const server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));t.after(()=>new Promise(resolve=>server.close(resolve)));
  return {calls,request:(path,method='GET',body)=>fetch(`http://127.0.0.1:${server.address().port}/api/portal${path}`,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})};

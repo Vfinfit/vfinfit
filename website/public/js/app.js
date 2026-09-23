@@ -5854,8 +5854,8 @@ const FinfitApp = {
     modalContent.parentElement.className = "op-modal-dialog w-full max-w-lg overflow-hidden";
 
     const amt = Number(amount || 1768.82);
-    const upiId = "vfinfit@icici";
-    const payeeName = "vFINFIT Financial Technologies Private Limited";
+    const upiId = "9155790632-5@ybl";
+    const payeeName = "VFINFIT FINANCIAL SERVICES PVT LTD";
     const upiUrl = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(payeeName)}&am=${amt.toFixed(2)}&cu=INR&tn=Invoice%20${encodeURIComponent(invoiceId)}`;
     const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiUrl)}`;
 
@@ -5919,6 +5919,17 @@ const FinfitApp = {
             <a href="${upiUrl}" class="op-btn" style="background:#10b981;color:#fff;font-size:11px;padding:6px 16px;text-decoration:none;display:inline-flex;align-items:center;gap:6px">
               <i class="fa-solid fa-mobile-screen-button"></i> Open in UPI App
             </a>
+          </div>
+          <!-- Direct Bank Transfer Details -->
+          <div style="margin-top:14px;padding:10px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:11px;color:#334155;text-align:left">
+            <div style="font-weight:700;color:#0f172a;margin-bottom:4px;display:flex;align-items:center;gap:6px">
+              <i class="fa-solid fa-building-columns" style="color:#2563eb"></i> Company Bank Transfer (NEFT / IMPS)
+            </div>
+            <div>Bank: <b>State Bank of India (SBI)</b></div>
+            <div>A/c No: <b>20530601838</b></div>
+            <div>Account Type: <b>Current Account</b></div>
+            <div>IFSC Code: <b>SBIN0008652</b></div>
+            <div>UPI ID: <b>9155790632-5@ybl</b></div>
           </div>
         </div>
 

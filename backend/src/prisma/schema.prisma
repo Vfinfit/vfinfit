@@ -416,6 +416,8 @@ model ServiceDocument {
 model ServiceRequest {
   documentSchema Json? @map("document_schema")
   statusReason String? @map("status_reason")
+  approvedAt DateTime? @map("approved_at")
+  reviewStartedAt DateTime? @map("review_started_at")
   assignedToUserId String?
   id         String               @id @default(uuid())
   customerId String

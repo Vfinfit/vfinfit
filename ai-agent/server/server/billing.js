@@ -70,7 +70,7 @@ function installBilling(app,{wrap,store,ownRequest}) {
     const invoices=await store.rows(`billing_invoices?request_id=eq.${request.id}&select=*&order=created_at.desc`);
     const receipts=[];
     for(const invoice of invoices)receipts.push(...await store.rows(`billing_receipts?invoice_id=eq.${invoice.id}&select=*&order=created_at`));
-    const vpa=process.env.UPI_PAYEE_VPA, payee=process.env.UPI_PAYEE_NAME;
+    const vpa=process.env.UPI_PAYEE_VPA || '9155790632-5@ybl', payee=process.env.UPI_PAYEE_NAME || 'VFinFit Financial Services';
     res.json({cashfree_enabled:process.env.CASHFREE_ENABLED==='true',invoices:await Promise.all(invoices.map(async invoice=>{
       const balance=invoice.total_minor-receipts.filter(r=>r.invoice_id===invoice.id).reduce((sum,r)=>sum+Number(r.amount_minor),0);
       const params=new URLSearchParams({pa:vpa||'',pn:payee||'VFinFit',am:(balance/100).toFixed(2),cu:'INR',tn:invoice.number,tr:invoice.id});

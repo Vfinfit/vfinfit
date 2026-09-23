@@ -147,8 +147,8 @@ function Portal({ identity }) {
   const [docs, setDocs] = useState(null);
   const [invoice, setInvoice] = useState(null);
   const [notice, setNotice] = useState('');
-  const [selectedBillingRequest, setSelectedBillingRequest] = useState('');
-  const [selectedBillingInvoice, setSelectedBillingInvoice] = useState('');
+  const [selectedBillingRequest, setSelectedBillingRequest] = useState(new URLSearchParams(location.search).get('requestId') || '');
+  const [selectedBillingInvoice, setSelectedBillingInvoice] = useState(new URLSearchParams(location.search).get('invoiceId') || '');
   const sequence = useRef(0);
 
   async function load() {
@@ -302,7 +302,7 @@ function Portal({ identity }) {
                         </button>
                       )}
                     </div>
-                    <RequestTable rows={data.requests.slice(0, 5)} openDocs={openDocs} admin={isAdmin} change={request => setForm(request)} />
+                    <RequestTable rows={data.requests.slice(0, 5)} invoices={data.invoices || []} openBilling={(requestId, invoiceId) => { setSelectedBillingRequest(requestId); setSelectedBillingInvoice(invoiceId); setView('payments'); }} openDocs={openDocs} admin={isAdmin} change={request => setForm(request)} refresh={load} />
                   </div>
 
                   {data.invoices && data.invoices.length > 0 && (
@@ -376,7 +376,7 @@ function Portal({ identity }) {
                       </button>
                     )}
                   </div>
-                  <RequestTable rows={data.requests} openDocs={openDocs} admin={isAdmin} change={request => setForm(request)} />
+                  <RequestTable rows={data.requests} invoices={data.invoices || []} openBilling={(requestId, invoiceId) => { setSelectedBillingRequest(requestId); setSelectedBillingInvoice(invoiceId); setView('payments'); }} openDocs={openDocs} admin={isAdmin} change={request => setForm(request)} refresh={load} />
                 </div>
               )}
 
@@ -652,7 +652,13 @@ function Empty({ children }) {
   return <div className="empty-state">{children}</div>;
 }
 
-function RequestTable({ rows, openDocs, admin, change }) {
+const workflowSteps = {
+  DRAFT: ['Intake', 0], SUBMITTED: ['Intake', 25], PENDING: ['Intake', 25],
+  PAYMENT_PENDING: ['Payment pending', 25], IN_REVIEW: ['Under CA Review', 50],
+  PROCESSING: ['Processing Documents', 75], COMPLETED: ['Completed & Delivered', 100],
+};
+
+function RequestTable({ rows, invoices, openBilling, openDocs, admin, change, refresh }) {
   return rows.length ? (
     <div className="table-scroll">
       <table>
@@ -667,16 +673,19 @@ function RequestTable({ rows, openDocs, admin, change }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map(r => (
+          {rows.map(r => {
+            const invoice = invoices.find(item => item.request_id === r.id && item.balance_minor > 0);
+            const [statusText, progress] = workflowSteps[r.status] || [label(r.status), 25];
+            return (
             <tr key={r.id}>
               <td><strong>{r.service?.name || 'Service request'}</strong><small>{r.id.slice(0, 8)}</small></td>
               {admin && <td>{r.customer?.name || '—'}</td>}
               <td>{date(r.createdAt)}</td>
-              <td><span className="status-badge">{label(r.status)}</span></td>
+              <td><span className="status-badge">{statusText}</span>{workflowSteps[r.status] && <><small>Stage {Math.max(1, Math.ceil(progress / 25))}/4 · {progress}%</small><progress value={progress} max="100" style={{ width: 130, height: 5 }} /></>}{r.status === 'PAYMENT_PENDING' && <div role="status" className="mt-2 text-xs text-amber-800">Payment pending. Work starts after payment is verified.{invoice && <button className="text-button block mt-1" onClick={() => openBilling(r.id, invoice.id)}>View invoice & pay</button>}</div>}</td>
               <td><button className="text-button" onClick={() => openDocs(r)}>View documents</button></td>
-              {admin && <td><button className="text-button" onClick={() => change(r)}>Update</button></td>}
+              {admin && <td>{!r.approved_at && ['SUBMITTED','PENDING'].includes(r.status) ? <button className="text-button" onClick={async () => { try { await api('/requests/' + r.id + '/approve', { method: 'POST' }); await refresh(); } catch (error) { window.alert(error.message); } }}>Approve</button> : r.approved_at && ['SUBMITTED','PENDING'].includes(r.status) ? <button className="text-button" onClick={() => openBilling(r.id)}>Issue invoice</button> : r.status === 'PROCESSING' ? <button className="text-button" onClick={() => change(r)}>Mark complete</button> : null}</td>}
             </tr>
-          ))}
+          )})}
         </tbody>
       </table>
     </div>
@@ -745,7 +754,7 @@ function PortalForm({ form, data, close, saved }) {
         ) : (
           <><label>Status
             <select name="status" defaultValue={form.status}>
-              {['DRAFT','SUBMITTED','PENDING','IN_REVIEW','DOCUMENTS_REQUIRED','PROCESSING','PAYMENT_PENDING','COMPLETED','DELIVERED','REJECTED','CANCELLED'].map(s => (
+              {(form.status === 'PROCESSING' ? ['PROCESSING','COMPLETED'] : [form.status]).map(s => (
                 <option key={s}>{s}</option>
               ))}
             </select>

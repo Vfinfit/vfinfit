@@ -33,6 +33,7 @@ function installPortal(app, { wrap, store = createStore() }) {
     res.json({emails,deliveries});
   }));
   app.get('/api/portal/data', wrap(async (req, res) => {
+    await store.call('/rest/v1/rpc/portal_advance_due_reviews',{method:'POST',body:'{}'});
     let scope;
     if (admin(req)) scope = '';
     else if (req.authUser.role === 'CUSTOMER' && req.clientId) scope = `&customerId=eq.${req.clientId}`;
@@ -82,6 +83,10 @@ function installPortal(app, { wrap, store = createStore() }) {
     const totalInvoiced = invoices.reduce((sum, inv) => sum + Number(inv.total_minor), 0);
     const totalPaid = receipts.reduce((sum, r) => sum + Number(r.amount_minor), 0);
     const billingSummary = { totalInvoiced: totalInvoiced / 100, totalPaid: totalPaid / 100, totalOutstanding: Math.max(0, totalInvoiced - totalPaid) / 100, currency: 'INR' };
+    if(req.authUser.role==='CUSTOMER'){
+      const completed=new Set(requests.filter(row=>row.status==='COMPLETED').map(row=>row.id));
+      deliverables=deliverables.filter(file=>completed.has(file.serviceRequestId));
+    }
     res.json({ user:req.authUser, employeeProfile:req.employeeProfile, customer:req.client, requests,payments,services,customers,deliverables,notifications,invoices,receipts,summary:paymentSummary(payments),billingSummary,updatedAt:new Date().toISOString() });
   }));
   app.patch('/api/portal/profile', wrap(async(req,res)=>{
@@ -104,6 +109,13 @@ function installPortal(app, { wrap, store = createStore() }) {
     const result=await store.call('/rest/v1/rpc/portal_create_request',{method:'POST',body:JSON.stringify({p_request_id:requestId,p_service_id:serviceId,p_customer_id:target,p_actor_id:req.authUser.id,p_notes:notes.trim(),p_submit:submit===true})});
     res.status(result.created===false?200:201).json({success:true,...result});
   }));
+  app.post('/api/portal/requests/:id/approve',wrap(async(req,res)=>{
+    if(!admin(req))return res.status(403).json({error:'Administrator access required.'});
+    const row=await ownRequest(req,req.params.id);
+    if(!row)return res.status(404).json({error:'Application not found.'});
+    const result=await store.call('/rest/v1/rpc/portal_approve_request',{method:'POST',body:JSON.stringify({p_request_id:row.id,p_actor_id:req.authUser.id})});
+    res.json({success:true,request:result});
+  }));
   app.patch('/api/portal/requests/:id',wrap(async(req,res)=>{
     if(!permitted(req,'updateStatus')&&!['CUSTOMER','AGENT'].includes(req.authUser.role))return res.status(403).json({error:'You do not have permission to change application status.'});
     const row=await ownRequest(req,req.params.id);
@@ -124,7 +136,7 @@ function installPortal(app, { wrap, store = createStore() }) {
       store.rows(`document_submission_history?request_id=eq.${row.id}&select=*&order=created_at.desc`)
     ]);
     // Storage paths are never public download permissions.
-    res.json({documents:documents.map(d=>({...d,values:d.values.map(({fileUrl,...v})=>v)})),deliverables,requirements,history:history.map(h=>({...h,field_values:h.field_values.map(({fileUrl,...v})=>v)}))});
+    res.json({documents:documents.map(d=>({...d,values:d.values.map(({fileUrl,...v})=>v)})),deliverables:req.authUser.role==='CUSTOMER'&&row.status!=='COMPLETED'?[]:deliverables,requirements,history:history.map(h=>({...h,field_values:h.field_values.map(({fileUrl,...v})=>v)}))});
   }));
   app.post('/api/portal/requests/:id/documents',wrap(async(req,res)=>{
     const row=await ownRequest(req,req.params.id);
@@ -173,6 +185,7 @@ function installPortal(app, { wrap, store = createStore() }) {
     const row=await ownRequest(req,req.params.id);
     if(!row||!uuid(req.params.fileId))return res.status(404).json({error:'File not found.'});
     let files=await store.rows(`service_deliverable?id=eq.${req.params.fileId}&serviceRequestId=eq.${row.id}&select=fileUrl,fileName`);
+    if(files.length&&req.authUser.role==='CUSTOMER'&&row.status!=='COMPLETED')return res.status(404).json({error:'File not found.'});
     if(!files.length){
       const docs=await store.rows(`service_request_document?serviceRequestId=eq.${row.id}&select=id`);
       for(const doc of docs){files=await store.rows(`document_field_value?id=eq.${req.params.fileId}&serviceRequestDocumentId=eq.${doc.id}&select=fileUrl,fileName`);if(files.length)break;}
@@ -239,7 +252,7 @@ function installPortal(app, { wrap, store = createStore() }) {
     if(!permitted(req,'deliverDocuments'))return res.status(403).json({error:'Final document delivery permission is required.'});
     const row=await ownRequest(req,req.params.id);
     if(!row)return res.status(404).json({error:'Application not found.'});
-    if(row.status!=='COMPLETED')return res.status(409).json({error:'Complete the application before delivering final documents.'});
+    if(row.status!=='PROCESSING')return res.status(409).json({error:'Documents must be processing before final delivery.'});
     const {data,mimeType,fileName,label}=req.body||{};
     if(typeof data!=='string'||data.length>4200000||typeof fileName!=='string'||!fileName.trim()||fileName.length>120||typeof label!=='string'||label.length>200)return res.status(400).json({error:'Select a file and enter a short label.'});
     const buffer=Buffer.from(data,'base64');
@@ -250,7 +263,6 @@ function installPortal(app, { wrap, store = createStore() }) {
     try{
       await store.call('/storage/v1/object/documents/'+key,{method:'POST',headers:{'Content-Type':mimeType,'x-upsert':'false'},body:buffer});
       result=await store.insert('service_deliverable',{serviceRequestId:row.id,uploadedBy:req.authUser.id,fileUrl:key,fileName,fileSize:buffer.length,mimeType,label,scan_status:scanStatus});
-      await store.call('/rest/v1/rpc/portal_update_request',{method:'POST',body:JSON.stringify({p_request_id:row.id,p_new_status:'DELIVERED',p_actor_id:req.authUser.id,p_reason:'Final deliverable uploaded: '+label})});
     }catch(error){if(result?.[0]?.id)await store.call('/rest/v1/service_deliverable?id=eq.'+encodeURIComponent(result[0].id),{method:'DELETE'}).catch(()=>null);await store.call('/storage/v1/object/documents/'+key,{method:'DELETE'}).catch(()=>null);throw error;}
     res.status(201).json({success:true,id:result[0].id});
   }));

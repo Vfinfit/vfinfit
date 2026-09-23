@@ -56,6 +56,7 @@ function installRoutes(app,{wrap,store,ownRequest}) {
   app.post('/api/portal/requests/:id/billing/:invoiceId/cashfree/order',wrap(async(req,res)=>{
     if(req.authUser.role!=='CUSTOMER')return res.status(403).json({error:'Client portal access is required.'});
     const request=await ownRequest(req,req.params.id);if(!request)return res.status(404).json({error:'Application not found.'});
+    if(request.status!=='PAYMENT_PENDING')return res.status(409).json({error:'Payment is not available for this application.'});
     const invoices=await store.rows(`billing_invoices?id=eq.${encodeURIComponent(req.params.invoiceId)}&request_id=eq.${request.id}&select=*`);const invoice=invoices[0];
     if(!invoice)return res.status(404).json({error:'Invoice not found.'});
     const receipts=await store.rows(`billing_receipts?invoice_id=eq.${invoice.id}&select=amount_minor`);

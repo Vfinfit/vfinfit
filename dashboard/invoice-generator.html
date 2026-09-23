@@ -164,13 +164,24 @@
     <div id="itemsEdit"></div>
     <button class="btn secondary small" id="addItem" onclick="addNewItem()">+ Add item</button>
 
-    <h3>Payment</h3>
+    <h3>Payment & Bank Info</h3>
     <div class="row2">
       <div><label>Paid (₹)</label><input id="paid" type="number" value="0" step="0.01" oninput="renderPreview()"></div>
       <div><label>Discount (₹)</label><input id="discount" type="number" value="0" step="0.01" oninput="renderPreview()"></div>
     </div>
     <div style="margin-top:6px;">
       <label>Round off (₹)</label><input id="roundOff" type="number" value="0" step="0.01" oninput="renderPreview()">
+    </div>
+    <div class="row2" style="margin-top:6px;">
+      <div><label>Bank Name</label><input id="bankName" value="State Bank of India (SBI)" oninput="renderPreview()"></div>
+      <div><label>Account Type</label><input id="bankType" value="Current Account" oninput="renderPreview()"></div>
+    </div>
+    <div class="row2" style="margin-top:6px;">
+      <div><label>Account No.</label><input id="bankAcc" value="20530601838" oninput="renderPreview()"></div>
+      <div><label>IFSC Code</label><input id="bankIfsc" value="SBIN0008652" oninput="renderPreview()"></div>
+    </div>
+    <div style="margin-top:6px;">
+      <label>UPI ID (VPA)</label><input id="bankUpi" value="9155790632-5@ybl" oninput="renderPreview()">
     </div>
 
     <h3>QR code (scan to pay)</h3>
@@ -280,11 +291,11 @@
       <div class="bank-qr-wrap">
         <div>
           <b>Company's Bank Details</b><br><br>
-          Account Name: <b>State Bank Of India</b><br>
-          Account No: <b>42721865955</b><br>
-          IFSC Code: <b>SBIN0006377</b><br>
-          Branch: <b>Patna Secretariat</b><br>
-          UPI ID: <b>9155790632@ybl</b>
+          Bank: <b id="p_bankName">State Bank of India (SBI)</b><br>
+          Account No: <b id="p_bankAcc">20530601838</b><br>
+          Account Type: <b id="p_bankType">Current Account</b><br>
+          IFSC Code: <b id="p_bankIfsc">SBIN0008652</b><br>
+          UPI ID: <b id="p_bankUpi">9155790632-5@ybl</b>
         </div>
         <div class="qr-box">
           <img id="p_qr" src="" alt="Scan to pay QR">
@@ -467,6 +478,19 @@ function renderPreview() {
 
   document.getElementById("p_words").innerText = numToWords(grandTotal);
 
+  // Update Bank Details preview
+  const bankNameVal = (document.getElementById("bankName") ? document.getElementById("bankName").value.trim() : "") || "State Bank of India (SBI)";
+  const bankTypeVal = (document.getElementById("bankType") ? document.getElementById("bankType").value.trim() : "") || "Current Account";
+  const bankAccVal = (document.getElementById("bankAcc") ? document.getElementById("bankAcc").value.trim() : "") || "20530601838";
+  const bankIfscVal = (document.getElementById("bankIfsc") ? document.getElementById("bankIfsc").value.trim() : "") || "SBIN0008652";
+  const bankUpiVal = (document.getElementById("bankUpi") ? document.getElementById("bankUpi").value.trim() : "") || "9155790632-5@ybl";
+
+  if (document.getElementById("p_bankName")) document.getElementById("p_bankName").innerText = bankNameVal;
+  if (document.getElementById("p_bankType")) document.getElementById("p_bankType").innerText = bankTypeVal;
+  if (document.getElementById("p_bankAcc")) document.getElementById("p_bankAcc").innerText = bankAccVal;
+  if (document.getElementById("p_bankIfsc")) document.getElementById("p_bankIfsc").innerText = bankIfscVal;
+  if (document.getElementById("p_bankUpi")) document.getElementById("p_bankUpi").innerText = bankUpiVal;
+
   // Update QR Code
   updateQrCode(grandTotal, invNo);
 }
@@ -478,7 +502,8 @@ function updateQrCode(amount, invNo) {
     return;
   }
 
-  const upiUrl = `upi://pay?pa=9155790632@ybl&pn=VFINFIT%20FINANCIAL%20SERVICES%20PVT%20LTD&am=${amount.toFixed(2)}&cu=INR&tn=Invoice%20${encodeURIComponent(invNo)}`;
+  const upiId = (document.getElementById("bankUpi") ? document.getElementById("bankUpi").value.trim() : "") || "9155790632-5@ybl";
+  const upiUrl = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=VFINFIT%20FINANCIAL%20SERVICES%20PVT%20LTD&am=${amount.toFixed(2)}&cu=INR&tn=Invoice%20${encodeURIComponent(invNo)}`;
   
   try {
     if (typeof qrcode !== "undefined") {
@@ -556,6 +581,12 @@ function parseUrlParams() {
   if (params.get("state")) document.getElementById("buyerState").value = params.get("state");
   if (params.get("paid")) document.getElementById("paid").value = params.get("paid");
   if (params.get("discount")) document.getElementById("discount").value = params.get("discount");
+  if (params.get("bankName") && document.getElementById("bankName")) document.getElementById("bankName").value = params.get("bankName");
+  if (params.get("bankType") && document.getElementById("bankType")) document.getElementById("bankType").value = params.get("bankType");
+  if (params.get("bankAcc") && document.getElementById("bankAcc")) document.getElementById("bankAcc").value = params.get("bankAcc");
+  if (params.get("bankIfsc") && document.getElementById("bankIfsc")) document.getElementById("bankIfsc").value = params.get("bankIfsc");
+  if (params.get("bankUpi") && document.getElementById("bankUpi")) document.getElementById("bankUpi").value = params.get("bankUpi");
+  if (params.get("upiId") && document.getElementById("bankUpi")) document.getElementById("bankUpi").value = params.get("upiId");
 
   if (params.get("desc") && params.get("amount")) {
     const desc = params.get("desc") || "Salary / Freelance Tax Filing & GST Compliance";

@@ -371,7 +371,7 @@ export default function KioskWorkspace() {
 
               <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl text-center">
                 <QrCode className="w-24 h-24 mx-auto text-slate-800 mb-2" />
-                <span className="font-mono font-bold text-slate-700 block">UPI ID: vfinfit@icici</span>
+                <span className="font-mono font-bold text-slate-700 block">UPI ID: 9155790632-5@ybl</span>
                 <span className="text-[11px] text-slate-400">Scan via GPay / PhonePe / Paytm</span>
               </div>
 
