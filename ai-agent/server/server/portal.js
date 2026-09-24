@@ -114,7 +114,20 @@ function installPortal(app, { wrap, store = createStore() }) {
     const row=await ownRequest(req,req.params.id);
     if(!row)return res.status(404).json({error:'Application not found.'});
     const result=await store.call('/rest/v1/rpc/portal_approve_request',{method:'POST',body:JSON.stringify({p_request_id:row.id,p_actor_id:req.authUser.id})});
-    res.json({success:true,request:result});
+    // Older production databases approved the request but did not yet create
+    // the invoice in the same RPC. Keep the endpoint self-healing while the
+    // database migration rolls out; the idempotent RPC prevents duplicates.
+    let invoice=(await store.rows(`billing_invoices?request_id=eq.${encodeURIComponent(row.id)}&select=*&order=created_at.desc`))[0];
+    if(!invoice){
+      const service=(await store.rows(`service?id=eq.${encodeURIComponent(row.serviceId)}&select=id,name`))[0];
+      const pricing=(await store.rows(`service_pricing?serviceId=eq.${encodeURIComponent(row.serviceId)}&isActive=eq.true&select=basePrice,createdAt&order=createdAt.desc`))[0];
+      const amount=Math.round(Number(pricing?.basePrice||0)*100);
+      if(!service||!Number.isSafeInteger(amount)||amount<=0)return res.status(409).json({error:'This service has no active price configured. Configure pricing before approval.'});
+      invoice=await store.call('/rest/v1/rpc/portal_issue_invoice',{method:'POST',body:JSON.stringify({invoice_id:randomUUID(),request_id:row.id,actor_id:req.authUser.id,details:{items:[{description:service.name,quantity:1,unit_minor:amount}],subtotal_minor:amount,discount_minor:0,tax_minor:0,total_minor:amount,tax_bps:0,coupon_code:null}})});
+    }
+    const current=(await store.rows(`service_request?id=eq.${encodeURIComponent(row.id)}&select=*`))[0];
+    const approvedRequest={...(result.request||result),...(current||{})};
+    res.json({success:true,request:approvedRequest,invoice});
   }));
   app.patch('/api/portal/requests/:id',wrap(async(req,res)=>{
     if(!permitted(req,'updateStatus')&&!['CUSTOMER','AGENT'].includes(req.authUser.role))return res.status(403).json({error:'You do not have permission to change application status.'});
@@ -263,6 +276,9 @@ function installPortal(app, { wrap, store = createStore() }) {
     try{
       await store.call('/storage/v1/object/documents/'+key,{method:'POST',headers:{'Content-Type':mimeType,'x-upsert':'false'},body:buffer});
       result=await store.insert('service_deliverable',{serviceRequestId:row.id,uploadedBy:req.authUser.id,fileUrl:key,fileName,fileSize:buffer.length,mimeType,label,scan_status:scanStatus});
+      // The database migration performs this transition atomically. This
+      // fallback keeps already-running production schemas consistent too.
+      await store.patch(`service_request?id=eq.${encodeURIComponent(row.id)}&status=eq.PROCESSING`,{status:'COMPLETED',status_reason:'Final document delivered to client vault'});
     }catch(error){if(result?.[0]?.id)await store.call('/rest/v1/service_deliverable?id=eq.'+encodeURIComponent(result[0].id),{method:'DELETE'}).catch(()=>null);await store.call('/storage/v1/object/documents/'+key,{method:'DELETE'}).catch(()=>null);throw error;}
     res.status(201).json({success:true,id:result[0].id});
   }));

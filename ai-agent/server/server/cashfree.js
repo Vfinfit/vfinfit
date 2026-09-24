@@ -29,6 +29,11 @@ async function settle(store, attempt, payment) {
   if (payment.payment_status !== 'SUCCESS' && payment.order_status !== 'PAID') return attempt;
   if (amount !== Number(attempt.amount_minor) || String(payment.payment_currency || payment.order_currency) !== 'INR') throw new Error('Payment amount or currency does not match the invoice.');
   const reconcileResult = await store.call('/rest/v1/rpc/portal_reconcile_cashfree_payment', { method:'POST', body:JSON.stringify({ p_attempt_id:attempt.id, p_cf_payment_id:String(payment.cf_payment_id || payment.order_id || ''), p_bank_reference:String(payment.bank_reference || payment.payment_group || '') }) });
+  // Keep older production schemas aligned with the current lifecycle. Newer
+  // database triggers do this atomically; this idempotent patch is a rollout
+  // bridge and only changes an application still waiting for payment.
+  const requests=await store.rows(`service_request?id=eq.${encodeURIComponent(attempt.request_id)}&status=eq.PAYMENT_PENDING&select=id,status`);
+  if(requests[0]) await store.patch(`service_request?id=eq.${encodeURIComponent(attempt.request_id)}&status=eq.PAYMENT_PENDING`,{status:'PROCESSING',review_started_at:new Date().toISOString(),status_reason:'Invoice paid; processing started'});
   try {
     const notificationJobs = require('../../../api/notification-jobs');
     if (notificationJobs && notificationJobs.dispatch) {
