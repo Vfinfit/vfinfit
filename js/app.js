@@ -5618,7 +5618,7 @@ const FinfitApp = {
                       </span>
                     </div>
                     <p style="font-size:11.5px;color:var(--op-text-muted);line-height:1.5;margin-bottom:14px;flex:1">${this.esc(s.description || '')}</p>
-                    <button onclick="FinfitApp.handleCustomerApply('${this.jsArg(s.id)}', '${this.jsArg(s.name)}', ${s.price == null ? 'null' : Number(s.price)})" class="op-btn op-sec" style="width:100%">Apply Now &rarr;</button>
+                    <button onclick="FinfitApp.${s.catalogOnly ? `handleCustomerServiceInquiry('${this.jsArg(s.name)}', ${s.price == null ? 'null' : Number(s.price)})` : `handleCustomerApply('${this.jsArg(s.id)}', '${this.jsArg(s.name)}', ${s.price == null ? 'null' : Number(s.price)})`}" class="op-btn op-sec" style="width:100%">${s.catalogOnly ? 'Request this service' : 'Apply Now'} &rarr;</button>
                   </div>
                 `).join("")}
               </div>
@@ -5633,6 +5633,29 @@ const FinfitApp = {
     this.selectedApplyServiceId = serviceId;
     this.showToast(`Selected "${serviceName}". Fill out the application details to submit.`, "info");
     this.loadTab("agent-new-request");
+  },
+
+  handleCustomerServiceInquiry(serviceName, price) {
+    const amount = price == null ? 'a tailored quote' : `₹${Number(price).toLocaleString('en-IN')}`;
+    const message = encodeURIComponent(`Hello VFinFit Team, I want to apply for ${serviceName}. Please confirm the documents and final quote (${amount}).`);
+    const modalContent = document.getElementById('modal-content');
+    if (!modalContent) return;
+    modalContent.innerHTML = `
+      <div class="op-modal-head" style="background:#071747;color:#fff;padding:16px 20px">
+        <span class="op-modal-title" style="color:#fff;font-size:15px;font-weight:800">Start service application</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close" style="color:#fff;background:rgba(255,255,255,.14)"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="op-modal-body" style="padding:22px">
+        <div style="font-size:17px;font-weight:800;color:#0f2b7a;margin-bottom:6px">${this.esc(serviceName)}</div>
+        <div style="font-size:13px;color:var(--op-text-muted);margin-bottom:16px">Starting from ${amount}</div>
+        <p style="font-size:12px;line-height:1.55;color:var(--op-text-muted);margin:0 0 18px">The live service catalogue is being synchronised. Our team will confirm the final scope, documents and invoice before your application is created.</p>
+        <div style="display:flex;gap:10px">
+          <a href="https://wa.me/919155790632?text=${message}" target="_blank" rel="noopener" class="op-btn" style="flex:1;justify-content:center;background:#16a34a;color:#fff;text-decoration:none"><i class="fa-brands fa-whatsapp" style="margin-right:6px"></i>Continue on WhatsApp</a>
+          <button onclick="FinfitApp.closeModal()" class="op-btn op-sec" style="flex:0 0 auto">Close</button>
+        </div>
+      </div>`;
+    const modal = document.getElementById('modal');
+    if (modal) modal.style.display = 'flex';
   },
 
   handleCustomerSubscriptionApply(bundleName, price, period) {

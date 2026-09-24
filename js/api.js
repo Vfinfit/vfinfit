@@ -2465,8 +2465,15 @@ window.FinfitAPI = {
      showed ₹1,999 for all of them regardless of what they cost. */
   fetchServices: async ({ includeInternal = false } = {}) => {
     if (currentAuthUser.role === 'CUSTOMER') {
-      try { return { success: true, data: (await clientPortal()).services || [] }; }
-      catch (error) { return { success: false, error: error.message, data: [] }; }
+      try {
+        const portalServices = (await clientPortal()).services || [];
+        if (portalServices.length) return { success: true, data: portalServices.filter(s => s.isActive !== false && (includeInternal || s.category !== 'INTERNAL')) };
+        // Keep the customer marketplace useful when the service table has not
+        // been seeded yet. These are brochure entries, so they use inquiry CTA.
+        return { success: true, data: mockDB.services.filter(s => s.isActive !== false).map(s => ({ ...s, catalogOnly: true })) };
+      } catch (error) {
+        return { success: true, data: mockDB.services.filter(s => s.isActive !== false).map(s => ({ ...s, catalogOnly: true })) };
+      }
     }
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (!sb) return { success: false, error: "Auth client unavailable" };
