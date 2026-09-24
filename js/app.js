@@ -5588,7 +5588,7 @@ const FinfitApp = {
                   </ul>
                 </div>
 
-                <button onclick="FinfitApp.handleCustomerApply('${this.jsArg(b.id)}', '${this.jsArg(b.name)}', ${Number(b.price)})" class="op-btn" style="width:100%;padding:9px;font-size:11.5px;font-weight:700">
+                <button onclick="FinfitApp.handleCustomerSubscriptionApply('${this.jsArg(b.name)}', ${Number(b.price)}, '${this.jsArg(b.period || 'yr')}')" class="op-btn" style="width:100%;padding:9px;font-size:11.5px;font-weight:700">
                   Subscribe &amp; Apply &rarr;
                 </button>
               </div>
@@ -5633,6 +5633,28 @@ const FinfitApp = {
     this.selectedApplyServiceId = serviceId;
     this.showToast(`Selected "${serviceName}". Fill out the application details to submit.`, "info");
     this.loadTab("agent-new-request");
+  },
+
+  handleCustomerSubscriptionApply(bundleName, price, period) {
+    const message = encodeURIComponent(`Hello VFinFit Team, I want to subscribe to the ${bundleName} package (₹${Number(price).toLocaleString('en-IN')}/${period}). Please help me activate it.`);
+    const modalContent = document.getElementById('modal-content');
+    if (!modalContent) return;
+    modalContent.innerHTML = `
+      <div class="op-modal-head" style="background:#071747;color:#fff;padding:16px 20px">
+        <span class="op-modal-title" style="color:#fff;font-size:15px;font-weight:800">Activate subscription</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close" style="color:#fff;background:rgba(255,255,255,.14)"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="op-modal-body" style="padding:22px">
+        <div style="font-size:17px;font-weight:800;color:#0f2b7a;margin-bottom:6px">${this.esc(bundleName)}</div>
+        <div style="font-size:13px;color:var(--op-text-muted);margin-bottom:16px">₹${Number(price).toLocaleString('en-IN')} / ${this.esc(period)} · includes the services listed in this package.</div>
+        <p style="font-size:12px;line-height:1.55;color:var(--op-text-muted);margin:0 0 18px">Our team will confirm your business details, documents, billing schedule and start date before activation.</p>
+        <div style="display:flex;gap:10px">
+          <a href="https://wa.me/919155790632?text=${message}" target="_blank" rel="noopener" class="op-btn" style="flex:1;justify-content:center;background:#16a34a;color:#fff;text-decoration:none"><i class="fa-brands fa-whatsapp" style="margin-right:6px"></i>Continue on WhatsApp</a>
+          <button onclick="FinfitApp.closeModal()" class="op-btn op-sec" style="flex:0 0 auto">Close</button>
+        </div>
+      </div>`;
+    const modal = document.getElementById('modal');
+    if (modal) modal.style.display = 'flex';
   },
 
   async renderCustomerRequests() {

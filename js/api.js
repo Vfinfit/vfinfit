@@ -3549,7 +3549,6 @@ window.FinfitAPI = {
 
   /* ==================== SUBSCRIPTION BUNDLES (SINGLE SOURCE OF TRUTH) ==================== */
   fetchSubscriptionBundles: async () => {
-    if (currentAuthUser.role === 'CUSTOMER') return { success: true, data: [] };
     const defaultBundles = [
       {
         id: "bundle_tax_shield",
