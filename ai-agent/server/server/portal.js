@@ -136,7 +136,7 @@ function installPortal(app, { wrap, store = createStore() }) {
       store.rows(`document_submission_history?request_id=eq.${row.id}&select=*&order=created_at.desc`)
     ]);
     // Storage paths are never public download permissions.
-    res.json({documents:documents.map(d=>({...d,values:d.values.map(({fileUrl,...v})=>v)})),deliverables:req.authUser.role==='CUSTOMER'&&row.status!=='COMPLETED'?[]:deliverables,requirements,history:history.map(h=>({...h,field_values:h.field_values.map(({fileUrl,...v})=>v)}))});
+    res.json({documents:documents.map(d=>({...d,values:d.values.map(({fileUrl,...v})=>v)})),deliverables:req.authUser.role==='CUSTOMER'&&!['COMPLETED','DELIVERED'].includes(row.status)?[]:deliverables,requirements,history:history.map(h=>({...h,field_values:h.field_values.map(({fileUrl,...v})=>v)}))});
   }));
   app.post('/api/portal/requests/:id/documents',wrap(async(req,res)=>{
     const row=await ownRequest(req,req.params.id);
@@ -185,7 +185,7 @@ function installPortal(app, { wrap, store = createStore() }) {
     const row=await ownRequest(req,req.params.id);
     if(!row||!uuid(req.params.fileId))return res.status(404).json({error:'File not found.'});
     let files=await store.rows(`service_deliverable?id=eq.${req.params.fileId}&serviceRequestId=eq.${row.id}&select=fileUrl,fileName`);
-    if(files.length&&req.authUser.role==='CUSTOMER'&&row.status!=='COMPLETED')return res.status(404).json({error:'File not found.'});
+    if(files.length&&req.authUser.role==='CUSTOMER'&&!['COMPLETED','DELIVERED'].includes(row.status))return res.status(404).json({error:'File not found.'});
     if(!files.length){
       const docs=await store.rows(`service_request_document?serviceRequestId=eq.${row.id}&select=id`);
       for(const doc of docs){files=await store.rows(`document_field_value?id=eq.${req.params.fileId}&serviceRequestDocumentId=eq.${doc.id}&select=fileUrl,fileName`);if(files.length)break;}
