@@ -5856,7 +5856,7 @@ const FinfitApp = {
       const norm = String(st || 'PENDING').toUpperCase();
       if (norm === 'COMPLETED') {
         return `<span class="op-status-pill" style="background:#F8FAFC;color:#0F172A;border:1px solid #E2E8F0;font-weight:600;display:inline-flex;align-items:center;gap:6px;padding:3.5px 9px;border-radius:6px;font-size:11px;box-shadow:0 1px 2px rgba(0,0,0,0.02)"><i class="fa-solid fa-circle-check" style="font-size:10px;color:var(--op-navy,#1D24AB)"></i> Completed &amp; Delivered</span>`;
-      } else if (norm === 'APPROVED') {
+      } else if (norm === 'APPROVED' || norm === 'PAYMENT_PENDING') {
         return `<span class="op-status-pill" style="background:#F8FAFC;color:#0F172A;border:1px solid #E2E8F0;font-weight:600;display:inline-flex;align-items:center;gap:6px;padding:3.5px 9px;border-radius:6px;font-size:11px;box-shadow:0 1px 2px rgba(0,0,0,0.02)"><i class="fa-solid fa-check" style="font-size:9.5px;color:var(--op-navy,#1D24AB)"></i> Approved by CA</span>`;
       } else if (norm === 'PROCESSING' || norm === 'IN_PROGRESS') {
         return `<span class="op-status-pill" style="background:#F0F4FF;color:var(--op-navy,#1D24AB);border:1px solid #D8E2FD;font-weight:600;display:inline-flex;align-items:center;gap:6px;padding:3.5px 9px;border-radius:6px;font-size:11px;box-shadow:0 1px 2px rgba(29,36,171,0.04)"><span style="width:6px;height:6px;border-radius:50%;background:var(--op-navy,#1D24AB);display:inline-block;box-shadow:0 0 0 2px rgba(29,36,171,0.2)"></span> In Progress (Filing)</span>`;
@@ -5874,9 +5874,9 @@ const FinfitApp = {
       if (norm === 'COMPLETED') {
         percent = 100;
         stepLabel = "Stage 4/4: Complete";
-      } else if (norm === 'APPROVED') {
+      } else if (norm === 'APPROVED' || norm === 'PAYMENT_PENDING') {
         percent = 75;
-        stepLabel = "Stage 3/4: Approved";
+        stepLabel = "Stage 3/4: Approved — payment required";
       } else if (norm === 'PROCESSING' || norm === 'IN_PROGRESS') {
         percent = 50;
         stepLabel = "Stage 2/4: Processing";
@@ -5945,7 +5945,7 @@ const FinfitApp = {
                 <td style="vertical-align:top;">
                   ${getStatusPill(r.status)}
                   ${getProgressBar(r.status)}
-                  ${String(r.status || '').toUpperCase() === 'APPROVED' ? `
+                  ${['APPROVED', 'PAYMENT_PENDING'].includes(String(r.status || '').toUpperCase()) ? `
                     <div style="margin-top:8px">
                       <button onclick="FinfitApp.loadTab('customer-invoices')" class="op-btn" style="font-size:10.5px;padding:4px 9px;background:#10b981;color:#fff;border-radius:5px;border:none;cursor:pointer;font-weight:700;display:inline-flex;align-items:center;gap:4px;box-shadow:0 1px 2px rgba(16,185,129,0.3)">
                         <i class="fa-solid fa-credit-card"></i> CA Approved — Pay Now &rarr;
@@ -6139,8 +6139,8 @@ const FinfitApp = {
           <span style="font-size:11px;color:#6b7280;display:flex;align-items:center;gap:4px">
             <i class="fa-solid fa-lock" style="color:#10b981"></i> 256-Bit SSL Encrypted
           </span>
-          <button class="op-btn" style="background:#10b981;color:#fff;font-weight:700;font-size:11px;padding:7px 16px" onclick="FinfitApp.confirmPaymentPaid('${this.jsArg(invoiceId)}')">
-            <i class="fa-solid fa-check-circle" style="margin-right:5px"></i>Confirm Payment Received
+          <button class="op-btn" style="background:#4b5563;color:#fff;font-weight:700;font-size:11px;padding:7px 16px" onclick="FinfitApp.closeModal()">
+            <i class="fa-solid fa-xmark" style="margin-right:5px"></i>Close
           </button>
         </div>
       </div>
@@ -6156,24 +6156,24 @@ const FinfitApp = {
 
     this.showToast("Verifying Cashfree payment...", "info");
     try {
-      const apiBase = localStorage.getItem("finbot_api_url") ||
-        (location.protocol === "file:" ? "http://localhost:3000" : "");
       const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
-
-      const res = await fetch(`${apiBase}/api/cashfree/order-status?order_id=${encodeURIComponent(orderId)}`, {
+      const pending = JSON.parse(sessionStorage.getItem("vfinfit_cashfree_pending") || "{}");
+      if (!pending.requestId || !pending.invoiceId) throw new Error("Payment session details are missing. Reopen the invoice and try again.");
+      const res = await fetch(`/api/portal/requests/${encodeURIComponent(pending.requestId)}/billing/${encodeURIComponent(pending.invoiceId)}/cashfree/status?order_id=${encodeURIComponent(orderId)}`, {
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {})
-        }
+        },
+        credentials: "same-origin"
       });
       const data = await res.json().catch(() => ({}));
-      if (data.paid) {
+      if (res.ok && data.status === "PAID") {
         this.showToast("Payment verified! Receipt generated and emailed to your address.", "success");
         sessionStorage.removeItem("vfinfit_cashfree_pending");
         // Clear query parameter from URL
         window.history.replaceState({}, document.title, window.location.pathname);
         // Switch to Invoices & Receipts tab and refresh
         this.loadTab("customer-invoices");
-      } else if (data.status === "ACTIVE" || data.status === "PENDING") {
+      } else if (data.status === "ACTIVE" || data.status === "PENDING" || data.status === "CREATED") {
         this.showToast("Payment is pending confirmation from the bank.", "info");
       } else {
         this.showToast("Payment status: " + (data.status || "Incomplete"), "warning");
@@ -6197,32 +6197,23 @@ const FinfitApp = {
         });
       }
 
-      const apiBase = localStorage.getItem("finbot_api_url") ||
-        (location.protocol === "file:" ? "http://localhost:3000" : "");
       const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
-
-      // Get current user info for order creation
-      const user = (typeof FinfitAPI !== "undefined" && FinfitAPI.getCurrentUser) ? FinfitAPI.getCurrentUser() : {};
-      const cust = await this.resolveMyCustomer().catch(() => null);
-
-      const orderRes = await fetch(`${apiBase}/api/cashfree/simple-order`, {
+      const invoice = (this._customerInvoices || []).find(item => String(item.id) === String(invoiceId));
+      const requestId = invoice && invoice.service_request_id;
+      if (!requestId) throw new Error("This invoice is not linked to an application. Refresh the invoice tab and try again.");
+      const orderRes = await fetch(`/api/portal/requests/${encodeURIComponent(requestId)}/billing/${encodeURIComponent(invoiceId)}/cashfree/order`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {})
         },
-        body: JSON.stringify({
-          invoiceId,
-          amount: Number(amount),
-          customerName: (cust && cust.name) || user.name || user.email || "VFinFit Client",
-          customerEmail: (cust && cust.email) || user.email || "",
-          customerPhone: (cust && cust.phone) || user.phone || ""
-        })
+        credentials: "same-origin",
+        body: JSON.stringify({})
       });
 
       if (orderRes.ok) {
         const { paymentSessionId, orderId, mode } = await orderRes.json();
-        sessionStorage.setItem("vfinfit_cashfree_pending", JSON.stringify({ orderId, invoiceId }));
+        sessionStorage.setItem("vfinfit_cashfree_pending", JSON.stringify({ orderId, invoiceId, requestId }));
         const cashfree = window.Cashfree({ mode: mode || "production" });
         cashfree.checkout({
           paymentSessionId,
@@ -6232,9 +6223,11 @@ const FinfitApp = {
       }
       // Fallback: show manual checkout UI if backend unavailable
       const errText = await orderRes.text().catch(() => "");
-      console.warn("Cashfree order creation failed, showing fallback UI:", errText);
+      throw new Error(errText || "Cashfree checkout is unavailable right now.");
     } catch (e) {
       console.warn("Cashfree checkout error:", e);
+      this.showToast(e.message || "Cashfree checkout is unavailable right now. No payment was recorded.", "danger");
+      return;
     }
 
     // Fallback modal UI when Cashfree API is unavailable
@@ -6272,7 +6265,9 @@ const FinfitApp = {
   },
 
   async confirmPaymentPaid(invoiceId) {
-    this.showToast(`Verifying payment for ${invoiceId}...`, "info");
+    this.showToast("Payment can only be confirmed by Cashfree. Complete the secure checkout; no manual payment confirmation is accepted.", "warning");
+    return;
+    /* Legacy demo mutation path intentionally disabled. */
     let payerEmail = null;
     let payerCustId = null;
 
