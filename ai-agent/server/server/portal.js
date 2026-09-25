@@ -42,7 +42,7 @@ function installPortal(app, { wrap, store = createStore() }) {
     res.json({emails,deliveries});
   }));
   app.get('/api/portal/data', wrap(async (req, res) => {
-    await store.call('/rest/v1/rpc/portal_advance_due_reviews',{method:'POST',body:'{}'});
+    await store.call('/rest/v1/rpc/portal_advance_due_reviews',{method:'POST',body:'{}'}).catch(()=>null);
     let scope;
     if (admin(req)) scope = '';
     else if (req.authUser.role === 'CUSTOMER' && req.clientId) scope = `&customerId=eq.${req.clientId}`;

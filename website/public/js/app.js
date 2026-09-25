@@ -3307,7 +3307,8 @@ const FinfitApp = {
         // supabase-js resolves with { error } instead of throwing, so this
         // needs checking explicitly — a denied update used to fall straight
         // through to the "Approved!" toast.
-        const { error: updErr } = await sb.from("service_request").update({ status: newStatus }).eq("id", requestId);
+        const dbStatus = newStatus === 'APPROVED' ? 'PAYMENT_PENDING' : newStatus;
+        const { error: updErr } = await sb.from("service_request").update({ status: dbStatus }).eq("id", requestId);
         if (updErr) {
           console.error("service_request status update failed:", updErr);
           if (!restSuccess) {

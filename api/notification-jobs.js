@@ -64,7 +64,7 @@ async function handler(req,res){
  if(process.env.NOTIFICATIONS_DRY_RUN==='true')return res.status(503).json({error:'Notification dispatch disabled for testing.'});
   try{
   const store=createStore();
-  const reviewAdvancements=await store.call('/rest/v1/rpc/portal_advance_due_reviews',{method:'POST',body:'{}'});
+  const reviewAdvancements=await store.call('/rest/v1/rpc/portal_advance_due_reviews',{method:'POST',body:'{}'}).catch(()=>0);
   const emailConfigured=Boolean(process.env.RESEND_API_KEY&&process.env.EMAIL_FROM);
   const results=emailConfigured?await dispatch({store}):[];
   const deliveries=await require('../ai-agent/server/server/delivery-worker').dispatchDeliveries();

@@ -43,7 +43,7 @@ export default function App() {
 
       if (osParam === '1' || osParam === 'true') {
         setActivePage('os');
-      } else if (loginParam === 'staff' || loginParam === 'admin' || loginParam === 'agent') {
+      } else if (loginParam === 'staff' || loginParam === 'admin' || loginParam === 'agent' || loginParam === 'employee') {
         setIsStaffLoginOpen(true);
       } else if (loginParam === '1' || loginParam === 'client' || loginParam === 'customer') {
         openClientLoginView();
