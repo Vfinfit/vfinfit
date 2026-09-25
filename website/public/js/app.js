@@ -3384,8 +3384,38 @@ const FinfitApp = {
       } catch (e) {}
     }
 
-    const actionLabel = (newStatus === "COMPLETED" || newStatus === "APPROVED") ? "Approved & Shifted to Customer Directory" : newStatus;
+    const actionLabel = newStatus === "APPROVED" ? "Approved by CA" : (newStatus === "COMPLETED" ? "Marked as Completed & Delivered" : newStatus);
     this.showToast(`Request #${(requestId || '').slice(0, 8)} ${actionLabel}!`, "success");
+
+    // Automatically issue invoice for the approved service request so client sees it immediately in Invoices & Receipts
+    if (newStatus === "APPROVED") {
+      try {
+        const invId = `INV-2026-${String(requestId).slice(0, 6).toUpperCase()}`;
+        let targetReq = null;
+        if (typeof mockDB !== "undefined" && Array.isArray(mockDB.requests)) {
+          targetReq = mockDB.requests.find(r => r.id === requestId);
+        }
+        const baseAmt = targetReq?.amount || targetReq?.totalAmount || 1499;
+        const subtotal = Math.round(Number(baseAmt));
+        const tax = Math.round(subtotal * 0.18 * 100) / 100;
+        const total = Math.round((subtotal + tax) * 100) / 100;
+
+        await FinfitAPI.createInvoice({
+          id: invId,
+          customerId: targetReq?.customerId || null,
+          customerName: clientName || targetReq?.customerName || "Valued Client",
+          customerEmail: clientEmail || targetReq?.customerEmail || "",
+          customerPhone: targetReq?.customerPhone || "",
+          serviceName: targetReq?.serviceName || "Statutory & Tax Filing Service",
+          subtotal: subtotal,
+          taxAmount: tax,
+          totalAmount: total,
+          issuedDate: new Date().toISOString().split("T")[0]
+        }).catch(() => null);
+      } catch (invErr) {
+        console.warn("Auto invoice generation on approval error:", invErr);
+      }
+    }
 
     // Client notification for APPROVAL or REJECTION. Reported honestly: the
     // admin needs to know when the client was NOT told, because the next step
@@ -3455,6 +3485,7 @@ const FinfitApp = {
 
   requestStatusPillStyle(norm) {
     return norm === 'COMPLETED' ? 'background:#F8FAFC;color:#0F172A;border:1px solid #E2E8F0;font-weight:600'
+      : norm === 'APPROVED' ? 'background:#F0FDF4;color:#166534;border:1px solid #BBF7D0;font-weight:600'
       : norm === 'REJECTED' ? 'background:#FEF2F2;color:#991B1B;border:1px solid #FEE2E2;font-weight:600'
       : norm === 'PROCESSING' ? 'background:#F0F4FF;color:var(--op-navy,#1D24AB);border:1px solid #D8E2FD;font-weight:600'
       : 'background:#F8FAFC;color:#334155;border:1px solid #E2E8F0;font-weight:600';
@@ -3465,18 +3496,22 @@ const FinfitApp = {
     const requests = this._allRequestsCache || [];
     const filter = this._requestsFilter || "ALL";
 
-    const normalize = (status) =>
-      status === 'COMPLETED' || status === 'APPROVED' ? 'COMPLETED'
-      : status === 'CANCELLED' || status === 'REJECTED' ? 'REJECTED'
-      : status === 'PROCESSING' ? 'PROCESSING'
-      : 'PENDING';
+    const normalize = (status) => {
+      const s = String(status || '').toUpperCase();
+      if (s === 'COMPLETED') return 'COMPLETED';
+      if (s === 'APPROVED') return 'APPROVED';
+      if (s === 'PROCESSING' || s === 'IN_PROGRESS') return 'PROCESSING';
+      if (s === 'CANCELLED' || s === 'REJECTED') return 'REJECTED';
+      return 'PENDING';
+    };
 
     const filtered = filter === "ALL" ? requests : requests.filter(r => normalize(r.status || "PENDING") === filter);
     const chips = [
       { key: "ALL", label: "All" },
-      { key: "PENDING", label: "Pending" },
-      { key: "PROCESSING", label: "Processing" },
-      { key: "COMPLETED", label: "Approved" },
+      { key: "PENDING", label: "Under Review" },
+      { key: "APPROVED", label: "CA Approved" },
+      { key: "PROCESSING", label: "In Progress" },
+      { key: "COMPLETED", label: "Completed" },
     ];
 
     const subEl = document.getElementById("op-pagehead-sub");
@@ -3501,7 +3536,11 @@ const FinfitApp = {
               const rawAmount = r.totalAmount ?? r.amount ?? r.payments?.[0]?.totalAmount;
               const amountLabel = (rawAmount === null || rawAmount === undefined || rawAmount === '') ? 'Not billed yet' : `₹${Number(rawAmount).toLocaleString()}`;
               const norm = normalize(r.status || "PENDING");
-              const statusLabel = norm === 'COMPLETED' ? 'APPROVED' : norm === 'REJECTED' ? 'REJECTED' : norm === 'PROCESSING' ? 'PROCESSING' : 'PENDING';
+              const statusLabel = norm === 'COMPLETED' ? 'Completed & Delivered'
+                : norm === 'APPROVED' ? 'Approved by CA'
+                : norm === 'PROCESSING' ? 'In Progress (Filing)'
+                : norm === 'REJECTED' ? 'Action Required'
+                : 'Under CA Review';
               const dateLabel = new Date(r.createdAt || Date.now()).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
               return `
               <tr>
@@ -3513,8 +3552,13 @@ const FinfitApp = {
                 <td><span class="op-status-pill" style="${this.requestStatusPillStyle(norm)}">${statusLabel}</span></td>
                 <td style="white-space:nowrap">
                   <a class="op-act-link" onclick="FinfitApp.viewRequestDetail('${r.id}')">View</a>
-                  ${norm !== 'COMPLETED' ? `<a class="op-act-link" style="color:var(--op-success);margin-left:8px" onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'COMPLETED')">Approve</a>` : ''}
-                  ${norm !== 'REJECTED' ? `<a class="op-act-link" style="color:var(--op-danger);margin-left:8px" onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'REJECTED')">Reject</a>` : ''}
+                  ${norm === 'PENDING' ? `
+                    <a class="op-act-link" style="color:var(--op-success);margin-left:8px;font-weight:600" onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'APPROVED')">Approve</a>
+                    <a class="op-act-link" style="color:var(--op-danger);margin-left:8px" onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'REJECTED')">Reject</a>
+                  ` : ''}
+                  ${norm === 'APPROVED' || norm === 'PROCESSING' ? `
+                    <a class="op-act-link" style="color:#0f2b7a;margin-left:8px;font-weight:600" onclick="FinfitApp.handleUpdateRequestStatus('${r.id}', 'COMPLETED')"><i class="fa-solid fa-box-archive" style="margin-right:3px"></i>Complete &amp; Deliver</a>
+                  ` : ''}
                   <a class="op-act-link" style="color:var(--op-danger);margin-left:8px" onclick="FinfitApp.confirmDeleteRequest('${r.id}', '${this.jsArg(clientName)}', '${this.jsArg(serviceName)}')" title="Permanently Delete Service Request"><i class="fa-solid fa-trash-can" style="margin-right:3px"></i>Delete</a>
                 </td>
               </tr>
@@ -3622,14 +3666,17 @@ const FinfitApp = {
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
-              ${normStatus !== 'COMPLETED' ? `
-                <button onclick="FinfitApp.handleUpdateRequestStatus('${req.id}', 'COMPLETED')" class="op-btn" style="padding:8px 16px;font-size:12px;font-weight:600;background:var(--op-success, #10b981);color:#ffffff;border:none;border-radius:6px;display:inline-flex;align-items:center;gap:6px;box-shadow:0 1px 2px rgba(0,0,0,0.05);cursor:pointer">
-                  <i class="fa-solid fa-check"></i> Approve
+              ${normStatus === 'PENDING' ? `
+                <button onclick="FinfitApp.handleUpdateRequestStatus('${req.id}', 'APPROVED')" class="op-btn" style="padding:8px 16px;font-size:12px;font-weight:600;background:var(--op-success, #10b981);color:#ffffff;border:none;border-radius:6px;display:inline-flex;align-items:center;gap:6px;box-shadow:0 1px 2px rgba(0,0,0,0.05);cursor:pointer">
+                  <i class="fa-solid fa-check"></i> Approve (CA Review Passed)
                 </button>
-              ` : ''}
-              ${normStatus !== 'REJECTED' ? `
                 <button onclick="FinfitApp.handleUpdateRequestStatus('${req.id}', 'REJECTED')" class="op-btn op-sec" style="padding:8px 16px;font-size:12px;font-weight:600;color:#d97706;border:1px solid #fcd34d;background:#fffbeb;border-radius:6px;display:inline-flex;align-items:center;gap:6px;cursor:pointer">
                   <i class="fa-solid fa-xmark"></i> Reject
+                </button>
+              ` : ''}
+              ${normStatus === 'APPROVED' || normStatus === 'PROCESSING' ? `
+                <button onclick="FinfitApp.handleUpdateRequestStatus('${req.id}', 'COMPLETED')" class="op-btn" style="padding:8px 16px;font-size:12px;font-weight:600;background:#0f2b7a;color:#ffffff;border:none;border-radius:6px;display:inline-flex;align-items:center;gap:6px;box-shadow:0 1px 2px rgba(0,0,0,0.05);cursor:pointer">
+                  <i class="fa-solid fa-box-archive"></i> Complete &amp; Deliver
                 </button>
               ` : ''}
               <button onclick="FinfitApp.confirmDeleteRequest('${req.id}', '${this.jsArg(clientName)}', '${this.jsArg(serviceName)}')" class="op-btn op-sec" style="padding:8px 14px;font-size:12px;font-weight:500;color:#ef4444;border:1px solid #fca5a5;background:#fef2f2;border-radius:6px;display:inline-flex;align-items:center;gap:6px;cursor:pointer" title="Delete Service Request">
@@ -5542,11 +5589,39 @@ const FinfitApp = {
       FinfitAPI.fetchServices(),
       FinfitAPI.fetchSubscriptionBundles()
     ]);
-    const services = srvRes.data || [];
+    const allServices = srvRes.data || [];
     const bundles = bundleRes.data || [];
 
+    const activeFilter = this._customerMarketplaceFilter || "ALL";
+    const searchQuery = (this._customerMarketplaceSearch || "").trim().toLowerCase();
+
+    // Filter services based on category and live search
+    const services = allServices.filter(s => {
+      const cat = (s.category || 'VALUE_ADDED').toUpperCase();
+      const matchesCategory = activeFilter === "ALL" || cat === activeFilter;
+      if (!matchesCategory) return false;
+      if (!searchQuery) return true;
+      const name = (s.name || "").toLowerCase();
+      const desc = (s.description || "").toLowerCase();
+      return name.includes(searchQuery) || desc.includes(searchQuery);
+    });
+
     const subEl = document.getElementById("op-pagehead-sub");
-    if (subEl) subEl.innerText = `${services.length} live professional services available for application`;
+    if (subEl) subEl.innerText = `${allServices.length} live professional services available for application`;
+
+    const catCounts = {
+      ALL: allServices.length,
+      INDIVIDUAL: allServices.filter(s => (s.category || 'VALUE_ADDED') === 'INDIVIDUAL').length,
+      BUSINESS: allServices.filter(s => (s.category || 'VALUE_ADDED') === 'BUSINESS').length,
+      VALUE_ADDED: allServices.filter(s => (s.category || 'VALUE_ADDED') === 'VALUE_ADDED').length
+    };
+
+    const chips = [
+      { key: "ALL", label: `All Services (${catCounts.ALL})` },
+      { key: "INDIVIDUAL", label: `For Individuals (${catCounts.INDIVIDUAL})` },
+      { key: "BUSINESS", label: `MSME & Business (${catCounts.BUSINESS})` },
+      { key: "VALUE_ADDED", label: `Value Added (${catCounts.VALUE_ADDED})` }
+    ];
 
     const viewContainer = document.getElementById("view-container");
     viewContainer.innerHTML = `
@@ -5561,8 +5636,8 @@ const FinfitApp = {
               <h2 style="font-size:20px;font-weight:900;margin:6px 0 2px 0;letter-spacing:-0.02em">Subscription Bundles &amp; Retainer Packages</h2>
               <p style="font-size:12px;color:#94a3b8;margin:0">Bundled statutory compliance, tax defense, and continuous financial protection</p>
             </div>
-            <div style="font-size:11px;color:#cbd5e1;background:rgba(255,255,255,0.08);padding:4px 10px;border-radius:20px;border:1px solid rgba(255,255,255,0.12)">
-              <i class="fa-solid fa-shield-halved" style="color:#10b981;margin-right:4px"></i>Pass-Through Insured &amp; Audited
+            <div style="font-size:11px;color:#cbd5e1;background:rgba(255,255,255,0.08);padding:4px 10px;border-radius:20px;border:1px solid rgba(255,255,255,0.12);display:inline-flex;align-items:center;gap:6px">
+              <i class="fa-solid fa-shield-halved" style="color:#10b981"></i>Pass-Through Insured &amp; Audited
             </div>
           </div>
 
@@ -5588,37 +5663,88 @@ const FinfitApp = {
                   </ul>
                 </div>
 
-                <button onclick="FinfitApp.handleCustomerApply('${this.jsArg(b.id)}', '${this.jsArg(b.name)}', ${Number(b.price)})" class="op-btn" style="width:100%;padding:9px;font-size:11.5px;font-weight:700">
-                  Subscribe &amp; Apply &rarr;
-                </button>
+                <div style="display:flex;gap:8px;align-items:center">
+                  <button onclick="FinfitApp.handleCustomerSubscriptionApply('${this.jsArg(b.name)}', ${Number(b.price)}, '${this.jsArg(b.period || 'yr')}')" class="op-btn" style="flex:1;padding:9px;font-size:11.5px;font-weight:700">
+                    Subscribe &amp; Apply &rarr;
+                  </button>
+                  <button onclick="FinfitApp.openSubscriptionWhatsApp('${this.jsArg(b.name)}', ${Number(b.price)}, '${this.jsArg(b.period || 'yr')}')" class="op-btn op-sec" title="Inquire on WhatsApp" style="flex:0 0 auto;padding:9px 12px;background:#25D366;color:#fff;border-color:#22c55e">
+                    <i class="fa-brands fa-whatsapp" style="font-size:14px"></i>
+                  </button>
+                </div>
               </div>
             `).join('')}
           </div>
         </div>
 
-        <!-- Individual Services Catalogue -->
-        <div class="op-panel-body op-side-pad" style="padding-top:24px">
-          <div style="font-size:13px;font-weight:800;color:#0f2b7a;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:14px">
-            <i class="fa-solid fa-list-check" style="margin-right:6px"></i>Individual Professional Services
+        <!-- Filter & Search Controls Header -->
+        <div class="op-panel-head" style="padding:16px 20px;border-bottom:1px solid var(--op-panel-border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="op-panel-title" style="font-size:14px;font-weight:800;color:#0f2b7a;text-transform:uppercase;letter-spacing:0.04em">
+              <i class="fa-solid fa-list-check" style="margin-right:6px"></i>Individual Professional Services
+            </span>
+            <span class="op-badge" style="background:#eef2ff;color:#0f2b7a;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px">${services.length} Listed</span>
           </div>
 
-          ${this.SERVICE_CATEGORIES.map(cat => {
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <div class="op-filterpill" style="display:flex;gap:4px">
+              ${chips.map(c => `
+                <button type="button" class="op-chip ${activeFilter === c.key ? 'active' : ''}" onclick="FinfitApp.setCustomerMarketplaceFilter('${c.key}')" style="cursor:pointer;border:none;outline:none">
+                  ${c.label}
+                </button>
+              `).join('')}
+            </div>
+
+            <div style="position:relative;display:flex;align-items:center">
+              <i class="fa-solid fa-magnifying-glass" style="position:absolute;left:10px;font-size:11px;color:var(--op-text-muted);pointer-events:none"></i>
+              <input type="text" value="${this.esc(this._customerMarketplaceSearch || '')}" oninput="FinfitApp.filterCustomerMarketplaceServices(this.value)" placeholder="Search services..." style="padding:6px 12px 6px 28px;font-size:11.5px;border:1px solid var(--op-panel-border);border-radius:6px;width:180px;outline:none" />
+              ${this._customerMarketplaceSearch ? `<button onclick="FinfitApp.filterCustomerMarketplaceServices('')" style="position:absolute;right:8px;background:none;border:none;cursor:pointer;color:#94a3b8;font-size:11px"><i class="fa-solid fa-xmark"></i></button>` : ''}
+            </div>
+          </div>
+        </div>
+
+        <!-- Individual Services Catalogue -->
+        <div class="op-panel-body op-side-pad" style="padding-top:20px;padding-bottom:28px">
+          ${services.length === 0 ? `
+            <div style="text-align:center;padding:48px 16px;color:var(--op-text-muted)">
+              <i class="fa-solid fa-magnifying-glass" style="font-size:32px;color:#cbd5e1;margin-bottom:12px;display:block"></i>
+              <div style="font-weight:700;font-size:14px;color:#0f2b7a;margin-bottom:4px">No services matched your filter</div>
+              <p style="font-size:12px;margin:0 0 16px">Try changing your search term or select "All Services".</p>
+              <button onclick="FinfitApp.setCustomerMarketplaceFilter('ALL'); FinfitApp.filterCustomerMarketplaceServices('');" class="op-btn op-sec">Clear Filters</button>
+            </div>
+          ` : this.SERVICE_CATEGORIES.map(cat => {
             const inCat = services.filter(s => (s.category || 'VALUE_ADDED') === cat.key);
             if (inCat.length === 0) return '';
             return `
-            <div style="margin-bottom:22px">
-              <div style="font-size:11px;font-weight:700;color:var(--op-navy);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px;border-bottom:1px solid var(--op-panel-border);padding-bottom:6px">${this.esc(cat.label)}</div>
-              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px">
+            <div style="margin-bottom:26px">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid var(--op-panel-border);padding-bottom:6px">
+                <span style="font-size:11.5px;font-weight:800;color:var(--op-navy);text-transform:uppercase;letter-spacing:.04em">${this.esc(cat.label)}</span>
+                <span style="font-size:10.5px;font-weight:700;color:#64748b">${inCat.length} service${inCat.length === 1 ? '' : 's'}</span>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px">
                 ${inCat.map(s => `
-                  <div style="background:#fff;border:1px solid var(--op-panel-border);border-left:3px solid var(--op-navy);padding:14px;display:flex;flex-direction:column">
+                  <div style="background:#fff;border:1px solid var(--op-panel-border);border-left:3px solid var(--op-navy);border-radius:6px;padding:15px;display:flex;flex-direction:column;box-shadow:0 1px 3px rgba(0,0,0,0.03);transition:transform 0.15s ease,box-shadow 0.15s ease">
                     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px">
-                      <span class="op-strong" style="font-size:13px">${this.esc(s.name)}</span>
+                      <span class="op-strong" style="font-size:13px;color:#0f2b7a;line-height:1.3">${this.esc(s.name)}</span>
                       <span style="font-family:var(--font-mono);font-size:12px;font-weight:700;color:${s.price == null ? 'var(--op-text-faint)' : 'var(--op-success)'};white-space:nowrap">
-                        ${s.price == null ? 'Price on request' : '₹' + Number(s.price).toLocaleString()}
+                        ${s.price == null ? 'Price on request' : '₹' + Number(s.price).toLocaleString('en-IN')}
                       </span>
                     </div>
-                    <p style="font-size:11.5px;color:var(--op-text-muted);line-height:1.5;margin-bottom:14px;flex:1">${this.esc(s.description || '')}</p>
-                    <button onclick="FinfitApp.handleCustomerApply('${this.jsArg(s.id)}', '${this.jsArg(s.name)}', ${s.price == null ? 'null' : Number(s.price)})" class="op-btn op-sec" style="width:100%">Apply Now &rarr;</button>
+                    <p style="font-size:11.5px;color:var(--op-text-muted);line-height:1.5;margin-bottom:14px;flex:1">${this.esc(s.description || 'Professional facilitation, documentation, and filing service.')}</p>
+                    
+                    <div style="display:flex;gap:8px;align-items:center;margin-top:auto">
+                      ${s.catalogOnly ? `
+                        <button onclick="FinfitApp.handleCustomerServiceInquiry('${this.jsArg(s.name)}', ${s.price == null ? 'null' : Number(s.price)})" class="op-btn op-sec" style="flex:1;justify-content:center;padding:8px 12px;font-size:11.5px">
+                          <i class="fa-solid fa-headset" style="margin-right:5px"></i>Request this service &rarr;
+                        </button>
+                      ` : `
+                        <button onclick="FinfitApp.handleCustomerApply('${this.jsArg(s.id)}', '${this.jsArg(s.name)}', ${s.price == null ? 'null' : Number(s.price)})" class="op-btn op-sec" style="flex:1;justify-content:center;padding:8px 12px;font-size:11.5px;font-weight:700">
+                          Apply Now &rarr;
+                        </button>
+                      `}
+                      <button onclick="FinfitApp.openServiceWhatsApp('${this.jsArg(s.name)}', ${s.price == null ? 'null' : Number(s.price)})" class="op-btn op-sec" title="Inquire on WhatsApp" style="flex:0 0 auto;padding:8px 11px;background:#25D366;color:#fff;border-color:#22c55e">
+                        <i class="fa-brands fa-whatsapp" style="font-size:13.5px"></i>
+                      </button>
+                    </div>
                   </div>
                 `).join("")}
               </div>
@@ -5629,10 +5755,78 @@ const FinfitApp = {
     `;
   },
 
+  setCustomerMarketplaceFilter(catKey) {
+    this._customerMarketplaceFilter = catKey;
+    this.renderCustomerMarketplace();
+  },
+
+  filterCustomerMarketplaceServices(query) {
+    this._customerMarketplaceSearch = query;
+    this.renderCustomerMarketplace();
+  },
+
+  openServiceWhatsApp(serviceName, price) {
+    const amountStr = price != null ? ` (₹${Number(price).toLocaleString('en-IN')})` : '';
+    const text = encodeURIComponent(`Hello VFinFit Team, I want to apply for the *${serviceName}* service${amountStr}. Please share the document checklist and onboarding details.`);
+    window.open(`https://wa.me/919155790632?text=${text}`, '_blank', 'noopener,noreferrer');
+  },
+
+  openSubscriptionWhatsApp(bundleName, price, period) {
+    const text = encodeURIComponent(`Hello VFinFit Team, I want to activate the *${bundleName}* subscription package (₹${Number(price).toLocaleString('en-IN')}/${period}). Please share the activation link and next steps.`);
+    window.open(`https://wa.me/919155790632?text=${text}`, '_blank', 'noopener,noreferrer');
+  },
+
   async handleCustomerApply(serviceId, serviceName, price) {
     this.selectedApplyServiceId = serviceId;
     this.showToast(`Selected "${serviceName}". Fill out the application details to submit.`, "info");
     this.loadTab("agent-new-request");
+  },
+
+  handleCustomerServiceInquiry(serviceName, price) {
+    const amount = price == null ? 'a tailored quote' : `₹${Number(price).toLocaleString('en-IN')}`;
+    const message = encodeURIComponent(`Hello VFinFit Team, I want to apply for ${serviceName}. Please confirm the documents and final quote (${amount}).`);
+    const modalContent = document.getElementById('modal-content');
+    if (!modalContent) return;
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden";
+    modalContent.innerHTML = `
+      <div class="op-modal-head" style="background:#071747;color:#fff;padding:16px 20px">
+        <span class="op-modal-title" style="color:#fff;font-size:15px;font-weight:800">Start service application</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close" style="color:#fff;background:rgba(255,255,255,.14)"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="op-modal-body" style="padding:22px">
+        <div style="font-size:17px;font-weight:800;color:#0f2b7a;margin-bottom:6px">${this.esc(serviceName)}</div>
+        <div style="font-size:13px;color:var(--op-text-muted);margin-bottom:16px">Starting from ${amount}</div>
+        <p style="font-size:12px;line-height:1.55;color:var(--op-text-muted);margin:0 0 18px">The live service catalogue is being synchronised. Our team will confirm the final scope, documents and invoice before your application is created.</p>
+        <div style="display:flex;gap:10px">
+          <a href="https://wa.me/919155790632?text=${message}" target="_blank" rel="noopener" class="op-btn" style="flex:1;justify-content:center;background:#16a34a;color:#fff;text-decoration:none"><i class="fa-brands fa-whatsapp" style="margin-right:6px"></i>Continue on WhatsApp</a>
+          <button onclick="FinfitApp.closeModal()" class="op-btn op-sec" style="flex:0 0 auto">Close</button>
+        </div>
+      </div>`;
+    const backdrop = document.getElementById('modal-backdrop');
+    if (backdrop) backdrop.classList.remove('opacity-0', 'pointer-events-none');
+  },
+
+  handleCustomerSubscriptionApply(bundleName, price, period) {
+    const message = encodeURIComponent(`Hello VFinFit Team, I want to subscribe to the ${bundleName} package (₹${Number(price).toLocaleString('en-IN')}/${period}). Please help me activate it.`);
+    const modalContent = document.getElementById('modal-content');
+    if (!modalContent) return;
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden";
+    modalContent.innerHTML = `
+      <div class="op-modal-head" style="background:#071747;color:#fff;padding:16px 20px">
+        <span class="op-modal-title" style="color:#fff;font-size:15px;font-weight:800">Activate subscription</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close" style="color:#fff;background:rgba(255,255,255,.14)"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="op-modal-body" style="padding:22px">
+        <div style="font-size:17px;font-weight:800;color:#0f2b7a;margin-bottom:6px">${this.esc(bundleName)}</div>
+        <div style="font-size:13px;color:var(--op-text-muted);margin-bottom:16px">₹${Number(price).toLocaleString('en-IN')} / ${this.esc(period)} · includes the services listed in this package.</div>
+        <p style="font-size:12px;line-height:1.55;color:var(--op-text-muted);margin:0 0 18px">Our team will confirm your business details, documents, billing schedule and start date before activation.</p>
+        <div style="display:flex;gap:10px">
+          <a href="https://wa.me/919155790632?text=${message}" target="_blank" rel="noopener" class="op-btn" style="flex:1;justify-content:center;background:#16a34a;color:#fff;text-decoration:none"><i class="fa-brands fa-whatsapp" style="margin-right:6px"></i>Continue on WhatsApp</a>
+          <button onclick="FinfitApp.closeModal()" class="op-btn op-sec" style="flex:0 0 auto">Close</button>
+        </div>
+      </div>`;
+    const backdrop = document.getElementById('modal-backdrop');
+    if (backdrop) backdrop.classList.remove('opacity-0', 'pointer-events-none');
   },
 
   async renderCustomerRequests() {
@@ -5751,6 +5945,13 @@ const FinfitApp = {
                 <td style="vertical-align:top;">
                   ${getStatusPill(r.status)}
                   ${getProgressBar(r.status)}
+                  ${String(r.status || '').toUpperCase() === 'APPROVED' ? `
+                    <div style="margin-top:8px">
+                      <button onclick="FinfitApp.loadTab('customer-invoices')" class="op-btn" style="font-size:10.5px;padding:4px 9px;background:#10b981;color:#fff;border-radius:5px;border:none;cursor:pointer;font-weight:700;display:inline-flex;align-items:center;gap:4px;box-shadow:0 1px 2px rgba(16,185,129,0.3)">
+                        <i class="fa-solid fa-credit-card"></i> CA Approved — Pay Now &rarr;
+                      </button>
+                    </div>
+                  ` : ''}
                 </td>
                 <td style="white-space:normal;min-width:160px;vertical-align:top;">
                   ${(r.documents && r.documents.length > 0) ? r.documents.map(d => `<span style="display:inline-block;padding:2px 7px;border:1px solid var(--op-panel-border);background:var(--op-th-bg);border-radius:4px;font-size:10px;margin:0 4px 4px 0;"><i class="fa-solid fa-file" style="margin-right:3px;color:var(--op-accent);"></i>${this.esc(d.displayName || d.name)}</span>`).join("") : ""}
@@ -6072,16 +6273,45 @@ const FinfitApp = {
 
   async confirmPaymentPaid(invoiceId) {
     this.showToast(`Verifying payment for ${invoiceId}...`, "info");
+    let payerEmail = null;
+    let payerCustId = null;
+
     if (typeof mockDB !== "undefined" && Array.isArray(mockDB.invoices)) {
       const inv = mockDB.invoices.find(i => i.id === invoiceId);
       if (inv) {
         inv.status = "PAID";
         inv.amountPaid = inv.totalAmount;
         inv.balanceDue = 0;
+        payerEmail = inv.customerEmail;
+        payerCustId = inv.customerId;
+
+        if (!inv.receipts) inv.receipts = [];
+        const receiptNo = `REC-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+        inv.receipts.push({
+          id: `rcpt_${Date.now()}`,
+          number: receiptNo,
+          method: "CASHFREE PG",
+          reference: `CF_${Date.now().toString(36).toUpperCase()}`,
+          amount: inv.totalAmount,
+          issuedDate: new Date().toISOString().split("T")[0],
+          pdfUrl: `/api/portal/invoices/${encodeURIComponent(invoiceId)}/receipt/pdf`
+        });
       }
       if (Array.isArray(mockDB.payments)) {
         const pmt = mockDB.payments.find(p => p.id === `pay_${invoiceId}` || p.invoiceId === invoiceId);
         if (pmt) pmt.status = "COMPLETED";
+      }
+
+      // Update associated service request status to PROCESSING
+      if (Array.isArray(mockDB.requests)) {
+        const req = mockDB.requests.find(r =>
+          r.id === invoiceId ||
+          (payerEmail && r.customerEmail && r.customerEmail.toLowerCase() === payerEmail.toLowerCase()) ||
+          (payerCustId && r.customerId === payerCustId)
+        );
+        if (req && (req.status === 'APPROVED' || req.status === 'PENDING')) {
+          req.status = 'PROCESSING';
+        }
       }
     }
 
@@ -6089,13 +6319,22 @@ const FinfitApp = {
       const sb = window.FinFitAuth.getClient();
       if (sb) {
         await sb.from("payment").update({ status: "COMPLETED", paymentMethod: "CASHFREE" }).eq("serviceRequestId", invoiceId).catch(() => null);
+        try {
+          const { data: payRow } = await sb.from("payment").select("serviceRequestId").eq("serviceRequestId", invoiceId).maybeSingle();
+          const targetReqId = payRow?.serviceRequestId || (invoiceId.startsWith('INV-') ? null : invoiceId);
+          if (targetReqId) {
+            await sb.from("service_request").update({ status: "PROCESSING" }).eq("id", targetReqId).catch(() => null);
+          }
+        } catch (_) {}
       }
     }
 
     this.closeModal();
-    this.showToast(`Payment of ${invoiceId} verified! Receipt generated.`, "success");
+    this.showToast(`Payment of ${invoiceId} verified! Receipt generated. Application status is now "In Progress (Filing)".`, "success");
     if (this.activeTab === "customer-invoices") {
       await this.renderCustomerInvoices();
+    } else if (this.activeTab === "customer-requests") {
+      await this.renderCustomerRequests();
     }
   },
 

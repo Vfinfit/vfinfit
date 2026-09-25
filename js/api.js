@@ -79,16 +79,42 @@ const mockDB = {
   ],
 
   services: [
-    { id: "srv_tax_01", name: "Income Tax Filing (ITR-1/4)", description: "Complete individual tax computation, deduction optimization, and e-filing.", isActive: true, price: 1499 },
-    { id: "srv_gst_02", name: "GST Registration & Monthly Returns", description: "Seamless GST registration and automated GSTR-1 / GSTR-3B filings.", isActive: true, price: 2999 },
-    { id: "srv_comp_03", name: "Private Limited Company Incorporation", description: "End-to-end incorporation including Name Reservation, DSC, DIN, and SPICe+ form.", isActive: true, price: 7999 },
-    { id: "srv_audit_04", name: "Financial Audit & Balance Sheet Certification", description: "Certified chartered accountant audit statement and balance sheet verification.", isActive: true, price: 12500 },
-    { id: "srv_tm_05", name: "Trademark Registration & Brand Protection", description: "Brand name & logo trademark search, drafting, filing and government liaison.", isActive: true, price: 4500 },
-    { id: "srv_roc_06", name: "Annual ROC Compliance & Secretarial Audit", description: "Mandatory annual ROC filings (AOC-4 & MGT-7) and director DIN e-KYC compliance.", isActive: true, price: 6999 },
-    { id: "srv_msme_07", name: "MSME Udyam & ZED Certification", description: "Government MSME Udyam registration and zero-defect zero-effect certification.", isActive: true, price: 999 },
-    { id: "srv_fssai_08", name: "FSSAI Food License Registration", description: "Basic & State FSSAI food business registration and hygiene rating audit.", isActive: true, price: 2499 },
-    { id: "srv_pay_09", name: "Corporate Payroll & TDS Returns", description: "Automated monthly payroll processing, Form 16 issuance and TDS quarterly filing.", isActive: true, price: 3499 },
-    { id: "srv_rep_10", name: "Tax Notice Representation & Scrutiny", description: "Expert CA response drafting and e-proceedings representation for Income Tax notices.", isActive: true, price: 8999 }
+    // INDIVIDUAL (10)
+    { id: "srv_tax_01", name: "Income Tax Return (ITR Filing)", description: "Annual income tax return computation, deduction optimization and compliant e-filing.", category: "INDIVIDUAL", displayOrder: 1, price: 1499, isActive: true },
+    { id: "srv_tax_02", name: "Tax Planning & Savings", description: "Strategic tax planning, 80C/80D investment optimization and tax liability reduction.", category: "INDIVIDUAL", displayOrder: 2, price: 1999, isActive: true },
+    { id: "srv_tax_03", name: "PAN Card Services", description: "New PAN card application, correction and updates for individuals and entities.", category: "INDIVIDUAL", displayOrder: 3, price: 299, isActive: true },
+    { id: "srv_tax_04", name: "Aadhaar – PAN Linking", description: "Mandatory statutory linking of Aadhaar number with Permanent Account Number.", category: "INDIVIDUAL", displayOrder: 4, price: 499, isActive: true },
+    { id: "srv_tax_05", name: "TDS Refund Assistance", description: "Assistance with tracing excess tax deductions and filing for timely TDS refund.", category: "INDIVIDUAL", displayOrder: 5, price: 999, isActive: true },
+    { id: "srv_tax_06", name: "Salary / Freelance Tax Filing", description: "Specialised tax return filing for salaried employees, consultants and freelancers.", category: "INDIVIDUAL", displayOrder: 6, price: 1499, isActive: true },
+    { id: "srv_tax_07", name: "Capital Gain Calculation", description: "Computation of short-term and long-term capital gains on property, shares and mutual funds.", category: "INDIVIDUAL", displayOrder: 7, price: 2499, isActive: true },
+    { id: "srv_tax_08", name: "Income Tax Notice Handling", description: "Professional drafting and representation for notices received from the Income Tax department.", category: "INDIVIDUAL", displayOrder: 8, price: 3499, isActive: true },
+    { id: "srv_tax_09", name: "Loan File Preparation", description: "Preparation of complete documentation and financial computation for loan applications.", category: "INDIVIDUAL", displayOrder: 9, price: 2999, isActive: true },
+    { id: "srv_tax_10", name: "Investment Basic Guidance", description: "Introductory guidance on tax-efficient investment avenues and financial security.", category: "INDIVIDUAL", displayOrder: 10, price: 999, isActive: true },
+
+    // BUSINESS (13)
+    { id: "srv_biz_12", name: "GST Registration & Returns", description: "GST registration, monthly and annual returns (GSTR-1, GSTR-3B) and ongoing compliance.", category: "BUSINESS", displayOrder: 12, price: 2999, isActive: true },
+    { id: "srv_biz_13", name: "MSME / Udyam Registration", description: "Official Udyam registration and MSME certificate issuance for small businesses.", category: "BUSINESS", displayOrder: 13, price: 999, isActive: true },
+    { id: "srv_biz_14", name: "Company / LLP / OPC Registration", description: "Private Limited, LLP and One Person Company incorporation with MCA approval.", category: "BUSINESS", displayOrder: 14, price: 7999, isActive: true },
+    { id: "srv_biz_15", name: "Partnership Firm Registration", description: "Partnership deed drafting, notary attestation and Registrar of Firms registration.", category: "BUSINESS", displayOrder: 15, price: 3999, isActive: true },
+    { id: "srv_biz_16", name: "Book-Keeping & Accounting", description: "Day-to-day book-keeping, ledger maintenance and accounting for commercial entities.", category: "BUSINESS", displayOrder: 16, price: 4999, isActive: true },
+    { id: "srv_biz_17", name: "ROC Compliance & Annual Filing", description: "Registrar of Companies annual filings (AOC-4, MGT-7) and director KYC compliance.", category: "BUSINESS", displayOrder: 17, price: 6999, isActive: true },
+    { id: "srv_biz_18", name: "TDS Returns", description: "Quarterly TDS return preparation, 24Q/26Q generation and filing with the department.", category: "BUSINESS", displayOrder: 18, price: 2499, isActive: true },
+    { id: "srv_biz_19", name: "Payroll Management", description: "Salary processing, automated payslips and statutory PF/ESIC payroll compliance.", category: "BUSINESS", displayOrder: 19, price: 3499, isActive: true },
+    { id: "srv_biz_20", name: "Trade License / Shop Act", description: "Municipal trade licence and Shop & Establishment Act registration.", category: "BUSINESS", displayOrder: 20, price: 2499, isActive: true },
+    { id: "srv_biz_21", name: "Import Export Code (IEC)", description: "DGFT IEC application, registration and modification for importers and exporters.", category: "BUSINESS", displayOrder: 21, price: 2999, isActive: true },
+    { id: "srv_biz_22", name: "Financial Statements (P&L / Balance Sheet)", description: "Preparation of Profit & Loss statements, Balance Sheet and depreciation schedules.", category: "BUSINESS", displayOrder: 22, price: 4999, isActive: true },
+    { id: "srv_biz_23", name: "Business Tax Planning", description: "Comprehensive tax structuring, advance tax computation and corporate tax advisory.", category: "BUSINESS", displayOrder: 23, price: 5999, isActive: true },
+    { id: "srv_biz_24", name: "CA Audit & Certification", description: "Statutory audit, turnover certification and attestation by a Chartered Accountant.", category: "BUSINESS", displayOrder: 24, price: 12500, isActive: true },
+
+    // VALUE ADDED (8)
+    { id: "srv_va_11", name: "Digital Signature (DSC)", description: "Class 3 Digital Signature Certificate issuance and renewal for statutory filings.", category: "VALUE_ADDED", displayOrder: 11, price: 1499, isActive: true },
+    { id: "srv_va_25", name: "Startup Consultation", description: "Advisory on corporate structure, intellectual property, seed compliance and growth.", category: "VALUE_ADDED", displayOrder: 25, price: 3499, isActive: true },
+    { id: "srv_va_26", name: "Project Report (DPR)", description: "Detailed Project Report preparation for bank loans, subsidies and investor funding.", category: "VALUE_ADDED", displayOrder: 26, price: 7499, isActive: true },
+    { id: "srv_va_27", name: "Trademark Registration", description: "Comprehensive trademark search, class classification, drafting, filing and liaison.", category: "VALUE_ADDED", displayOrder: 27, price: 4500, isActive: true },
+    { id: "srv_va_28", name: "Loan Assistance", description: "End-to-end guidance and assistance with business, term, and collateralized loans.", category: "VALUE_ADDED", displayOrder: 28, price: 3999, isActive: true },
+    { id: "srv_va_29", name: "Business Growth Guidance", description: "Advisory on scaling operational capabilities, profitability and working capital discipline.", category: "VALUE_ADDED", displayOrder: 29, price: 4999, isActive: true },
+    { id: "srv_va_30", name: "Document Drafting", description: "Professional drafting of commercial agreements, non-disclosures, MOUs and affidavits.", category: "VALUE_ADDED", displayOrder: 30, price: 1999, isActive: true },
+    { id: "srv_va_31", name: "Basic Insurance & Investment Support", description: "Facilitation and advisory support with statutory insurance and financial safety nets.", category: "VALUE_ADDED", displayOrder: 31, price: 999, isActive: true }
   ],
 
   invoices: [
@@ -2464,36 +2490,65 @@ window.FinfitAPI = {
      it used to be `price: 1999` stamped onto every row, so the Services tab
      showed ₹1,999 for all of them regardless of what they cost. */
   fetchServices: async ({ includeInternal = false } = {}) => {
+    // 1. If logged in as customer, try client portal first
     if (currentAuthUser.role === 'CUSTOMER') {
       try {
-        const portalServices = (await clientPortal()).services || [];
-        if (portalServices.length) return { success: true, data: portalServices.filter(s => s.isActive !== false && (includeInternal || s.category !== 'INTERNAL')) };
-        // Keep the customer marketplace useful when the service table has not
-        // been seeded yet. These are brochure entries, so they use inquiry CTA.
-        return { success: true, data: mockDB.services.filter(s => s.isActive !== false).map(s => ({ ...s, catalogOnly: true })) };
+        const portal = await clientPortal();
+        const portalServices = (portal && portal.services) || [];
+        if (portalServices.length > 0) {
+          return {
+            success: true,
+            data: portalServices.filter(s => s.isActive !== false && (includeInternal || s.category !== 'INTERNAL'))
+          };
+        }
       } catch (error) {
-        return { success: true, data: mockDB.services.filter(s => s.isActive !== false).map(s => ({ ...s, catalogOnly: true })) };
+        // Fall through to live Supabase query below
       }
     }
+
+    // 2. Query live Supabase database directly (readable via publishable anon key for public and authenticated users)
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    if (!sb) return { success: false, error: "Auth client unavailable" };
+    if (sb) {
+      try {
+        let query = sb.from("service")
+          .select('id, name, description, isActive, category, displayOrder, createdAt, service_pricing(basePrice, isActive)')
+          .order('displayOrder', { ascending: true });
+        if (!includeInternal) query = query.neq("category", "INTERNAL");
 
-    let query = sb.from("service")
+        const { data, error } = await query;
+        if (!error && Array.isArray(data) && data.length > 0) {
+          const liveServices = data
+            .filter(s => s.isActive !== false && (includeInternal || s.category !== 'INTERNAL') && !String(s.description || '').startsWith('DUMMY_SEED'))
+            .map(s => {
+              const active = (s.service_pricing || []).find(p => p.isActive) || (s.service_pricing || [])[0];
+              const price = active && active.basePrice != null ? Number(active.basePrice) : (s.price != null ? Number(s.price) : null);
+              let category = s.category;
+              if (!category || !['INDIVIDUAL', 'BUSINESS', 'VALUE_ADDED'].includes(category)) {
+                const n = (s.name || '').toLowerCase();
+                if (n.includes('tax') || n.includes('pan') || n.includes('aadhaar') || n.includes('salary') || n.includes('loan') || n.includes('investment')) {
+                  category = 'INDIVIDUAL';
+                } else if (n.includes('trademark') || n.includes('dsc') || n.includes('digital signature') || n.includes('startup') || n.includes('project report') || n.includes('growth') || n.includes('drafting') || n.includes('insurance')) {
+                  category = 'VALUE_ADDED';
+                } else {
+                  category = 'BUSINESS';
+                }
+              }
+              return { ...s, category, price, catalogOnly: false };
+            });
+          if (liveServices.length > 0) {
+            return { success: true, data: liveServices };
+          }
+        }
+      } catch (sbErr) {
+        console.warn("Supabase fetchServices fallback error:", sbErr);
+      }
+    }
 
-      .select('id, name, description, isActive, category, "displayOrder", createdAt, service_pricing(basePrice, isActive)')
-      .order('displayOrder', { ascending: true });
-    if (!includeInternal) query = query.neq("category", "INTERNAL");
-
-    const { data, error } = await query;
-    if (error) return { success: false, error: error.message };
-
+    // 3. Guaranteed fallback: full brochure catalogue marked as catalogOnly
+    const brochureList = (mockDB && mockDB.services) || [];
     return {
       success: true,
-      data: (data || []).map(s => {
-        const active = (s.service_pricing || []).find(p => p.isActive) || (s.service_pricing || [])[0];
-        const price = active && active.basePrice != null ? Number(active.basePrice) : null;
-        return { ...s, price };
-      })
+      data: brochureList.map(s => ({ ...s, catalogOnly: true }))
     };
   },
   createService: async (data) => {
