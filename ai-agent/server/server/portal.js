@@ -8,6 +8,15 @@ const uuid = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 const esc = value => String(value || '').replace(/[&<>"']/g, x => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 
 function installPortal(app, { wrap, store = createStore() }) {
+  async function flushNotifications() {
+    if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return;
+    try {
+      const worker = require('../../../api/notification-jobs');
+      if (worker?.dispatch) await worker.dispatch({ store });
+    } catch (error) {
+      console.warn('[portal] notification dispatch failed:', error.message);
+    }
+  }
   const admin = req => req.authUser?.role === 'ADMIN';
   const permitted=(req,name)=>admin(req)||req.authUser?.role==='EMPLOYEE'&&req.employeeProfile?.active&&req.employeeProfile.permissions?.[name]===true;
   async function ownRequest(req, id) {
@@ -107,6 +116,7 @@ function installPortal(app, { wrap, store = createStore() }) {
       if (!owned.length) return res.status(404).json({error:'Assigned customer not found.'});
     }
     const result=await store.call('/rest/v1/rpc/portal_create_request',{method:'POST',body:JSON.stringify({p_request_id:requestId,p_service_id:serviceId,p_customer_id:target,p_actor_id:req.authUser.id,p_notes:notes.trim(),p_submit:submit===true})});
+    await flushNotifications();
     res.status(result.created===false?200:201).json({success:true,...result});
   }));
   app.post('/api/portal/requests/:id/approve',wrap(async(req,res)=>{
@@ -127,6 +137,7 @@ function installPortal(app, { wrap, store = createStore() }) {
     }
     const current=(await store.rows(`service_request?id=eq.${encodeURIComponent(row.id)}&select=*`))[0];
     const approvedRequest={...(result.request||result),...(current||{})};
+    await flushNotifications();
     res.json({success:true,request:approvedRequest,invoice});
   }));
   app.patch('/api/portal/requests/:id',wrap(async(req,res)=>{
@@ -137,6 +148,7 @@ function installPortal(app, { wrap, store = createStore() }) {
     if(!states.includes(req.body.status)||reason.length<3||reason.length>1000)return res.status(400).json({error:'Select a valid status and enter a clear reason.'});
     // The migration RPC updates the request and queues its notification in one transaction.
     const result=await store.call('/rest/v1/rpc/portal_update_request',{method:'POST',body:JSON.stringify({p_request_id:row.id,p_new_status:req.body.status,p_actor_id:req.authUser.id,p_reason:reason})});
+    await flushNotifications();
     res.json({success:true,...result});
   }));
   app.get('/api/portal/requests/:id/documents',wrap(async(req,res)=>{
@@ -280,6 +292,7 @@ function installPortal(app, { wrap, store = createStore() }) {
       // fallback keeps already-running production schemas consistent too.
       await store.patch(`service_request?id=eq.${encodeURIComponent(row.id)}&status=eq.PROCESSING`,{status:'COMPLETED',status_reason:'Final document delivered to client vault'});
     }catch(error){if(result?.[0]?.id)await store.call('/rest/v1/service_deliverable?id=eq.'+encodeURIComponent(result[0].id),{method:'DELETE'}).catch(()=>null);await store.call('/storage/v1/object/documents/'+key,{method:'DELETE'}).catch(()=>null);throw error;}
+    await flushNotifications();
     res.status(201).json({success:true,id:result[0].id});
   }));
   app.post('/api/portal/requests/:id/assign',wrap(async(req,res)=>{

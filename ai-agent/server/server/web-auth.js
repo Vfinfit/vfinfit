@@ -13,6 +13,15 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
   const email = value => String(value || '').trim().toLowerCase();
   const redirectOrigin = req => String(env.PUBLIC_SITE_URL || req.get('origin') || '').split(',')[0].replace(/\/$/, '');
   const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 254;
+  async function flushNotifications() {
+    if (!env.RESEND_API_KEY || !env.EMAIL_FROM) return;
+    try {
+      const worker = require('../../../api/notification-jobs');
+      if (worker?.dispatch) await worker.dispatch();
+    } catch (error) {
+      console.warn('[web-auth] notification dispatch failed:', error.message);
+    }
+  }
   const route = fn => async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
     if (!browserOrigin(req, env)) return res.status(403).json({ error: 'Request origin is not allowed.' });
@@ -28,6 +37,7 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
     if (!session) return res.status(401).json({ error: 'The code or credentials are invalid or expired.' });
     const identity = await identityService.identity(session.access_token);
     if (identity.error) return res.status(identity.status || 403).json({ error: identity.error });
+    await flushNotifications();
     writeSession(res, session, env);
     const role = identity.user?.role;
     res.json({
