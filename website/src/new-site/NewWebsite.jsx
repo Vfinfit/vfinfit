@@ -1,13 +1,59 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
-import { ArrowRight, ArrowUpRight, BookOpen, Building2, Check, ChevronDown, FileCheck2, FileText, LockKeyhole, Mail, MapPin, Menu, Phone, ReceiptText, ShieldCheck, Users, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, BookOpen, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, ExternalLink, FileCheck2, FileText, LockKeyhole, Mail, MapPin, Menu, Newspaper, Phone, ReceiptText, ShieldCheck, Users, X } from 'lucide-react';
 import { contact, questions, services } from './content';
 import PublicAssistant from '../components/PublicAssistant';
 import SocialDock from '../components/SocialDock';
 import SubscriptionPlans from './SubscriptionPlans.jsx';
+import './tax-news.css';
 
 const ClientAccess = lazy(() => import('./ClientAccess.jsx'));
 const Consultation = lazy(() => import('./Consultation.jsx'));
 const icons = { file: FileText, receipt: ReceiptText, book: BookOpen, building: Building2, shield: ShieldCheck, users: Users };
+
+const newsFallback = [{ id: 'latest-tax-news', source: 'Income Tax Department', source_url: 'https://www.incometax.gov.in', headline: 'Latest income-tax news, circulars and taxpayer campaigns', link: 'https://www.incometax.gov.in/iec/foportal/latest-news', published_at: null, tag: 'OFFICIAL UPDATE' }];
+
+function TaxNewsCutout() {
+  const [items, setItems] = useState(newsFallback);
+  const [active, setActive] = useState(0);
+  const [updatedAt, setUpdatedAt] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/tax-news', { signal: controller.signal })
+      .then(response => response.ok ? response.json() : Promise.reject(new Error('News unavailable')))
+      .then(data => { if (Array.isArray(data.news) && data.news.length) { setItems(data.news); setUpdatedAt(data.updated_at); } })
+      .catch(error => { if (error.name !== 'AbortError') console.warn('[tax-news]', error.message); });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (items.length < 2) return undefined;
+    const timer = window.setInterval(() => setActive(index => (index + 1) % items.length), 8000);
+    return () => window.clearInterval(timer);
+  }, [items.length]);
+
+  const article = items[active] || items[0];
+  const published = article.published_at ? new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(article.published_at)) : 'Official source';
+  let providerDomain = '';
+  try { providerDomain = new URL(article.source_url || article.link).hostname; } catch { providerDomain = ''; }
+  const move = direction => setActive(index => (index + direction + items.length) % items.length);
+
+  return <aside className="tax-news-board" aria-label="Latest tax news">
+    <div className="news-board-head"><span><i aria-hidden="true" /> LIVE TAX DESK</span><small>{updatedAt ? `Updated ${new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit' }).format(new Date(updatedAt))}` : 'Loading latest news'}</small></div>
+    <article className="news-cutout" key={article.id}>
+      <div className="news-provider">
+        {providerDomain ? <img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(providerDomain)}&sz=64`} width="30" height="30" alt="" /> : <Newspaper size={26} />}
+        <div><strong>{article.source}</strong><span>Independent news source</span></div>
+      </div>
+      <span className="news-tag">{article.tag || 'TAX UPDATE'}</span>
+      <h2>{article.headline}</h2>
+      <div className="news-meta"><span><Clock3 size={14} /> {published}</span><span>{active + 1} / {items.length}</span></div>
+      <a className="news-link" href={article.link} target="_blank" rel="noopener noreferrer">Read original article <ExternalLink size={16} /></a>
+    </article>
+    <div className="news-controls"><button type="button" onClick={() => move(-1)} aria-label="Previous tax news"><ChevronLeft /></button><div>{items.map((item, index) => <button key={item.id} className={index === active ? 'active' : ''} onClick={() => setActive(index)} aria-label={`Show article ${index + 1}`} aria-current={index === active ? 'true' : undefined} />)}</div><button type="button" onClick={() => move(1)} aria-label="Next tax news"><ChevronRight /></button></div>
+    <p className="news-disclaimer">Headlines supplied by third-party publishers. Opens original source.</p>
+  </aside>;
+}
 
 export default function NewWebsite() {
   const params = new URLSearchParams(window.location.search);
@@ -58,9 +104,7 @@ export default function NewWebsite() {
             <p className="hero-note"><Check size={16} /> Understand the scope. Know the fees. Then decide.</p>
           </div>
           <div className="hero-visual">
-            <div className="photo-frame"><img className="hero-photo" src="/new-site/tax-planning.jpg" alt="Reviewing financial paperwork and calculations" width="2000" height="1333" fetchPriority="high" /><span className="photo-label">FOCUS ON WHAT YOU DO BEST.</span></div>
-            <div className="hero-promise"><div className="promise-icon"><FileCheck2 size={29} strokeWidth={1.5} /></div><div><strong>A little clarity.<br />A lot less worry.</strong><span>From your first question to your final filing.</span></div></div>
-            <div className="photo-index" aria-hidden="true">01 — BUILT AROUND YOUR BUSINESS</div>
+            <TaxNewsCutout />
           </div>
         </section>
 
