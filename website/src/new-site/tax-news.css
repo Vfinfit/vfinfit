@@ -19,3 +19,12 @@
 @media(max-width:760px){.hero:has(.tax-news-board){grid-template-columns:1fr;gap:38px}.hero-visual:has(.tax-news-board){max-width:560px}.tax-news-board,.news-cutout{min-height:425px}}
 @media(max-width:420px){.tax-news-board,.news-cutout{min-height:410px}.news-cutout{padding:20px}.news-cutout h2{font-size:1.35rem}}
 @media(prefers-reduced-motion:reduce){.news-cutout{animation:none}.news-controls>div button{transition:none}}
+
+/* Blue header variant with white wordmark/navigation. */
+.site-header{background:var(--blue);border-bottom-color:#151b87}
+.site-header .brand,.site-header .desktop-nav a,.site-header .client-button{color:#fff}
+.site-header .desktop-nav a:hover,.site-header .text-button:hover{color:#ffffb9}
+.site-header .menu-toggle{background:var(--blue);border-color:#6670d2;color:#fff}
+.site-header .mobile-nav{color:#fff}
+.site-header .mobile-nav>a{border-bottom-color:#4b55c7}
+.site-header .mobile-nav .text-button{color:#fff}
