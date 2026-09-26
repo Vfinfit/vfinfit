@@ -559,6 +559,17 @@ const FinfitApp = {
     });
     window.addEventListener("finfit:request-updated", () => syncRequests());
     window.addEventListener("finfit:request-created", () => syncRequests());
+    // Admin approvals can happen in another browser/session. Refresh the
+    // customer application list from the authoritative portal API while the
+    // page is visible, plus immediately when the user returns to the tab.
+    const refreshVisibleCustomerRequests = () => {
+      if (document.visibilityState === "visible" && this.activeTab === "customer-requests") syncRequests();
+    };
+    document.addEventListener("visibilitychange", refreshVisibleCustomerRequests);
+    window.addEventListener("focus", refreshVisibleCustomerRequests);
+    if (!this._customerRequestRefreshTimer) {
+      this._customerRequestRefreshTimer = window.setInterval(refreshVisibleCustomerRequests, 15000);
+    }
   },
 
   // Fills any avatar-shaped element with the user's uploaded photo (if set)
@@ -3290,9 +3301,13 @@ const FinfitApp = {
     // did visibly nothing. Supabase is the authoritative store for this status,
     // so a REST failure is advisory only.
     let restSuccess = false;
+    let portalApproval = false;
     try {
       const res = await FinfitAPI.updateRequestStatus(requestId, newStatus);
-      if (res && res.success !== false) restSuccess = true;
+      if (res && res.success !== false) {
+        restSuccess = true;
+        portalApproval = res.portalApproval === true;
+      }
     } catch (err) {
       console.warn("REST updateRequestStatus failed; continuing with Supabase:", err);
     }
@@ -3389,7 +3404,7 @@ const FinfitApp = {
     this.showToast(`Request #${(requestId || '').slice(0, 8)} ${actionLabel}!`, "success");
 
     // Automatically issue invoice for the approved service request so client sees it immediately in Invoices & Receipts
-    if (newStatus === "APPROVED") {
+    if (newStatus === "APPROVED" && !portalApproval) {
       try {
         const invId = `INV-2026-${String(requestId).slice(0, 6).toUpperCase()}`;
         let targetReq = null;

@@ -2696,20 +2696,23 @@ window.FinfitAPI = {
       }
     }
 
-    // Merge synced requests for instant multi-tab live sync
-    try {
-      const synced = JSON.parse(localStorage.getItem("finfit_synced_requests") || "[]");
-      if (Array.isArray(synced)) {
-        for (const item of synced) {
-          const existingIndex = list.findIndex(r => r.id === item.id);
-          if (existingIndex >= 0) {
-            list[existingIndex] = { ...list[existingIndex], ...item };
-          } else {
-            list.unshift(item);
+    // Local request mirrors are demo-only. In production the database is
+    // authoritative; stale localStorage must never mask an admin approval.
+    if (ALLOW_LOCAL_DEMO) {
+      try {
+        const synced = JSON.parse(localStorage.getItem("finfit_synced_requests") || "[]");
+        if (Array.isArray(synced)) {
+          for (const item of synced) {
+            const existingIndex = list.findIndex(r => r.id === item.id);
+            if (existingIndex >= 0) {
+              list[existingIndex] = { ...list[existingIndex], ...item };
+            } else {
+              list.unshift(item);
+            }
           }
         }
-      }
-    } catch (e) {}
+      } catch (e) {}
+    }
 
     if (ALLOW_LOCAL_DEMO && mockDB && Array.isArray(mockDB.requests)) {
       for (const item of mockDB.requests) {
@@ -2722,16 +2725,17 @@ window.FinfitAPI = {
       }
     }
 
-    // Merge status overrides for instant multi-tab live sync
-    try {
-      const updatedStatuses = JSON.parse(localStorage.getItem("finfit_updated_request_statuses") || "{}");
-      for (const req of list) {
-        if (updatedStatuses[req.id]) {
-          req.status = updatedStatuses[req.id].status || req.status;
-          if (updatedStatuses[req.id].reason) req.notes = updatedStatuses[req.id].reason;
+    if (ALLOW_LOCAL_DEMO) {
+      try {
+        const updatedStatuses = JSON.parse(localStorage.getItem("finfit_updated_request_statuses") || "{}");
+        for (const req of list) {
+          if (updatedStatuses[req.id]) {
+            req.status = updatedStatuses[req.id].status || req.status;
+            if (updatedStatuses[req.id].reason) req.notes = updatedStatuses[req.id].reason;
+          }
         }
-      }
-    } catch (e) {}
+      } catch (e) {}
+    }
 
     // Filter deletions
     try {
@@ -2938,6 +2942,20 @@ window.FinfitAPI = {
   updateRequestStatus: async (id, status, reason, refundAmount) => {
     const normStatus = String(status || '').trim().toUpperCase();
     const finalStatus = normStatus === "PROCESSING" ? "IN_PROGRESS" : normStatus;
+
+    // Approval has a dedicated transaction: it changes the application to
+    // payment-pending and creates the invoice atomically. Use it whenever the
+    // administrator approves from the legacy operations workspace.
+    const effectiveRole = String(currentAuthUser?.role || window.FinfitApp?.activeRole || '').toUpperCase();
+    if (normStatus === 'APPROVED' && effectiveRole === 'ADMIN') {
+      try {
+        const approval = await portalRequest(`/requests/${encodeURIComponent(id)}/approve`, { method: 'POST', body: '{}' });
+        clientPortalCache = null;
+        return { success: true, data: approval.request, invoice: approval.invoice, portalApproval: true };
+      } catch (error) {
+        console.warn('Dedicated approval endpoint unavailable; continuing with status fallback:', error.message);
+      }
+    }
 
     if (mockDB && Array.isArray(mockDB.requests)) {
       const target = mockDB.requests.find(r => r.id === id);
