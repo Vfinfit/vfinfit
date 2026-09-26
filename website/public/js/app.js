@@ -3515,7 +3515,10 @@ const FinfitApp = {
     const normalize = (status) => {
       const s = String(status || '').toUpperCase();
       if (s === 'COMPLETED') return 'COMPLETED';
-      if (s === 'APPROVED') return 'APPROVED';
+      // The lifecycle stores an approved request as PAYMENT_PENDING until
+      // Cashfree payment completes. Treat that state as CA approved in the
+      // operations UI instead of falling back to Under CA Review.
+      if (s === 'APPROVED' || s === 'PAYMENT_PENDING') return 'APPROVED';
       if (s === 'PROCESSING' || s === 'IN_PROGRESS') return 'PROCESSING';
       if (s === 'CANCELLED' || s === 'REJECTED') return 'REJECTED';
       return 'PENDING';
@@ -3652,7 +3655,7 @@ const FinfitApp = {
     const crumbEl = document.getElementById("op-crumb-current");
     if (crumbEl) crumbEl.innerText = `Application #${req.id}`;
 
-    const normStatus = req.status === 'APPROVED' || req.status === 'COMPLETED' ? 'COMPLETED' : req.status === 'REJECTED' || req.status === 'CANCELLED' ? 'REJECTED' : req.status === 'PROCESSING' ? 'PROCESSING' : 'PENDING';
+    const normStatus = req.status === 'COMPLETED' ? 'COMPLETED' : ['APPROVED', 'PAYMENT_PENDING'].includes(String(req.status || '').toUpperCase()) ? 'APPROVED' : req.status === 'REJECTED' || req.status === 'CANCELLED' ? 'REJECTED' : req.status === 'PROCESSING' ? 'PROCESSING' : 'PENDING';
 
     viewContainer.innerHTML = `
       <div class="op-panel" style="flex:1;min-height:340px;border:1px solid var(--op-panel-border, #e2e8f0);border-radius:10px;overflow:hidden;background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.04)">
