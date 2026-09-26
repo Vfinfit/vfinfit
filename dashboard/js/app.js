@@ -3312,6 +3312,14 @@ const FinfitApp = {
       console.warn("REST updateRequestStatus failed; continuing with Supabase:", err);
     }
 
+    // Approval is a server transaction because it must also issue the invoice.
+    // Do not fall back to a bare PAYMENT_PENDING update, which would make the
+    // application look approved while leaving the client with no invoice.
+    if (newStatus === "APPROVED" && !portalApproval) {
+      this.showToast("Approval could not be completed with an invoice. Please retry.", "danger");
+      return;
+    }
+
     let clientEmail = null;
     let clientName = null;
     let statusPersisted = false;

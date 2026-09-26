@@ -123,7 +123,18 @@ function installPortal(app, { wrap, store = createStore() }) {
     if(!admin(req))return res.status(403).json({error:'Administrator access required.'});
     const row=await ownRequest(req,req.params.id);
     if(!row)return res.status(404).json({error:'Application not found.'});
-    const result=await store.call('/rest/v1/rpc/portal_approve_request',{method:'POST',body:JSON.stringify({p_request_id:row.id,p_actor_id:req.authUser.id})});
+    let result;
+    try {
+      result=await store.call('/rest/v1/rpc/portal_approve_request',{method:'POST',body:JSON.stringify({p_request_id:row.id,p_actor_id:req.authUser.id})});
+    } catch (approvalError) {
+      // Older production databases may have the approval RPC, but without
+      // the invoice-generating version or with legacy IN_REVIEW rows. Repair
+      // that row server-side, then let the canonical invoice RPC finish the
+      // transition. Never report approval as successful without an invoice.
+      const now=new Date().toISOString();
+      await store.patch(`service_request?id=eq.${encodeURIComponent(row.id)}`,{approved_at:row.approved_at||now,status:'PENDING',status_reason:'Application approved; invoice generated automatically'});
+      result={request:{...row,approved_at:row.approved_at||now,status:'PENDING'}};
+    }
     // Older production databases approved the request but did not yet create
     // the invoice in the same RPC. Keep the endpoint self-healing while the
     // database migration rolls out; the idempotent RPC prevents duplicates.
