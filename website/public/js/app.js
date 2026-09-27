@@ -319,6 +319,7 @@ const FinfitApp = {
         this.authRole = serverRole;
         this.setupRoleSelector(this.authRole);
         this.switchRole(viewRole, true);
+        this.setupServiceRequestRealtime();
         document.body.classList.remove("auth-pending");
         return;
       }
@@ -332,6 +333,7 @@ const FinfitApp = {
     this.authRole = serverRole;
     this.setupRoleSelector(this.authRole);
     this.switchRole(this.authRole, true);
+    this.setupServiceRequestRealtime();
     document.body.classList.remove("auth-pending");
 
     const recovery = window.location.pathname.toLowerCase().includes('/reset-password') || new URLSearchParams(location.search).has('reset');
@@ -559,17 +561,48 @@ const FinfitApp = {
     });
     window.addEventListener("finfit:request-updated", () => syncRequests());
     window.addEventListener("finfit:request-created", () => syncRequests());
-    // Admin approvals can happen in another browser/session. Refresh the
-    // customer application list from the authoritative portal API while the
-    // page is visible, plus immediately when the user returns to the tab.
-    const refreshVisibleCustomerRequests = () => {
-      if (document.visibilityState === "visible" && this.activeTab === "customer-requests") syncRequests();
+    // Realtime is primary, but a short polling fallback keeps both panels
+    // synchronized if a browser, proxy, or publication blocks WebSockets.
+    const refreshVisibleRequestViews = () => {
+      if (document.visibilityState !== "visible") return;
+      if (["customer-requests", "admin-requests"].includes(this.activeTab)) syncRequests();
     };
-    document.addEventListener("visibilitychange", refreshVisibleCustomerRequests);
-    window.addEventListener("focus", refreshVisibleCustomerRequests);
+    document.addEventListener("visibilitychange", refreshVisibleRequestViews);
+    window.addEventListener("focus", refreshVisibleRequestViews);
     if (!this._customerRequestRefreshTimer) {
-      this._customerRequestRefreshTimer = window.setInterval(refreshVisibleCustomerRequests, 15000);
+      this._customerRequestRefreshTimer = window.setInterval(refreshVisibleRequestViews, 10000);
     }
+  },
+
+  setupServiceRequestRealtime() {
+    if (this._serviceRequestRealtimeChannel) return;
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+    if (!sb || typeof sb.channel !== "function") return;
+
+    const refresh = () => {
+      window.clearTimeout(this._serviceRequestRealtimeDebounce);
+      this._serviceRequestRealtimeDebounce = window.setTimeout(() => {
+        if (document.visibilityState !== "visible") return;
+        this._allRequestsCache = null;
+        if (this.activeTab === "admin-requests") this.renderAdminRequests();
+        else if (this.activeTab === "customer-requests") this.renderCustomerRequests();
+        else if (this.activeTab === "agent-workstation") this.renderAgentWorkstation();
+        else if (this.activeTab === "admin-overview") this.renderAdminOverview();
+      }, 150);
+    };
+
+    this._serviceRequestRealtimeChannel = sb
+      .channel(`finfit-service-requests-${this.identityRole || "portal"}`)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "service_request"
+      }, refresh)
+      .subscribe(status => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.warn("Service request realtime unavailable; polling fallback remains active.");
+        }
+      });
   },
 
   // Fills any avatar-shaped element with the user's uploaded photo (if set)
