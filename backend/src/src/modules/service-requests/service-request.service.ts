@@ -245,7 +245,13 @@ export class ServiceRequestService {
         try {
             const user = await requireRole(c, "ADMIN")
             const id = c.req.param("id")
-            const sr = await db.serviceRequest.findUnique({ where: { id } })
+            const sr = await db.serviceRequest.findUnique({
+                where: { id },
+                include: {
+                    customer: { include: { user: { select: { name: true, email: true, phone: true } } } },
+                    service: { select: { name: true } }
+                }
+            })
             if (!sr) return fail(c, "Service request not found", 404)
             const body = await c.req.json()
             const { status, reason, refundAmount } = body
@@ -326,6 +332,34 @@ export class ServiceRequestService {
                         ...(completedPayment ? { refundAmount: parsedRefundAmount, paymentId: completedPayment.id } : {}),
                     },
                 })
+
+                // Enqueue notification in durable outbox for client notification
+                const recipientEmail = sr.customer?.email ?? sr.customer?.user?.email
+                if (recipientEmail && recipientEmail.includes("@")) {
+                    const eventKey = `REQUEST_STATUS:${id}:${status}:${Date.now()}`
+                    const payload = {
+                        request_id: id,
+                        status,
+                        status_reason: reason?.trim() || null,
+                        service_name: sr.service?.name || "Service Application",
+                        customer_name: sr.customer?.name || sr.customer?.user?.name || "Valued Client",
+                        phone: sr.customer?.phone || sr.customer?.user?.phone || null,
+                    }
+                    try {
+                        await tx.$executeRawUnsafe(
+                            `INSERT INTO public.portal_email_outbox (event_key, event_type, recipient, payload)
+                             VALUES ($1, $2, $3, $4::jsonb)
+                             ON CONFLICT (event_key) DO NOTHING`,
+                            eventKey,
+                            "REQUEST_STATUS",
+                            recipientEmail,
+                            JSON.stringify(payload)
+                        )
+                    } catch (outboxErr) {
+                        console.warn("[ServiceRequest] Outbox enqueue warning:", outboxErr)
+                    }
+                }
+
                 return updatedSr
             })
             return ok(c, updated)

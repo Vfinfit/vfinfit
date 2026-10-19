@@ -20,13 +20,15 @@ export function setupAuth(app: FastifyInstance) {
     const apiPrefix = process.env.API_VER_PATH || "/api/v1"
 
     app.post(`${apiPrefix}/auth/webhook`, async (request: FastifyRequest, reply: FastifyReply) => {
-        // ── Verify webhook secret ──────────────────────────────────
+        // ── Verify webhook secret (Mandatory Zero-Trust) ─────────────
         const secret = process.env.SUPABASE_WEBHOOK_SECRET
-        if (secret) {
-            const provided = request.headers["x-webhook-secret"]
-            if (provided !== secret) {
-                return reply.code(401).send({ success: false, error: "Invalid webhook secret" })
-            }
+        if (!secret) {
+            request.log.error("SUPABASE_WEBHOOK_SECRET is not configured. Webhook rejected fail-closed.")
+            return reply.code(500).send({ success: false, error: "Webhook authentication unconfigured" })
+        }
+        const provided = request.headers["x-webhook-secret"]
+        if (provided !== secret) {
+            return reply.code(401).send({ success: false, error: "Invalid webhook secret" })
         }
 
         // ── Parse the Supabase webhook payload ─────────────────────

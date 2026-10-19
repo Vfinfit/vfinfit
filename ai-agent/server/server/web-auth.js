@@ -1,4 +1,5 @@
 const { ACCESS, REFRESH, cookies, writeSession, clearSession, browserOrigin } = require('./session-cookies');
+const { distributedAllowed, checkLoginRateLimit } = require('./auth-rate-limit');
 
 function installWebAuth(app, { identityService, env = process.env, clientFactory }) {
   const { createClient } = require('@supabase/supabase-js');
@@ -7,7 +8,7 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
   const client = clientFactory || (() => createClient(env.SUPABASE_URL || publicConfig.url, env.SUPABASE_ANON_KEY || publicConfig.anonKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
   }));
-  const adminClient = () => createClient(env.SUPABASE_URL || publicConfig.url, env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_KEY, {
+  const adminClient = () => createClient(env.SUPABASE_URL || publicConfig.url, env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
   });
   const email = value => String(value || '').trim().toLowerCase();
@@ -48,6 +49,8 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
     });
   }
   app.post('/api/auth/login', route(async (req, res) => {
+    const allowed = await checkLoginRateLimit(req, { limit: 5, windowMs: 60000 });
+    if (!allowed) return res.status(429).json({ error: 'Too many login attempts. Please wait a minute before retrying.' });
     if (!validEmail(email(req.body?.email)) || typeof req.body?.password !== 'string' || req.body.password.length > 128) return res.status(400).json({ error: 'Enter a valid email and password.' });
     const { data, error } = await client().auth.signInWithPassword({ email: email(req.body.email), password: req.body.password });
     if (error) return res.status(401).json({ error: 'Email or password is incorrect.' });

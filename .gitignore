@@ -26,3 +26,10 @@ unwanted/
 scratch/
 output/
 .venv/
+.stitch_review/
+*.apk
+*.bundle
+*.pdf
+apps/
+app-payment-gateway/
+tanishka.py

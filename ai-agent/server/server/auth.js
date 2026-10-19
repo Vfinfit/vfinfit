@@ -20,18 +20,25 @@ const publicUser = (row) => ({
 function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = process.env } = {}) {
   function config() {
     const url = (env.SUPABASE_URL || publicConfig.url || FALLBACK_URL).replace(/\/+$/, '');
-    const key = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_KEY || '';
+    const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_KEY || '';
     if (!url || !key) throw new Error('Authentication backend is not configured.');
     return { url, key };
   }
 
   async function request(path, options = {}, token) {
     const { url, key } = config();
+    // Zero Trust: Never allow fallback to service-role key for user token verification
+    if (path.startsWith('/auth/v1/user') && !token) {
+      const error = new Error('A current account session token is required.');
+      error.status = 401;
+      throw error;
+    }
+    const bearerToken = token || key;
     const response = await fetchImpl(`${url}${path}`, {
       ...options,
       headers: {
         apikey: key,
-        Authorization: `Bearer ${token || key}`,
+        Authorization: `Bearer ${token ? token : key}`,
         'Content-Type': 'application/json',
         ...options.headers
       },

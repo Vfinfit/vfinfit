@@ -2,7 +2,7 @@ import { Route } from "@/lib/framework/decorators/route";
 import { Service } from "@/lib/framework/decorators/service";
 import { ok, fail } from "@/lib/utils/response";
 import type { Ctx } from "@/lib/framework/ctx";
-import { isAuthError } from "@/lib/utils/auth-middleware";
+import { isAuthError, requireRole } from "@/lib/utils/auth-middleware";
 import { EmailOutboxService } from "./email-outbox.service";
 import { EmailJobPayload, TransactionalEmailType } from "./email.types";
 
@@ -14,6 +14,7 @@ export class EmailService {
   @Route("post", "/email/trigger")
   async triggerEmailEvent(c: Ctx) {
     try {
+      await requireRole(c, "ADMIN");
       const body = await c.req.json();
       const emailType = body.email_type as TransactionalEmailType;
       const clientId = body.client_id as string;
@@ -80,6 +81,7 @@ export class EmailService {
   @Route("get", "/email/jobs/:id")
   async getEmailJobStatus(c: Ctx) {
     try {
+      await requireRole(c, "ADMIN");
       const id = c.req.param("id");
       const job = EmailOutboxService.getJobById(id);
 
@@ -102,6 +104,7 @@ export class EmailService {
         error_message: job.error_message,
       });
     } catch (e) {
+      if (isAuthError(e)) return e.response;
       return fail(c, "Internal server error.", 500);
     }
   }
@@ -112,6 +115,7 @@ export class EmailService {
   @Route("get", "/email/audit-logs")
   async getAuditLogs(c: Ctx) {
     try {
+      await requireRole(c, "ADMIN");
       const logs = EmailOutboxService.getAuditLogs();
       return ok(c, {
         total: logs.length,
@@ -128,6 +132,7 @@ export class EmailService {
         })),
       });
     } catch (e) {
+      if (isAuthError(e)) return e.response;
       return fail(c, "Internal server error.", 500);
     }
   }

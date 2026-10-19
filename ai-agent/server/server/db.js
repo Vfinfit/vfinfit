@@ -28,7 +28,7 @@ const financialService = require("./financial_service");
 const FALLBACK_URL = 'https://soxsxeubcnmkmilgkhus.supabase.co';
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || FALLBACK_URL).replace(/\/+$/, "");
-const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || '';
+const SUPABASE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || '';
 const MODE = SUPABASE_URL && SUPABASE_KEY
   ? "supabase"
   : (process.env.NODE_ENV === "production" || process.env.VERCEL ? "unconfigured" : "demo");

@@ -76,7 +76,7 @@ Clients can click **"Subscribe & Apply"** from the Marketplace tab for one-click
    - Walk-in client registration and fast token queuing (\`#A-xx\`).
    - Instant eKYC & camera OCR document scanning for instant data extraction.
    - Offline draft mode and offline queue synchronization.
-   - Real-time commission ledger (10% primary kiosk share) with instant agent wallet payouts via PayU.
+   - Real-time commission ledger (10% primary kiosk share) with instant agent wallet payouts via Cashfree.
    - Instant WhatsApp client document request links.
 3. **Admin Workspace (\`/dashboard.html\` - Admin / Employee Role)**:
    - Complete Client Register with dedicated **Delivery Vault** manager to upload final deliverables per client.
@@ -214,7 +214,7 @@ Vfinfit provides all-in-one compliance packages live across both the Admin Panel
 - **Sign In**: Select the **[Kiosk / Employee]** tab in the login window.
 - **Walk-in Client Onboarding**: Onboard taxpayers in tier-2/tier-3 cities across India with queue tokens (\`#A-xx\`).
 - **Instant eKYC & OCR**: Scan Aadhaar and PAN cards with automatic field extraction.
-- **Commission Tracking**: Earn 10% primary commission per completed service with instant PayU payouts.
+- **Commission Tracking**: Earn 10% primary commission per completed service with instant Cashfree payouts.
 
 #### 3. Admin Workspace (For Compliance Officers & Management):
 - **Sign In**: Select the **[Admin Portal]** tab.

@@ -12,9 +12,16 @@
 const { createClient } = require('@supabase/supabase-js');
 const crypto = require('crypto');
 
-const SUPABASE_URL = 'https://soxsxeubcnmkmilgkhus.supabase.co';
+const SUPABASE_URL = process.env.SUPABASE_URL || 'https://soxsxeubcnmkmilgkhus.supabase.co';
 const SERVICE_ROLE_KEY =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNveHN4ZXViY25ta21pbGdraHVzIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4NDExNDA2NCwiZXhwIjoyMDk5NjkwMDY0fQ.PHp-5QWlbI8N5xshje6tXCFXH3L2s35fHhAYAhZs2fc';
+  process.env.SUPABASE_SECRET_KEY ||
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  process.env.SUPABASE_SERVICE_KEY;
+
+if (!SERVICE_ROLE_KEY) {
+  console.error('FATAL: SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY environment variable required.');
+  process.exit(1);
+}
 
 const sb = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },

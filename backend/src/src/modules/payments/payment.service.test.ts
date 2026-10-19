@@ -1,110 +1,91 @@
 import crypto from "node:crypto"
 import { describe, it, expect } from "vitest"
-import { payuInitHash, payuResponseHash, payuVerifyHash, payuRefundHash } from "./payment.service"
+import {
+    cashfreeSignature,
+    validCashfreeSignature,
+    assertValidPaymentTransition,
+    calculateAmounts,
+} from "./payment.service"
 
-// Golden vectors: each expected hex digest below was computed independently
-// (NOT by calling the function under test) via:
-//   node -e "console.log(require('crypto').createHash('sha512').update('...').digest('hex'))"
-// using the exact same pipe-delimited field concatenation documented in PayU's
-// hashing spec and mirrored in payment.service.ts. If someone changes the
-// field order/count in the source function, these tests will catch it.
-
-describe("payuInitHash", () => {
-    const key = "KEY123"
-    const txnid = "TXN001"
-    const amount = "100.00"
-    const productinfo = "Service A"
-    const firstname = "John"
-    const email = "john@example.com"
-    const udf1 = "SR123"
-    const salt = "SALT456"
-
-    it("matches an independently hand-computed SHA512 golden digest", () => {
-        // golden value computed via:
-        // node -e "console.log(require('crypto').createHash('sha512').update('KEY123|TXN001|100.00|Service A|John|john@example.com|SR123|||||||||||SALT456'.replaceAll('?','')).digest('hex'))"
-        const expected =
-            "059859430d3dcce11a6774704014ba295b1c0de3a317216f33f211c31ae6101453660edd9d7c7784714ddc96941501b8e2dd8dfa833ed08325f8be6b9197a208"
-        expect(payuInitHash(key, txnid, amount, productinfo, firstname, email, udf1, salt)).toBe(expected)
+describe("Cashfree Signature Verification", () => {
+    const secret = "test_cf_secret_key_12345"
+    const timestamp = Math.floor(Date.now() / 1000)
+    const rawBody = JSON.stringify({
+        data: {
+            order: { order_id: "VFIN_ORD_1001", order_amount: 1500.0 },
+            payment: { cf_payment_id: "CF_PAY_9988", payment_status: "SUCCESS" },
+        },
+        event_time: "2026-10-19T08:00:00Z",
+        type: "PAYMENT_SUCCESS_WEBHOOK",
     })
 
-    it("matches an independent re-implementation of the field concatenation", () => {
-        // SHA512(key|txnid|amount|productinfo|firstname|email|udf1|udf2|udf3|udf4|udf5||||||salt)
-        const fields = [key, txnid, amount, productinfo, firstname, email, udf1, "", "", "", "", "", "", "", "", "", salt]
-        const independentlyComputed = crypto.createHash("sha512").update(fields.join("|")).digest("hex")
-        expect(payuInitHash(key, txnid, amount, productinfo, firstname, email, udf1, salt)).toBe(independentlyComputed)
+    it("generates an HMAC-SHA256 base64 signature matching independent calculation", () => {
+        const expected = crypto
+            .createHmac("sha256", secret)
+            .update(String(timestamp) + rawBody)
+            .digest("base64")
+
+        const computed = cashfreeSignature(rawBody, timestamp, secret)
+        expect(computed).toBe(expected)
     })
 
-    it("changes when any field changes (sanity check against a trivially-true assertion)", () => {
-        const base = payuInitHash(key, txnid, amount, productinfo, firstname, email, udf1, salt)
-        const changed = payuInitHash(key, txnid, "200.00", productinfo, firstname, email, udf1, salt)
-        expect(changed).not.toBe(base)
-    })
-})
-
-describe("payuResponseHash", () => {
-    const salt = "SALT456"
-    const status = "success"
-    const udf1 = "SR123"
-    const email = "john@example.com"
-    const firstname = "John"
-    const productinfo = "Service A"
-    const amount = "100.00"
-    const txnid = "TXN001"
-    const key = "KEY123"
-
-    it("matches an independently hand-computed SHA512 golden digest", () => {
-        const expected =
-            "4a6edceb1e07a74cc624cd04690b80f6c4641f40f2b573b1040ae61d5f7348859f0c9d5bd75f8ca26165a1877f724712cdddd649a157bf3ce44a560ad6ddb354"
-        expect(payuResponseHash(salt, status, udf1, email, firstname, productinfo, amount, txnid, key)).toBe(expected)
+    it("validates a genuine webhook signature with timing-safe comparison", () => {
+        const signature = cashfreeSignature(rawBody, timestamp, secret)
+        const isValid = validCashfreeSignature(rawBody, timestamp, signature, secret)
+        expect(isValid).toBe(true)
     })
 
-    it("matches an independent re-implementation of the field concatenation", () => {
-        // SHA512(salt|status||||||udf5|udf4|udf3|udf2|udf1|email|firstname|productinfo|amount|txnid|key)
-        const fields = [salt, status, "", "", "", "", "", "", "", "", "", udf1, email, firstname, productinfo, amount, txnid, key]
-        const independentlyComputed = crypto.createHash("sha512").update(fields.join("|")).digest("hex")
-        expect(payuResponseHash(salt, status, udf1, email, firstname, productinfo, amount, txnid, key)).toBe(independentlyComputed)
+    it("rejects a tampered webhook body with identical timestamp and signature", () => {
+        const signature = cashfreeSignature(rawBody, timestamp, secret)
+        const tamperedBody = rawBody.replace("VFIN_ORD_1001", "VFIN_ORD_TAMPERED")
+        const isValid = validCashfreeSignature(tamperedBody, timestamp, signature, secret)
+        expect(isValid).toBe(false)
     })
 
-    it("a tampered status produces a different hash (catches a forged success response)", () => {
-        const real = payuResponseHash(salt, "success", udf1, email, firstname, productinfo, amount, txnid, key)
-        const tampered = payuResponseHash(salt, "failure", udf1, email, firstname, productinfo, amount, txnid, key)
-        expect(tampered).not.toBe(real)
+    it("rejects a modified signature", () => {
+        const signature = cashfreeSignature(rawBody, timestamp, secret)
+        const forgedSignature = signature.slice(0, -4) + "AAAA"
+        const isValid = validCashfreeSignature(rawBody, timestamp, forgedSignature, secret)
+        expect(isValid).toBe(false)
+    })
+
+    it("rejects an expired webhook timestamp (replay protection > 300s)", () => {
+        const staleTimestamp = Math.floor(Date.now() / 1000) - 301 // 301 seconds ago
+        const signature = cashfreeSignature(rawBody, staleTimestamp, secret)
+        const isValid = validCashfreeSignature(rawBody, staleTimestamp, signature, secret)
+        expect(isValid).toBe(false)
+    })
+
+    it("rejects a future timestamp (> 300s ahead)", () => {
+        const futureTimestamp = Math.floor(Date.now() / 1000) + 305
+        const signature = cashfreeSignature(rawBody, futureTimestamp, secret)
+        const isValid = validCashfreeSignature(rawBody, futureTimestamp, signature, secret)
+        expect(isValid).toBe(false)
+    })
+
+    it("fails closed when secret or body is empty", () => {
+        expect(validCashfreeSignature("", timestamp, "sig", secret)).toBe(false)
+        expect(validCashfreeSignature(rawBody, timestamp, "sig", "")).toBe(false)
+        expect(validCashfreeSignature(rawBody, timestamp, "", secret)).toBe(false)
     })
 })
 
-describe("payuVerifyHash", () => {
-    const key = "KEY123"
-    const txnid = "TXN001"
-    const salt = "SALT456"
-
-    it("matches an independently hand-computed SHA512 golden digest", () => {
-        const expected =
-            "1b00982d84dfdef14313f15617ab95b25323beecdc0391d1c05c6de8f580c0582e868c98ccb91cd8c46cf037d6177a4933a75391c6573052d09c3d9958048730"
-        expect(payuVerifyHash(key, txnid, salt)).toBe(expected)
+describe("Payment State Machine Validator", () => {
+    it("permits legal payment state transitions", () => {
+        expect(() => assertValidPaymentTransition("PENDING", "COMPLETED")).not.toThrow()
+        expect(() => assertValidPaymentTransition("PENDING", "FAILED")).not.toThrow()
+        expect(() => assertValidPaymentTransition("PENDING", "CANCELLED")).not.toThrow()
+        expect(() => assertValidPaymentTransition("CREATED", "PENDING")).not.toThrow()
+        expect(() => assertValidPaymentTransition("COMPLETED", "REFUNDED")).not.toThrow()
+        expect(() => assertValidPaymentTransition("COMPLETED", "PARTIALLY_REFUNDED")).not.toThrow()
+        expect(() => assertValidPaymentTransition("PARTIALLY_REFUNDED", "REFUNDED")).not.toThrow()
+        expect(() => assertValidPaymentTransition("COMPLETED", "COMPLETED")).not.toThrow() // idempotent
     })
 
-    it("matches an independent re-implementation: SHA512(key|verify_payment|txnid|salt)", () => {
-        const independentlyComputed = crypto.createHash("sha512").update(`${key}|verify_payment|${txnid}|${salt}`).digest("hex")
-        expect(payuVerifyHash(key, txnid, salt)).toBe(independentlyComputed)
-    })
-})
-
-describe("payuRefundHash", () => {
-    const key = "KEY123"
-    const txnid = "TXN001"
-    const salt = "SALT456"
-
-    it("matches an independently hand-computed SHA512 golden digest", () => {
-        const expected =
-            "4e390af5c61a093f2351b6de65a83a4ceb3ad8206b1f66892ff446d0b96dc74a4270c72668976a8ceb57447e71ce376b2ee25c406cc861d31b6e8215f9b38f61"
-        expect(payuRefundHash(key, txnid, salt)).toBe(expected)
-    })
-
-    it("matches an independent re-implementation: SHA512(key|cancel_refund_transaction|txnid|salt)", () => {
-        const independentlyComputed = crypto
-            .createHash("sha512")
-            .update(`${key}|cancel_refund_transaction|${txnid}|${salt}`)
-            .digest("hex")
-        expect(payuRefundHash(key, txnid, salt)).toBe(independentlyComputed)
+    it("rejects illegal backward or unauthorized payment state transitions", () => {
+        expect(() => assertValidPaymentTransition("COMPLETED", "PENDING")).toThrow(/Invalid payment state transition/)
+        expect(() => assertValidPaymentTransition("FAILED", "COMPLETED")).toThrow(/Invalid payment state transition/)
+        expect(() => assertValidPaymentTransition("REFUNDED", "COMPLETED")).toThrow(/Invalid payment state transition/)
+        expect(() => assertValidPaymentTransition("CANCELLED", "PENDING")).toThrow(/Invalid payment state transition/)
     })
 })

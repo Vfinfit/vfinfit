@@ -7,9 +7,11 @@ import { setupAuth } from "./modules/auth"
 import { resolveServices } from "./lib/framework/resolver"
 import { getSupabaseAdmin } from "./lib/utils/auth"
 import { initSentry, captureException } from "./lib/utils/sentry"
+import { validateEnv } from "./lib/config/env"
 import "./load-services"
 
 export function buildApp() {
+    validateEnv()
     initSentry()
 
     const app = Fastify({

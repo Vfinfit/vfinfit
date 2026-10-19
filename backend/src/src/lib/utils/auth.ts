@@ -17,11 +17,14 @@ function initializeSupabase(): SupabaseClient {
     if (adminClient) return adminClient;
 
     const url = process.env.SUPABASE_URL;
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const serviceKey =
+        process.env.SUPABASE_SECRET_KEY ||
+        process.env.SUPABASE_SERVICE_ROLE_KEY ||
+        process.env.SUPABASE_SERVICE_KEY;
 
     if (!url || !serviceKey) {
         throw new Error(
-            "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set in the environment."
+            "SUPABASE_URL and SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY) must be set in the environment."
         );
     }
 

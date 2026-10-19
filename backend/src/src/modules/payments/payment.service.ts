@@ -10,38 +10,49 @@ import type { Ctx } from "@/lib/framework/ctx"
 import type { Prisma } from "../../../prisma/generated/prisma"
 import crypto from "crypto"
 
-// ── PayU helpers ─────────────────────────────────────────────────────────────
+// ── Cashfree Payment Gateway Helpers ──────────────────────────────────────────
 
-export function payuInitHash(key: string, txnid: string, amount: string, productinfo: string, firstname: string, email: string, udf1: string, salt: string): string {
-    // SHA512(key|txnid|amount|productinfo|firstname|email|udf1|udf2|udf3|udf4|udf5||||||salt)
-    const fields = [key, txnid, amount, productinfo, firstname, email, udf1, "", "", "", "", "", "", "", "", "", salt]
-    return crypto.createHash("sha512").update(fields.join("|")).digest("hex")
+export function cashfreeConfig() {
+    const mode = process.env.CASHFREE_ENV === "production" ? "production" : "sandbox"
+    const baseUrl = process.env.CASHFREE_API_BASE_URL || (mode === "production" ? "https://api.cashfree.com/pg" : "https://sandbox.cashfree.com/pg")
+    return {
+        enabled: process.env.CASHFREE_ENABLED !== "false",
+        mode,
+        appId: process.env.CASHFREE_APP_ID || process.env.CASHFREE_CLIENT_ID || "",
+        secret: process.env.CASHFREE_SECRET_KEY || process.env.CASHFREE_CLIENT_SECRET || "",
+        baseUrl,
+    }
 }
 
-export function payuResponseHash(salt: string, status: string, udf1: string, email: string, firstname: string, productinfo: string, amount: string, txnid: string, key: string): string {
-    // SHA512(salt|status||||||udf5|udf4|udf3|udf2|udf1|email|firstname|productinfo|amount|txnid|key)
-    const fields = [salt, status, "", "", "", "", "", "", "", "", "", udf1, email, firstname, productinfo, amount, txnid, key]
-    return crypto.createHash("sha512").update(fields.join("|")).digest("hex")
+export function cashfreeSignature(body: string, timestamp: string | number, secret: string): string {
+    return crypto.createHmac("sha256", secret).update(String(timestamp) + body).digest("base64")
 }
 
-export function payuVerifyHash(key: string, txnid: string, salt: string): string {
-    // SHA512(key|verify_payment|txnid|salt)
-    return crypto.createHash("sha512").update(`${key}|verify_payment|${txnid}|${salt}`).digest("hex")
+export function validCashfreeSignature(body: string, timestamp: string | number, supplied: string, secret: string): boolean {
+    if (!body || !timestamp || !supplied || !secret) return false
+    const ts = Number(timestamp)
+    const now = Date.now() / 1000
+    // Max clock skew: 300 seconds (5 minutes)
+    if (isNaN(ts) || Math.abs(now - ts) > 300) return false
+    const expected = Buffer.from(cashfreeSignature(body, timestamp, secret))
+    const received = Buffer.from(String(supplied))
+    return expected.length === received.length && crypto.timingSafeEqual(expected, received)
 }
 
-// SECURITY/CORRECTNESS CAVEAT: PayU's refund ("cancel_refund_transaction") hash
-// field order is NOT documented anywhere in this codebase, and there's no live
-// sandbox access in this environment to verify it empirically. This mirrors the
-// `verify_payment` pattern (SHA512(key|command|var1|salt)) which IS confirmed
-// correct elsewhere in this file. Per PayU's published merchant postservice docs
-// the refund command also uses var1=mihpayid in the same key|command|var1|salt
-// shape, so this is implemented as a best-effort match — but it has NOT been
-// validated against PayU's live refund API. Verify this exact hash field order
-// (and whether a var2 amount field is required in the hash) against PayU's
-// current refund API docs / sandbox before relying on this in production.
-export function payuRefundHash(key: string, txnid: string, salt: string): string {
-    // Best-effort: SHA512(key|cancel_refund_transaction|var1|salt) — var1 = mihpayid
-    return crypto.createHash("sha512").update(`${key}|cancel_refund_transaction|${txnid}|${salt}`).digest("hex")
+export function assertValidPaymentTransition(current: string, next: string): void {
+    const allowed: Record<string, string[]> = {
+        PENDING: ["COMPLETED", "FAILED", "CANCELLED"],
+        CREATED: ["PENDING", "COMPLETED", "FAILED", "CANCELLED"],
+        COMPLETED: ["PARTIALLY_REFUNDED", "REFUNDED"],
+        PARTIALLY_REFUNDED: ["REFUNDED"],
+        FAILED: [],
+        CANCELLED: [],
+        REFUNDED: [],
+    }
+    if (current === next) return
+    if (!allowed[current] || !allowed[current].includes(next)) {
+        throw new Error(`Invalid payment state transition from ${current} to ${next}`)
+    }
 }
 
 // Helper: calculate totals from pricing tier
@@ -489,14 +500,14 @@ export class PaymentService {
         }
     }
 
-    // POST /payments/payu/initiate — Agent or Customer
-    // Returns form params for the frontend to submit directly to PayU
-    @Route("post", "/payments/payu/initiate")
-    async initiatePayuPayment(c: Ctx) {
+    // POST /payments/cashfree/initiate — Agent or Customer
+    // Creates Cashfree order using server-authoritative invoice amount
+    @Route("post", "/payments/cashfree/initiate")
+    async initiateCashfreePayment(c: Ctx) {
         try {
-            await requireAuth(c)
+            const user = await requireAuth(c)
             const body = await c.req.json()
-            const { paymentId } = body
+            const { paymentId, returnUrl } = body
             if (!paymentId) return fail(c, "paymentId is required", 400)
 
             const payment = await db.payment.findUnique({
@@ -506,314 +517,235 @@ export class PaymentService {
                     serviceRequest: { include: { service: true } }
                 }
             })
-            if (!payment) return fail(c, "Payment not found", 404)
-            if (payment.status === "COMPLETED") return fail(c, "Payment already completed", 400)
+            if (!payment) return fail(c, "Payment record not found", 404)
+            if (payment.status === "COMPLETED") return fail(c, "Payment is already completed", 400)
+
+            // Authoritative check on customer ownership / kiosk scoping
+            if (user.role === "CUSTOMER") {
+                const customer = await resolveOwnCustomer(user)
+                if (!customer || payment.customerId !== customer.id) {
+                    return fail(c, "Access denied: this payment does not belong to your account", 403)
+                }
+            } else if (user.role === "AGENT") {
+                const kiosk = await resolveAgentKiosk(user)
+                if (!kiosk || payment.serviceRequest?.submittedByKioskId !== kiosk.id) {
+                    return fail(c, "Access denied: this payment does not belong to your kiosk", 403)
+                }
+            }
 
             const finalTotal = Number(payment.totalAmount)
-            if (finalTotal <= 0) return fail(c, "Invalid payment amount", 400)
+            if (finalTotal <= 0 || isNaN(finalTotal)) return fail(c, "Invalid payment amount", 400)
 
-            const key = process.env.PAYU_KEY!
-            const salt = process.env.PAYU_SALT!
-            const txnid = `FF${paymentId.replace(/-/g, "").slice(0, 16)}${Date.now()}`
-            const amount = finalTotal.toFixed(2)
-            const productinfo = payment.serviceRequest?.service?.name ?? "FinFit Service"
+            const cfg = cashfreeConfig()
+            if (!cfg.enabled || !cfg.appId || !cfg.secret) {
+                console.error("[Cashfree] Missing CASHFREE_APP_ID / CASHFREE_SECRET_KEY.")
+                return fail(c, "Payment gateway configuration error. Please contact support.", 503)
+            }
 
+            // Generate deterministic orderId with paymentId prefix
+            const orderId = `VFIN_${paymentId.replace(/-/g, "").slice(0, 16)}_${Date.now()}`
             const customer = payment.customer
-            const firstname = ((customer?.user?.name ?? customer?.name) ?? "Customer").split(" ")[0]
-            const email = customer?.user?.email ?? customer?.email ?? "noreply@finfit.in"
-            const phone = customer?.user?.phone ?? customer?.phone ?? ""
+            const customerId = customer?.user?.id ?? customer?.id ?? user.id
+            const customerName = (customer?.user?.name ?? customer?.name ?? "Customer").trim()
+            const customerEmail = customer?.user?.email ?? customer?.email ?? "support@vfinfit.com"
+            const customerPhone = String(customer?.user?.phone ?? customer?.phone ?? "9999999999").replace(/\D/g, "").slice(-10) || "9999999999"
 
-            // udf1 carries serviceRequestId so the callback knows where to redirect
-            const udf1 = payment.serviceRequestId
-
-            const hash = payuInitHash(key, txnid, amount, productinfo, firstname, email, udf1, salt)
-
-            // Store txnid so we can look up the payment in the callback
-            await db.payment.update({ where: { id: paymentId }, data: { gatewayOrderId: txnid } })
-
-            // surl/furl point directly to the frontend /payu-callback page with txnid and
-            // paymentId already in the query string. PayU redirects the popup browser straight
-            // there via an auto-submitting HTML POST form — the page itself only reads GET
-            // query params, so a route.ts POST handler there 303-redirects to the same URL as
-            // a GET before the page renders (see finfint-dashboard/src/app/payu-callback/route.ts).
             const frontendUrl = process.env.FRONTEND_URL ?? "http://localhost:3000"
-            const callbackUrl = `${frontendUrl}/payu-callback?txnid=${encodeURIComponent(txnid)}&paymentId=${encodeURIComponent(paymentId)}`
-            const payuUrl = `${process.env.PAYU_BASE_URL}/_payment`
+            const defaultReturnUrl = returnUrl || `${frontendUrl}/client?cashfree_order_id=${encodeURIComponent(orderId)}`
+            const notifyUrl = `${frontendUrl}/api/cashfree/webhook`
+
+            // Call Cashfree PG Order API with x-idempotency-key
+            const response = await fetch(`${cfg.baseUrl}/orders`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "x-api-version": "2023-08-01",
+                    "x-client-id": cfg.appId,
+                    "x-client-secret": cfg.secret,
+                    "x-idempotency-key": paymentId,
+                },
+                body: JSON.stringify({
+                    order_id: orderId,
+                    order_amount: finalTotal,
+                    order_currency: "INR",
+                    customer_details: {
+                        customer_id: customerId,
+                        customer_name: customerName,
+                        customer_email: customerEmail,
+                        customer_phone: customerPhone,
+                    },
+                    order_meta: {
+                        return_url: defaultReturnUrl,
+                        notify_url: notifyUrl,
+                    },
+                    order_note: `vFINFIT Service Request: ${payment.serviceRequest?.service?.name ?? payment.serviceRequestId}`,
+                }),
+                signal: AbortSignal.timeout(15000),
+            })
+
+            const cfData = (await response.json().catch(() => ({}))) as Record<string, any>
+            if (!response.ok || !cfData.payment_session_id) {
+                console.error("[Cashfree Initiate Error]:", cfData)
+                return fail(c, cfData.message || "Cashfree could not create payment order", response.status || 502)
+            }
+
+            // Update database with orderId
+            await db.payment.update({
+                where: { id: paymentId },
+                data: { gatewayOrderId: orderId }
+            })
 
             return ok(c, {
-                payuUrl,
-                formParams: { key, txnid, amount, productinfo, firstname, email, phone, udf1, surl: callbackUrl, furl: callbackUrl, hash }
+                orderId,
+                paymentSessionId: cfData.payment_session_id,
+                mode: cfg.mode,
+                amount: finalTotal,
+                currency: "INR"
             })
         } catch (e) {
             if (isAuthError(e)) return e.response
-            console.error("[PayU Initiate Error]:", e)
-            return fail(c, "Internal server error", 500)
+            console.error("[Cashfree Initiate Exception]:", e)
+            return fail(c, "Internal server error initiating payment", 500)
         }
     }
 
-    // POST /payments/payu/verify — public: called by /payu-callback page after PayU redirects back
-    @Route("post", "/payments/payu/verify")
-    async verifyPayuBoltPayment(c: Ctx) {
+    // POST /payments/cashfree/verify — public or authenticated
+    @Route("post", "/payments/cashfree/verify")
+    async verifyCashfreePayment(c: Ctx) {
         try {
-            const { txnid } = await c.req.json()
-            if (!txnid) return fail(c, "txnid is required", 400)
+            await requireAuth(c)
+            const { orderId } = await c.req.json()
+            if (!orderId) return fail(c, "orderId is required", 400)
 
-            const key = process.env.PAYU_KEY!
-            const salt = process.env.PAYU_SALT!
-            const payuBaseUrl = process.env.PAYU_BASE_URL!
+            const cfg = cashfreeConfig()
+            if (!cfg.appId || !cfg.secret) {
+                return fail(c, "Payment gateway configuration error", 503)
+            }
 
-            const payment = await db.payment.findFirst({ where: { gatewayOrderId: txnid }, select: { id: true, status: true } })
-            if (!payment) return fail(c, "Payment not found", 404)
+            const payment = await db.payment.findFirst({
+                where: { gatewayOrderId: orderId },
+                select: { id: true, status: true, totalAmount: true }
+            })
+            if (!payment) return fail(c, "Payment record not found", 404)
 
-            // Already COMPLETED — idempotent success (webhook/callback may have already run)
             if (payment.status === "COMPLETED") {
-                return ok(c, { success: true, status: "success", alreadyCompleted: true })
+                return ok(c, { success: true, status: "COMPLETED", alreadyCompleted: true })
             }
 
-            // Call PayU's verify_payment API to confirm the transaction server-to-server
-            const verifyHash = payuVerifyHash(key, txnid, salt)
-            const verifyRes = await fetch(`${payuBaseUrl}/merchant/postservice.php?form=2`, {
-                method: "POST",
-                headers: { "Content-Type": "application/x-www-form-urlencoded" },
-                body: new URLSearchParams({ key, command: "verify_payment", var1: txnid, hash: verifyHash })
+            // Call Cashfree API GET /orders/{order_id}
+            const orderRes = await fetch(`${cfg.baseUrl}/orders/${encodeURIComponent(orderId)}`, {
+                headers: {
+                    "x-api-version": "2023-08-01",
+                    "x-client-id": cfg.appId,
+                    "x-client-secret": cfg.secret,
+                },
+                signal: AbortSignal.timeout(15000),
             })
-            const verifyData = await verifyRes.json() as any
-            console.log("[PayU Verify] Raw response for txnid", txnid, ":", JSON.stringify(verifyData).slice(0, 500))
+            const orderData = (await orderRes.json().catch(() => ({}))) as Record<string, any>
 
-            const txnDetail = verifyData?.transaction_details?.[txnid]
-            const mihpayid: string = txnDetail?.mihpayid ?? ""
-
-            // "Transaction is already in terminal state" or similar PayU errors mean the txn was
-            // already processed externally (e.g. webhook beat us here). Re-check DB status before
-            // deciding outcome — never mark FAILED without PayU explicitly saying "failure".
-            if (!txnDetail || verifyData?.status === "0" || verifyData?.status === 0) {
-                console.warn("[PayU Verify] No txnDetail or error status from PayU for txnid:", txnid, "| msg:", verifyData?.msg)
-                // Re-read fresh in case webhook already finalized it between our earlier read and now
-                const fresh = await db.payment.findFirst({ where: { gatewayOrderId: txnid }, select: { id: true, status: true } })
-                if (fresh?.status === "COMPLETED") {
-                    return ok(c, { success: true, status: "success", alreadyCompleted: true })
-                }
-                // PayU returned ambiguous response — return pending so frontend can retry rather than
-                // falsely marking the payment failed.
-                return ok(c, { success: false, status: "pending", msg: verifyData?.msg ?? "Verification pending" })
-            }
-
-            const txnStatus: string = txnDetail.status ?? "failure"
-
-            await db.$transaction(async (tx) => {
-                await finalizePayment(tx, payment.id, {
-                    status: txnStatus === "success" ? "COMPLETED" : "FAILED",
-                    gatewayPaymentId: mihpayid || undefined,
-                    gatewayResponse: verifyData,
+            if (orderData.order_status === "PAID") {
+                // Fetch payment details to obtain cf_payment_id
+                const paymentsRes = await fetch(`${cfg.baseUrl}/orders/${encodeURIComponent(orderId)}/payments`, {
+                    headers: {
+                        "x-api-version": "2023-08-01",
+                        "x-client-id": cfg.appId,
+                        "x-client-secret": cfg.secret,
+                    },
+                    signal: AbortSignal.timeout(15000),
                 })
-            })
-
-            return ok(c, { success: txnStatus === "success", status: txnStatus })
-        } catch (e) {
-            console.error("[PayU Bolt Verify Error]:", e)
-            return fail(c, "Internal server error", 500)
-        }
-    }
-
-    // POST /payments/payu/callback — PayU surl/furl handler
-    // Processes the payment, then redirects the browser popup to the frontend /payu-callback page.
-    @Route("post", "/payments/payu/callback")
-    async payuCallback(c: Ctx) {
-        const frontendUrl = process.env.FRONTEND_URL ?? "http://localhost:3000"
-
-        const redirectTo = (txnid: string, paymentId: string) =>
-            c.redirect(`${frontendUrl}/payu-callback?txnid=${encodeURIComponent(txnid)}&paymentId=${encodeURIComponent(paymentId)}`, 302)
-
-        try {
-            const body = await c.req.parseBody()
-            const txnid = (body.txnid as string) || ""
-            const mihpayid = (body.mihpayid as string) || ""
-            const status = (body.status as string) || ""
-            const hash = (body.hash as string) || ""
-            const amount = (body.amount as string) || ""
-            const firstname = (body.firstname as string) || ""
-            const email = (body.email as string) || ""
-            const productinfo = (body.productinfo as string) || ""
-            const udf1 = (body.udf1 as string) || ""
-
-            const salt = process.env.PAYU_SALT!
-            const key = process.env.PAYU_KEY!
-
-            const expectedHash = payuResponseHash(salt, status, udf1, email, firstname, productinfo, amount, txnid, key)
-            if (expectedHash !== hash) {
-                console.error("[PayU Callback] Hash mismatch for txnid:", txnid)
-                const p = await db.payment.findFirst({ where: { gatewayOrderId: txnid }, select: { id: true } })
-                return redirectTo(txnid, p?.id ?? "")
-            }
-
-            const existing = await db.payment.findFirst({ where: { gatewayOrderId: txnid }, select: { id: true } })
-            if (!existing) return redirectTo(txnid, "")
-            const paymentId = existing.id
-
-            await db.$transaction(async (tx) => {
-                await finalizePayment(tx, paymentId, {
-                    status: status === "success" ? "COMPLETED" : "FAILED",
-                    gatewayPaymentId: mihpayid || undefined,
-                    gatewayResponse: body,
-                })
-            })
-
-            return redirectTo(txnid, paymentId)
-        } catch (e) {
-            console.error("[PayU Callback Error]:", e)
-            return redirectTo("", "")
-        }
-    }
-
-    // POST /payments/webhook — PayU server-to-server webhook
-    // Handles three payload formats per PayU docs:
-    //   • Payment success/failure → form-urlencoded (application/x-www-form-urlencoded)
-    //   • Refund events          → JSON  { action: "refund", ... }
-    //   • Dispute events         → JSON  { type: "payments", event: "dispute", ... }
-    @Route("post", "/payments/webhook")
-    async paymentWebhook(c: Ctx) {
-        // Always return 200 so PayU doesn't keep retrying on transient errors.
-        try {
-            const ct = c.req.header("content-type") ?? ""
-
-            // ── Form-urlencoded: payment success / failure ──────────────────────
-            if (ct.includes("application/x-www-form-urlencoded")) {
-                const body = await c.req.parseBody()
-                const txnid = (body.txnid as string) || ""
-                const mihpayid = (body.mihpayid as string) || ""
-                const status = (body.status as string) || ""
-                const hash = (body.hash as string) || ""
-                const amount = (body.amount as string) || ""
-                const firstname = (body.firstname as string) || ""
-                const email = (body.email as string) || ""
-                const productinfo = (body.productinfo as string) || ""
-                const udf1 = (body.udf1 as string) || ""
-
-                const salt = process.env.PAYU_SALT!
-                const key = process.env.PAYU_KEY!
-
-                // Verify reverse hash per PayU docs
-                const expectedHash = payuResponseHash(salt, status, udf1, email, firstname, productinfo, amount, txnid, key)
-                if (expectedHash !== hash) {
-                    console.error("[PayU Webhook] Hash mismatch for txnid:", txnid)
-                    return c.json({ received: true }) // 200 to stop retries
-                }
+                const paymentsList = (await paymentsRes.json().catch(() => [])) as any[]
+                const successfulPayment = Array.isArray(paymentsList)
+                    ? paymentsList.find(p => p.payment_status === "SUCCESS") || paymentsList[0]
+                    : null
+                const cfPaymentId = successfulPayment?.cf_payment_id ? String(successfulPayment.cf_payment_id) : undefined
 
                 await db.$transaction(async (tx) => {
-                    const payment = await tx.payment.findFirst({ where: { gatewayOrderId: txnid }, select: { id: true } })
-                    if (!payment) return
                     await finalizePayment(tx, payment.id, {
-                        status: status === "success" ? "COMPLETED" : "FAILED",
-                        gatewayPaymentId: mihpayid || undefined,
-                        gatewayResponse: body,
+                        status: "COMPLETED",
+                        gatewayPaymentId: cfPaymentId,
+                        gatewayResponse: orderData,
                     })
                 })
-
-                return c.json({ received: true })
+                return ok(c, { success: true, status: "COMPLETED" })
             }
 
-            // ── JSON: refund or dispute ─────────────────────────────────────────
-            const body = await c.req.json()
+            return ok(c, { success: false, status: orderData.order_status || "PENDING" })
+        } catch (e) {
+            if (isAuthError(e)) return e.response
+            console.error("[Cashfree Verify Error]:", e)
+            return fail(c, "Internal server error verifying payment", 500)
+        }
+    }
 
-            // SECURITY: PayU's JSON webhook payloads (refund / dispute) are not documented anywhere
-            // in this codebase, and there's no live sandbox access here to empirically determine the
-            // real signing scheme. PayU's form-urlencoded payment webhook signs with a well-known
-            // reverse-hash (verified above) — but it's NOT confirmed whether the JSON refund/dispute
-            // webhooks reuse that same per-field hash, a different field set, or a shared-secret
-            // header instead. Below is a best-effort check: if a `hash` field is present, verify it
-            // against the SHA512(salt|...other known fields...|key) pattern using only the field
-          // names this code already reads off these specific payloads. If `hash` is ABSENT, there is
-            // NO verification at all on this branch — that is a real gap, not a false sense of safety.
-            // CONFIRM PayU's actual dispute/refund webhook signing mechanism (hash field order, or a
-            // shared-secret header) before relying on this in production.
-            function verifyJsonWebhookHashBestEffort(fields: string[], providedHash: string | undefined): boolean {
-                if (!providedHash) return false
-                const salt = process.env.PAYU_SALT!
-                const key = process.env.PAYU_KEY!
-                const computed = crypto.createHash("sha512").update([salt, ...fields, key].join("|")).digest("hex")
-                return computed === providedHash
+    // POST /payments/cashfree/webhook & POST /payments/webhook — Cashfree Server-to-Server Webhook
+    @Route("post", "/payments/cashfree/webhook")
+    @Route("post", "/payments/webhook")
+    async cashfreeWebhook(c: Ctx) {
+        try {
+            const rawBody = await c.req.text()
+            const timestamp = c.req.header("x-webhook-timestamp") || ""
+            const suppliedSig = c.req.header("x-webhook-signature") || ""
+            const cfg = cashfreeConfig()
+
+            if (!cfg.enabled || !cfg.secret) {
+                console.error("[Cashfree Webhook] Gateway disabled or secret unconfigured.")
+                return fail(c, "Payment gateway unconfigured", 500)
             }
 
-            // Refund event: { action: "refund", merchantTxnId, status, amt, mihpayid, hash? }
-            if (body.action === "refund") {
-                const txnid = (body.merchantTxnId as string) || ""
-                const status = (body.status as string) || ""
-                const amt = parseFloat((body.amt as string) || "0")
-                const gatewayPaymentId = (body.mihpayid as string) || ""
-                const providedHash = body.hash as string | undefined
+            if (!validCashfreeSignature(rawBody, timestamp, suppliedSig, cfg.secret)) {
+                console.error("[Cashfree Webhook] Signature verification failed or expired.")
+                return fail(c, "Invalid or expired webhook signature", 401)
+            }
 
-                const hashOk = verifyJsonWebhookHashBestEffort([status, txnid, String(amt), gatewayPaymentId], providedHash)
-                if (!hashOk) {
-                    console.error(`[PayU Webhook] Refund event signature NOT verified (no confirmed PayU scheme) — txnid: ${txnid}. Processing is SKIPPED until a verified scheme is wired in.`)
-                    return c.json({ received: true })
-                }
+            let payload: Record<string, any> = {}
+            try {
+                payload = JSON.parse(rawBody)
+            } catch (err) {
+                return fail(c, "Malformed webhook JSON payload", 400)
+            }
 
-                const payment = await db.payment.findFirst({ where: { gatewayOrderId: txnid } })
-                if (payment && status === "success") {
-                    const isPartial = amt < Number(payment.totalAmount)
-                    await db.payment.update({
-                        where: { id: payment.id },
-                        data: {
-                            status: isPartial ? "PARTIALLY_REFUNDED" : "REFUNDED",
-                            refundAmount: amt,
-                            refundedAt: new Date(),
-                            gatewayPaymentId,
-                            gatewayResponse: body as Prisma.InputJsonValue
-                        }
+            const paymentData = payload.data?.payment || {}
+            const orderData = payload.data?.order || {}
+            const orderId = String(orderData.order_id || paymentData.order_id || "")
+            const cfPaymentId = paymentData.cf_payment_id ? String(paymentData.cf_payment_id) : undefined
+            const paymentStatus = paymentData.payment_status || orderData.order_status || ""
+
+            if (!orderId) {
+                return fail(c, "Missing order_id in webhook payload", 400)
+            }
+
+            if (paymentStatus === "SUCCESS" || paymentStatus === "PAID") {
+                await db.$transaction(async (tx) => {
+                    const payment = await tx.payment.findFirst({
+                        where: { gatewayOrderId: orderId },
+                        select: { id: true, status: true }
                     })
-                    console.log(`[PayU Webhook] Refund processed for txnid: ${txnid}, amount: ${amt}`)
-                } else if (payment && status === "failure") {
-                    console.warn(`[PayU Webhook] Refund failed for txnid: ${txnid}`)
-                }
-                return c.json({ received: true })
-            }
-
-            // Dispute event: { type: "payments", event: "dispute", txn_id, cb_id, cb_status, cb_amount, hash? }
-            if (body.type === "payments" && body.event === "dispute") {
-                const txnId = (body.txn_id as string) || ""
-                const providedHash = body.hash as string | undefined
-                const hashOk = verifyJsonWebhookHashBestEffort(
-                    [txnId, String(body.cb_id ?? ""), String(body.cb_status ?? ""), String(body.cb_amount ?? "")],
-                    providedHash
-                )
-                if (!hashOk) {
-                    console.error(`[PayU Webhook] Dispute event signature NOT verified (no confirmed PayU scheme) — txn_id: ${txnId}. Processing is SKIPPED until a verified scheme is wired in.`)
-                    return c.json({ received: true })
-                }
-
-                console.warn(`[PayU Webhook] Dispute raised — txn_id: ${txnId}, cb_id: ${body.cb_id}, status: ${body.cb_status}, amount: ${body.cb_amount}`)
-
-                // Resolve the payment via gatewayOrderId or gatewayPaymentId matching txn_id
-                const disputedPayment = await db.payment.findFirst({
-                    where: { OR: [{ gatewayOrderId: txnId }, { gatewayPaymentId: txnId }] }
+                    if (!payment) {
+                        console.warn(`[Cashfree Webhook] No payment found for order: ${orderId}`)
+                        return
+                    }
+                    assertValidPaymentTransition(payment.status, "COMPLETED")
+                    await finalizePayment(tx, payment.id, {
+                        status: "COMPLETED",
+                        gatewayPaymentId: cfPaymentId,
+                        gatewayResponse: payload,
+                    })
                 })
-
-                if (disputedPayment) {
-                    await db.paymentDispute.create({
-                        data: {
-                            paymentId: disputedPayment.id,
-                            gatewayDisputeId: (body.cb_id as string) ?? null,
-                            status: (body.cb_status as string) ?? null,
-                            amount: body.cb_amount !== undefined ? parseFloat(String(body.cb_amount)) : null,
-                            rawPayload: body as Prisma.InputJsonValue,
-                            notifiedAdminAt: null,
-                        }
-                    })
-                    // TODO(next): wire src/lib/utils/notify/email.ts once available, to notify admin of this dispute
-                } else {
-                    console.error(`[PayU Webhook] Dispute event received but no matching Payment found for txn_id: ${txnId} — dispute NOT persisted.`)
-                }
-
-                return c.json({ received: true })
             }
 
-            // Unknown event — log and acknowledge
-            console.log("[PayU Webhook] Unknown event received:", JSON.stringify(body).slice(0, 200))
             return c.json({ received: true })
         } catch (e) {
-            console.error("[PayU Webhook Error]:", e)
-            return c.json({ received: true }) // Always 200 to prevent PayU retries
+            console.error("[Cashfree Webhook Error]:", e)
+            return fail(c, "Internal server error processing webhook", 500)
         }
+    }
+
+    // Deprecated PayU routes fail closed with HTTP 410 Gone
+    @Route("post", "/payments/payu/initiate")
+    @Route("post", "/payments/payu/verify")
+    @Route("post", "/payments/payu/callback")
+    async payuDecommissioned(c: Ctx) {
+        return fail(c, "PayU gateway is permanently decommissioned. Cashfree Payments is the sole active payment provider.", 410)
     }
 
     // 94. GET /payments — role-scoped
@@ -828,6 +760,10 @@ export class PaymentService {
                 const customer = await db.customer.findUnique({ where: { userId: user.id } })
                 if (!customer) return ok(c, paginatedResponse([], 0, { page, limit, skip }))
                 where.customerId = customer.id
+            } else if (user.role === "AGENT") {
+                const kiosk = await resolveAgentKiosk(user)
+                if (!kiosk) return ok(c, paginatedResponse([], 0, { page, limit, skip }))
+                where.serviceRequest = { submittedByKioskId: kiosk.id }
             }
 
             const status = c.req.query("status")

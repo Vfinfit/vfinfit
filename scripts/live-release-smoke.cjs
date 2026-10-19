@@ -14,9 +14,13 @@ for (const line of fs.readFileSync('extra.env', 'utf8').split(/\r?\n/)) {
 
 const base = String(process.env.LIVE_TEST_BASE_URL || '').replace(/\/$/, '');
 if (!/^https:\/\//.test(base)) throw new Error('LIVE_TEST_BASE_URL must be an HTTPS deployment URL.');
-const admin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
-  auth: { autoRefreshToken: false, persistSession: false },
-});
+const admin = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY,
+  {
+    auth: { autoRefreshToken: false, persistSession: false },
+  }
+);
 const runId = Date.now().toString(36);
 const suffix = '@vfinfit.invalid';
 const roles = [

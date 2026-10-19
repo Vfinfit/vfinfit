@@ -55,23 +55,23 @@ const mockDB = {
   users: [
     { id: "usr_admin_01", name: "Alexander Vance", email: "admin@finfit.io", phone: "+91 9876543210", role: "ADMIN", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-01-10" },
     { id: "usr_agent_01", name: "Rajesh Kumar", email: "kiosk_delhi@finfit.io", phone: "+91 9811223344", role: "AGENT", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-02-01" },
-    { id: "usr_cust_01", name: "Poonam Kumari", email: "pinamkumari141973@gmail.com", phone: "+91 9905358031", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-01" },
-    { id: "usr_cust_02", name: "Variz Singh", email: "singh.variz31@gmail.com", phone: "+91 9905358035", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-05" },
-    { id: "usr_cust_03", name: "Little Petals", email: "petalslittle00@gmail.com", phone: "+91 9876501234", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-10" },
-    { id: "usr_cust_04", name: "Student Client 24BCS10978", email: "24bcs10978@gmail.com", phone: "+91 9812345678", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-15" },
-    { id: "usr_cust_05", name: "Ease AI Automation", email: "ease.aitomation.ai@gmail.com", phone: "+91 9711223344", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-20" },
-    { id: "usr_cust_06", name: "Variz Singh Direct", email: "varizsingh31@gmail.com", phone: "+91 9905358036", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-25" },
+    { id: "usr_cust_01", name: "Demo Client 1", email: "client.demo1@finfit.in", phone: "+91 9800000001", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-01" },
+    { id: "usr_cust_02", name: "Demo Client 2", email: "client.demo2@finfit.in", phone: "+91 9800000002", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-05" },
+    { id: "usr_cust_03", name: "Little Petals", email: "client.demo3@finfit.in", phone: "+91 9876501234", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-10" },
+    { id: "usr_cust_04", name: "Student Client 24BCS10978", email: "client.demo4@finfit.in", phone: "+91 9812345678", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-15" },
+    { id: "usr_cust_05", name: "Ease AI Automation", email: "client.demo5@finfit.in", phone: "+91 9711223344", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-20" },
+    { id: "usr_cust_06", name: "Demo Client 6", email: "client.demo6@finfit.in", phone: "+91 9800000003", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-03-25" },
     { id: "usr_cust_07", name: "Rahul Sharma", email: "rahul.sharma@example.com", phone: "+91 9988776655", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: true, createdAt: "2026-04-01" },
     { id: "usr_cust_08", name: "Priya Malhotra", email: "priya.malhotra@example.com", phone: "+91 9811002233", role: "CUSTOMER", emailVerified: true, phoneNumberVerified: false, createdAt: "2026-04-10" }
   ],
 
   customers: [
-    { id: "cust_01", userId: "usr_cust_01", name: "Poonam Kumari", email: "pinamkumari141973@gmail.com", phone: "+91 9905358031", referralSource: "AGENT", referredByKioskId: "kiosk_delhi_01", createdAt: "2026-03-01" },
-    { id: "cust_02", userId: "usr_cust_02", name: "Variz Singh", email: "singh.variz31@gmail.com", phone: "+91 9905358035", referralSource: "KIOSK", referredByKioskId: "kiosk_delhi_01", createdAt: "2026-03-05" },
-    { id: "cust_03", userId: "usr_cust_03", name: "Little Petals", email: "petalslittle00@gmail.com", phone: "+91 9876501234", referralSource: "DIRECT", referredByKioskId: null, createdAt: "2026-03-10" },
-    { id: "cust_04", userId: "usr_cust_04", name: "Student Client 24BCS10978", email: "24bcs10978@gmail.com", phone: "+91 9812345678", referralSource: "SELF", referredByKioskId: null, createdAt: "2026-03-15" },
-    { id: "cust_05", userId: "usr_cust_05", name: "Ease AI Automation", email: "ease.aitomation.ai@gmail.com", phone: "+91 9711223344", referralSource: "DIRECT", referredByKioskId: null, createdAt: "2026-03-20" },
-    { id: "cust_06", userId: "usr_cust_06", name: "Variz Singh Direct", email: "varizsingh31@gmail.com", phone: "+91 9905358036", referralSource: "AGENT", referredByKioskId: "kiosk_mumbai_02", createdAt: "2026-03-25" },
+    { id: "cust_01", userId: "usr_cust_01", name: "Demo Client 1", email: "client.demo1@finfit.in", phone: "+91 9800000001", referralSource: "AGENT", referredByKioskId: "kiosk_delhi_01", createdAt: "2026-03-01" },
+    { id: "cust_02", userId: "usr_cust_02", name: "Demo Client 2", email: "client.demo2@finfit.in", phone: "+91 9800000002", referralSource: "KIOSK", referredByKioskId: "kiosk_delhi_01", createdAt: "2026-03-05" },
+    { id: "cust_03", userId: "usr_cust_03", name: "Little Petals", email: "client.demo3@finfit.in", phone: "+91 9876501234", referralSource: "DIRECT", referredByKioskId: null, createdAt: "2026-03-10" },
+    { id: "cust_04", userId: "usr_cust_04", name: "Student Client 24BCS10978", email: "client.demo4@finfit.in", phone: "+91 9812345678", referralSource: "SELF", referredByKioskId: null, createdAt: "2026-03-15" },
+    { id: "cust_05", userId: "usr_cust_05", name: "Ease AI Automation", email: "client.demo5@finfit.in", phone: "+91 9711223344", referralSource: "DIRECT", referredByKioskId: null, createdAt: "2026-03-20" },
+    { id: "cust_06", userId: "usr_cust_06", name: "Demo Client 6", email: "client.demo6@finfit.in", phone: "+91 9800000003", referralSource: "AGENT", referredByKioskId: "kiosk_mumbai_02", createdAt: "2026-03-25" },
     { id: "cust_07", userId: "usr_cust_07", name: "Rahul Sharma", email: "rahul.sharma@example.com", phone: "+91 9988776655", referralSource: "AGENT", referredByKioskId: "kiosk_delhi_01", createdAt: "2026-04-01" },
     { id: "cust_08", userId: "usr_cust_08", name: "Priya Malhotra", email: "priya.malhotra@example.com", phone: "+91 9811002233", referralSource: "SELF", referredByKioskId: null, createdAt: "2026-04-10" },
     { id: "cust_09", userId: "usr_cust_09", name: "Amit Verma", email: "amit.verma@example.com", phone: "+91 9123456780", referralSource: "KIOSK", referredByKioskId: "kiosk_bengaluru_03", createdAt: "2026-04-15" },
@@ -118,12 +118,12 @@ const mockDB = {
   ],
 
   invoices: [
-    { id: "INV-2026-001", customerId: "cust_01", customerName: "Poonam Kumari", customerEmail: "pinamkumari141973@gmail.com", customerPhone: "+91 9905358031", serviceName: "Income Tax Filing (ITR-1/4)", subtotal: 1499, taxAmount: 269.82, discountAmount: 0, totalAmount: 1768.82, status: "PAID", issuedDate: "2026-07-20", dueDate: "2026-07-27" },
-    { id: "INV-2026-002", customerId: "cust_02", customerName: "Variz Singh", customerEmail: "singh.variz31@gmail.com", customerPhone: "+91 9905358035", serviceName: "GST Registration & Monthly Returns", subtotal: 2999, taxAmount: 539.82, discountAmount: 0, totalAmount: 3538.82, status: "PAID", issuedDate: "2026-07-18", dueDate: "2026-07-25" },
-    { id: "INV-2026-003", customerId: "cust_03", customerName: "Little Petals", customerEmail: "petalslittle00@gmail.com", customerPhone: "+91 9876501234", serviceName: "Private Limited Company Incorporation", subtotal: 7999, taxAmount: 1439.82, discountAmount: 0, totalAmount: 9438.82, status: "UNPAID", issuedDate: "2026-07-22", dueDate: "2026-07-29" },
-    { id: "INV-2026-004", customerId: "cust_04", customerName: "Student Client 24BCS10978", customerEmail: "24bcs10978@gmail.com", customerPhone: "+91 9812345678", serviceName: "MSME Udyam & ZED Certification", subtotal: 999, taxAmount: 179.82, discountAmount: 0, totalAmount: 1178.82, status: "PAID", issuedDate: "2026-07-24", dueDate: "2026-07-31" },
-    { id: "INV-2026-005", customerId: "cust_05", customerName: "Ease AI Automation", customerEmail: "ease.aitomation.ai@gmail.com", customerPhone: "+91 9711223344", serviceName: "Corporate Payroll & TDS Returns", subtotal: 3499, taxAmount: 629.82, discountAmount: 0, totalAmount: 4128.82, status: "UNPAID", issuedDate: "2026-07-25", dueDate: "2026-08-01" },
-    { id: "INV-2026-006", customerId: "cust_06", customerName: "Variz Singh Direct", customerEmail: "varizsingh31@gmail.com", customerPhone: "+91 9905358036", serviceName: "Financial Audit & Certification", subtotal: 12500, taxAmount: 2250.00, discountAmount: 0, totalAmount: 14750.00, status: "PAID", issuedDate: "2026-07-26", dueDate: "2026-08-02" },
+    { id: "INV-2026-001", customerId: "cust_01", customerName: "Demo Client 1", customerEmail: "client.demo1@finfit.in", customerPhone: "+91 9800000001", serviceName: "Income Tax Filing (ITR-1/4)", subtotal: 1499, taxAmount: 269.82, discountAmount: 0, totalAmount: 1768.82, status: "PAID", issuedDate: "2026-07-20", dueDate: "2026-07-27" },
+    { id: "INV-2026-002", customerId: "cust_02", customerName: "Demo Client 2", customerEmail: "client.demo2@finfit.in", customerPhone: "+91 9800000002", serviceName: "GST Registration & Monthly Returns", subtotal: 2999, taxAmount: 539.82, discountAmount: 0, totalAmount: 3538.82, status: "PAID", issuedDate: "2026-07-18", dueDate: "2026-07-25" },
+    { id: "INV-2026-003", customerId: "cust_03", customerName: "Little Petals", customerEmail: "client.demo3@finfit.in", customerPhone: "+91 9876501234", serviceName: "Private Limited Company Incorporation", subtotal: 7999, taxAmount: 1439.82, discountAmount: 0, totalAmount: 9438.82, status: "UNPAID", issuedDate: "2026-07-22", dueDate: "2026-07-29" },
+    { id: "INV-2026-004", customerId: "cust_04", customerName: "Student Client 24BCS10978", customerEmail: "client.demo4@finfit.in", customerPhone: "+91 9812345678", serviceName: "MSME Udyam & ZED Certification", subtotal: 999, taxAmount: 179.82, discountAmount: 0, totalAmount: 1178.82, status: "PAID", issuedDate: "2026-07-24", dueDate: "2026-07-31" },
+    { id: "INV-2026-005", customerId: "cust_05", customerName: "Ease AI Automation", customerEmail: "client.demo5@finfit.in", customerPhone: "+91 9711223344", serviceName: "Corporate Payroll & TDS Returns", subtotal: 3499, taxAmount: 629.82, discountAmount: 0, totalAmount: 4128.82, status: "UNPAID", issuedDate: "2026-07-25", dueDate: "2026-08-01" },
+    { id: "INV-2026-006", customerId: "cust_06", customerName: "Demo Client 6", customerEmail: "client.demo6@finfit.in", customerPhone: "+91 9800000003", serviceName: "Financial Audit & Certification", subtotal: 12500, taxAmount: 2250.00, discountAmount: 0, totalAmount: 14750.00, status: "PAID", issuedDate: "2026-07-26", dueDate: "2026-08-02" },
     { id: "INV-2026-007", customerId: "cust_07", customerName: "Rahul Sharma", customerEmail: "rahul.sharma@example.com", customerPhone: "+91 9988776655", serviceName: "Income Tax Filing (ITR-1/4)", subtotal: 1499, taxAmount: 269.82, discountAmount: 0, totalAmount: 1768.82, status: "PAID", issuedDate: "2026-07-27", dueDate: "2026-08-03" },
     { id: "INV-2026-008", customerId: "cust_08", customerName: "Priya Malhotra", customerEmail: "priya.malhotra@example.com", customerPhone: "+91 9811002233", serviceName: "GST Registration & Monthly Returns", subtotal: 2999, taxAmount: 539.82, discountAmount: 0, totalAmount: 3538.82, status: "OVERDUE", issuedDate: "2026-07-10", dueDate: "2026-07-17" },
     { id: "INV-2026-009", customerId: "cust_09", customerName: "Amit Verma", customerEmail: "amit.verma@example.com", customerPhone: "+91 9123456780", serviceName: "Trademark Registration & Brand Protection", subtotal: 4500, taxAmount: 810.00, discountAmount: 0, totalAmount: 5310.00, status: "PAID", issuedDate: "2026-07-28", dueDate: "2026-08-04" },
@@ -145,9 +145,9 @@ const mockDB = {
       serviceId: "srv_tax_01",
       serviceName: "Income Tax Filing (ITR-1/4)",
       customerId: "cust_01",
-      customerName: "Poonam Kumari",
-      customerEmail: "pinamkumari141973@gmail.com",
-      customerPhone: "+91 9905358031",
+      customerName: "Demo Client 1",
+      customerEmail: "client.demo1@finfit.in",
+      customerPhone: "+91 9800000001",
       status: "PENDING",
       amount: 1499,
       taxAmount: 269.82,
@@ -157,10 +157,10 @@ const mockDB = {
       adminNotes: "Received Income Tax Return request. Verifying Form 16 documents.",
       createdAt: "2026-08-01T10:15:00Z",
       documents: [
-        { id: "srd_01", documentTypeId: "doc_aadhaar", documentTypeName: "Aadhaar Card", displayName: "Aadhaar_Poonam_Kumari.pdf", status: "APPROVED", reviewedBy: "Alexander Vance", reviewedAt: "2026-08-01T10:30:00Z", fileUrl: "https://example.com/docs/aadhaar_poonam.pdf", fieldValues: [{ name: "Aadhaar Number", value: "990535803100" }] },
-        { id: "srd_02", documentTypeId: "doc_pan", documentTypeName: "PAN Card", displayName: "PAN_Poonam_Kumari.pdf", status: "APPROVED", reviewedBy: "Alexander Vance", reviewedAt: "2026-08-01T10:35:00Z", fileUrl: "https://example.com/docs/pan_poonam.pdf", fieldValues: [{ name: "PAN Number", value: "PKUMA1419P" }] }
+        { id: "srd_01", documentTypeId: "doc_aadhaar", documentTypeName: "Aadhaar Card", displayName: "Aadhaar_Client_01.pdf", status: "APPROVED", reviewedBy: "Alexander Vance", reviewedAt: "2026-08-01T10:30:00Z", fileUrl: "https://example.com/docs/aadhaar_client_01.pdf", fieldValues: [{ name: "Aadhaar Number", value: "000000000001" }] },
+        { id: "srd_02", documentTypeId: "doc_pan", documentTypeName: "PAN Card", displayName: "PAN_Client_01.pdf", status: "APPROVED", reviewedBy: "Alexander Vance", reviewedAt: "2026-08-01T10:35:00Z", fileUrl: "https://example.com/docs/pan_client_01.pdf", fieldValues: [{ name: "PAN Number", value: "ABCDE1234F" }] }
       ],
-      payments: [{ id: "pay_01", totalAmount: 1768.82, taxAmount: 269.82, discountAmount: 0, method: "UPI", status: "COMPLETED", paidAt: "2026-08-01T10:20:00Z", gatewayTransactionId: "payu_tx_99812" }],
+      payments: [{ id: "pay_01", totalAmount: 1768.82, taxAmount: 269.82, discountAmount: 0, method: "UPI", status: "COMPLETED", paidAt: "2026-08-01T10:20:00Z", gatewayTransactionId: "cf_tx_99812" }],
       deliverables: [],
       commissions: [{ id: "com_01", agentName: "Rajesh Kumar (Delhi Kiosk)", role: "PRIMARY", amount: 220, status: "PENDING", requestId: "req_99812" }]
     },
@@ -169,9 +169,9 @@ const mockDB = {
       serviceId: "srv_gst_02",
       serviceName: "GST Registration & Monthly Returns",
       customerId: "cust_02",
-      customerName: "Variz Singh",
-      customerEmail: "singh.variz31@gmail.com",
-      customerPhone: "+91 9905358035",
+      customerName: "Demo Client 2",
+      customerEmail: "client.demo2@finfit.in",
+      customerPhone: "+91 9800000002",
       status: "PROCESSING",
       amount: 2999,
       taxAmount: 539.82,
@@ -181,9 +181,9 @@ const mockDB = {
       adminNotes: "GST portal application submitted. Awaiting ARN verification.",
       createdAt: "2026-08-02T11:00:00Z",
       documents: [
-        { id: "srd_03", documentTypeId: "doc_pan", documentTypeName: "PAN Card", displayName: "PAN_Variz_Singh.pdf", status: "APPROVED", reviewedBy: "Alexander Vance", reviewedAt: "2026-08-02T11:30:00Z", fileUrl: "https://example.com/docs/pan_variz.pdf", fieldValues: [{ name: "PAN Number", value: "VSING3131V" }] }
+        { id: "srd_03", documentTypeId: "doc_pan", documentTypeName: "PAN Card", displayName: "PAN_Client_02.pdf", status: "APPROVED", reviewedBy: "Alexander Vance", reviewedAt: "2026-08-02T11:30:00Z", fileUrl: "https://example.com/docs/pan_client_02.pdf", fieldValues: [{ name: "PAN Number", value: "FGHIJ5678K" }] }
       ],
-      payments: [{ id: "pay_02", totalAmount: 3538.82, taxAmount: 539.82, discountAmount: 0, method: "UPI", status: "COMPLETED", paidAt: "2026-08-02T11:05:00Z", gatewayTransactionId: "payu_tx_99813" }],
+      payments: [{ id: "pay_02", totalAmount: 3538.82, taxAmount: 539.82, discountAmount: 0, method: "UPI", status: "COMPLETED", paidAt: "2026-08-02T11:05:00Z", gatewayTransactionId: "cf_tx_99813" }],
       deliverables: [],
       commissions: [{ id: "com_02", agentName: "Rajesh Kumar (Delhi Kiosk)", role: "PRIMARY", amount: 450, status: "PENDING", requestId: "req_99813" }]
     },
@@ -193,7 +193,7 @@ const mockDB = {
       serviceName: "Private Limited Company Incorporation",
       customerId: "cust_03",
       customerName: "Little Petals",
-      customerEmail: "petalslittle00@gmail.com",
+      customerEmail: "client.demo3@finfit.in",
       customerPhone: "+91 9876501234",
       status: "COMPLETED",
       amount: 7999,
@@ -204,7 +204,7 @@ const mockDB = {
       adminNotes: "Certificate of Incorporation & PAN/TAN issued by MCA.",
       createdAt: "2026-07-28T09:00:00Z",
       documents: [],
-      payments: [{ id: "pay_03", totalAmount: 9438.82, taxAmount: 1439.82, discountAmount: 0, method: "NETBANKING", status: "COMPLETED", paidAt: "2026-07-28T09:10:00Z", gatewayTransactionId: "payu_tx_99814" }],
+      payments: [{ id: "pay_03", totalAmount: 9438.82, taxAmount: 1439.82, discountAmount: 0, method: "NETBANKING", status: "COMPLETED", paidAt: "2026-07-28T09:10:00Z", gatewayTransactionId: "cf_tx_99814" }],
       deliverables: [{ id: "del_01", fileName: "Certificate_of_Incorporation_Little_Petals.pdf", fileUrl: "https://example.com/docs/coi_little_petals.pdf", fileSize: "2.4 MB" }],
       commissions: []
     },
@@ -214,7 +214,7 @@ const mockDB = {
       serviceName: "MSME Udyam & ZED Certification",
       customerId: "cust_04",
       customerName: "Student Client 24BCS10978",
-      customerEmail: "24bcs10978@gmail.com",
+      customerEmail: "client.demo4@finfit.in",
       customerPhone: "+91 9812345678",
       status: "APPROVED",
       amount: 999,
@@ -225,7 +225,7 @@ const mockDB = {
       adminNotes: "Udyam registration certificate generated.",
       createdAt: "2026-08-03T15:20:00Z",
       documents: [],
-      payments: [{ id: "pay_04", totalAmount: 1178.82, taxAmount: 179.82, discountAmount: 0, method: "UPI", status: "COMPLETED", paidAt: "2026-08-03T15:22:00Z", gatewayTransactionId: "payu_tx_99815" }],
+      payments: [{ id: "pay_04", totalAmount: 1178.82, taxAmount: 179.82, discountAmount: 0, method: "UPI", status: "COMPLETED", paidAt: "2026-08-03T15:22:00Z", gatewayTransactionId: "cf_tx_99815" }],
       deliverables: [],
       commissions: []
     },
@@ -235,7 +235,7 @@ const mockDB = {
       serviceName: "Corporate Payroll & TDS Returns",
       customerId: "cust_05",
       customerName: "Ease AI Automation",
-      customerEmail: "ease.aitomation.ai@gmail.com",
+      customerEmail: "client.demo5@finfit.in",
       customerPhone: "+91 9711223344",
       status: "PROCESSING",
       amount: 3499,
@@ -246,7 +246,7 @@ const mockDB = {
       adminNotes: "Quarterly TDS return computation under review.",
       createdAt: "2026-08-04T12:00:00Z",
       documents: [],
-      payments: [{ id: "pay_05", totalAmount: 4128.82, taxAmount: 629.82, discountAmount: 0, method: "CARD", status: "COMPLETED", paidAt: "2026-08-04T12:05:00Z", gatewayTransactionId: "payu_tx_99816" }],
+      payments: [{ id: "pay_05", totalAmount: 4128.82, taxAmount: 629.82, discountAmount: 0, method: "CARD", status: "COMPLETED", paidAt: "2026-08-04T12:05:00Z", gatewayTransactionId: "cf_tx_99816" }],
       deliverables: [],
       commissions: []
     },
@@ -255,9 +255,9 @@ const mockDB = {
       serviceId: "srv_audit_04",
       serviceName: "Financial Audit & Balance Sheet Certification",
       customerId: "cust_06",
-      customerName: "Variz Singh Direct",
-      customerEmail: "varizsingh31@gmail.com",
-      customerPhone: "+91 9905358036",
+      customerName: "Demo Client 6",
+      customerEmail: "client.demo6@finfit.in",
+      customerPhone: "+91 9800000003",
       status: "PENDING",
       amount: 12500,
       taxAmount: 2250.00,
@@ -267,7 +267,7 @@ const mockDB = {
       adminNotes: "Audit engagement letter generated. Awaiting client signature.",
       createdAt: "2026-08-05T09:45:00Z",
       documents: [],
-      payments: [{ id: "pay_06", totalAmount: 14750.00, taxAmount: 2250.00, discountAmount: 0, method: "NETBANKING", status: "COMPLETED", paidAt: "2026-08-05T09:50:00Z", gatewayTransactionId: "payu_tx_99817" }],
+      payments: [{ id: "pay_06", totalAmount: 14750.00, taxAmount: 2250.00, discountAmount: 0, method: "NETBANKING", status: "COMPLETED", paidAt: "2026-08-05T09:50:00Z", gatewayTransactionId: "cf_tx_99817" }],
       deliverables: [],
       commissions: [{ id: "com_03", agentName: "Vikram Mehta (Mumbai Kiosk)", role: "PRIMARY", amount: 1500, status: "PENDING", requestId: "req_99817" }]
     },
@@ -288,7 +288,7 @@ const mockDB = {
       adminNotes: "ITR acknowledgement filed successfully.",
       createdAt: "2026-07-20T14:30:00Z",
       documents: [],
-      payments: [{ id: "pay_07", totalAmount: 1768.82, taxAmount: 269.82, discountAmount: 0, method: "UPI", status: "COMPLETED", paidAt: "2026-07-20T14:32:00Z", gatewayTransactionId: "payu_tx_99818" }],
+      payments: [{ id: "pay_07", totalAmount: 1768.82, taxAmount: 269.82, discountAmount: 0, method: "UPI", status: "COMPLETED", paidAt: "2026-07-20T14:32:00Z", gatewayTransactionId: "cf_tx_99818" }],
       deliverables: [],
       commissions: []
     },
@@ -330,7 +330,7 @@ const mockDB = {
       adminNotes: "Trademark search report prepared.",
       createdAt: "2026-08-05T14:10:00Z",
       documents: [],
-      payments: [{ id: "pay_08", totalAmount: 5310.00, taxAmount: 810.00, discountAmount: 0, method: "UPI", status: "COMPLETED", paidAt: "2026-08-05T14:15:00Z", gatewayTransactionId: "payu_tx_99820" }],
+      payments: [{ id: "pay_08", totalAmount: 5310.00, taxAmount: 810.00, discountAmount: 0, method: "UPI", status: "COMPLETED", paidAt: "2026-08-05T14:15:00Z", gatewayTransactionId: "cf_tx_99820" }],
       deliverables: [],
       commissions: []
     },
@@ -351,7 +351,7 @@ const mockDB = {
       adminNotes: "MGT-7 & AOC-4 submitted to MCA portal.",
       createdAt: "2026-07-29T16:00:00Z",
       documents: [],
-      payments: [{ id: "pay_09", totalAmount: 8258.82, taxAmount: 1259.82, discountAmount: 0, method: "NETBANKING", status: "COMPLETED", paidAt: "2026-07-29T16:05:00Z", gatewayTransactionId: "payu_tx_99821" }],
+      payments: [{ id: "pay_09", totalAmount: 8258.82, taxAmount: 1259.82, discountAmount: 0, method: "NETBANKING", status: "COMPLETED", paidAt: "2026-07-29T16:05:00Z", gatewayTransactionId: "cf_tx_99821" }],
       deliverables: [],
       commissions: []
     }
@@ -375,12 +375,12 @@ const mockDB = {
   ],
 
   leads: [
-    { id: "ld_01", clientName: "Poonam Kumari", clientPhone: "+91 9905358031", serviceInterest: "Income Tax Filing", status: "PENDING", createdAt: "2026-08-01" },
-    { id: "ld_02", clientName: "Variz Singh", clientPhone: "+91 9905358035", serviceInterest: "GST Registration & Returns", status: "CONTACTED", createdAt: "2026-08-02" },
+    { id: "ld_01", clientName: "Demo Client 1", clientPhone: "+91 9800000001", serviceInterest: "Income Tax Filing", status: "PENDING", createdAt: "2026-08-01" },
+    { id: "ld_02", clientName: "Demo Client 2", clientPhone: "+91 9800000002", serviceInterest: "GST Registration & Returns", status: "CONTACTED", createdAt: "2026-08-02" },
     { id: "ld_03", clientName: "Little Petals", clientPhone: "+91 9876501234", serviceInterest: "Pvt Ltd Incorporation", status: "CONVERTED", createdAt: "2026-07-28" },
     { id: "ld_04", clientName: "Student Client 24BCS10978", clientPhone: "+91 9812345678", serviceInterest: "MSME Registration", status: "CONVERTED", createdAt: "2026-08-03" },
     { id: "ld_05", clientName: "Ease AI Automation", clientPhone: "+91 9711223344", serviceInterest: "Corporate Payroll", status: "IN_PROGRESS", createdAt: "2026-08-04" },
-    { id: "ld_06", clientName: "Variz Singh Direct", clientPhone: "+91 9905358036", serviceInterest: "Financial Audit", status: "PENDING", createdAt: "2026-08-05" },
+    { id: "ld_06", clientName: "Demo Client 6", clientPhone: "+91 9800000003", serviceInterest: "Financial Audit", status: "PENDING", createdAt: "2026-08-05" },
     { id: "ld_07", clientName: "Rahul Sharma", clientPhone: "+91 9988776655", serviceInterest: "Income Tax Filing", status: "CONVERTED", createdAt: "2026-07-20" },
     { id: "ld_08", clientName: "Priya Malhotra", clientPhone: "+91 9811002233", serviceInterest: "GST Monthly Returns", status: "REJECTED", createdAt: "2026-07-15" },
     { id: "ld_09", clientName: "Amit Verma", clientPhone: "+91 9123456780", serviceInterest: "Trademark Registration", status: "CONTACTED", createdAt: "2026-08-05" },
@@ -2764,7 +2764,7 @@ window.FinfitAPI = {
       // Local demo checklist is allowed only in explicit localhost demo mode.
       if (!ALLOW_LOCAL_DEMO) return [];
       return [
-        { id: "doc_pan_" + reqId, name: "PAN Card", displayName: "PAN_Variz_Singh.pdf", documentTypeName: "PAN Card", status: "VERIFIED", fileUrl: "#" },
+        { id: "doc_pan_" + reqId, name: "PAN Card", displayName: "PAN_Client_02.pdf", documentTypeName: "PAN Card", status: "VERIFIED", fileUrl: "#" },
         { id: "doc_aadhaar_" + reqId, name: "Aadhaar Card", displayName: "Aadhaar_Variz_Singh.pdf", documentTypeName: "Aadhaar Card", status: "VERIFIED", fileUrl: "#" },
         { id: "doc_income_" + reqId, name: "Form 16 / Income Certificate", displayName: "Form16_FY2025_26.pdf", documentTypeName: "Form 16", status: "APPROVED", fileUrl: "#" }
       ];
@@ -2798,9 +2798,9 @@ window.FinfitAPI = {
           }
 
           if (ALLOW_LOCAL_DEMO && (!clientName || clientName === "Direct Client" || clientName === "Client")) {
-            clientName = "Variz Singh";
-            clientEmail = clientEmail || "singh.variz31@gmail.com";
-            clientPhone = clientPhone || "+91 9905358035";
+            clientName = "Demo Client 2";
+            clientEmail = clientEmail || "client.demo2@finfit.in";
+            clientPhone = clientPhone || "+91 9800000002";
           }
 
           const serviceName = sr.serviceName || sr.service?.name || sr.service?.title || "Service Application";
@@ -2848,9 +2848,9 @@ window.FinfitAPI = {
         }
 
         if (ALLOW_LOCAL_DEMO && (!clientName || clientName === "Direct Client" || clientName === "Client")) {
-          clientName = "Variz Singh";
-          clientEmail = clientEmail || "singh.variz31@gmail.com";
-          clientPhone = clientPhone || "+91 9905358035";
+          clientName = "Demo Client 2";
+          clientEmail = clientEmail || "client.demo2@finfit.in";
+          clientPhone = clientPhone || "+91 9800000002";
         }
 
         const serviceName = r.serviceName || r.service?.name || r.service?.title || "Salary / Freelance Tax Filing";
@@ -2881,9 +2881,9 @@ window.FinfitAPI = {
       data: {
         id,
         status: "PENDING",
-        customerName: "Variz Singh",
-        customerEmail: "singh.variz31@gmail.com",
-        customerPhone: "+91 9905358035",
+        customerName: "Demo Client 2",
+        customerEmail: "client.demo2@finfit.in",
+        customerPhone: "+91 9800000002",
         serviceName: "Salary / Freelance Tax Filing",
         amount: 1768.82,
         totalAmount: 1768.82,
@@ -3851,7 +3851,7 @@ window.FinfitAPI = {
     let logs = stored ? JSON.parse(stored) : [];
     if (!Array.isArray(logs) || logs.length === 0) {
       logs = [
-        { id: "aud_01", timestamp: new Date(Date.now() - 3600000).toISOString(), actorRole: "ADMIN", action: "PAYMENT_COMPLETED", entity: "Payment", entityId: "pay_01", ip: "103.21.244.18", details: "₹1,768 captured via PayU UPI" },
+        { id: "aud_01", timestamp: new Date(Date.now() - 3600000).toISOString(), actorRole: "ADMIN", action: "PAYMENT_COMPLETED", entity: "Payment", entityId: "pay_01", ip: "103.21.244.18", details: "₹1,768 captured via Cashfree UPI" },
         { id: "aud_02", timestamp: new Date(Date.now() - 7200000).toISOString(), actorRole: "OPERATIONS", action: "DOCUMENT_VERIFIED", entity: "ServiceRequestDocument", entityId: "srd_01", ip: "103.21.244.18", details: "Aadhaar Card marked APPROVED by Alexander Vance" },
         { id: "aud_03", timestamp: new Date(Date.now() - 86400000).toISOString(), actorRole: "CEO", action: "APPROVAL_DECISION", entity: "Approval", entityId: "appr_01", ip: "103.21.244.18", details: "Decision: APPROVED, Note: Budget allocated for Tier-2 campaign" },
         { id: "aud_04", timestamp: new Date(Date.now() - 90000000).toISOString(), actorRole: "SYSTEM_ADMIN", action: "ROLE_PERMISSIONS_UPDATED", entity: "Role", entityId: "MARKETING", ip: "103.21.244.18", details: "Added CAPABILITY_CAMPAIGNS_EDIT" }
@@ -3894,7 +3894,7 @@ window.FinfitAPI = {
         { id: "tsk_102", title: "Refresh Meta Ad creatives for Tier-2 GST campaign", description: "Design Hindi video reel explaining MSME GST threshold changes.", priority: "HIGH", department: "MARKETING", assignedTo: "Sneha Kapoor", dueDate: "2026-09-06", status: "IN_PROGRESS", relatedEntity: "CMP-META-01", commentsCount: 1 },
         { id: "tsk_103", title: "Deploy MCA V3 504 Gateway Timeout Retry Handler", description: "Implement exponential backoff on SPICe+ MCA filing gateway requests.", priority: "HIGH", department: "TECH", assignedTo: "Rohan Das", dueDate: "2026-09-04", status: "NOT_STARTED", relatedEntity: "BUG-MCA-504", commentsCount: 0 },
         { id: "tsk_104", title: "Verify DIN e-KYC documents for Little Petals Directors", description: "Verify passport and voter ID matches MCA records.", priority: "MEDIUM", department: "OPS", assignedTo: "Pooja Hegde", dueDate: "2026-09-07", status: "COMPLETED", relatedEntity: "req_99814", commentsCount: 3 },
-        { id: "tsk_105", title: "Configure PayU Payouts webhook redundancy", description: "Add secondary webhook endpoint for withdrawal disbursement status sync.", priority: "MEDIUM", department: "TECH", assignedTo: "Rohan Das", dueDate: "2026-09-08", status: "NOT_STARTED", relatedEntity: "INTG-PAYU", commentsCount: 0 }
+        { id: "tsk_105", title: "Configure Cashfree Payouts webhook redundancy", description: "Add secondary webhook endpoint for withdrawal disbursement status sync.", priority: "MEDIUM", department: "TECH", assignedTo: "Rohan Das", dueDate: "2026-09-08", status: "NOT_STARTED", relatedEntity: "INTG-CASHFREE", commentsCount: 0 }
       ];
       localStorage.setItem("finfit_company_tasks", JSON.stringify(localTasks));
     }
@@ -4055,7 +4055,7 @@ window.FinfitAPI = {
       list = [
         { id: "BUG-101", title: "MCA V3 504 gateway timeout on heavy SPICe+ upload", module: "MCA Bridge", severity: "HIGH", status: "IN_DEV", assignedTo: "Rohan Das", reportedAt: "2026-09-01" },
         { id: "BUG-102", title: "iOS Safari PWA scroll bounce glitch on modal backdrop", module: "Frontend CSS", severity: "LOW", status: "TESTING", assignedTo: "Sneha Reddy", reportedAt: "2026-09-02" },
-        { id: "BUG-103", title: "PayU webhook signature validation timing tolerance", module: "Billing Gateway", severity: "MEDIUM", status: "TRIAGED", assignedTo: "Rohan Das", reportedAt: "2026-09-02" }
+        { id: "BUG-103", title: "Cashfree webhook signature validation timing tolerance", module: "Billing Gateway", severity: "MEDIUM", status: "TRIAGED", assignedTo: "Rohan Das", reportedAt: "2026-09-02" }
       ];
       localStorage.setItem("finfit_tech_bugs", JSON.stringify(list));
     }
@@ -4080,7 +4080,7 @@ window.FinfitAPI = {
       success: true,
       data: [
         { id: "intg_supabase", name: "Supabase PostgreSQL Database & Auth", category: "Core Database", health: "100% HEALTHY", lastSyncAt: "Just now", status: "ACTIVE" },
-        { id: "intg_payu", name: "PayU Payment & Payout Gateway", category: "Payments", health: "100% HEALTHY", lastSyncAt: "2 mins ago", status: "ACTIVE" },
+        { id: "intg_cashfree", name: "Cashfree Payment Gateway", category: "Payments", health: "100% HEALTHY", lastSyncAt: "2 mins ago", status: "ACTIVE" },
         { id: "intg_meta", name: "Meta Ads Graph Webhook & Lead API", category: "Marketing", health: "98% HEALTHY", lastSyncAt: "10 mins ago", status: "ACTIVE" },
         { id: "intg_gsc", name: "Google Search Console & GA4", category: "SEO & Traffic", health: "100% HEALTHY", lastSyncAt: "1 hour ago", status: "ACTIVE" },
         { id: "intg_sentry", name: "Sentry Error Monitoring Suite", category: "Observability", health: "100% HEALTHY", lastSyncAt: "Live Stream", status: "ACTIVE" }
@@ -4242,9 +4242,9 @@ window.FinfitAPI = {
       const customers = Array.isArray(custRes.data) ? custRes.data : [];
       const client = customers.find(c => c.id === identifier || c.email === identifier || c.name === identifier) || customers[0] || {
         id: "cust_01",
-        name: identifier || "Poonam Kumari",
-        email: "pinamkumari141973@gmail.com",
-        phone: "+91 9905358031"
+        name: identifier || "Demo Client 1",
+        email: "client.demo1@finfit.in",
+        phone: "+91 9800000001"
       };
 
       const reqRes = await window.FinfitAPI.fetchRequests();

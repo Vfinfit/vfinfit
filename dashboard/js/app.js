@@ -601,6 +601,8 @@ const FinfitApp = {
       .subscribe(status => {
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
           console.warn("Service request realtime unavailable; polling fallback remains active.");
+        } else if (status === "SUBSCRIBED") {
+          refresh();
         }
       });
   },
@@ -1603,9 +1605,9 @@ const FinfitApp = {
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
 
     if (window.FinfitAPI?.isDemoMode?.() && (!name || name === "Unnamed customer" || name === "Direct Client" || name === "Client")) {
-      name = "Variz Singh";
-      email = email || "singh.variz31@gmail.com";
-      phone = phone || "+91 9905358035";
+      name = "Demo Client 2";
+      email = email || "client.demo2@finfit.in";
+      phone = phone || "+91 9800000002";
     }
 
     let paymentsList = [];
@@ -2713,9 +2715,9 @@ const FinfitApp = {
   // invoice-generator.html itself is never touched.
   async buildInvoiceIframeUrl(customerId, name, email, phone, invNo, today) {
     if (window.FinfitAPI?.isDemoMode?.() && (!name || name === "Unnamed customer" || name === "Direct Client" || name === "Client")) {
-      name = "Variz Singh";
-      email = email || "singh.variz31@gmail.com";
-      phone = phone || "+91 9905358035";
+      name = "Demo Client 2";
+      email = email || "client.demo2@finfit.in";
+      phone = phone || "+91 9800000002";
     }
 
     let serviceName = "Tax & Compliance Filing";
@@ -6935,8 +6937,8 @@ const FinfitApp = {
       services = [];
     }
 
-    const upiId = "mrfinfit@payu";
-    const payeeName = "Mr Finfit Finance";
+    const upiId = "vfinfit@icici";
+    const payeeName = "vFINFIT Financial Technologies";
     const upiUrl = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(payeeName)}&am=${amount}&cu=INR&tn=${encodeURIComponent(serviceName + ' - ' + clientName)}`;
     const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiUrl)}`;
 
@@ -6990,8 +6992,8 @@ const FinfitApp = {
     const amount = Number(selectedOption.value || 1999);
     const serviceName = selectedOption.dataset.name || selectedOption.text.split("—")[0].trim();
 
-    const upiId = "mrfinfit@payu";
-    const payeeName = "Mr Finfit Finance";
+    const upiId = "vfinfit@icici";
+    const payeeName = "vFINFIT Financial Technologies";
     const upiUrl = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(payeeName)}&am=${amount}&cu=INR&tn=${encodeURIComponent(serviceName + ' - ' + clientName)}`;
     const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiUrl)}`;
 
@@ -7272,7 +7274,7 @@ const FinfitApp = {
 
           <div style="display:flex;align-items:center;justify-content:center;gap:12px">
             <div style="background:#fff;padding:6px;border-radius:6px">
-              <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=upi://pay?pa=mrfinfit@payu%26pn=MrFinfit" style="width:80px;height:80px;display:block" />
+              <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=upi://pay?pa=vfinfit@icici%26pn=MrFinfit" style="width:80px;height:80px;display:block" />
             </div>
             <div style="text-align:left;font-size:11px;color:#CBD5E1">
               <div style="font-weight:700;color:#fff">Walk-in Assistance</div>

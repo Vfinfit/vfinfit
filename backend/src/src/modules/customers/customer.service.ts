@@ -3,6 +3,7 @@ import { Service } from "@/lib/framework/decorators/service"
 import { db } from "@/lib/utils/db"
 import { ok, fail } from "@/lib/utils/response"
 import { requireRole, isAuthError } from "@/lib/utils/auth-middleware"
+import { getSupabaseAdmin } from "@/lib/utils/auth"
 import { parsePagination, paginatedResponse } from "@/lib/utils/pagination"
 import { assertOwnership, resolveAgentKiosk } from "@/lib/utils/ownership"
 import { audit } from "@/lib/utils/audit"
@@ -208,7 +209,6 @@ export class CustomerService {
                     referredByKiosk: { select: { id: true, city: true, agentId: true } }
                 }
             })
-            console.log(customers)
             const result = customers.map(customer => ({
                 id: customer.id,
                 name: customer.name ?? customer.user?.name ?? null,
@@ -323,7 +323,20 @@ export class CustomerService {
                 await tx.payment.deleteMany({ where: { customerId: id } })
                 await tx.serviceRequest.deleteMany({ where: { customerId: id } })
                 await tx.customer.delete({ where: { id } })
+                if (customer.userId) {
+                    await tx.user.delete({ where: { id: customer.userId } }).catch(() => null)
+                }
             })
+
+            // Clean up Supabase Auth user and revoke active sessions
+            if (customer.userId) {
+                try {
+                    const supabase = getSupabaseAdmin()
+                    await supabase.auth.admin.deleteUser(customer.userId)
+                } catch (authErr) {
+                    console.warn(`[CustomerService] Supabase auth cleanup warning for ${customer.userId}:`, authErr)
+                }
+            }
 
             return ok(c, { message: "Customer and all associated records deleted", paymentsDeleted: paymentCount, commissionsDeleted: commissionCount, serviceRequestsDeleted: serviceRequestCount })
         } catch (e: any) {

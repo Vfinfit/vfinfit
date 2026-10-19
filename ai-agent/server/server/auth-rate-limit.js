@@ -32,4 +32,27 @@ function authRateLimit({ now = Date.now, limit = 30, windowMs = 60000 } = {}) {
     next();
   };
 }
-module.exports = { authRateLimit, distributedAllowed };
+const localLoginBuckets = new Map();
+
+async function checkLoginRateLimit(req, { limit = 5, windowMs = 60000 } = {}) {
+  // 1. Try distributed limiter if in production/Vercel
+  try {
+    const distResult = await distributedAllowed(req, { limit, windowMs, scope: 'login' });
+    if (distResult === false) return false;
+  } catch (err) {
+    console.warn('[auth rate limit] distributed limiter error, engaging local burst guard:', err.message);
+  }
+
+  // 2. In-process defense-in-depth burst limiter (always active)
+  const timestamp = Date.now();
+  for (const [k, v] of localLoginBuckets) if (v.reset <= timestamp) localLoginBuckets.delete(k);
+  const address = String(req.headers?.['x-vercel-forwarded-for'] || req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+  const bucket = localLoginBuckets.get(address) || { count: 0, reset: timestamp + windowMs };
+  if (++bucket.count > limit) {
+    return false;
+  }
+  localLoginBuckets.set(address, bucket);
+  return true;
+}
+
+module.exports = { authRateLimit, distributedAllowed, checkLoginRateLimit };

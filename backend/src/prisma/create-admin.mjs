@@ -24,10 +24,10 @@ const env = Object.fromEntries(
 );
 
 const SUPABASE_URL = env.SUPABASE_URL?.replace(/\/+$/, "");
-const SERVICE_KEY = env.SUPABASE_SERVICE_ROLE_KEY;
+const SERVICE_KEY = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_KEY;
 
 if (!SUPABASE_URL || !SERVICE_KEY) {
-  throw new Error("SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY missing in .env.local");
+  throw new Error("SUPABASE_URL / SUPABASE_SECRET_KEY missing in environment");
 }
 
 // ── Admin credentials ────────────────────────────────────────────────────────
