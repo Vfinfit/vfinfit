@@ -239,14 +239,16 @@ export default function StitchNewWebsite({ targetView, onOpenOS, onOpenClientLog
       if (!res.success) {
         setKioskAuthStatus({ type: 'error', msg: res.error || `Invalid ${staffMode === 'employee' ? 'Employee ID' : 'Kiosk ID'} or password.` });
       } else {
-        const dest = (targetRole === 'ADMIN' || res.user?.role === 'ADMIN')
-          ? '/dashboard.html?role=ADMIN'
-          : (targetRole === 'AGENT' || res.user?.role === 'AGENT')
-          ? '/dashboard.html?role=AGENT'
-          : (res.targetWorkspace || '/kiosk');
+        // Server-authoritative workspace routing: credentials -> authenticated identity -> server-verified role -> authorized workspace
+        const serverRole = res.user?.role;
+        const dest = res.targetWorkspace || ({ ADMIN: '/admin', AGENT: '/kiosk', EMPLOYEE: '/employee', CUSTOMER: '/client' }[serverRole] || '/client');
         const roleMsg = dest === '/client'
           ? 'Client credentials recognized. Routing strictly to Client Portal...'
-          : `Authenticated successfully! Redirecting to ${dest === '/admin' ? 'Company OS' : 'Kiosk Workspace'}...`;
+          : dest === '/admin'
+          ? 'Administrator credentials recognized. Redirecting to Company OS...'
+          : dest === '/employee'
+          ? 'Staff credentials recognized. Redirecting to Employee Workspace...'
+          : 'Authenticated successfully! Redirecting to Kiosk Workspace...';
 
         setKioskAuthStatus({ type: 'success', msg: roleMsg });
         setTimeout(() => {

@@ -10,7 +10,7 @@ DECLARE
   customer_phone text;
   service_name text;
   event_name text;
-  event_key text;
+  v_event_key text;
   details jsonb;
 BEGIN
   IF TG_TABLE_NAME='service_request' THEN
@@ -21,7 +21,7 @@ BEGIN
       WHERE c.id=NEW."customerId";
     IF NEW.status::text='PAYMENT_PENDING' THEN RETURN NEW; END IF;
     event_name := CASE WHEN TG_OP='INSERT' THEN 'REQUEST_RECEIVED' ELSE 'REQUEST_STATUS' END;
-    event_key := event_name||':'||NEW.id||':'||NEW.status::text||':'||NEW."updatedAt"::text;
+    v_event_key := event_name||':'||NEW.id||':'||NEW.status::text||':'||NEW."updatedAt"::text;
     details := jsonb_build_object(
       'request_id',NEW.id,'status',NEW.status::text,
       'status_reason',coalesce(NEW.status_reason,''),
@@ -38,7 +38,7 @@ BEGIN
       LEFT JOIN public.service s ON s.id=sr."serviceId"
       WHERE c.id=NEW."customerId";
     event_name := CASE WHEN NEW.status::text='COMPLETED' THEN 'PAYMENT_RECEIVED' WHEN NEW.status::text IN ('REFUNDED','PARTIALLY_REFUNDED') THEN 'PAYMENT_REFUNDED' ELSE 'PAYMENT_REQUESTED' END;
-    event_key := event_name||':'||NEW.id||':'||coalesce(NEW."refundAmount",0)::text;
+    v_event_key := event_name||':'||NEW.id||':'||coalesce(NEW."refundAmount",0)::text;
     details := jsonb_build_object(
       'request_id',NEW."serviceRequestId",'payment_id',NEW.id,'status',NEW.status::text,
       'amount',NEW."totalAmount",'refund',NEW."refundAmount",'currency',NEW.currency,
@@ -48,12 +48,12 @@ BEGIN
   ELSE
     IF NEW."emailVerified" IS NOT TRUE THEN RETURN NEW; END IF;
     IF TG_OP='UPDATE' AND OLD."emailVerified" IS TRUE THEN RETURN NEW; END IF;
-    recipient_email:=NEW.email; customer_name:=NEW.name; event_name:='ACCOUNT_VERIFIED'; event_key:='ACCOUNT_VERIFIED:'||NEW.id;
+    recipient_email:=NEW.email; customer_name:=NEW.name; event_name:='ACCOUNT_VERIFIED'; v_event_key:='ACCOUNT_VERIFIED:'||NEW.id;
     details:=jsonb_build_object('name',coalesce(NEW.name,''),'customer_name',coalesce(NEW.name,''));
   END IF;
   IF recipient_email IS NOT NULL AND recipient_email LIKE '%@%' THEN
     INSERT INTO public.portal_email_outbox(event_key,event_type,recipient,payload)
-    VALUES(event_key,event_name,recipient_email,details) ON CONFLICT(event_key) DO NOTHING;
+    VALUES(v_event_key,event_name,recipient_email,details) ON CONFLICT(event_key) DO NOTHING;
   END IF;
   RETURN NEW;
 END $$;

@@ -310,6 +310,12 @@ const FinfitApp = {
     const requiredRole = this.getRequiredRoleForPath();
     const urlParams = new URLSearchParams(window.location.search);
     const urlRole = urlParams.get("role");
+
+    // Generic dashboard entry always normalizes to the server-verified authoritative workspace
+    if (!requiredRole && verified.targetWorkspace) {
+      window.location.replace(verified.targetWorkspace);
+      return;
+    }
     if (requiredRole && authoritativeRole !== requiredRole) {
       if (authoritativeRole === "ADMIN") {
         const viewRole = normalizeRole(urlRole || requiredRole);

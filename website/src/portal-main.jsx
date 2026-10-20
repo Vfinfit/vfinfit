@@ -952,10 +952,10 @@ function PortalApp() {
         const isImp = !!idRes.impersonating;
 
         if (role === 'ADMIN') {
-          window.location.replace('/dashboard.html?role=ADMIN');
+          window.location.replace(idRes.targetWorkspace || '/admin');
           return;
         } else if (role === 'AGENT') {
-          window.location.replace('/dashboard.html?role=AGENT');
+          window.location.replace(idRes.targetWorkspace || '/kiosk');
           return;
         } else if (pathname.startsWith('/employee')) {
           if (role !== 'EMPLOYEE') { window.location.replace(idRes.targetWorkspace || '/client'); return; }
