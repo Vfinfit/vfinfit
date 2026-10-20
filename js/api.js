@@ -2205,15 +2205,25 @@ window.FinfitAPI = {
         const allReceipts = portal.receipts || [];
         const results = rawInvoices.map(invoice => {
           const req = reqMap.get(invoice.request_id) || {};
-          const receipts = allReceipts.filter(receipt => receipt.invoice_id === invoice.id).map(receipt => ({
-            id: receipt.id,
-            number: receipt.number,
-            amount: Number(receipt.amount_minor || 0) / 100,
-            method: receipt.method,
-            reference: receipt.reference,
-            issuedDate: String(receipt.created_at || '').slice(0, 10),
-            pdfUrl: `/api/portal/requests/${encodeURIComponent(req.id || invoice.request_id)}/billing/${encodeURIComponent(invoice.id)}/receipts/${encodeURIComponent(receipt.id)}/pdf`
-          }));
+          const combinedReceipts = [
+            ...(Array.isArray(invoice.receipts) ? invoice.receipts : []),
+            ...allReceipts.filter(receipt => receipt.invoice_id === invoice.id)
+          ];
+          const seenReceiptIds = new Set();
+          const receipts = [];
+          for (const receipt of combinedReceipts) {
+            if (!receipt || !receipt.id || seenReceiptIds.has(receipt.id)) continue;
+            seenReceiptIds.add(receipt.id);
+            receipts.push({
+              id: receipt.id,
+              number: receipt.number || ('RC-' + String(receipt.id).slice(0, 8)),
+              amount: receipt.amount != null ? Number(receipt.amount) : (Number(receipt.amount_minor || 0) / 100),
+              method: receipt.method || 'CASHFREE',
+              reference: receipt.reference || '',
+              issuedDate: String(receipt.created_at || receipt.issuedDate || '').slice(0, 10),
+              pdfUrl: `/api/portal/requests/${encodeURIComponent(req.id || invoice.request_id)}/billing/${encodeURIComponent(invoice.id)}/receipts/${encodeURIComponent(receipt.id)}/pdf`
+            });
+          }
           const paidMinor = receipts.reduce((sum, r) => sum + Math.round(Number(r.amount || 0) * 100), 0);
           return {
             id: invoice.id,
@@ -2375,6 +2385,46 @@ window.FinfitAPI = {
       });
       return { success: true, data: result };
     } catch (error) { return { success: false, error: error.message }; }
+  },
+
+  createCashfreeOrder: async (requestId, invoiceId) => {
+    try {
+      const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
+      const res = await fetch(`/api/portal/requests/${encodeURIComponent(requestId)}/billing/${encodeURIComponent(invoiceId)}/cashfree/order`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        credentials: "include",
+        body: JSON.stringify({})
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return { success: false, error: data.error || "Failed to create Cashfree order." };
+      return { success: true, ...data };
+    } catch (e) {
+      return { success: false, error: e.message };
+    }
+  },
+
+  verifyCashfreePayment: async (orderId, requestId, invoiceId) => {
+    try {
+      const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
+      let url = "";
+      if (requestId && invoiceId) {
+        url = `/api/portal/requests/${encodeURIComponent(requestId)}/billing/${encodeURIComponent(invoiceId)}/cashfree/status?order_id=${encodeURIComponent(orderId)}`;
+      } else {
+        url = `/api/portal/cashfree/verify?order_id=${encodeURIComponent(orderId)}`;
+      }
+      const res = await fetch(url, {
+        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        credentials: "include"
+      });
+      const data = await res.json().catch(() => ({}));
+      return { success: res.ok && data.status === "PAID", ...data };
+    } catch (e) {
+      return { success: false, error: e.message };
+    }
   },
 
   fetchTimeframeData: async (period) => {

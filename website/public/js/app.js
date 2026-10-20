@@ -6196,105 +6196,7 @@ const FinfitApp = {
   },
 
   async payInvoice(invoiceId, amount, serviceName) {
-    const modalBackdrop = document.getElementById("modal-backdrop");
-    const modalContent = document.getElementById("modal-content");
-    if (!modalContent || !modalBackdrop) return;
-
-    modalContent.parentElement.className = "op-modal-dialog w-full max-w-lg overflow-hidden";
-
-    const amt = Number(amount || 1768.82);
-    const upiId = "9155790632-5@ybl";
-    const payeeName = "VFINFIT FINANCIAL SERVICES PVT LTD";
-    const upiUrl = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(payeeName)}&am=${amt.toFixed(2)}&cu=INR&tn=Invoice%20${encodeURIComponent(invoiceId)}`;
-    const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiUrl)}`;
-
-    modalContent.innerHTML = `
-      <div class="op-modal-head" style="background:#13294B;color:#fff;padding:16px 20px">
-        <div style="display:flex;align-items:center;gap:10px">
-          <i class="fa-solid fa-shield-halved" style="font-size:20px;color:#10b981"></i>
-          <div style="text-align:left">
-            <span class="op-modal-title" style="color:#fff;font-size:16px;font-weight:700">Payment Gateway Checkout</span>
-            <div style="font-size:11px;opacity:0.85;color:#93c5fd">Invoice #${this.esc(invoiceId)} · ${this.esc(serviceName)}</div>
-          </div>
-        </div>
-        <button onclick="FinfitApp.closeModal()" class="op-modal-close" style="color:#fff;background:rgba(255,255,255,0.15)">×</button>
-      </div>
-
-      <div class="op-modal-body" style="padding:20px 24px;text-align:center">
-        <!-- Amount Header -->
-        <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:14px;margin-bottom:18px">
-          <span style="font-size:12px;color:#166534;font-weight:600;display:block">TOTAL AMOUNT PAYABLE</span>
-          <span style="font-size:28px;font-weight:800;color:#15803d;letter-spacing:-0.5px">₹${amt.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-          <span style="font-size:11px;color:#4b5563;display:block;margin-top:2px">Inclusive of 18% GST Compliance</span>
-        </div>
-
-        <!-- Payment Options Tabs / Cards -->
-        <div style="display:flex;gap:12px;margin-bottom:18px">
-          <!-- Cashfree Option -->
-          <div style="flex:1;border:2px solid #2563eb;border-radius:10px;padding:14px 10px;background:#eff6ff;text-align:center">
-            <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:6px">
-              <i class="fa-solid fa-credit-card" style="color:#2563eb;font-size:16px"></i>
-              <span style="font-weight:700;color:#1e40af;font-size:13px">Cashfree Payments</span>
-            </div>
-            <p style="font-size:10.5px;color:#4b5563;margin:0 0 10px">Cards, Net Banking & UPI</p>
-            <button class="op-btn" style="background:#2563eb;color:#fff;font-size:11px;padding:7px 12px;width:100%;border-radius:6px;font-weight:700;justify-content:center" onclick="FinfitApp.triggerCashfreePayment('${this.jsArg(invoiceId)}', ${amt})">
-              Pay via Cashfree &rarr;
-            </button>
-          </div>
-
-          <!-- Dynamic UPI QR Option -->
-          <div style="flex:1;border:1px solid #e5e7eb;border-radius:10px;padding:14px 10px;background:#f9fafb;text-align:center">
-            <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:6px">
-              <i class="fa-solid fa-qrcode" style="color:#059669;font-size:16px"></i>
-              <span style="font-weight:700;color:#065f46;font-size:13px">Instant UPI QR</span>
-            </div>
-            <p style="font-size:10.5px;color:#4b5563;margin:0 0 10px">GPay, PhonePe, Paytm</p>
-            <button class="op-btn" style="background:#059669;color:#fff;font-size:11px;padding:7px 12px;width:100%;border-radius:6px;font-weight:700;justify-content:center" onclick="document.getElementById('cf-qr-section').style.display='block';this.style.display='none'">
-              Show UPI QR
-            </button>
-          </div>
-        </div>
-
-        <!-- UPI QR Code Section (collapsible / toggleable) -->
-        <div id="cf-qr-section" style="border-top:1px solid #e5e7eb;padding-top:16px;display:none">
-          <div style="display:inline-block;padding:8px;background:#fff;border:1px solid #d1d5db;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.06)">
-            <img src="${qrApiUrl}" alt="UPI Payment QR" style="width:160px;height:160px;display:block;margin:0 auto" />
-          </div>
-          <div style="margin-top:8px;font-size:11px;color:#4b5563">
-            Scan & Pay <b style="color:#111827">₹${amt.toFixed(2)}</b> using any UPI App
-          </div>
-          <div style="font-family:var(--font-mono);font-size:10.5px;color:#2563eb;margin-top:3px;font-weight:600">VPA: ${upiId}</div>
-          <div style="margin-top:10px">
-            <a href="${upiUrl}" class="op-btn" style="background:#10b981;color:#fff;font-size:11px;padding:6px 16px;text-decoration:none;display:inline-flex;align-items:center;gap:6px">
-              <i class="fa-solid fa-mobile-screen-button"></i> Open in UPI App
-            </a>
-          </div>
-          <!-- Direct Bank Transfer Details -->
-          <div style="margin-top:14px;padding:10px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:11px;color:#334155;text-align:left">
-            <div style="font-weight:700;color:#0f172a;margin-bottom:4px;display:flex;align-items:center;gap:6px">
-              <i class="fa-solid fa-building-columns" style="color:#2563eb"></i> Company Bank Transfer (NEFT / IMPS)
-            </div>
-            <div>Bank: <b>State Bank of India (SBI)</b></div>
-            <div>A/c No: <b>20530601838</b></div>
-            <div>Account Type: <b>Current Account</b></div>
-            <div>IFSC Code: <b>SBIN0008652</b></div>
-            <div>UPI ID: <b>9155790632-5@ybl</b></div>
-          </div>
-        </div>
-
-        <!-- Simulation & Confirmation Action -->
-        <div style="margin-top:18px;border-top:1px solid #e5e7eb;padding-top:14px;display:flex;justify-content:space-between;align-items:center">
-          <span style="font-size:11px;color:#6b7280;display:flex;align-items:center;gap:4px">
-            <i class="fa-solid fa-lock" style="color:#10b981"></i> 256-Bit SSL Encrypted
-          </span>
-          <button class="op-btn" style="background:#4b5563;color:#fff;font-weight:700;font-size:11px;padding:7px 16px" onclick="FinfitApp.closeModal()">
-            <i class="fa-solid fa-xmark" style="margin-right:5px"></i>Close
-          </button>
-        </div>
-      </div>
-    `;
-
-    modalBackdrop.classList.remove("opacity-0", "pointer-events-none");
+    return this.triggerCashfreePayment(invoiceId, amount);
   },
 
   async checkCashfreeReturn() {
@@ -6306,21 +6208,28 @@ const FinfitApp = {
     try {
       const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
       const pending = JSON.parse(sessionStorage.getItem("vfinfit_cashfree_pending") || "{}");
-      if (!pending.requestId || !pending.invoiceId) throw new Error("Payment session details are missing. Reopen the invoice and try again.");
-      const res = await fetch(`/api/portal/requests/${encodeURIComponent(pending.requestId)}/billing/${encodeURIComponent(pending.invoiceId)}/cashfree/status?order_id=${encodeURIComponent(orderId)}`, {
+      let url = "";
+      if (pending.requestId && pending.invoiceId) {
+        url = `/api/portal/requests/${encodeURIComponent(pending.requestId)}/billing/${encodeURIComponent(pending.invoiceId)}/cashfree/status?order_id=${encodeURIComponent(orderId)}`;
+      } else {
+        url = `/api/portal/cashfree/verify?order_id=${encodeURIComponent(orderId)}`;
+      }
+
+      const res = await fetch(url, {
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {})
         },
-        credentials: "same-origin"
+        credentials: "include"
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.status === "PAID") {
-        this.showToast("Payment verified! Receipt generated and emailed to your address.", "success");
+        this.showToast("Payment verified! Receipt generated and invoice marked Settled.", "success");
         sessionStorage.removeItem("vfinfit_cashfree_pending");
-        // Clear query parameter from URL
-        window.history.replaceState({}, document.title, window.location.pathname);
-        // Switch to Invoices & Receipts tab and refresh
-        this.loadTab("customer-invoices");
+        if (this.activeTab === "customer-requests") {
+          if (typeof this.renderCustomerRequests === "function") await this.renderCustomerRequests();
+        } else {
+          await this.renderCustomerInvoices();
+        }
       } else if (data.status === "ACTIVE" || data.status === "PENDING" || data.status === "CREATED") {
         this.showToast("Payment is pending confirmation from the bank.", "info");
       } else {
@@ -6332,152 +6241,131 @@ const FinfitApp = {
   },
 
   async triggerCashfreePayment(invoiceId, amount) {
+    const payBtn = document.querySelector(`button[onclick*="payInvoice('${invoiceId}'"]`) ||
+                   document.querySelector(`button[onclick*="payInvoice(\"${invoiceId}\""]`);
+    const originalBtnHtml = payBtn ? payBtn.innerHTML : null;
+    if (payBtn) {
+      payBtn.disabled = true;
+      payBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin" style="margin-right:4px"></i>Opening Checkout...`;
+    }
+
     this.showToast("Initializing Cashfree checkout...", "info");
     try {
-      // Load Cashfree SDK if not already present
+      // Load Cashfree SDK v3 if not already loaded
       if (!window.Cashfree) {
         await new Promise((resolve, reject) => {
           const script = document.createElement("script");
           script.src = "https://sdk.cashfree.com/js/v3/cashfree.js";
           script.onload = resolve;
-          script.onerror = () => reject(new Error("Cashfree SDK failed to load"));
+          script.onerror = () => reject(new Error("Cashfree SDK failed to load. Check your internet connection."));
           document.head.appendChild(script);
         });
       }
 
       const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
-      const invoice = (this._customerInvoices || []).find(item => String(item.id) === String(invoiceId));
+      let invoice = (this._customerInvoices || []).find(item => String(item.id) === String(invoiceId) || String(item.invoice_id) === String(invoiceId));
+      if (!invoice && window.FinfitAPI && window.FinfitAPI.fetchInvoices) {
+        const cust = await this.resolveMyCustomer().catch(() => null);
+        const invRes = await window.FinfitAPI.fetchInvoices(cust?.id || null).catch(() => ({ data: [] }));
+        this._customerInvoices = (invRes && (invRes.data?.items || invRes.data)) || [];
+        invoice = (this._customerInvoices || []).find(item => String(item.id) === String(invoiceId) || String(item.invoice_id) === String(invoiceId));
+      }
+
       const requestId = invoice && invoice.service_request_id;
-      if (!requestId) throw new Error("This invoice is not linked to an application. Refresh the invoice tab and try again.");
+      if (!requestId) {
+        throw new Error("This invoice is not linked to an active application. Refresh and try again.");
+      }
+
       const orderRes = await fetch(`/api/portal/requests/${encodeURIComponent(requestId)}/billing/${encodeURIComponent(invoiceId)}/cashfree/order`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {})
         },
-        credentials: "same-origin",
+        credentials: "include",
         body: JSON.stringify({})
       });
 
-      if (orderRes.ok) {
-        const { paymentSessionId, orderId, mode } = await orderRes.json();
-        sessionStorage.setItem("vfinfit_cashfree_pending", JSON.stringify({ orderId, invoiceId, requestId }));
-        const cashfree = window.Cashfree({ mode: mode || "production" });
-        cashfree.checkout({
-          paymentSessionId,
-          redirectTarget: "_self"
-        });
-        return;
+      if (!orderRes.ok) {
+        const errData = await orderRes.json().catch(() => ({}));
+        throw new Error(errData.error || "Cashfree checkout is temporarily unavailable.");
       }
-      // Fallback: show manual checkout UI if backend unavailable
-      const errText = await orderRes.text().catch(() => "");
-      throw new Error(errText || "Cashfree checkout is unavailable right now.");
+
+      const { paymentSessionId, orderId, mode } = await orderRes.json();
+      sessionStorage.setItem("vfinfit_cashfree_pending", JSON.stringify({ orderId, invoiceId, requestId }));
+      
+      const cashfree = window.Cashfree({ mode: mode || "production" });
+      this.showToast("Cashfree checkout opened. Complete payment in the secure window.", "info");
+
+      // Official Cashfree in-app modal checkout
+      await cashfree.checkout({
+        paymentSessionId,
+        redirectTarget: "_modal"
+      });
+
+      // When checkout closes, run authoritative server verification
+      await this.verifyCashfreePayment(orderId, invoiceId, requestId);
     } catch (e) {
       console.warn("Cashfree checkout error:", e);
-      this.showToast(e.message || "Cashfree checkout is unavailable right now. No payment was recorded.", "danger");
-      return;
-    }
-
-    // Fallback modal UI when Cashfree API is unavailable
-    this.showToast("Opening payment checkout...", "success");
-    const modalContent = document.getElementById("modal-content");
-    if (modalContent) {
-      modalContent.innerHTML = `
-        <div class="op-modal-head" style="background:#13294B;color:#fff;padding:16px 20px">
-          <div style="display:flex;align-items:center;gap:10px">
-            <i class="fa-solid fa-shield-halved" style="font-size:20px;color:#10b981"></i>
-            <span class="op-modal-title" style="color:#fff;font-size:15px;font-weight:700">Cashfree Secure Checkout</span>
-          </div>
-          <button onclick="FinfitApp.closeModal()" class="op-modal-close" style="color:#fff;background:rgba(255,255,255,0.15)">×</button>
-        </div>
-        <div class="op-modal-body" style="padding:24px;text-align:center">
-          <div style="padding:16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;margin-bottom:16px">
-            <div style="font-size:12px;color:#64748b">Amount to Pay</div>
-            <div style="font-size:26px;font-weight:800;color:#1e3a8a">₹${Number(amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
-            <div style="font-size:11px;color:#10b981;font-weight:600;margin-top:4px">Gateway Status: Active (Cashfree PG)</div>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:10px;max-width:320px;margin:0 auto">
-            <button class="op-btn" style="background:#2563eb;color:#fff;padding:12px;font-weight:700;font-size:12px;justify-content:center" onclick="FinfitApp.confirmPaymentPaid('${this.jsArg(invoiceId)}')">
-              <i class="fa-solid fa-credit-card" style="margin-right:6px"></i>Pay via Debit / Credit Card
-            </button>
-            <button class="op-btn" style="background:#059669;color:#fff;padding:12px;font-weight:700;font-size:12px;justify-content:center" onclick="FinfitApp.confirmPaymentPaid('${this.jsArg(invoiceId)}')">
-              <i class="fa-brands fa-google-pay" style="font-size:16px;margin-right:6px"></i>Pay via UPI / GPay / PhonePe
-            </button>
-            <button class="op-btn" style="background:#4b5563;color:#fff;padding:12px;font-weight:700;font-size:12px;justify-content:center" onclick="FinfitApp.confirmPaymentPaid('${this.jsArg(invoiceId)}')">
-              <i class="fa-solid fa-building-columns" style="margin-right:6px"></i>Pay via Net Banking (All Banks)
-            </button>
-          </div>
-        </div>
-      `;
+      this.showToast(e.message || "Unable to open secure payment checkout. Please try again.", "danger");
+    } finally {
+      if (payBtn) {
+        payBtn.disabled = false;
+        payBtn.innerHTML = originalBtnHtml || `<i class="fa-solid fa-credit-card" style="margin-right:4px"></i>Pay Now`;
+      }
     }
   },
 
-  async confirmPaymentPaid(invoiceId) {
-    this.showToast("Payment can only be confirmed by Cashfree. Complete the secure checkout; no manual payment confirmation is accepted.", "warning");
-    return;
-    /* Legacy demo mutation path intentionally disabled. */
-    let payerEmail = null;
-    let payerCustId = null;
+  async verifyCashfreePayment(orderId, invoiceId, requestId) {
+    if (!orderId) return;
+    this.showToast("Verifying payment with Cashfree...", "info");
+    try {
+      const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
+      let url = "";
+      if (requestId && invoiceId) {
+        url = `/api/portal/requests/${encodeURIComponent(requestId)}/billing/${encodeURIComponent(invoiceId)}/cashfree/status?order_id=${encodeURIComponent(orderId)}`;
+      } else {
+        url = `/api/portal/cashfree/verify?order_id=${encodeURIComponent(orderId)}`;
+      }
 
-    if (typeof mockDB !== "undefined" && Array.isArray(mockDB.invoices)) {
-      const inv = mockDB.invoices.find(i => i.id === invoiceId);
-      if (inv) {
-        inv.status = "PAID";
-        inv.amountPaid = inv.totalAmount;
-        inv.balanceDue = 0;
-        payerEmail = inv.customerEmail;
-        payerCustId = inv.customerId;
-
-        if (!inv.receipts) inv.receipts = [];
-        const receiptNo = `REC-2026-${Math.floor(1000 + Math.random() * 9000)}`;
-        inv.receipts.push({
-          id: `rcpt_${Date.now()}`,
-          number: receiptNo,
-          method: "CASHFREE PG",
-          reference: `CF_${Date.now().toString(36).toUpperCase()}`,
-          amount: inv.totalAmount,
-          issuedDate: new Date().toISOString().split("T")[0],
-          pdfUrl: `/api/portal/invoices/${encodeURIComponent(invoiceId)}/receipt/pdf`
+      const checkStatus = async () => {
+        const res = await fetch(url, {
+          headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+          credentials: "include"
         });
-      }
-      if (Array.isArray(mockDB.payments)) {
-        const pmt = mockDB.payments.find(p => p.id === `pay_${invoiceId}` || p.invoiceId === invoiceId);
-        if (pmt) pmt.status = "COMPLETED";
+        return res.ok ? await res.json().catch(() => ({})) : {};
+      };
+
+      let data = await checkStatus();
+      if (data.status === "PAID") {
+        this.showToast("Payment verified! Receipt generated and invoice marked Settled.", "success");
+        if (this.activeTab === "customer-requests") {
+          if (typeof this.renderCustomerRequests === "function") await this.renderCustomerRequests();
+        } else {
+          await this.renderCustomerInvoices();
+        }
+        return;
       }
 
-      // Update associated service request status to PROCESSING
-      if (Array.isArray(mockDB.requests)) {
-        const req = mockDB.requests.find(r =>
-          r.id === invoiceId ||
-          (payerEmail && r.customerEmail && r.customerEmail.toLowerCase() === payerEmail.toLowerCase()) ||
-          (payerCustId && r.customerId === payerCustId)
-        );
-        if (req && (req.status === 'APPROVED' || req.status === 'PENDING')) {
-          req.status = 'PROCESSING';
+      if (data.status === "ACTIVE" || data.status === "PENDING" || data.status === "CREATED") {
+        // Poll once more after a brief delay for banking webhook latency
+        this.showToast("Payment status is pending bank confirmation...", "info");
+        await new Promise(r => setTimeout(r, 3000));
+        data = await checkStatus();
+        if (data.status === "PAID") {
+          this.showToast("Payment verified! Receipt generated.", "success");
+          sessionStorage.removeItem("vfinfit_cashfree_pending");
+          await this.renderCustomerInvoices();
+          if (typeof this.renderCustomerRequests === "function") this.renderCustomerRequests();
+          return;
         }
       }
-    }
 
-    if (window.FinFitAuth) {
-      const sb = window.FinFitAuth.getClient();
-      if (sb) {
-        await sb.from("payment").update({ status: "COMPLETED", paymentMethod: "CASHFREE" }).eq("serviceRequestId", invoiceId).catch(() => null);
-        try {
-          const { data: payRow } = await sb.from("payment").select("serviceRequestId").eq("serviceRequestId", invoiceId).maybeSingle();
-          const targetReqId = payRow?.serviceRequestId || (invoiceId.startsWith('INV-') ? null : invoiceId);
-          if (targetReqId) {
-            await sb.from("service_request").update({ status: "PROCESSING" }).eq("id", targetReqId).catch(() => null);
-          }
-        } catch (_) {}
-      }
-    }
-
-    this.closeModal();
-    this.showToast(`Payment of ${invoiceId} verified! Receipt generated. Application status is now "In Progress (Filing)".`, "success");
-    if (this.activeTab === "customer-invoices") {
+      this.showToast("Checkout closed. You can retry payment whenever you are ready.", "info");
       await this.renderCustomerInvoices();
-    } else if (this.activeTab === "customer-requests") {
-      await this.renderCustomerRequests();
+    } catch (err) {
+      console.warn("verifyCashfreePayment error:", err);
+      this.showToast("Could not automatically verify payment. Please refresh the page.", "warning");
     }
   },
 
@@ -6487,7 +6375,7 @@ const FinfitApp = {
       const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
       let res = await fetch(`/api/portal/invoices/${encodeURIComponent(invoiceId)}/pdf`, {
         headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        credentials: "same-origin"
+        credentials: "include"
       });
 
       if (!res.ok && this._customerInvoices) {
@@ -6495,7 +6383,7 @@ const FinfitApp = {
         if (inv && inv.pdfUrl) {
           res = await fetch(inv.pdfUrl, {
             headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-            credentials: "same-origin"
+            credentials: "include"
           });
         }
       }
@@ -6507,7 +6395,7 @@ const FinfitApp = {
         if (found && found.pdfUrl) {
           res = await fetch(found.pdfUrl, {
             headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-            credentials: "same-origin"
+            credentials: "include"
           });
         }
       }
@@ -6667,7 +6555,7 @@ const FinfitApp = {
       const token = window.FinFitAuth ? await window.FinFitAuth.getAccessToken() : null;
       const res = await fetch(receipt.pdfUrl, {
         headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        credentials: 'same-origin'
+        credentials: 'include'
       });
       if (!res.ok) throw new Error('Could not download receipt PDF.');
       const blob = await res.blob();

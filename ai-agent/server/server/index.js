@@ -24,7 +24,7 @@ const PORT = process.env.PORT || 3000;
 const { browserOrigin, protectCookieWrites } = require('./session-cookies');
 app.use(cors({ origin: (origin, callback) => callback(null, !origin || browserOrigin({ get: () => origin })), credentials: true }));
 app.use(protectCookieWrites);
-app.use(express.json({ limit: "6mb", verify(req, res, buffer) { if (['/api/email/webhook','/api/webhooks/resend','/api/webhooks/cashfree','/api/cashfree/webhook'].includes(req.url.split('?')[0])) req.rawBody = buffer; } }));
+app.use(express.json({ limit: "6mb", verify(req, res, buffer) { if (['/api/email/webhook','/api/webhooks/resend','/api/webhooks/cashfree','/api/cashfree/webhook','/payments/cashfree/webhook'].includes(req.url.split('?')[0])) req.rawBody = buffer; } }));
 app.post(['/api/email/webhook','/api/webhooks/resend'], require('./email-webhook').emailWebhook());
 
 // Meta WhatsApp Cloud API webhook. GET performs challenge verification;
@@ -1154,14 +1154,13 @@ app.post("/api/send-receipt-email", requireStaffAuth, wrap(async (req, res) => {
 }));
 
 // ---------- Simple Cashfree order (client portal - invoice-only flow) ----------
-// body: { invoiceId, amount, customerName, customerEmail, customerPhone }
 app.post("/api/cashfree/simple-order", requireClientAuth, wrap(async (req, res) => {
   if (req.authUser?.role !== "CUSTOMER") {
     return res.status(403).json({ error: "Client portal access is required." });
   }
-  const { invoiceId, amount, customerName, customerEmail, customerPhone } = req.body || {};
-  if (!invoiceId || !amount || isNaN(Number(amount))) {
-    return res.status(400).json({ error: "Body must include invoiceId and amount." });
+  const { invoiceId, customerName, customerEmail, customerPhone } = req.body || {};
+  if (!invoiceId) {
+    return res.status(400).json({ error: "Body must include invoiceId." });
   }
   const cf = require("./cashfree");
   const cfg = cf.config();
@@ -1176,37 +1175,65 @@ app.post("/api/cashfree/simple-order", requireClientAuth, wrap(async (req, res) 
   if (!invoice) {
     invoice = (await store.rows(`billing_invoices?number=eq.${encodeURIComponent(invoiceId)}&select=*`))[0];
   }
+  if (!invoice) {
+    return res.status(404).json({ error: "Invoice not found." });
+  }
+
+  // IDOR check: Verify authenticated client owns this invoice
+  const isOwner = (invoice.customer_snapshot?.email && invoice.customer_snapshot.email.toLowerCase() === (req.authUser.email || '').toLowerCase()) ||
+                  invoice.customer_id === req.clientId ||
+                  invoice.actor_id === req.authUser.id;
+  if (!isOwner) {
+    return res.status(403).json({ error: "Access denied to this invoice." });
+  }
+
+  // Authoritative amount calculation from database source of truth
+  const receipts = await store.rows(`billing_receipts?invoice_id=eq.${invoice.id}&select=amount_minor`);
+  const balance = Number(invoice.total_minor) - receipts.reduce((sum, row) => sum + Number(row.amount_minor), 0);
+  if (balance <= 0) {
+    return res.status(409).json({ error: "This invoice is already paid." });
+  }
+
+  // Idempotent attempt reuse: check for existing active attempt with matching balance
+  const activeAttempts = await store.rows(
+    `billing_payment_attempts?invoice_id=eq.${encodeURIComponent(invoice.id)}&customer_user_id=eq.${encodeURIComponent(req.authUser.id)}&status=eq.ACTIVE&amount_minor=eq.${balance}&select=*&order=created_at.desc&limit=1`
+  );
+  if (activeAttempts[0]) {
+    try {
+      const existingOrder = await cf.provider('/orders/' + encodeURIComponent(activeAttempts[0].order_id));
+      if (existingOrder) {
+        if (existingOrder.order_status === 'ACTIVE' && existingOrder.payment_session_id) {
+          return res.status(200).json({ paymentSessionId: existingOrder.payment_session_id, orderId: activeAttempts[0].order_id, mode: cfg.mode });
+        }
+        if (existingOrder.order_status === 'PAID') {
+          await cf.settle(store, activeAttempts[0], existingOrder);
+          return res.status(409).json({ error: "This invoice is already paid." });
+        }
+      }
+    } catch (e) {}
+  }
 
   const attemptId = randomUUID();
   const orderId = `VFIN_${attemptId.replaceAll("-", "")}`;
   const origin = (process.env.WEBSITE_URL || "https://www.vfinfit.com").replace(/\/$/, "");
 
-  let balance = Math.round(Number(amount) * 100);
-  if (invoice) {
-    const receipts = await store.rows(`billing_receipts?invoice_id=eq.${invoice.id}&select=amount_minor`);
-    const remaining = Number(invoice.total_minor) - receipts.reduce((sum, row) => sum + Number(row.amount_minor), 0);
-    if (remaining <= 0) {
-      return res.status(409).json({ error: "This invoice is already paid." });
-    }
-    balance = remaining;
-
-    await store.call('/rest/v1/billing_payment_attempts', {
-      method: 'POST',
-      body: JSON.stringify({
-        id: attemptId,
-        order_id: orderId,
-        invoice_id: invoice.id,
-        request_id: invoice.request_id,
-        customer_user_id: req.authUser.id,
-        amount_minor: balance,
-        currency: 'INR',
-        environment: cfg.mode,
-        status: 'CREATED'
-      })
-    });
-  }
+  await store.call('/rest/v1/billing_payment_attempts', {
+    method: 'POST',
+    body: JSON.stringify({
+      id: attemptId,
+      order_id: orderId,
+      invoice_id: invoice.id,
+      request_id: invoice.request_id,
+      customer_user_id: req.authUser.id,
+      amount_minor: balance,
+      currency: 'INR',
+      environment: cfg.mode,
+      status: 'CREATED'
+    })
+  });
 
   try {
+    const custSnapshot = invoice.customer_snapshot || {};
     const result = await cf.provider("/orders", {
       method: "POST",
       headers: { "x-idempotency-key": attemptId },
@@ -1216,37 +1243,33 @@ app.post("/api/cashfree/simple-order", requireClientAuth, wrap(async (req, res) 
         order_currency: "INR",
         customer_details: {
           customer_id: req.authUser.id,
-          customer_name: (invoice?.customer_snapshot?.name) || customerName || req.authUser.email || "VFinFit Client",
-          customer_email: (invoice?.customer_snapshot?.email) || customerEmail || req.authUser.email,
-          customer_phone: String((invoice?.customer_snapshot?.phone) || customerPhone || "9999999999").replace(/\D/g, "").slice(-10) || "9999999999"
+          customer_name: custSnapshot.name || customerName || req.authUser.email || "VFinFit Client",
+          customer_email: custSnapshot.email || customerEmail || req.authUser.email,
+          customer_phone: String(custSnapshot.phone || customerPhone || "9999999999").replace(/\D/g, "").slice(-10) || "9999999999"
         },
         order_meta: {
-          return_url: `${origin}/client?cashfree_order_id=${encodeURIComponent(orderId)}&invoice=${encodeURIComponent(invoice ? invoice.id : invoiceId)}`,
+          return_url: `${origin}/client?cashfree_order_id=${encodeURIComponent(orderId)}&invoice=${encodeURIComponent(invoice.id)}`,
           notify_url: `${origin}/api/cashfree/webhook`
         },
-        order_note: `Invoice ${invoice ? invoice.number : invoiceId}`
+        order_note: `Invoice ${invoice.number}`
       })
     });
 
-    if (invoice) {
-      await store.call(`/rest/v1/billing_payment_attempts?id=eq.${attemptId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          status: 'ACTIVE',
-          cf_order_id: String(result.cf_order_id || ''),
-          updated_at: new Date().toISOString()
-        })
-      });
-    }
+    await store.call(`/rest/v1/billing_payment_attempts?id=eq.${attemptId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        status: 'ACTIVE',
+        cf_order_id: String(result.cf_order_id || ''),
+        updated_at: new Date().toISOString()
+      })
+    });
 
     res.status(201).json({ paymentSessionId: result.payment_session_id, orderId, mode: cfg.mode });
   } catch (error) {
-    if (invoice) {
-      await store.call(`/rest/v1/billing_payment_attempts?id=eq.${attemptId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status: 'FAILED', updated_at: new Date().toISOString() })
-      }).catch(() => {});
-    }
+    await store.call(`/rest/v1/billing_payment_attempts?id=eq.${attemptId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'FAILED', updated_at: new Date().toISOString() })
+    }).catch(() => {});
     throw error;
   }
 }));
@@ -1269,9 +1292,15 @@ app.get("/api/cashfree/order-status", requireClientAuth, wrap(async (req, res) =
 
   if (attempt.status !== 'PAID') {
     try {
-      const order = await cf.provider('/orders/' + encodeURIComponent(orderId));
-      if (order.order_status === 'PAID') {
-        await cf.settle(store, attempt, order);
+      const payments = await cf.provider('/orders/' + encodeURIComponent(orderId) + '/payments').catch(() => []);
+      const successfulPayment = Array.isArray(payments) ? payments.find(p => p.payment_status === 'SUCCESS') : null;
+      if (successfulPayment) {
+        await cf.settle(store, attempt, successfulPayment);
+      } else {
+        const order = await cf.provider('/orders/' + encodeURIComponent(orderId));
+        if (order.order_status === 'PAID') {
+          await cf.settle(store, attempt, order);
+        }
       }
     } catch (e) {
       console.warn('[order-status] Cashfree status verification error:', e.message);
