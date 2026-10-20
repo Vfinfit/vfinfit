@@ -6,7 +6,7 @@ let API = "https://www.vfinfit.com"; // overridable in settings (supports tunnel
 // secret (visible to anyone who unpacks this extension) — it just keeps
 // random strangers off the endpoint. The mobile app's real per-user login
 // is the actual security boundary for staff-only access.
-const FINBOT_KEY = "86e5e128ce7d49af2ef684232c1251e5df36d17a192362f0";
+// Static key eliminated
 
 const chatEl = document.getElementById("chat");
 const inputEl = document.getElementById("input");
@@ -150,7 +150,7 @@ if (saveStatusBtn) {
 
       const res = await fetchWithTimeout(`${API}/api/update-request-status`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-finbot-key": FINBOT_KEY },
+        headers: { "Content-Type": "application/json",  },
         body: JSON.stringify(payload)
       }, 10000);
 
@@ -332,7 +332,7 @@ async function send(text) {
   try {
     const r = await fetchWithTimeout(`${API}/api/chat`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-finbot-key": FINBOT_KEY },
+      headers: { "Content-Type": "application/json",  },
       body: JSON.stringify({ messages: history })
     });
     let d;

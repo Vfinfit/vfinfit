@@ -98,6 +98,6 @@ Here is the exact curated list of prompts to demonstrate FinBot's full power to 
 
 ## 4. Security & Governance
 
-- **Role-Gated Access Control**: Enforces staff-only authorization via Supabase JWT session claims or static shared key (`FINBOT_SHARED_KEY`).
+- **Role-Gated Access Control**: Enforces staff-only authorization via Supabase JWT session claims.
 - **Honest Failure Protocol**: When the backend is offline, FinBot explicitly states backend unavailability instead of fabricating fake customer data or financial metrics.
 - **Data Protection**: All file download links expire after 60 minutes; authorization headers and sensitive credentials are auto-redacted in logs.

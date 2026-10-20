@@ -99,29 +99,16 @@ Clients can click **"Subscribe & Apply"** from the Marketplace tab for one-click
 - Format responses cleanly with bolding, lists, and markdown headers.
 `;
 
+// Client-side API key storage has been deprecated and removed.
+// All AI provider credentials strictly reside server-side on the backend.
 export function getOpenAIApiKey() {
-  if (typeof window !== 'undefined') {
-    const customKey = localStorage.getItem('vfinfit_openai_api_key');
-    if (customKey && customKey.trim().startsWith('sk-')) return customKey.trim();
-    if (window.VITE_OPENAI_API_KEY) return window.VITE_OPENAI_API_KEY;
-  }
-  try {
-    if (import.meta && import.meta.env && import.meta.env.VITE_OPENAI_API_KEY) {
-      return import.meta.env.VITE_OPENAI_API_KEY;
-    }
-  } catch (e) {}
   return '';
 }
 
-export function saveOpenAIApiKey(key) {
-  if (typeof window !== 'undefined') {
-    if (key && key.trim()) {
-      localStorage.setItem('vfinfit_openai_api_key', key.trim());
-    } else {
-      localStorage.removeItem('vfinfit_openai_api_key');
-    }
-  }
+export function saveOpenAIApiKey(_key) {
+  // No-op: client-side storage of AI provider credentials is prohibited.
 }
+
 
 // ============================================================================
 // Intelligent Grounded India-Only Knowledge Fallback Engine
@@ -284,69 +271,49 @@ Here are key topics I can help you with:
 }
 
 // ============================================================================
-// OpenAI API Chat Completion Dispatcher
+// Secure Backend Chat Completion Dispatcher (§3)
+// Communicates ONLY with backend POST /api/chat using authenticated session.
 // ============================================================================
-export async function sendTrustBotMessage({ messages, apiKeyOverride = '' }) {
-  const apiKey = apiKeyOverride || getOpenAIApiKey();
+export async function sendTrustBotMessage({ messages }) {
   const lastUserMessage = messages[messages.length - 1]?.content || messages[messages.length - 1]?.text || '';
 
-  if (!apiKey || !apiKey.startsWith('sk-')) {
-    await new Promise(resolve => setTimeout(resolve, 500));
-    return {
-      success: true,
-      provider: 'local-knowledge-engine',
-      reply: generateLocalGroundedResponse(lastUserMessage),
-    };
-  }
-
   try {
-    const formattedMessages = [
-      { role: 'system', content: TRUSTBOT_SYSTEM_PROMPT },
-      ...messages.slice(-10).map(m => ({
-        role: m.sender === 'user' ? 'user' : 'assistant',
-        content: m.text || m.content || ''
-      }))
-    ];
+    const formattedMessages = messages.slice(-10).map(m => ({
+      role: (m.sender === 'user' || m.role === 'user') ? 'user' : 'assistant',
+      content: m.text || m.content || ''
+    }));
 
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    const response = await fetch('/api/chat', {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`
+        'Content-Type': 'application/json'
       },
-      body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        messages: formattedMessages,
-        temperature: 0.2,
-        max_tokens: 800
-      })
+      credentials: 'include',
+      body: JSON.stringify({ messages: formattedMessages })
     });
 
-    if (!response.ok) {
-      const errJson = await response.json().catch(() => ({}));
-      console.warn('OpenAI API error, using local India knowledge engine:', errJson);
+    if (response.ok) {
+      const data = await response.json();
+      const replyText = data?.reply || data?.content || generateLocalGroundedResponse(lastUserMessage);
       return {
         success: true,
-        provider: 'fallback-knowledge-engine',
-        reply: generateLocalGroundedResponse(lastUserMessage),
-        warning: errJson?.error?.message
+        provider: data?.provider || 'vfinfit-trustbot-backend',
+        reply: replyText
       };
     }
 
-    const data = await response.json();
-    const replyText = data?.choices?.[0]?.message?.content || generateLocalGroundedResponse(lastUserMessage);
-
+    // In case of unauthenticated access or client-side informational view, use grounded knowledge
     return {
       success: true,
-      provider: 'openai-gpt-4o-mini',
-      reply: replyText
+      provider: 'local-knowledge-engine',
+      reply: generateLocalGroundedResponse(lastUserMessage)
     };
-  } catch (err) {
-    console.error('TrustBot call error:', err);
+  } catch (_err) {
     return {
       success: true,
-      provider: 'fallback-knowledge-engine',
+      provider: 'local-knowledge-engine',
       reply: generateLocalGroundedResponse(lastUserMessage)
     };
   }
 }
+

@@ -752,7 +752,6 @@ window.FinBotWidget = (() => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-finbot-key": "86e5e128ce7d49af2ef684232c1251e5df36d17a192362f0",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({

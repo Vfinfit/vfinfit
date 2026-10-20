@@ -2,47 +2,96 @@
 // FinFit — Audit Logger
 //
 // Structured audit logging for sensitive operations. Every action
-// that touches identity documents, payments, client records, or
-// external communications is recorded here.
+// that touches identity documents, client records, administrative tools,
+// or external communications is recorded here.
 //
-// Phase 1: structured console output (JSON lines).
-// Phase 2 (future): insert into a Supabase `audit_log` table.
+// Outputs structured JSON lines to console and persists to Supabase
+// `portal_audit_events` table for durable forensic attribution.
 // ============================================================
 
 const LOG_LEVEL = process.env.AUDIT_LOG_LEVEL || "INFO";
+const SUPABASE_URL = (process.env.SUPABASE_URL || "https://soxsxeubcnmkmilgkhus.supabase.co").replace(/\/+$/, "");
+const SUPABASE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || "";
 
 /**
- * Log a sensitive action.
+ * Log a sensitive action and persist to portal_audit_events.
  *
  * @param {Object} entry
- * @param {string} entry.action     — e.g. "DOCUMENT_ACCESS", "PAYMENT_MODIFIED", "CLIENT_CREATED"
- * @param {string} entry.userId     — ID of the user performing the action (or "system")
- * @param {string} [entry.target]   — target record ID or description
- * @param {string} [entry.result]   — "SUCCESS", "FAILED", "DENIED"
- * @param {Object} [entry.details]  — additional context (redacted before logging)
- * @param {string} [entry.requestId] — correlation ID from the request
+ * @param {string} entry.action      — e.g. "DOCUMENT_ACCESS", "CLIENT_CREATED", "CLIENT_DELETED"
+ * @param {string} [entry.actorId]   — Verified UUID of the admin/user performing the action
+ * @param {string} [entry.userId]    — Fallback alias for actorId
+ * @param {string} [entry.role]      — Role of the user (e.g. 'ADMIN')
+ * @param {string} [entry.target]    — Target record ID or description
+ * @param {string} [entry.result]    — "SUCCESS", "FAILED", "DENIED"
+ * @param {Object} [entry.details]   — Additional context (redacted before logging/saving)
+ * @param {string} [entry.requestId] — Correlation ID from the request
  */
 function log(entry) {
+  const actorId = entry.actorId || entry.userId || null;
   const record = {
     timestamp: new Date().toISOString(),
     level: "AUDIT",
     action: entry.action || "UNKNOWN",
-    userId: entry.userId || "system",
+    actorId: actorId,
+    role: entry.role || "ADMIN",
     target: entry.target || null,
     result: entry.result || "SUCCESS",
     details: redactSensitive(entry.details || {}),
     requestId: entry.requestId || null,
   };
 
-  // Structured JSON line output — easily parseable by log aggregators
+  // 1. Structured JSON line output to console
   console.log(`[AUDIT] ${JSON.stringify(record)}`);
+
+  // 2. Durable persistence to Supabase portal_audit_events table
+  if (actorId && SUPABASE_URL && SUPABASE_KEY && actorId !== "system" && actorId !== "agent") {
+    persistAuditEvent(record).catch(err => {
+      console.warn("[audit persistence error]", err.message);
+    });
+  }
+}
+
+async function persistAuditEvent(record) {
+  try {
+    const payload = {
+      actor_id: record.actorId,
+      resource: record.action,
+      entity_id: record.target || record.actorId,
+      before_value: record.requestId ? JSON.stringify({ requestId: record.requestId, role: record.role }) : null,
+      after_value: JSON.stringify({
+        result: record.result,
+        ...record.details
+      })
+    };
+
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/portal_audit_events`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal"
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(5000)
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      console.warn(`[audit] DB write returned ${res.status}: ${errText.slice(0, 100)}`);
+    }
+  } catch (e) {
+    // Audit failure must not crash in-flight operations, but is warned
+    console.warn("[audit] Database persistence failed:", e.message);
+  }
 }
 
 /**
  * Redact sensitive fields from audit details to prevent
- * leaking credentials, full Aadhaar numbers, etc. into logs.
+ * leaking credentials, full Aadhaar numbers, etc. into logs and audit tables.
  */
 function redactSensitive(details) {
+  if (!details || typeof details !== "object") return {};
   const redacted = { ...details };
 
   // Mask Aadhaar numbers (keep last 4 digits)
@@ -58,9 +107,9 @@ function redactSensitive(details) {
     redacted.pan = redacted.pan.slice(0, 2) + "XXXXXX" + redacted.pan.slice(-1);
   }
 
-  // Remove any API keys or tokens
+  // Remove any API keys, secrets, tokens, or passwords
   for (const key of Object.keys(redacted)) {
-    if (/key|token|secret|password|credential/i.test(key)) {
+    if (/key|token|secret|password|credential|cookie|auth_header/i.test(key)) {
       redacted[key] = "[REDACTED]";
     }
   }
@@ -73,6 +122,7 @@ const ACTIONS = {
   // Document operations
   DOCUMENT_ACCESS: "DOCUMENT_ACCESS",
   DOCUMENT_OCR: "DOCUMENT_OCR",
+  DOCUMENT_SEARCH: "DOCUMENT_SEARCH",
   AADHAAR_ACCESS: "AADHAAR_ACCESS",
 
   // Client operations
@@ -80,10 +130,12 @@ const ACTIONS = {
   CLIENT_UPDATED: "CLIENT_UPDATED",
   CLIENT_DELETED: "CLIENT_DELETED",
   CLIENT_SEARCH: "CLIENT_SEARCH",
+  CLIENT_VIEW: "CLIENT_VIEW",
 
-  // Payment operations
-  PAYMENT_MARKED: "PAYMENT_MARKED",
-  PAYMENT_MODIFIED: "PAYMENT_MODIFIED",
+  // Invoices & Health
+  INVOICE_RESENT: "INVOICE_RESENT",
+  INVOICE_GENERATED: "INVOICE_GENERATED",
+  SYSTEM_HEALTH_CHECK: "SYSTEM_HEALTH_CHECK",
 
   // Communication
   EMAIL_SENT: "EMAIL_SENT",
@@ -94,14 +146,10 @@ const ACTIONS = {
   TASK_CREATED: "TASK_CREATED",
   TASK_UPDATED: "TASK_UPDATED",
 
-  // Kiosk operations
-  KIOSK_CREATED: "KIOSK_CREATED",
-  KIOSK_DEACTIVATED: "KIOSK_DEACTIVATED",
-
-  // Admin operations
-  REPORT_GENERATED: "REPORT_GENERATED",
-  INVOICE_GENERATED: "INVOICE_GENERATED",
-  RECEIPT_GENERATED: "RECEIPT_GENERATED",
+  // Security enforcement
+  ACTION_DENIED: "ACTION_DENIED",
+  CONFIRMATION_ISSUED: "CONFIRMATION_ISSUED",
+  CONFIRMATION_CONSUMED: "CONFIRMATION_CONSUMED"
 };
 
 module.exports = { log, ACTIONS, redactSensitive };

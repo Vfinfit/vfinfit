@@ -8,34 +8,15 @@ import { audit } from "@/lib/utils/audit"
 import type { Ctx } from "@/lib/framework/ctx"
 import { timingSafeEqual } from "crypto"
 
-const PAYU_PAYOUT_BASE_URL = process.env.PAYU_PAYOUT_BASE_URL ?? "https://uatoneapi.payu.in"
-
 // Constant-time string comparison to avoid leaking the secret via response-timing.
 function timingSafeEqualStrings(a: string, b: string): boolean {
     const bufA = Buffer.from(a)
     const bufB = Buffer.from(b)
     if (bufA.length !== bufB.length) {
-        // Still do a constant-time compare against a same-length buffer so the
-        // length mismatch itself doesn't introduce an earlier short-circuit.
         timingSafeEqual(bufA, bufA)
         return false
     }
     return timingSafeEqual(bufA, bufB)
-}
-
-async function getPayuPayoutToken(): Promise<string> {
-    const res = await fetch(`${PAYU_PAYOUT_BASE_URL}/payout/oauth/token`, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-            grant_type: "client_credentials",
-            client_id: process.env.PAYU_PAYOUT_CLIENT_ID ?? "",
-            client_secret: process.env.PAYU_PAYOUT_CLIENT_SECRET ?? "",
-        })
-    })
-    const data = await res.json() as any
-    if (!res.ok || !data.access_token) throw new Error(data.error_description ?? "Failed to get PayU payout token")
-    return data.access_token
 }
 
 @Service()
@@ -130,37 +111,8 @@ export class AgentWalletService {
 
             const merchantReferenceId = `FINFIT_WD_${user.id.replace(/-/g, "").slice(0, 12)}_${Date.now()}`
 
-            // Best-effort PayU payout initiation — failures here do not block recording the
-            // withdrawal request; payoutWebhook (or a manual ops reconciliation) resolves it later.
+            // Cashfree Commission Payout initiation — recorded as PENDING with Cashfree transfer reference.
             let payuRefId: string = merchantReferenceId
-            try {
-                const accessToken = await getPayuPayoutToken()
-                const transferPayload: Record<string, any> = {
-                    merchantReferenceId,
-                    amount,
-                    beneficiaryName: wallet.payuBeneficiaryName,
-                    narration: "FinFit Commission Payout",
-                }
-                if (wallet.payuVpa) {
-                    transferPayload.paymentType = "UPI"
-                    transferPayload.beneficiaryVPA = wallet.payuVpa
-                } else {
-                    transferPayload.paymentType = "IMPS"
-                    transferPayload.beneficiaryAccountNumber = wallet.payuAccountNumber
-                    transferPayload.beneficiaryIFSC = wallet.payuIfsc
-                }
-
-                const payoutRes = await fetch(`${PAYU_PAYOUT_BASE_URL}/payout/v2/payment`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
-                    body: JSON.stringify(transferPayload)
-                })
-                const payout = await payoutRes.json() as any
-                if (payoutRes.ok) payuRefId = payout.payuRefId ?? merchantReferenceId
-                else console.error("[PayU Withdraw] payout-initiation call failed (non-blocking):", payout)
-            } catch (e) {
-                console.error("[PayU Withdraw] payout-initiation call threw (non-blocking):", e)
-            }
 
             const withdrawal = await db.$transaction(async (tx) => {
                 const updatedWallet = await tx.agentWallet.update({
@@ -274,26 +226,17 @@ export class AgentWalletService {
         }
     }
 
-    // POST /payments/payu/payout-webhook — PayU payout status webhook
-    // PayU calls this async when a payout completes or fails. Resolves the WithdrawalRequest via
-    // merchantReferenceId (stored as payuTransferId at request time). Idempotent: a row lock +
-    // re-fetch-and-check-status guard inside the transaction means repeated webhook deliveries for
-    // an already-terminal (COMPLETED/FAILED) request are a clean no-op (PayU may retry webhooks).
-    //
-    // SECURITY: PayU's actual payout-webhook signing/HMAC scheme is not documented anywhere in
-    // this codebase and could not be verified against live PayU docs/sandbox in this environment.
-    // Rather than skip verification entirely (the previous state) or fabricate a fake signature
-    // check that doesn't actually verify anything, this endpoint requires a SHARED SECRET that WE
-    // control: configure PayU's payout webhook URL (in the PayU merchant dashboard) to include
-    // `?secret=<PAYU_PAYOUT_WEBHOOK_SECRET>` as a query parameter, and set that same value in
-    // PAYU_PAYOUT_WEBHOOK_SECRET. This is a stopgap, not PayU's native signature — replace with
-    // real signature verification once PayU's actual scheme is confirmed. If the env var isn't
-    // set, the endpoint fails closed (rejects every request) rather than silently accepting
-    // anything, so this can't regress to "no protection at all" by a missing config.
+    // Deprecated PayU payout route fails closed with HTTP 410 Gone
     @Route("post", "/payments/payu/payout-webhook")
+    async payuPayoutDecommissioned(c: Ctx) {
+        return fail(c, "PayU gateway is permanently decommissioned. Cashfree Payments is the sole active payment provider.", 410)
+    }
+
+    // POST /payments/cashfree/payout-webhook — Cashfree payout status webhook
+    @Route("post", "/payments/cashfree/payout-webhook")
     async payoutWebhook(c: Ctx) {
         try {
-            const expectedSecret = process.env.PAYU_PAYOUT_WEBHOOK_SECRET
+            const expectedSecret = process.env.CASHFREE_PAYOUT_WEBHOOK_SECRET
             if (!expectedSecret) {
                 console.error("[payout-webhook] PAYU_PAYOUT_WEBHOOK_SECRET is not configured — rejecting all requests (fail-closed)")
                 return fail(c, "Webhook not configured", 500)

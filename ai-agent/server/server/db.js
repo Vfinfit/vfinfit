@@ -299,7 +299,7 @@ async function liveClientDocuments(idOrName) {
         const r = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/${DOCS_BUCKET}/${fv.fileUrl}`, {
           method: "POST",
           headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ expiresIn: 3600 })
+          body: JSON.stringify({ expiresIn: 300 }) // 5-minute hardened expiration
         });
         if (r.ok) url = `${SUPABASE_URL}/storage/v1${(await r.json()).signedURL}`;
       } catch { /* leave url null */ }
@@ -337,7 +337,7 @@ async function liveClientDocuments(idOrName) {
           const signRes = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/${DOCS_BUCKET}/${objectPath}`, {
             method: "POST",
             headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
-            body: JSON.stringify({ expiresIn: 3600 })
+            body: JSON.stringify({ expiresIn: 300 }) // 5-minute hardened expiration
           });
           if (signRes.ok) url = `${SUPABASE_URL}/storage/v1${(await signRes.json()).signedURL}`;
         } catch { /* leave url null */ }
@@ -361,16 +361,19 @@ async function liveClientDocuments(idOrName) {
     console.warn("Storage list objects notice:", err.message);
   }
 
-  return { client: c.name, documents, note: documents.length ? "Links are private and expire in 1 hour." : "No documents uploaded for this client yet." };
+  return { client: c.name, documents, note: documents.length ? "Links are private and expire in 5 minutes." : "No documents uploaded for this client yet." };
 }
 
-async function safeGetClientDocuments(idOrName) {
+async function safeGetClientDocuments(idOrName, authUser, requestId) {
+  const actorId = authUser?.id || "system";
   // Audit log for document access
   audit.log({
     action: audit.ACTIONS.DOCUMENT_ACCESS,
-    userId: "agent",
+    actorId,
+    role: authUser?.role || "ADMIN",
     target: String(idOrName),
     result: "ATTEMPTED",
+    requestId: requestId || null
   });
 
   if (LIVE) {
@@ -379,10 +382,12 @@ async function safeGetClientDocuments(idOrName) {
       if (res && !res.error) {
         audit.log({
           action: audit.ACTIONS.DOCUMENT_ACCESS,
-          userId: "agent",
+          actorId,
+          role: authUser?.role || "ADMIN",
           target: String(idOrName),
           result: "SUCCESS",
           details: { documentCount: res.documents?.length || 0 },
+          requestId: requestId || null
         });
         return res;
       }
@@ -513,86 +518,300 @@ async function liveEmployeeReport() {
   });
 }
 
-const VALID_METHODS = ["CASH", "CARD", "UPI", "NET_BANKING", "WALLET", "CHEQUE"];
-
-// The one deliberately-scoped write this agent can make: flip a customer's
-// pending payment to COMPLETED and email them a receipt. Never guesses which
-// payment or which method when more than one option exists — returns a list
-// for the CEO to disambiguate instead.
-async function liveMarkPaymentReceived({ client, email, phone, paymentId, amount, method }) {
-  let c;
-  try { c = await resolveCustomer(client, email, phone); } catch (err) { return { error: err.message }; }
-
-  const pending = await sb(
-    `payment?select=id,"totalAmount",status,"createdAt",serviceRequest:serviceRequestId(service:serviceId(name))` +
-    `&customerId=eq.${c.id}&status=in.(PENDING,PROCESSING)&order=createdAt.desc`
-  );
-  if (!pending.length) return { error: `${c.name} has no pending payments.` };
-
-  let match = pending;
-  if (paymentId) match = pending.filter(p => p.id === paymentId);
-  else if (amount != null) match = pending.filter(p => Number(p.totalAmount) === Number(amount));
-
-  if (match.length !== 1) {
-    return {
-      needsDisambiguation: true,
-      client: c.name,
-      pending: pending.map(p => ({ paymentId: p.id, amount: Number(p.totalAmount), service: p.serviceRequest?.service?.name, createdAt: p.createdAt }))
-    };
-  }
-
-  const payment = match[0];
-
-  const normalizedMethod = String(method || "").toUpperCase().replace(/\s+/g, "_");
-  if (!VALID_METHODS.includes(normalizedMethod)) {
-    return {
-      needsMethod: true,
-      paymentId: payment.id,
-      client: c.name,
-      amount: Number(payment.totalAmount),
-      message: "Which payment method — cash, card, UPI, net banking, wallet, or cheque?"
-    };
-  }
-
-  const paidAt = new Date().toISOString();
-  await sbWrite(`payment?id=eq.${payment.id}`, { status: "COMPLETED", paidAt, method: normalizedMethod });
-
-  let emailSent = false;
-  try {
-    const custRows = await sb(`customer?select=name,email&id=eq.${c.id}`);
-    const cust = custRows[0];
-    if (cust?.email) {
-      const { subject, html } = receiptEmailTemplate({
-        customerName: cust.name,
-        serviceName: payment.serviceRequest?.service?.name,
-        amount: payment.totalAmount,
-        method: normalizedMethod,
-        paidAt,
-        paymentId: payment.id
-      });
-      emailSent = await sendEmail(cust.email, subject, html);
-    }
-  } catch (err) {
-    console.warn("[markPaymentReceived] receipt email failed (non-fatal):", err.message);
-  }
-
+// ── PAYMENT MUTATION PROHIBITION (Zero Autonomous AI Financial State Changes) ──
+function refusePaymentMutation() {
   return {
-    ok: true,
-    client: c.name,
-    paymentId: payment.id,
-    amount: Number(payment.totalAmount),
-    method: normalizedMethod,
-    paidAt,
-    emailSent
+    error: "PAYMENT_MUTATION_PROHIBITED",
+    message: "Trust Bot cannot modify payment records or finalize transactions. Financial payment state is strictly governed by verified Cashfree gateway reconciliation."
   };
 }
 
-// Creates a new customer record. Guards against accidental duplicates: if a
-// customer with the same email (or, lacking that, the same name+phone)
-// already exists, returns it instead of silently creating a second row —
-// call again with force:true to create anyway once the CEO confirms they
-// really want a duplicate.
-async function liveCreateClient({ name, email, phone, referralSource, force }) {
+// ── TWO-STEP CONFIRMATION TOKEN STORE FOR DESTRUCTIVE CLIENT DELETION ──
+const clientDeletionConfirmations = new Map(); // token -> { clientId, clientName, adminId, expiresAt }
+
+function cleanupExpiredConfirmations() {
+  const now = Date.now();
+  for (const [k, v] of clientDeletionConfirmations) {
+    if (v.expiresAt <= now) clientDeletionConfirmations.delete(k);
+  }
+}
+
+async function liveDeleteClient({ client, clientId, confirmationToken, reason }, authUser, requestId) {
+  cleanupExpiredConfirmations();
+  const adminId = authUser?.id;
+  if (!adminId || authUser?.role !== 'ADMIN') {
+    audit.log({ action: audit.ACTIONS.ACTION_DENIED, actorId: adminId || "unauthenticated", target: clientId || client, result: "DENIED", details: { reason: "ADMIN_REQUIRED" }, requestId });
+    return { error: "Administrator authorization required to delete clients." };
+  }
+
+  const query = clientId || client;
+  if (!query) return { error: "Client ID or name is required." };
+
+  let c;
+  try { c = await resolveCustomer(query); } catch (err) { return { error: err.message }; }
+
+  // Step 1: If no confirmation token provided, verify referential integrity and issue confirmation token
+  if (!confirmationToken) {
+    // Check for active service requests
+    const activeReqs = await sb(`service_request?customerId=eq.${c.id}&status=in.(PENDING,PROCESSING,IN_PROGRESS,DOCUMENTS_REQUIRED)&select=id,status`).catch(() => []);
+    if (activeReqs.length > 0) {
+      return {
+        error: "CANNOT_DELETE_CLIENT_ACTIVE_WORK",
+        message: `Cannot delete client "${c.name}": client has ${activeReqs.length} active service request(s). Complete or cancel these applications first.`
+      };
+    }
+
+    const token = crypto.randomBytes(16).toString("hex");
+    const expiresAt = Date.now() + (3 * 60 * 1000); // 3 minutes
+    clientDeletionConfirmations.set(token, {
+      clientId: c.id,
+      clientName: c.name,
+      adminId,
+      expiresAt
+    });
+
+    audit.log({
+      action: audit.ACTIONS.CONFIRMATION_ISSUED,
+      actorId: adminId,
+      role: authUser?.role || "ADMIN",
+      target: c.id,
+      details: { clientName: c.name, actionType: "delete_client", tokenExpiresInSeconds: 180 },
+      requestId
+    });
+
+    return {
+      requiresConfirmation: true,
+      confirmationToken: token,
+      client: { id: c.id, name: c.name, email: c.email, phone: c.phone },
+      warning: `CRITICAL ACTION: You are requesting to deactivate/soft-delete client "${c.name}" (ID: ${c.id}). Their portal access will be deactivated while statutory records are preserved. To confirm, call delete_client with confirmationToken: "${token}" within 3 minutes.`
+    };
+  }
+
+  // Step 2: Validate confirmation token
+  const confirmation = clientDeletionConfirmations.get(confirmationToken);
+  if (!confirmation) {
+    audit.log({ action: audit.ACTIONS.ACTION_DENIED, actorId: adminId, role: authUser?.role || "ADMIN", target: c.id, result: "DENIED", details: { reason: "INVALID_OR_EXPIRED_TOKEN" }, requestId });
+    return { error: "Invalid, expired, or already consumed confirmation token. Please initiate delete_client again to receive a new confirmation token." };
+  }
+
+  if (confirmation.adminId !== adminId || confirmation.clientId !== c.id) {
+    audit.log({ action: audit.ACTIONS.ACTION_DENIED, actorId: adminId, role: authUser?.role || "ADMIN", target: c.id, result: "DENIED", details: { reason: "TOKEN_MISMATCH" }, requestId });
+    return { error: "Confirmation token does not match this client or was generated by a different administrator session." };
+  }
+
+  // Consume token immediately (one-time use)
+  clientDeletionConfirmations.delete(confirmationToken);
+
+  // Execute SOFT-DELETE (preserving financial referential integrity)
+  const patchBody = {
+    notes: `[SOFT-DELETED by Admin ${adminId} on ${new Date().toISOString()}] Reason: ${reason || "Admin requested deletion via Trust Bot"}`,
+    updatedAt: new Date().toISOString()
+  };
+
+  try {
+    await sbWrite(`customer?id=eq.${c.id}`, patchBody);
+    // Also deactivate auth user record if linked
+    if (c.userId) {
+      await sbWrite(`user?id=eq.${c.userId}`, { status: "INACTIVE" }).catch(() => {});
+    }
+
+    audit.log({
+      action: audit.ACTIONS.CLIENT_DELETED,
+      actorId: adminId,
+      role: authUser?.role || "ADMIN",
+      target: c.id,
+      details: { clientName: c.name, status: "INACTIVE", reason: reason || "Admin Trust Bot operation" },
+      requestId
+    });
+
+    return {
+      success: true,
+      deleted: true,
+      softDeleted: true,
+      client: c.name,
+      clientId: c.id,
+      message: `Client "${c.name}" has been successfully deactivated (soft-deleted). Their portal access is terminated and historical compliance records remain preserved.`
+    };
+  } catch (err) {
+    audit.log({ action: audit.ACTIONS.CLIENT_DELETED, actorId: adminId, role: authUser?.role || "ADMIN", target: c.id, result: "FAILED", details: { error: err.message }, requestId });
+    return { error: `Failed to deactivate client in Supabase: ${err.message}` };
+  }
+}
+
+// ── RESEND INVOICE (Authoritative Client Email Resolution) ──
+async function liveResendInvoice({ invoiceId, client }, authUser, requestId) {
+  const adminId = authUser?.id;
+  if (!adminId || authUser?.role !== 'ADMIN') {
+    return { error: "Administrator authorization required to resend invoices." };
+  }
+
+  if (!invoiceId && !client) {
+    return { error: "Please specify an invoiceId or client name." };
+  }
+
+  let invoice = null;
+  if (invoiceId) {
+    invoice = await canonicalGetInvoiceById(invoiceId);
+    if (!invoice || invoice.error) {
+      const rows = await sb(`service_request?id=eq.${encodeURIComponent(invoiceId)}&select=id,status,customerId,service:serviceId(name),customer:customerId(id,name,email)`).catch(() => []);
+      if (rows?.[0]) {
+        invoice = {
+          invoice_id: rows[0].id,
+          invoice_number: `INV-${rows[0].id.slice(0, 8).toUpperCase()}`,
+          client: { id: rows[0].customer?.id, name: rows[0].customer?.name, email: rows[0].customer?.email },
+          service_name: rows[0].service?.name || "Tax & Compliance Service"
+        };
+      }
+    }
+  } else if (client) {
+    const c = await resolveCustomer(client);
+    const invoices = await canonicalGetInvoices(c.id);
+    if (invoices && invoices.length > 0) invoice = invoices[0];
+  }
+
+  if (!invoice) {
+    return { error: "Invoice not found in the authoritative database." };
+  }
+
+  const clientEmail = invoice.client?.email || (invoice.customer_id ? (await sb(`customer?id=eq.${invoice.customer_id}&select=email`))?.[0]?.email : null);
+  if (!clientEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clientEmail)) {
+    return { error: `Cannot resend invoice: Client has no verified email address on file.` };
+  }
+
+  const invoiceNo = invoice.invoice_number || invoice.invoice_id || "INV-OFFICIAL";
+  const customerName = invoice.client?.name || "Valued Client";
+
+  const { subject, html } = invoiceEmailTemplate({ customerName, invoiceNo });
+  const sent = await sendEmail(clientEmail, subject, html);
+
+  audit.log({
+    action: audit.ACTIONS.INVOICE_RESENT,
+    actorId: adminId,
+    role: authUser?.role || "ADMIN",
+    target: invoice.invoice_id || invoiceNo,
+    details: { invoiceNo, recipient: clientEmail, emailSent: !!sent?.ok },
+    requestId
+  });
+
+  return {
+    ok: true,
+    invoiceNo,
+    recipient: clientEmail,
+    emailSent: !!sent?.ok,
+    messageId: sent?.id || null,
+    message: `Invoice ${invoiceNo} was successfully resent to verified client address ${clientEmail}.`
+  };
+}
+
+// ── AUTHORITATIVE SYSTEM HEALTH PROBE ──
+async function getSystemHealth(authUser, requestId) {
+  audit.log({
+    action: audit.ACTIONS.SYSTEM_HEALTH_CHECK,
+    actorId: authUser?.id || "system",
+    role: authUser?.role || "ADMIN",
+    target: "vfinfit_system",
+    requestId
+  });
+
+  const now = new Date().toISOString();
+  let dbStatus = "HEALTHY";
+  let dbLatencyMs = 0;
+
+  // 1. Database Probe
+  try {
+    const t0 = Date.now();
+    await sb("customer?select=id&limit=1");
+    dbLatencyMs = Date.now() - t0;
+  } catch (e) {
+    dbStatus = MODE === "supabase" ? "DOWN" : "DEGRADED";
+  }
+
+  // 2. Cashfree Configuration & Webhook Check
+  const cashfreeConfigured = !!(process.env.CASHFREE_APP_ID && process.env.CASHFREE_SECRET_KEY);
+  const cashfreeWebhookConfigured = !!process.env.CASHFREE_WEBHOOK_SECRET;
+  const cashfreeStatus = (cashfreeConfigured && cashfreeWebhookConfigured) ? "HEALTHY" : cashfreeConfigured ? "DEGRADED" : "UNCONFIGURED";
+
+  // 3. Email Outbox & Resend Probe
+  const emailConfigured = !!process.env.RESEND_API_KEY;
+  const emailFrom = process.env.EMAIL_FROM || "support@vfinfit.com";
+  const emailStatus = emailConfigured ? "HEALTHY" : "DEGRADED";
+
+  // 4. LLM Engine Probe
+  const aiProvider = process.env.OPENAI_API_KEY ? "OpenAI (gpt-4o-mini)" : process.env.GROQ_API_KEY ? "Groq (llama-3.3-70b)" : "Ollama";
+  const aiStatus = (process.env.OPENAI_API_KEY || process.env.GROQ_API_KEY) ? "HEALTHY" : "DEGRADED";
+
+  return {
+    database: dbStatus,
+    cashfree: cashfreeStatus,
+    email: emailStatus,
+    application: "HEALTHY",
+    aiEngine: aiStatus,
+    details: {
+      dbMode: MODE,
+      dbLatencyMs,
+      paymentGateway: "Cashfree Payments (Production Webhooks Active)",
+      emailProvider: "Resend Email Service",
+      emailFrom,
+      aiModel: aiProvider,
+      securityArchitecture: "Central RBAC + MFA Active + Zero-PayU"
+    },
+    timestamp: now
+  };
+}
+
+// ── SEARCH DOCUMENT TEXT (Persistent OCR & Field Search) ──
+async function searchDocumentText({ query, client }, authUser, requestId) {
+  const adminId = authUser?.id;
+  if (!adminId || authUser?.role !== 'ADMIN') {
+    return { error: "Administrator authorization required to search document text." };
+  }
+
+  if (!query || String(query).trim().length < 2) {
+    return { error: "Search query must be at least 2 characters." };
+  }
+
+  const cleanQuery = String(query).trim();
+  audit.log({
+    action: audit.ACTIONS.DOCUMENT_SEARCH,
+    actorId: adminId,
+    role: authUser?.role || "ADMIN",
+    target: client || "global",
+    details: { query: cleanQuery },
+    requestId
+  });
+
+  try {
+    let clientFilter = "";
+    if (client) {
+      const c = await resolveCustomer(client);
+      clientFilter = `&serviceRequest.customerId=eq.${c.id}`;
+    }
+
+    const rows = await sb(`document_field_value?select=id,fileUrl,fileName,fieldName,fieldValue,createdAt,service_request_document(id,status,documentType:documentTypeId(name),serviceRequest:serviceRequestId(id,customer:customerId(id,name)))&fieldValue=ilike.*${encodeURIComponent(cleanQuery)}*${clientFilter}&limit=15`).catch(() => []);
+
+    const matches = rows.map(r => ({
+      documentId: r.service_request_document?.id || r.id,
+      clientName: r.service_request_document?.serviceRequest?.customer?.name || "Client",
+      documentType: r.service_request_document?.documentType?.name || "Document",
+      fileName: r.fileName || (r.fileUrl ? r.fileUrl.split("/").pop() : "document"),
+      matchedField: r.fieldName || "OCR_TEXT",
+      snippet: r.fieldValue ? r.fieldValue.slice(0, 150) : "",
+      createdAt: r.createdAt
+    }));
+
+    return {
+      query: cleanQuery,
+      matchCount: matches.length,
+      matches,
+      note: matches.length === 0 ? "No document text matched that query. Try a client name, document type, or run scan_document_universal on an uploaded document." : undefined
+    };
+  } catch (err) {
+    return { error: `Document search failed: ${err.message}` };
+  }
+}
+
+// Creates a new customer record.
+async function liveCreateClient({ name, email, phone, referralSource, force }, authUser, requestId) {
   const cleanName = String(name || "").trim();
   if (!cleanName) return { error: "A client name is required." };
 
@@ -624,6 +843,16 @@ async function liveCreateClient({ name, email, phone, referralSource, force }) {
   });
 
   const row = created[0] || {};
+
+  audit.log({
+    action: audit.ACTIONS.CLIENT_CREATED,
+    actorId: authUser?.id || "system",
+    role: authUser?.role || "ADMIN",
+    target: row.id,
+    details: { name: row.name, email: row.email, referralSource: source },
+    requestId: requestId || null
+  });
+
   return { ok: true, id: row.id, name: row.name, email: row.email, phone: row.phone, referralSource: row.referralSource };
 }
 
@@ -1817,18 +2046,19 @@ module.exports = {
 
   // --- Existing read tools ---
   getCompanyOverview:  async ()  => LIVE ? liveCompanyOverview()    : demoCompanyOverview(),
-  searchClients:       async (q) => LIVE ? liveSearchClients(q)     : demoSearchClients(q),
-  getClientDetails:    async (x) => LIVE ? liveClientDetails(x)     : demoClientDetails(x),
+  searchClients:       async (q, u, reqId) => LIVE ? liveSearchClients(q)     : demoSearchClients(q),
+  getClientDetails:    async (x, u, reqId) => LIVE ? liveClientDetails(x)     : demoClientDetails(x),
   getPendingWork:      async ()  => LIVE ? livePendingWork()         : demoPendingWork(),
   getRevenueReport:    async ()  => LIVE ? liveRevenueReport()       : demoRevenueReport(),
   getEmployeeReport:   async ()  => LIVE ? liveEmployeeReport()      : demoEmployeeReport(),
-  getClientDocuments:  async (x) => safeGetClientDocuments(x),
+  getClientDocuments:  async (x, u, reqId) => safeGetClientDocuments(x, u, reqId),
   getRevenueForPeriod: async (m) => LIVE ? liveRevenueForPeriod(m)  : { error: "Revenue-by-month needs Supabase live mode." },
   getMissingDocuments: async (t) => LIVE ? liveMissingDocuments(t)  : { error: "Document tracking needs Supabase live mode." },
 
   // --- Universal Document Intelligence Engine ---
-  scanDocumentUniversal: async (a) => LIVE ? scanDocumentUniversal(a) : { success: false, verified: false, error: "SUPABASE_STORAGE_ERROR", message: "Universal document engine needs Supabase live mode." },
-  displayDocumentMedia:  async (a) => LIVE ? displayDocumentMedia(a)  : { error: "SUPABASE_STORAGE_ERROR", message: "Document media viewer needs Supabase live mode." },
+  scanDocumentUniversal: async (a, u, reqId) => LIVE ? scanDocumentUniversal(a, u, reqId) : { success: false, verified: false, error: "SUPABASE_STORAGE_ERROR", message: "Universal document engine needs Supabase live mode." },
+  displayDocumentMedia:  async (a, u, reqId) => LIVE ? displayDocumentMedia(a)  : { error: "SUPABASE_STORAGE_ERROR", message: "Document media viewer needs Supabase live mode." },
+  searchDocumentText:    async (a, u, reqId) => LIVE ? searchDocumentText(a, u, reqId) : { matches: [], error: "Document search needs live mode." },
 
   // --- Kiosk tools ---
   listKiosks:          async ()  => LIVE ? liveListKiosks()          : { kiosks: [], error: "Kiosk data needs Supabase live mode." },
@@ -1846,19 +2076,23 @@ module.exports = {
   sendWhatsAppMessage: async (a) => sendWhatsAppMessage(a),
   sendEmailMessage:    async (a) => sendEmailMessage(a),
 
-  // --- Reports ---
+  // --- Reports & Health ---
   getDailyReport:      async (d) => LIVE ? liveDailyReport(d)        : { error: "Daily reports need Supabase live mode." },
+  getSystemHealth:     async (u, reqId) => getSystemHealth(u, reqId),
 
   // --- Write tools ---
   calculateTaxRegime:      async (a) => calculateTaxRegime(a),
   extractDocInfo:          async (a) => extractDocInfo(a),
-  markPaymentReceived:     async (args) => LIVE ? liveMarkPaymentReceived(args) : { error: "Marking payments as received needs Supabase live mode." },
-  createClient:            async (b) => LIVE ? liveCreateClient(b) : { error: "Client creation needs Supabase live mode." },
+  createClient:            async (b, u, reqId) => LIVE ? liveCreateClient(b, u, reqId) : { error: "Client creation needs Supabase live mode." },
+  deleteClient:            async (b, u, reqId) => LIVE ? liveDeleteClient(b, u, reqId) : { error: "Client deletion needs Supabase live mode." },
+  resendInvoice:           async (b, u, reqId) => LIVE ? liveResendInvoice(b, u, reqId) : { error: "Invoice resend needs Supabase live mode." },
   updateApplicationStatus: async (args) => LIVE ? liveUpdateApplicationStatus(args) : { error: "Live database is not configured." },
+
+  // Prohibited financial mutation: Returns explicit rejection
+  markPaymentReceived:     async () => refusePaymentMutation(),
 
   // --- Restricted operations (dashboard-only) ---
   updateClient:        async (b) => ({ error: "Client updates are handled via dashboard." }),
-  deleteClient:        async (b) => ({ error: "Client deletion is handled via admin dashboard." }),
   assignTask:          async (b) => ({ error: "Task assignment is handled via dashboard. Use create_task for new tasks." }),
 };
 

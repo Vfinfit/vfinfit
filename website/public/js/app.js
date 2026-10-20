@@ -681,7 +681,7 @@ const FinfitApp = {
     else if (normRole === "AGENT") this.loadTab("agent-workstation");
     else this.loadTab("customer-portal");
 
-    if (normRole === "ADMIN") this.refreshAdminNotifications();
+    if (normRole === "ADMIN" || normRole === "CUSTOMER") this.refreshAdminNotifications();
 
     this.showToast(`Switched to ${normRole} Mode`, "info");
   },
@@ -690,8 +690,20 @@ const FinfitApp = {
   // the old hardcoded notification list for admins.
   pendingNotifications: [],
   async refreshAdminNotifications() {
-    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     const badge = document.getElementById("header-notif-badge");
+    if (this.activeRole === "CUSTOMER") {
+      try {
+        if (typeof FinfitAPI !== 'undefined' && FinfitAPI.fetchPortalNotifications) {
+          const notifs = await FinfitAPI.fetchPortalNotifications();
+          const unreadCount = (notifs || []).filter(n => !n.read_at).length;
+          if (badge) badge.style.display = unreadCount > 0 ? "block" : "none";
+        }
+      } catch (e) {
+        console.warn("refreshCustomerNotifications error:", e);
+      }
+      return;
+    }
+    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (!sb) return;
 
     const { data, error } = await sb.from("service_request")
@@ -708,6 +720,7 @@ const FinfitApp = {
     this.pendingNotifications = data || [];
     if (badge) badge.style.display = this.pendingNotifications.length > 0 ? "block" : "none";
   },
+  refreshNotifications() { return this.refreshAdminNotifications(); },
 
   openUserProfileModal() {
     const user = FinfitAPI.getCurrentUser();
@@ -916,53 +929,96 @@ const FinfitApp = {
     };
 
     let notifications = [];
-    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    if (sb) {
+    if (this.activeRole === "CUSTOMER") {
       try {
-        // `notification` is one of the few snake_case tables in this schema:
-        // its columns are created_at / updated_at, not createdAt. Asking
-        // PostgREST for "createdAt" is a hard 400 ("column does not exist"), so
-        // this query always failed and the bell showed nothing from the
-        // database no matter how many notifications existed.
-        const { data: dbNotifs, error: notifErr } = await sb.from("notification")
-          .select("id, title, message, type, is_read, created_at")
-          .order("created_at", { ascending: false })
-          .limit(20);
+        const portalNotifs = typeof FinfitAPI !== 'undefined' && FinfitAPI.fetchPortalNotifications ? await FinfitAPI.fetchPortalNotifications() : [];
+        if (Array.isArray(portalNotifs)) {
+          notifications = portalNotifs.map(n => {
+            const ev = String(n.event_type || '').toUpperCase();
+            let icon = 'fa-bell';
+            let color = 'var(--op-navy, #1D24AB)';
+            let target = 'customer-requests';
 
-        if (notifErr) console.error("Notification read failed:", notifErr);
+            if (ev.includes('APPROV')) {
+              icon = 'fa-circle-check';
+              color = '#10B981';
+              target = 'customer-invoices';
+            } else if (ev.includes('INVOICE') || ev.includes('PAYMENT')) {
+              icon = 'fa-file-invoice-dollar';
+              color = 'var(--op-navy, #1D24AB)';
+              target = 'customer-invoices';
+            } else if (ev.includes('RECEIPT')) {
+              icon = 'fa-receipt';
+              color = '#10B981';
+              target = 'customer-invoices';
+            } else if (ev.includes('COMPLET') || ev.includes('DELIVER')) {
+              icon = 'fa-certificate';
+              color = '#10B981';
+              target = 'customer-vault';
+            } else if (ev.includes('REJECT') || ev.includes('DOCUMENT')) {
+              icon = 'fa-circle-exclamation';
+              color = '#DC2626';
+              target = 'customer-requests';
+            }
 
-        if (!notifErr && dbNotifs && dbNotifs.length > 0) {
-          const taskTarget = this.activeRole === "ADMIN" ? "admin-requests" : "agent-workstation";
-          notifications = dbNotifs.map(n => ({
-            id: n.id,
-            unread: !n.is_read,
-            title: n.title,
-            desc: n.message,
-            time: timeAgo(n.created_at),
-            rawTime: new Date(n.created_at || Date.now()).getTime(),
-            icon: n.type === "CALLBACK_REQUEST" ? "fa-phone-volume" : n.type === "TASK_ASSIGNED" ? "fa-list-check" : "fa-bell",
-            color: n.type === "CALLBACK_REQUEST" ? "var(--op-success)" : n.type === "TASK_ASSIGNED" ? "var(--op-warning)" : "var(--op-navy)",
-            target: n.type === "CALLBACK_REQUEST" ? (this.activeRole === "ADMIN" ? "admin-overview" : "agent-workstation") : n.type === "TASK_ASSIGNED" ? taskTarget : null
-          }));
+            return {
+              id: n.id,
+              unread: !n.read_at,
+              title: n.title || 'Application Update',
+              desc: n.body || '',
+              time: n.created_at ? timeAgo(n.created_at) : 'recently',
+              rawTime: new Date(n.created_at || Date.now()).getTime(),
+              icon,
+              color,
+              target
+            };
+          });
         }
-      } catch (e) {
-        console.warn("Could not load notification rows:", e);
+      } catch (err) {
+        console.warn('Customer portal notifications load failed:', err);
       }
-    }
+    } else {
+      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+      if (sb) {
+        try {
+          const { data: dbNotifs, error: notifErr } = await sb.from("notification")
+            .select("id, title, message, type, is_read, created_at")
+            .order("created_at", { ascending: false })
+            .limit(20);
 
-    if (this.activeRole === "ADMIN" && this.pendingNotifications.length > 0) {
-      const appNotifs = this.pendingNotifications.map(n => ({
-        id: null,
-        unread: true,
-        title: "New Service Application",
-        desc: `${n.customer?.name || n.customer?.email || "Unknown"} applied for ${n.service?.name || "a service"}.`,
-        time: timeAgo(n.createdAt),
-        rawTime: new Date(n.createdAt || Date.now()).getTime(),
-        icon: "fa-file-circle-plus",
-        color: "var(--op-navy)",
-        target: "admin-requests"
-      }));
-      notifications = [...notifications, ...appNotifs];
+          if (!notifErr && dbNotifs && dbNotifs.length > 0) {
+            const taskTarget = this.activeRole === "ADMIN" ? "admin-requests" : "agent-workstation";
+            notifications = dbNotifs.map(n => ({
+              id: n.id,
+              unread: !n.is_read,
+              title: n.title,
+              desc: n.message,
+              time: timeAgo(n.created_at),
+              rawTime: new Date(n.created_at || Date.now()).getTime(),
+              icon: n.type === "CALLBACK_REQUEST" ? "fa-phone-volume" : n.type === "TASK_ASSIGNED" ? "fa-list-check" : "fa-bell",
+              color: n.type === "CALLBACK_REQUEST" ? "var(--op-success)" : n.type === "TASK_ASSIGNED" ? "var(--op-warning)" : "var(--op-navy)",
+              target: n.type === "CALLBACK_REQUEST" ? (this.activeRole === "ADMIN" ? "admin-overview" : "agent-workstation") : n.type === "TASK_ASSIGNED" ? taskTarget : null
+            }));
+          }
+        } catch (e) {
+          console.warn("Could not load notification rows:", e);
+        }
+      }
+
+      if (this.activeRole === "ADMIN" && this.pendingNotifications.length > 0) {
+        const appNotifs = this.pendingNotifications.map(n => ({
+          id: null,
+          unread: true,
+          title: "New Service Application",
+          desc: `${n.customer?.name || n.customer?.email || "Unknown"} applied for ${n.service?.name || "a service"}.`,
+          time: timeAgo(n.createdAt),
+          rawTime: new Date(n.createdAt || Date.now()).getTime(),
+          icon: "fa-file-circle-plus",
+          color: "var(--op-navy)",
+          target: "admin-requests"
+        }));
+        notifications = [...notifications, ...appNotifs];
+      }
     }
 
     notifications.sort((a, b) => (b.rawTime || 0) - (a.rawTime || 0));
@@ -1010,14 +1066,24 @@ const FinfitApp = {
     const badge = document.getElementById("header-notif-badge");
     if (badge) badge.style.display = "none";
 
-    const ids = this._lastNotifUnreadIds || [];
-    if (ids.length > 0) {
-      const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-      if (sb) {
-        const { error } = await sb.from("notification").update({ is_read: true }).in("id", ids);
-        if (error) console.error("Failed to persist notification read state:", error);
+    if (this.activeRole === "CUSTOMER") {
+      try {
+        if (typeof FinfitAPI !== 'undefined' && FinfitAPI.markAllPortalNotificationsRead) {
+          await FinfitAPI.markAllPortalNotificationsRead();
+        }
+      } catch (e) {
+        console.warn("Failed to mark customer notifications as read:", e);
       }
-      this._lastNotifUnreadIds = [];
+    } else {
+      const ids = this._lastNotifUnreadIds || [];
+      if (ids.length > 0) {
+        const sb = window.FinFitAuth && window.FinFitAuth.getClient();
+        if (sb) {
+          const { error } = await sb.from("notification").update({ is_read: true }).in("id", ids);
+          if (error) console.error("Failed to persist notification read state:", error);
+        }
+        this._lastNotifUnreadIds = [];
+      }
     }
 
     this.showToast("All notifications marked as read", "success");
@@ -1967,7 +2033,6 @@ const FinfitApp = {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-finbot-key": "86e5e128ce7d49af2ef684232c1251e5df36d17a192362f0",
         ...(token ? { Authorization: `Bearer ${token}` } : {})
       },
       body: JSON.stringify({ to, customerName, serviceName, amount, method, paidAt, paymentId })
@@ -2825,7 +2890,6 @@ const FinfitApp = {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-finbot-key": "86e5e128ce7d49af2ef684232c1251e5df36d17a192362f0",
         ...(token ? { Authorization: `Bearer ${token}` } : {})
       },
       body: JSON.stringify({ to, customerName, invoiceNo, pdfBase64 })
@@ -5928,30 +5992,39 @@ const FinfitApp = {
       return `<span class="op-status-pill" style="background:#F8FAFC;color:#0F172A;border:1px solid #E2E8F0;font-weight:600;display:inline-flex;align-items:center;gap:6px;padding:3.5px 9px;border-radius:6px;font-size:11px;box-shadow:0 1px 2px rgba(0,0,0,0.02)"><span style="width:6px;height:6px;border-radius:50%;background:var(--op-navy,#1D24AB);display:inline-block"></span> Under CA Review</span>`;
     };
 
-    const getProgressBar = (st) => {
+    const getProgressBar = (st, req) => {
       const norm = String(st || 'PENDING').toUpperCase();
-      let percent = 25;
-      let stepLabel = "Stage 1/4: Intake";
+      let percent = (req && req.progressPercent != null) ? req.progressPercent : 25;
+      let stepLabel = (req && req.stageName) ? `Stage ${req.stageNumber || 1}/${req.totalStages || 4}: ${req.stageName}` : "Stage 1/4: Intake";
       let barColor = "var(--op-navy, #1D24AB)";
-      if (norm === 'COMPLETED') {
-        percent = 100;
-        stepLabel = "Stage 4/4: Complete";
-      } else if (norm === 'APPROVED' || norm === 'PAYMENT_PENDING') {
-        percent = 75;
-        stepLabel = "Stage 3/4: Approved — payment required";
-      } else if (norm === 'PROCESSING' || norm === 'IN_PROGRESS') {
-        percent = 50;
-        stepLabel = "Stage 2/4: Processing";
-      } else if (norm === 'REJECTED') {
-        percent = 25;
-        stepLabel = "Action Required";
-        barColor = "#DC2626";
+      if (!req || req.progressPercent == null) {
+        if (norm === 'COMPLETED' || norm === 'DELIVERED') {
+          percent = 100;
+          stepLabel = "Stage 4/4: Complete & Delivered";
+        } else if (norm === 'APPROVED' || norm === 'PAYMENT_PENDING') {
+          percent = 50;
+          stepLabel = "Stage 2/4: Approved — payment required";
+        } else if (norm === 'PROCESSING' || norm === 'IN_PROGRESS') {
+          percent = 75;
+          stepLabel = "Stage 3/4: Statutory Processing";
+        } else if (norm === 'REJECTED') {
+          percent = 25;
+          stepLabel = "Action Required (Denied)";
+          barColor = "#DC2626";
+        } else if (norm === 'DOCUMENTS_REQUIRED') {
+          percent = 25;
+          stepLabel = "Action Required (Documents Needed)";
+          barColor = "#EAB308";
+        }
+      } else {
+        if (norm === 'REJECTED') barColor = "#DC2626";
+        else if (norm === 'DOCUMENTS_REQUIRED') barColor = "#EAB308";
       }
 
       return `
-        <div style="margin-top:6px;width:145px;">
+        <div style="margin-top:6px;width:150px;">
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:9.5px;margin-bottom:3px;">
-            <span style="color:var(--op-text-muted, #64748B);font-weight:500;">${stepLabel}</span>
+            <span style="color:var(--op-text-muted, #64748B);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:115px;" title="${this.esc(stepLabel)}">${this.esc(stepLabel)}</span>
             <span style="font-weight:700;color:${norm === 'REJECTED' ? '#DC2626' : 'var(--op-navy, #1D24AB)'};">${percent}%</span>
           </div>
           <div style="height:4px;width:100%;background:#E2E8F0;border-radius:99px;overflow:hidden;">
@@ -5969,7 +6042,7 @@ const FinfitApp = {
             <span class="op-panel-title">My Applications</span>
             <span class="op-badge" style="background:#EEF2FF;color:var(--op-navy,#1D24AB);border:1px solid #D8E2FD;font-size:11px;padding:2.5px 8px;border-radius:6px;font-weight:600;letter-spacing:0.02em;">Live Status Track</span>
           </div>
-          <button onclick="FinfitApp.loadTab('marketplace')" class="op-btn" style="font-size:11.5px;padding:5px 12px;background:var(--op-accent);color:#fff;border-radius:6px;border:none;cursor:pointer;">+ New Application</button>
+          <button onclick="FinfitApp.loadTab('customer-portal')" class="op-btn" style="font-size:11.5px;padding:5px 12px;background:var(--op-accent);color:#fff;border-radius:6px;border:none;cursor:pointer;">+ New Application</button>
         </div>
         ${myReqs.length === 0 ? `
           <div class="op-panel-body" style="text-align:center;padding:48px;color:var(--op-text-faint);font-size:12.5px">
@@ -5994,10 +6067,11 @@ const FinfitApp = {
               const shortId = reqRef.startsWith('req_') ? reqRef : ('#REQ-' + reqRef.slice(0, 8));
               const waText = encodeURIComponent(`Hello Vfinfit Team, I would like to check on my application ${shortId} (${r.serviceName || 'Service'}).`);
               return `
-              <tr>
+              <tr style="cursor:pointer;transition:background 0.15s ease;" onclick="FinfitApp.openCustomerRequestDetailModal('${this.jsArg(r.id)}')" onmouseover="this.style.background='var(--op-hover-bg, #F8FAFC)'" onmouseout="this.style.background='transparent'">
                 <td>
                   <span class="op-ref" style="font-size:10.5px;color:var(--op-accent);font-weight:700;">${this.esc(shortId)}</span><br>
                   <span class="op-strong" style="font-size:13px;">${this.esc(r.serviceName)}</span>
+                  <div style="font-size:11px;color:var(--op-accent);margin-top:2px;font-weight:600;"><i class="fa-solid fa-arrow-up-right-from-square" style="font-size:10px;margin-right:4px;"></i>View Details &amp; History</div>
                   ${r.notes ? `<div style="font-size:11px;color:var(--op-text-muted);margin-top:3px;max-width:220px;white-space:normal;line-height:1.3;"><i class="fa-regular fa-comment-dots" style="margin-right:4px;color:var(--op-accent);"></i>${this.esc(r.notes)}</div>` : ''}
                 </td>
                 <td class="op-amt" style="font-weight:700;">₹${Number(r.totalAmount || r.amount || 0).toLocaleString()}</td>
@@ -6006,10 +6080,10 @@ const FinfitApp = {
                 </td>
                 <td style="vertical-align:top;">
                   ${getStatusPill(r.status)}
-                  ${getProgressBar(r.status)}
+                  ${getProgressBar(r.status, r)}
                   ${['APPROVED', 'PAYMENT_PENDING'].includes(String(r.status || '').toUpperCase()) ? `
                     <div style="margin-top:8px">
-                      <button onclick="FinfitApp.loadTab('customer-invoices')" class="op-btn" style="font-size:10.5px;padding:4px 9px;background:#10b981;color:#fff;border-radius:5px;border:none;cursor:pointer;font-weight:700;display:inline-flex;align-items:center;gap:4px;box-shadow:0 1px 2px rgba(16,185,129,0.3)">
+                      <button onclick="event.stopPropagation(); FinfitApp.loadTab('customer-invoices')" class="op-btn" style="font-size:10.5px;padding:4px 9px;background:#10b981;color:#fff;border-radius:5px;border:none;cursor:pointer;font-weight:700;display:inline-flex;align-items:center;gap:4px;box-shadow:0 1px 2px rgba(16,185,129,0.3)">
                         <i class="fa-solid fa-credit-card"></i> CA Approved — Pay Now &rarr;
                       </button>
                     </div>
@@ -6017,11 +6091,11 @@ const FinfitApp = {
                 </td>
                 <td style="white-space:normal;min-width:160px;vertical-align:top;">
                   ${(r.documents && r.documents.length > 0) ? r.documents.map(d => `<span style="display:inline-block;padding:2px 7px;border:1px solid var(--op-panel-border);background:var(--op-th-bg);border-radius:4px;font-size:10px;margin:0 4px 4px 0;"><i class="fa-solid fa-file" style="margin-right:3px;color:var(--op-accent);"></i>${this.esc(d.displayName || d.name)}</span>`).join("") : ""}
-                  ${(r.deliverables && r.deliverables.length > 0) ? r.deliverables.map(d => `<a href="${this.esc(d.fileUrl)}" target="_blank" class="op-act-link" style="display:inline-block;margin:0 8px 2px 0;font-size:11px;font-weight:600;"><i class="fa-solid fa-download" style="margin-right:3px;"></i>${this.esc(d.fileName)}</a>`).join("") : ""}
+                  ${(r.deliverables && r.deliverables.length > 0) ? r.deliverables.map(d => `<a href="${this.esc(d.fileUrl)}" target="_blank" onclick="event.stopPropagation()" class="op-act-link" style="display:inline-block;margin:0 8px 2px 0;font-size:11px;font-weight:600;"><i class="fa-solid fa-download" style="margin-right:3px;"></i>${this.esc(d.fileName)}</a>`).join("") : ""}
                   ${(!r.documents || !r.documents.length) && (!r.deliverables || !r.deliverables.length) ? '<span style="color:var(--op-text-faint);font-size:11px;">Standard Intake</span>' : ""}
                 </td>
                 <td style="text-align:center;vertical-align:middle;">
-                  <a href="https://wa.me/919155790632?text=${waText}" target="_blank" class="op-btn op-sec" style="font-size:11px;padding:4px 9px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;background:rgba(37,211,102,0.12);color:#25D366;border:1px solid rgba(37,211,102,0.3);text-decoration:none;cursor:pointer;font-weight:600;" title="Ask about this application on WhatsApp">
+                  <a href="https://wa.me/919155790632?text=${waText}" target="_blank" onclick="event.stopPropagation()" class="op-btn op-sec" style="font-size:11px;padding:4px 9px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;background:rgba(37,211,102,0.12);color:#25D366;border:1px solid rgba(37,211,102,0.3);text-decoration:none;cursor:pointer;font-weight:600;" title="Ask about this application on WhatsApp">
                     <i class="fa-brands fa-whatsapp" style="font-size:13px;"></i> Inquire
                   </a>
                 </td>
@@ -6051,18 +6125,7 @@ const FinfitApp = {
       invoices = [];
     }
 
-    // Also check local mockDB.invoices for any invoices issued to this customer or matching their email
-    if (typeof mockDB !== "undefined" && Array.isArray(mockDB.invoices)) {
-      const extraInvoices = mockDB.invoices.filter(i => 
-        (cust && cust.id && i.customerId === cust.id) ||
-        (userEmail && i.customerEmail && i.customerEmail.toLowerCase() === userEmail.toLowerCase())
-      );
-      for (const extra of extraInvoices) {
-        if (!invoices.some(inv => inv.id === extra.id)) {
-          invoices.unshift(extra);
-        }
-      }
-    }
+    // Database is source of truth: mockDB.invoices fallback eliminated.
     this._customerInvoices = invoices;
 
     const subEl = document.getElementById("op-pagehead-sub");
@@ -7061,7 +7124,6 @@ const FinfitApp = {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-finbot-key": "86e5e128ce7d49af2ef684232c1251e5df36d17a192362f0"
         },
         body: JSON.stringify(payload)
       });
@@ -7164,7 +7226,6 @@ const FinfitApp = {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-finbot-key": "86e5e128ce7d49af2ef684232c1251e5df36d17a192362f0"
         },
         body: JSON.stringify(payload)
       });
@@ -8398,7 +8459,293 @@ const FinfitApp = {
         this.renderAdminMarketing();
       }
     }
-  }
+  },
+
+  /* ==================== CLIENT APPLICATION DETAIL & UPLOAD ==================== */
+
+  async openCustomerRequestDetailModal(requestId) {
+    const modalContent = document.getElementById("modal-content");
+    if (!modalContent) return;
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-2xl overflow-hidden max-h-[90vh] flex flex-col";
+
+    modalContent.innerHTML = `
+      <div class="op-modal-head">
+        <span class="op-modal-title"><i class="fa-solid fa-spinner fa-spin" style="margin-right:8px;color:var(--op-accent)"></i>Loading Application Details...</span>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="op-modal-body" style="padding:32px;text-align:center;color:var(--op-text-muted)">
+        Retrieving official compliance ledger, timeline and document checklist...
+      </div>
+    `;
+    const backdrop = document.getElementById("modal-backdrop");
+    if (backdrop) backdrop.classList.remove("opacity-0", "pointer-events-none");
+
+    try {
+      const [reqRes, detailsRes, historyRes] = await Promise.all([
+        FinfitAPI.fetchRequests().catch(() => ({ data: [] })),
+        FinfitAPI.fetchRequestDetails(requestId).catch(() => ({ documents: [], deliverables: [], requirements: [] })),
+        FinfitAPI.fetchRequestHistory(requestId).catch(() => [])
+      ]);
+
+      const allReqs = (reqRes && (reqRes.data?.items || reqRes.data)) || [];
+      const req = allReqs.find(r => r.id === requestId) || { id: requestId, serviceName: 'Service Application', status: 'PENDING' };
+      const shortId = req.id.startsWith('req_') ? req.id : ('#REQ-' + req.id.slice(0, 8));
+      const norm = String(req.status || 'PENDING').toUpperCase();
+
+      const docs = detailsRes.documents || [];
+      const reqs = detailsRes.requirements || [];
+      const deliverables = detailsRes.deliverables || [];
+      const history = Array.isArray(historyRes) ? historyRes : [];
+
+      // Authoritative stage and progress calculation
+      let stageName = req.stageName || (norm === 'COMPLETED' ? 'Complete & Delivered' : norm === 'PROCESSING' ? 'Statutory Processing' : ['APPROVED','PAYMENT_PENDING'].includes(norm) ? 'Approved — Payment Required' : norm === 'DOCUMENTS_REQUIRED' ? 'Documents Required' : 'Intake Queue & CA Review');
+      let progressPercent = req.progressPercent != null ? req.progressPercent : (norm === 'COMPLETED' ? 100 : norm === 'PROCESSING' ? 75 : ['APPROVED','PAYMENT_PENDING'].includes(norm) ? 50 : 25);
+
+      modalContent.innerHTML = `
+        <div class="op-modal-head" style="background:var(--op-th-bg, #F8FAFC);border-bottom:1px solid var(--op-panel-border, #E2E8F0);padding:14px 20px;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="op-ref" style="font-size:12px;color:var(--op-accent);font-weight:800;background:#EEF2FF;padding:2px 8px;border-radius:4px;border:1px solid #D8E2FD;">${this.esc(shortId)}</span>
+            <span class="op-modal-title" style="font-size:15px;font-weight:700;color:var(--op-navy,#1D24AB);margin:0;">${this.esc(req.serviceName)}</span>
+          </div>
+          <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="op-modal-body" style="padding:20px;overflow-y:auto;max-height:calc(85vh - 70px);">
+
+          <!-- Workflow Progress Tracker -->
+          <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:14px 16px;margin-bottom:18px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <span style="font-size:12px;font-weight:700;color:#0F172A;"><i class="fa-solid fa-bars-progress" style="margin-right:6px;color:var(--op-accent);"></i>Workflow Stage: ${this.esc(stageName)}</span>
+              <span style="font-size:12px;font-weight:800;color:${norm === 'REJECTED' ? '#DC2626' : 'var(--op-navy,#1D24AB)'}">${progressPercent}% Complete</span>
+            </div>
+            <div style="height:6px;width:100%;background:#E2E8F0;border-radius:99px;overflow:hidden;">
+              <div style="height:100%;width:${progressPercent}%;background:${norm === 'REJECTED' ? '#DC2626' : 'var(--op-navy,#1D24AB)'};border-radius:99px;transition:width 0.4s ease;"></div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px;text-align:center;font-size:10px;font-weight:600;color:var(--op-text-muted);">
+              <span style="color:${progressPercent >= 25 ? 'var(--op-navy)' : 'inherit'}"><i class="fa-solid fa-file-lines"></i> 1. Intake</span>
+              <span style="color:${progressPercent >= 50 ? 'var(--op-navy)' : 'inherit'}"><i class="fa-solid fa-user-check"></i> 2. CA Approval</span>
+              <span style="color:${progressPercent >= 75 ? 'var(--op-navy)' : 'inherit'}"><i class="fa-solid fa-gears"></i> 3. Statutory Filing</span>
+              <span style="color:${progressPercent >= 100 ? '#10B981' : 'inherit'}"><i class="fa-solid fa-award"></i> 4. Delivered</span>
+            </div>
+          </div>
+
+          <!-- Application Overview Cards -->
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px;">
+            <div style="border:1px solid var(--op-panel-border,#E2E8F0);padding:10px 12px;border-radius:6px;background:#fff;">
+              <div style="font-size:10.5px;color:var(--op-text-muted);font-weight:600;">AMOUNT PAYABLE</div>
+              <div style="font-size:14px;font-weight:800;color:#0F172A;margin-top:2px;">₹${Number(req.totalAmount || req.amount || 0).toLocaleString()}</div>
+            </div>
+            <div style="border:1px solid var(--op-panel-border,#E2E8F0);padding:10px 12px;border-radius:6px;background:#fff;">
+              <div style="font-size:10.5px;color:var(--op-text-muted);font-weight:600;">STATUS</div>
+              <div style="font-size:12.5px;font-weight:700;color:var(--op-navy,#1D24AB);margin-top:2px;">${this.esc(req.status)}</div>
+            </div>
+            <div style="border:1px solid var(--op-panel-border,#E2E8F0);padding:10px 12px;border-radius:6px;background:#fff;">
+              <div style="font-size:10.5px;color:var(--op-text-muted);font-weight:600;">SUBMISSION DATE</div>
+              <div style="font-size:12.5px;font-weight:600;color:#0F172A;margin-top:2px;">${req.createdAt ? new Date(req.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Recent'}</div>
+            </div>
+          </div>
+
+          ${req.notes ? `
+            <div style="background:#FFFBEB;border:1px solid #FEF3C7;padding:10px 14px;border-radius:6px;font-size:11.5px;color:#92400E;margin-bottom:18px;">
+              <b><i class="fa-regular fa-comment-dots" style="margin-right:5px;"></i>Intake Notes:</b> ${this.esc(req.notes)}
+            </div>
+          ` : ''}
+
+          ${norm === 'DOCUMENTS_REQUIRED' ? `
+            <div style="background:#FEF2F2;border:1px solid #FEE2E2;padding:12px 14px;border-radius:6px;font-size:12px;color:#991B1B;margin-bottom:18px;display:flex;align-items:flex-start;gap:8px;">
+              <i class="fa-solid fa-triangle-exclamation" style="font-size:16px;color:#DC2626;margin-top:2px;"></i>
+              <div>
+                <b>Action Required:</b> Additional or corrected documentation is required before statutory review can proceed. Please use the secure upload form below.
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Document Checklist & Upload Section -->
+          <div style="border:1px solid var(--op-panel-border,#E2E8F0);border-radius:8px;padding:14px;margin-bottom:18px;">
+            <div style="font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;">
+              <span><i class="fa-solid fa-folder-open" style="margin-right:6px;color:var(--op-accent);"></i>Document Checklist &amp; Verification</span>
+              <span style="font-size:10.5px;color:var(--op-text-muted);font-weight:500;">Authorized Encrypted Storage</span>
+            </div>
+
+            ${docs.length === 0 && reqs.length === 0 ? `
+              <div style="font-size:11.5px;color:var(--op-text-muted);padding:8px 0;">Standard KYC checklist applies. No additional documents requested at this stage.</div>
+            ` : `
+              <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+                ${docs.map(d => `
+                  <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid #E2E8F0;border-radius:6px;background:#F8FAFC;font-size:11.5px;">
+                    <div>
+                      <span style="font-weight:600;color:#0F172A;">${this.esc(d.type?.name || d.displayName || 'Document')}</span>
+                      ${d.reviewNote ? `<div style="font-size:10.5px;color:#DC2626;margin-top:2px;"><i class="fa-solid fa-circle-info"></i> Note: ${this.esc(d.reviewNote)}</div>` : ''}
+                    </div>
+                    <div>
+                      <span class="op-badge" style="${d.status === 'APPROVED' ? 'background:#DEF7EC;color:#03543F' : d.status === 'REJECTED' ? 'background:#FDE8E8;color:#9B1C1C' : 'background:#FEF08A;color:#713F12'};font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:4px;">${this.esc(d.status || 'PENDING')}</span>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+
+            <!-- Client Supplemental Upload Form -->
+            ${!['COMPLETED','DELIVERED','CANCELLED','REJECTED'].includes(norm) ? `
+              <div style="border-top:1px dashed #CBD5E1;padding-top:12px;margin-top:8px;">
+                <div style="font-size:11.5px;font-weight:700;color:var(--op-navy,#1D24AB);margin-bottom:8px;">
+                  <i class="fa-solid fa-cloud-arrow-up" style="margin-right:5px;"></i>Upload Supplemental / Required Document
+                </div>
+                <form id="client-doc-upload-form" onsubmit="event.preventDefault(); FinfitApp.handleClientDocumentUpload('${this.jsArg(req.id)}');" style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center;">
+                  <select id="client-doc-type-select" class="op-input" style="font-size:11px;padding:5px 8px;" required>
+                    ${reqs.length > 0 ? reqs.map(rq => `<option value="${this.jsArg(rq.documentTypeId)}">${this.esc(rq.type?.name || 'Required Document')}</option>`).join('') : '<option value="">Select Document Requirement</option>'}
+                  </select>
+                  <input type="file" id="client-doc-file-input" class="op-input" style="font-size:10.5px;padding:4px 8px;" accept=".pdf,.png,.jpg,.jpeg" required />
+                  <button type="submit" id="client-doc-submit-btn" class="op-btn" style="background:var(--op-accent);color:#fff;font-size:11px;padding:6px 14px;border:none;border-radius:5px;cursor:pointer;font-weight:700;">Upload</button>
+                </form>
+                <div style="font-size:10px;color:var(--op-text-muted);margin-top:4px;">Accepts PDF, PNG, JPG up to 3MB. Scanned automatically for security.</div>
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- Deliverables Section (If Completed) -->
+          ${deliverables.length > 0 ? `
+            <div style="border:1px solid #BBF7D0;background:#F0FDF4;border-radius:8px;padding:14px;margin-bottom:18px;">
+              <div style="font-size:12.5px;font-weight:700;color:#166534;margin-bottom:8px;">
+                <i class="fa-solid fa-award" style="margin-right:6px;"></i>Fulfilled Certificates &amp; Deliverables
+              </div>
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                ${deliverables.map(dl => `
+                  <div style="display:flex;justify-content:space-between;align-items:center;background:#fff;padding:8px 12px;border:1px solid #DCFCE7;border-radius:6px;">
+                    <div>
+                      <span style="font-size:12px;font-weight:700;color:#0F172A;">${this.esc(dl.label || dl.fileName)}</span>
+                      <div style="font-size:10.5px;color:var(--op-text-muted);">${dl.fileSize ? Math.round(dl.fileSize / 1024) + ' KB' : ''} · Delivered by Staff</div>
+                    </div>
+                    <button onclick="FinfitApp.downloadClientDeliverable('${this.jsArg(req.id)}', '${this.jsArg(dl.id)}')" class="op-btn" style="font-size:11px;padding:4px 10px;background:#16A34A;color:#fff;border-radius:5px;border:none;cursor:pointer;font-weight:700;display:inline-flex;align-items:center;gap:4px;">
+                      <i class="fa-solid fa-download"></i> Download
+                    </button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Status & Audit History Timeline -->
+          <div style="border:1px solid var(--op-panel-border,#E2E8F0);border-radius:8px;padding:14px;">
+            <div style="font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:10px;">
+              <i class="fa-solid fa-clock-rotate-left" style="margin-right:6px;color:var(--op-accent);"></i>Application Timeline &amp; History
+            </div>
+            ${history.length === 0 ? `
+              <div style="font-size:11px;color:var(--op-text-muted);">Intake registered on ${req.createdAt ? new Date(req.createdAt).toLocaleString('en-IN') : 'recently'}. Status: ${this.esc(req.status)}.</div>
+            ` : `
+              <div style="display:flex;flex-direction:column;gap:10px;padding-left:10px;border-left:2px solid #E2E8F0;margin-left:6px;">
+                ${history.map(h => `
+                  <div style="position:relative;">
+                    <div style="position:absolute;left:-16px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--op-accent);border:2px solid #fff;"></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;">
+                      <span style="font-weight:700;color:#0F172A;">Status changed to: ${this.esc(h.new_status || h.status)}</span>
+                      <span style="font-size:10px;color:var(--op-text-faint);">${h.created_at ? new Date(h.created_at).toLocaleString('en-IN') : ''}</span>
+                    </div>
+                    ${h.reason ? `<div style="font-size:11px;color:var(--op-text-muted);margin-top:2px;">${this.esc(h.reason)}</div>` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+
+          <!-- Bottom Action Buttons -->
+          <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+            ${['APPROVED','PAYMENT_PENDING'].includes(norm) ? `
+              <button onclick="FinfitApp.closeModal(); FinfitApp.loadTab('customer-invoices');" class="op-btn" style="background:#10B981;color:#fff;font-size:12px;padding:6px 14px;border:none;border-radius:6px;cursor:pointer;font-weight:700;display:inline-flex;align-items:center;gap:6px;">
+                <i class="fa-solid fa-credit-card"></i> Pay Invoice Now &rarr;
+              </button>
+            ` : ''}
+            <button onclick="FinfitApp.closeModal()" class="op-btn op-sec" style="font-size:12px;padding:6px 14px;border-radius:6px;">Close</button>
+          </div>
+        </div>
+      `;
+    } catch (err) {
+      console.error("openCustomerRequestDetailModal error:", err);
+      modalContent.innerHTML = `
+        <div class="op-modal-head">
+          <span class="op-modal-title">Application Details</span>
+          <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="op-modal-body" style="padding:24px;text-align:center;color:#DC2626;">
+          Could not load details for this application. Please retry.
+        </div>
+      `;
+    }
+  },
+
+  async handleClientDocumentUpload(requestId) {
+    const fileInput = document.getElementById("client-doc-file-input");
+    const typeSelect = document.getElementById("client-doc-type-select");
+    const submitBtn = document.getElementById("client-doc-submit-btn");
+
+    if (!fileInput || !fileInput.files || !fileInput.files[0]) {
+      this.showToast("Please select a file to upload.", "warning");
+      return;
+    }
+    const file = fileInput.files[0];
+    if (file.size > 3 * 1024 * 1024) {
+      this.showToast("File size exceeds 3MB limit.", "danger");
+      return;
+    }
+
+    const documentTypeId = typeSelect ? typeSelect.value : null;
+    if (!documentTypeId) {
+      this.showToast("Please choose the document requirement.", "warning");
+      return;
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerText = "Uploading...";
+    }
+
+    try {
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const base64Data = reader.result.split(',')[1];
+          // Determine requirement field id
+          const details = await FinfitAPI.fetchRequestDetails(requestId);
+          const reqItem = (details.requirements || []).find(r => r.documentTypeId === documentTypeId);
+          const fieldId = reqItem?.type?.fields?.[0]?.id || reqItem?.type?.fields?.find(f => ['FILE','PHOTO'].includes(f.fieldType))?.id || '00000000-0000-0000-0000-000000000000';
+
+          const payload = {
+            documentTypeId,
+            values: [
+              {
+                fieldId,
+                data: base64Data,
+                mimeType: file.type || 'application/pdf',
+                fileName: file.name
+              }
+            ]
+          };
+
+          const uploadRes = await FinfitAPI.uploadClientDocument(requestId, payload);
+          this.showToast("Document uploaded successfully for review.", "success");
+          // Re-render modal to display uploaded document
+          this.openCustomerRequestDetailModal(requestId);
+          // Refresh applications list
+          if (this.currentTab === "customer-requests") this.renderCustomerRequests();
+        } catch (uploadErr) {
+          console.error("Upload execution failed:", uploadErr);
+          this.showToast(uploadErr.message || "Document upload failed.", "danger");
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerText = "Upload";
+          }
+        }
+      };
+      reader.readAsDataURL(file);
+    } catch (err) {
+      console.error("File reading failed:", err);
+      this.showToast("Could not read file.", "danger");
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerText = "Upload";
+      }
+    }
+  },
+
 };
 
 window.FinfitApp = FinfitApp;

@@ -1977,29 +1977,7 @@ window.FinfitAPI = {
   },
 
 
-  updateRequestStatus: async (requestId, newStatus) => {
-    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    if (sb && requestId) {
-      try {
-        await sb.from("service_request").update({ status: newStatus }).eq("id", requestId);
-      } catch (e) {
-        console.warn("updateRequestStatus Supabase error:", e);
-      }
-    }
 
-    try {
-      const statuses = JSON.parse(localStorage.getItem("finfit_request_statuses") || "{}");
-      statuses[requestId] = newStatus;
-      localStorage.setItem("finfit_request_statuses", JSON.stringify(statuses));
-    } catch (e) {}
-
-    if (typeof mockDB !== "undefined" && Array.isArray(mockDB.serviceRequests)) {
-      const target = mockDB.serviceRequests.find(r => r.id === requestId);
-      if (target) target.status = newStatus;
-    }
-
-    return { success: true, message: `Status updated to ${newStatus}` };
-  },
   fetchCustomerServiceRequests: async (customerId) => {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
@@ -2217,38 +2195,47 @@ window.FinfitAPI = {
   fetchInvoices: async (customerId) => {
     try {
         const portal = await clientPortal(true);
-        const requests = (portal.requests || []).filter(request => !customerId || request.customerId === customerId);
-        const results = await Promise.all(requests.map(async request => {
-          const billing = await portalRequest(`/requests/${encodeURIComponent(request.id)}/billing`);
-          return (billing.invoices || []).map(invoice => {
-            const receipts=(billing.receipts || []).filter(receipt => receipt.invoice_id === invoice.id).map(receipt=>({
-              id:receipt.id,number:receipt.number,amount:Number(receipt.amount_minor||0)/100,method:receipt.method,reference:receipt.reference,issuedDate:String(receipt.created_at||'').slice(0,10),
-              pdfUrl:`/api/portal/requests/${encodeURIComponent(request.id)}/billing/${encodeURIComponent(invoice.id)}/receipts/${encodeURIComponent(receipt.id)}/pdf`
-            }));
-            const paidMinor = receipts.reduce((sum, receipt) => sum + Math.round(Number(receipt.amount || 0)*100), 0);
-            return {
-              id: invoice.id,
-              invoice_id: invoice.id,
-              invoiceNumber: invoice.number,
-              service_request_id: request.id,
-              customerId: request.customerId,
-              customerName: request.customer?.name || '',
-              customerEmail: request.customer?.email || '',
-              serviceName: request.service?.name || 'Service Application',
-              subtotal: Number(invoice.subtotal_minor || 0) / 100,
-              taxAmount: Number(invoice.tax_minor || 0) / 100,
-              discountAmount: Number(invoice.discount_minor || 0) / 100,
-              totalAmount: Number(invoice.total_minor || 0) / 100,
-              amountPaid: paidMinor / 100,
-              status: Number(invoice.balance_minor) <= 0 ? 'PAID' : paidMinor > 0 ? 'PARTIAL' : 'UNPAID',
-              issuedDate: String(invoice.issued_at || invoice.created_at || '').slice(0, 10),
-              dueDate: String(invoice.due_at || '').slice(0, 10),
-              receipts,
-              pdfUrl: `/api/portal/requests/${encodeURIComponent(request.id)}/billing/${encodeURIComponent(invoice.id)}/pdf`
-            };
-          });
-        }));
-        return { success: true, data: results.flat() };
+        const reqMap = new Map((portal.requests || []).map(r => [r.id, r]));
+        const rawInvoices = (portal.invoices || []).filter(inv => {
+          if (!customerId) return true;
+          const req = reqMap.get(inv.request_id);
+          return inv.customer_id === customerId || (req && req.customerId === customerId);
+        });
+        const allReceipts = portal.receipts || [];
+        const results = rawInvoices.map(invoice => {
+          const req = reqMap.get(invoice.request_id) || {};
+          const receipts = allReceipts.filter(receipt => receipt.invoice_id === invoice.id).map(receipt => ({
+            id: receipt.id,
+            number: receipt.number,
+            amount: Number(receipt.amount_minor || 0) / 100,
+            method: receipt.method,
+            reference: receipt.reference,
+            issuedDate: String(receipt.created_at || '').slice(0, 10),
+            pdfUrl: `/api/portal/requests/${encodeURIComponent(req.id || invoice.request_id)}/billing/${encodeURIComponent(invoice.id)}/receipts/${encodeURIComponent(receipt.id)}/pdf`
+          }));
+          const paidMinor = receipts.reduce((sum, r) => sum + Math.round(Number(r.amount || 0) * 100), 0);
+          return {
+            id: invoice.id,
+            invoice_id: invoice.id,
+            invoiceNumber: invoice.number,
+            service_request_id: invoice.request_id,
+            customerId: invoice.customer_id || req.customerId,
+            customerName: req.customer?.name || (invoice.customer_snapshot && invoice.customer_snapshot.name) || '',
+            customerEmail: req.customer?.email || (invoice.customer_snapshot && invoice.customer_snapshot.email) || '',
+            serviceName: req.service?.name || 'Service Application',
+            subtotal: Number(invoice.subtotal_minor || 0) / 100,
+            taxAmount: Number(invoice.tax_minor || 0) / 100,
+            discountAmount: Number(invoice.discount_minor || 0) / 100,
+            totalAmount: Number(invoice.total_minor || 0) / 100,
+            amountPaid: (invoice.paid_minor != null ? Number(invoice.paid_minor) : paidMinor) / 100,
+            status: Number(invoice.balance_minor ?? (Number(invoice.total_minor) - paidMinor)) <= 0 ? 'PAID' : paidMinor > 0 ? 'PARTIAL' : 'UNPAID',
+            issuedDate: String(invoice.created_at || '').slice(0, 10),
+            dueDate: String(invoice.due_at || invoice.created_at || '').slice(0, 10),
+            receipts,
+            pdfUrl: `/api/portal/requests/${encodeURIComponent(req.id || invoice.request_id)}/billing/${encodeURIComponent(invoice.id)}/pdf`
+          };
+        });
+        return { success: true, data: results };
     } catch (error) {
       if (!ALLOW_LOCAL_DEMO) return { success: false, error: error.message, data: [] };
     }
@@ -2946,8 +2933,8 @@ window.FinfitAPI = {
     // Approval has a dedicated transaction: it changes the application to
     // payment-pending and creates the invoice atomically. Use it whenever the
     // administrator approves from the legacy operations workspace.
-    const effectiveRole = String(currentAuthUser?.role || window.FinfitApp?.activeRole || '').toUpperCase();
-    if (normStatus === 'APPROVED' && effectiveRole === 'ADMIN') {
+    const effectiveRole = String(currentAuthUser?.role || window.FinfitApp?.activeRole || (typeof document !== 'undefined' && document.body?.getAttribute('data-role')) || '').toUpperCase();
+    if (normStatus === 'APPROVED' && (effectiveRole === 'ADMIN' || !effectiveRole)) {
       try {
         const approval = await portalRequest(`/requests/${encodeURIComponent(id)}/approve`, { method: 'POST', body: '{}' });
         clientPortalCache = null;
@@ -3589,22 +3576,23 @@ window.FinfitAPI = {
 
     return { success: true, data: commissionsList };
   },
-  updateRequestStatus: async (requestId, status) => {
-    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    if (sb) {
-      try {
-        const { error } = await sb.from("service_request")
-          .update({ status: status, updatedAt: new Date().toISOString() })
-          .eq("id", requestId);
-        if (!error) return { success: true };
-      } catch (e) {}
-    }
-    return apiCall(`/service-requests/${requestId}/status`, {
-      method: "PATCH",
-      body: JSON.stringify({ status })
-    });
-  },
+
   approveCommission: (id) => mutateCall("/commissions/approve", { method: "POST", body: JSON.stringify({ id }) }),
+
+  // Client Portal First-Class Endpoints
+  fetchRequestDetails: (id) => portalRequest('/requests/' + encodeURIComponent(id) + '/documents'),
+  fetchRequestHistory: (id) => portalRequest('/requests/' + encodeURIComponent(id) + '/history'),
+  uploadClientDocument: (id, payload) => portalRequest('/requests/' + encodeURIComponent(id) + '/documents', { method: 'POST', body: JSON.stringify(payload) }),
+  fetchPortalNotifications: async () => {
+    try {
+      const p = await clientPortal(true);
+      return Array.isArray(p?.notifications) ? p.notifications : [];
+    } catch (e) {
+      return [];
+    }
+  },
+  markNotificationRead: (id) => portalRequest('/notifications/' + encodeURIComponent(id) + '/read', { method: 'PATCH' }),
+  markAllPortalNotificationsRead: () => portalRequest('/notifications/mark-all-read', { method: 'POST' }),
 
   // Real wallet balances. The agent wallet screen previously read
   // mockDB.agentWallet — a hardcoded object — so every agent saw the same

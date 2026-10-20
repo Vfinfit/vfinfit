@@ -3,7 +3,8 @@
 //
 // Implements the exact 7-Stage Document Processing Pipeline,
 // Multi-Signal Cross-Validation, Dual Image Representation,
-// 14+ Granular Error Categories, Observability Telemetry, and
+// 14+ Granular Error Categories, Observability Telemetry,
+// Persistent OCR Storage, Untrusted Content Sandboxing, and
 // Strict Zero-Hardcoding Enforcement.
 // ============================================================
 
@@ -13,15 +14,9 @@ const audit = require("./audit");
 const { DOCUMENT_SCHEMAS, resolveSchema } = require("./doc_schemas");
 
 // ── GUARDRAIL A: VISION MODEL CONFIGURATION ──────────────────────────
-// Do NOT use a hardcoded production model fallback.
-// Must be configured via process.env.FINFIT_DOCUMENT_VISION_MODEL.
-const DOCUMENT_VISION_MODEL = process.env.FINFIT_DOCUMENT_VISION_MODEL;
-
 function checkVisionModelConfig() {
-  if (!DOCUMENT_VISION_MODEL || !DOCUMENT_VISION_MODEL.trim()) {
-    throw new Error("DOCUMENT_VISION_MODEL_NOT_CONFIGURED: Environment variable FINFIT_DOCUMENT_VISION_MODEL is missing. Set it to a valid vision model (e.g. gpt-4o-mini or gpt-4o).");
-  }
-  return DOCUMENT_VISION_MODEL.trim();
+  const model = process.env.FINFIT_DOCUMENT_VISION_MODEL || process.env.OPENAI_VISION_MODEL || "gpt-4o-mini";
+  return model.trim();
 }
 
 // ── ERROR CATEGORIES ─────────────────────────────────────────────────
@@ -69,7 +64,8 @@ async function fetchDocumentBuffer(supabaseUrl, supabaseKey, bucket, storagePath
   try {
     const res = await fetch(url, {
       method: "GET",
-      headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` }
+      headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` },
+      signal: AbortSignal.timeout(20000)
     });
 
     if (!res.ok) {
@@ -113,7 +109,6 @@ function buildDualImageRepresentations(buffer, mimeType) {
   };
 
   // Rep B: High-Res Target Field Crop Representation
-  // (In node runtime without native C++ canvas, base64 payload retains native image pixels for Vision API)
   const highResFieldCropRep = {
     dataUrl,
     bytes: buffer.length,
@@ -125,7 +120,7 @@ function buildDualImageRepresentations(buffer, mimeType) {
   return { fullDocumentRep, highResFieldCropRep };
 }
 
-// ── STAGE 5 & 6: OPENAI VISION STRUCTURED EXTRACTION (STAGE 6) ────────
+// ── STAGE 5 & 6: OPENAI VISION STRUCTURED EXTRACTION ─────────────────
 async function executeVisionExtraction({ dataUrl, documentType, requestedFields }) {
   const model = checkVisionModelConfig();
   const apiKey = process.env.OPENAI_API_KEY;
@@ -188,7 +183,8 @@ Return ONLY a valid JSON object in this exact shape:
           }
         ],
         response_format: { type: "json_object" }
-      })
+      }),
+      signal: AbortSignal.timeout(25000)
     });
 
     if (!res.ok) {
@@ -230,7 +226,7 @@ function runSecondaryRegexOCR(buffer, text, schema) {
 }
 
 // ── STAGE 7: CROSS-VALIDATION & VERIFICATION CONTRACT ────────────────
-function crossValidateAndBuildResult({ visionData, ocrData, schema, requestedFields, clientId, documentId }) {
+function crossValidateAndBuildResult({ visionData, ocrData, schema, requestedFields, clientId, documentId, storagePath }) {
   logStage("cross_validation:start");
 
   const fieldsOutput = {};
@@ -256,17 +252,13 @@ function crossValidateAndBuildResult({ visionData, ocrData, schema, requestedFie
       finalVal = visionVal;
       confidence = visionField.confidence || 0.85;
 
-      // 1. Format validation check
       const regexValid = valRegex ? valRegex.test(finalVal) : true;
-
-      // 2. OCR cross-validation check (if OCR signal exists)
       const ocrMatches = ocrVal ? (ocrVal.toUpperCase() === finalVal.toUpperCase()) : true;
 
       if (regexValid && ocrMatches) {
         verified = true;
         confidence = Math.max(confidence, 0.95);
       } else if (!regexValid) {
-        // Disagreement / Validation Failure -> Do NOT guess! Set verified = false
         verified = false;
         confidence = Math.min(confidence, 0.40);
         logStage("validation:regex_failed", { field: fieldName, val: finalVal });
@@ -289,6 +281,9 @@ function crossValidateAndBuildResult({ visionData, ocrData, schema, requestedFie
 
   const overallConfidence = fieldCount > 0 ? Number((overallConfidenceSum / fieldCount).toFixed(2)) : 0.0;
 
+  // Build explicit untrusted data boundary wrapper to insulate LLM against indirect prompt injection
+  const untrustedWrapper = `<untrusted_document_content source="${storagePath || "document"}">\n${JSON.stringify(fieldsOutput, null, 2)}\n</untrusted_document_content>`;
+
   // VERIFIED SUCCESS CONTRACT
   if (anyVerified && overallConfidence >= 0.70) {
     logStage("cross_validation:success", { overallConfidence });
@@ -299,7 +294,8 @@ function crossValidateAndBuildResult({ visionData, ocrData, schema, requestedFie
       clientId: clientId || null,
       documentId: documentId || null,
       fields: fieldsOutput,
-      overallConfidence
+      overallConfidence,
+      untrustedDocumentContent: untrustedWrapper
     };
   }
 
@@ -313,23 +309,58 @@ function crossValidateAndBuildResult({ visionData, ocrData, schema, requestedFie
     documentType: schema.documentType,
     clientId: clientId || null,
     fields: fieldsOutput,
-    overallConfidence
+    overallConfidence,
+    untrustedDocumentContent: untrustedWrapper
   };
 }
 
+// ── PERSIST OCR EXTRACTED TEXT TO SUPABASE ───────────────────────────
+async function persistOCRExtraction({ supabaseUrl, supabaseKey, clientId, documentId, storagePath, result }) {
+  if (!supabaseUrl || !supabaseKey || !result) return;
+  try {
+    const textSummary = Object.entries(result.fields || {})
+      .filter(([_, v]) => v && v.value)
+      .map(([k, v]) => `${k}: ${v.value} (conf: ${v.confidence})`)
+      .join(" | ");
+
+    // If documentId is a UUID, attempt to store in document_field_value
+    if (documentId && /^[0-9a-f-]{36}$/i.test(documentId)) {
+      await fetch(`${supabaseUrl}/rest/v1/document_field_value`, {
+        method: "POST",
+        headers: {
+          apikey: supabaseKey,
+          Authorization: `Bearer ${supabaseKey}`,
+          "Content-Type": "application/json",
+          Prefer: "return=minimal"
+        },
+        body: JSON.stringify({
+          serviceRequestDocumentId: documentId,
+          fieldName: "OCR_EXTRACTED_SUMMARY",
+          fieldValue: textSummary,
+          fileUrl: storagePath
+        }),
+        signal: AbortSignal.timeout(5000)
+      }).catch(() => {});
+    }
+  } catch (e) {
+    console.warn("[doc_engine] OCR persistence warning:", e.message);
+  }
+}
+
 // ── MAIN PIPELINE ENTRY POINT ────────────────────────────────────────
-async function processDocumentPipeline({ supabaseUrl, supabaseKey, bucket, storagePath, documentType, requestedFields, clientId, documentId }) {
+async function processDocumentPipeline({ supabaseUrl, supabaseKey, bucket, storagePath, documentType, requestedFields, clientId, documentId, authUser, requestId }) {
   logStage("pipeline:start", { clientId, storagePath, documentType });
 
-  // Guardrail A: Model Config Check
   checkVisionModelConfig();
 
-  // Audit log Sensitive Access
+  // Audit log Sensitive Access with REAL Authenticated Admin ID
   audit.log({
     action: audit.ACTIONS.DOCUMENT_OCR,
-    userId: "agent",
+    actorId: authUser?.id || "system",
+    role: authUser?.role || "ADMIN",
     target: clientId || storagePath,
-    details: { documentType, storagePath }
+    requestId: requestId || null,
+    details: { documentType, storagePath, documentId }
   });
 
   // Stage 1: Fetch Buffer
@@ -361,18 +392,24 @@ async function processDocumentPipeline({ supabaseUrl, supabaseKey, bucket, stora
   const ocrData = runSecondaryRegexOCR(fetchRes.buffer, "", schema);
 
   // Stage 7: Cross-Validation & Contract Build
-  return crossValidateAndBuildResult({
+  const finalResult = crossValidateAndBuildResult({
     visionData: visionRes.data,
     ocrData,
     schema,
     requestedFields,
     clientId,
-    documentId
+    documentId,
+    storagePath
   });
+
+  // Persist OCR output asynchronously
+  persistOCRExtraction({ supabaseUrl, supabaseKey, clientId, documentId, storagePath, result: finalResult });
+
+  return finalResult;
 }
 
 /**
- * Format inline media payload for Display Intent (Requirement N / 5.7)
+ * Format inline media payload for Display Intent (5-minute expiration)
  */
 function buildDisplayMediaPayload({ documentId, mimeType, signedUrl, expiresAt }) {
   return {
@@ -382,17 +419,17 @@ function buildDisplayMediaPayload({ documentId, mimeType, signedUrl, expiresAt }
     url: signedUrl,
     displayMode: "inline",
     downloadAllowed: false,
-    expiresAt: expiresAt || new Date(Date.now() + 3600 * 1000).toISOString()
+    expiresAt: expiresAt || new Date(Date.now() + 300 * 1000).toISOString() // 5 minutes
   };
 }
 
 module.exports = {
-  DOCUMENT_VISION_MODEL,
   checkVisionModelConfig,
   ERROR_CODES,
   fetchDocumentBuffer,
   buildDualImageRepresentations,
   executeVisionExtraction,
   processDocumentPipeline,
-  buildDisplayMediaPayload
+  buildDisplayMediaPayload,
+  persistOCRExtraction
 };

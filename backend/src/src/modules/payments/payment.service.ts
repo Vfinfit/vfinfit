@@ -827,31 +827,34 @@ export class PaymentService {
             if (payment.status === "COMPLETED") return ok(c, { verified: true, payment })
             if (!payment.gatewayOrderId) return ok(c, { verified: false, status: payment.status })
 
-            const key = process.env.PAYU_KEY!
-            const salt = process.env.PAYU_SALT!
-            const payuBaseUrl = process.env.PAYU_BASE_URL!
-            const txnid = payment.gatewayOrderId
-
-            const verifyHash = payuVerifyHash(key, txnid, salt)
-            const verifyRes = await fetch(`${payuBaseUrl}/merchant/postservice.php?form=2`, {
-                method: "POST",
-                headers: { "Content-Type": "application/x-www-form-urlencoded" },
-                body: new URLSearchParams({ key, command: "verify_payment", var1: txnid, hash: verifyHash })
+            const cfg = cashfreeConfig()
+            if (!cfg.enabled || !cfg.appId || !cfg.secret) {
+                return ok(c, { verified: false, status: payment.status, note: "Cashfree credentials not configured" })
+            }
+            const orderRes = await fetch(`${cfg.baseUrl}/orders/${encodeURIComponent(payment.gatewayOrderId)}`, {
+                headers: {
+                    "x-client-id": cfg.appId,
+                    "x-client-secret": cfg.secret,
+                    "x-api-version": "2023-08-01",
+                    "Content-Type": "application/json"
+                }
             })
-            const verifyData = await verifyRes.json() as any
-            const txnDetail = verifyData?.transaction_details?.[txnid]
-            const txnStatus: string = txnDetail?.status ?? "failure"
-            const mihpayid: string = txnDetail?.mihpayid ?? ""
+            const orderData = await orderRes.json() as any
+            const orderStatus: string = orderData?.order_status ?? "ACTIVE"
 
-            if (txnStatus === "success") {
+            if (orderStatus === "PAID") {
                 const result = await db.$transaction(async (tx) =>
-                    finalizePayment(tx, payment.id, { status: "COMPLETED", gatewayPaymentId: mihpayid || undefined, gatewayResponse: verifyData })
+                    finalizePayment(tx, payment.id, {
+                        status: "COMPLETED",
+                        gatewayPaymentId: orderData?.cf_order_id ? String(orderData.cf_order_id) : undefined,
+                        gatewayResponse: orderData
+                    })
                 )
                 const finalPayment = await db.payment.findUnique({ where: { id } })
-                return ok(c, { verified: true, status: txnStatus, payment: finalPayment, alreadyFinalized: result.alreadyFinalized })
+                return ok(c, { verified: true, status: orderStatus, payment: finalPayment, alreadyFinalized: result.alreadyFinalized })
             }
 
-            return ok(c, { verified: false, status: txnStatus, payment })
+            return ok(c, { verified: false, status: orderStatus, payment })
         } catch (e) {
             if (isAuthError(e)) return e.response
             console.error("[Payment Verify Error]:", e)

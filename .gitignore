@@ -33,3 +33,13 @@ output/
 apps/
 app-payment-gateway/
 tanishka.py
+debug.log
+brag-output/
+.hyperframes-package/
+finfit*whatsapp/
+skills-lock.json
+.agents/skills/
+invoice_extracted.png
+vfinfit-loader-logo.png
+scripts/repair-*.cjs
+scripts/append-detail-modal.cjs

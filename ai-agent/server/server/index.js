@@ -667,73 +667,118 @@ Return a valid JSON object with:
   });
 }));
 
-// ---------- FinBot chat auth ----------
-// Two callers, two auth paths:
-//   - Mobile app: real per-user Supabase session → verify the JWT and require
-//     an ADMIN/AGENT role claim (from app_metadata, not client-editable).
-//   - Chrome extension: has no login system of its own → a static shared
-//     secret (FINBOT_SHARED_KEY) instead. Without either, /api/chat used to
-//     be wide open to the entire internet with zero auth — anyone who found
-//     the URL could pull any client's documents, PAN, Aadhaar, revenue.
+// ---------- FinBot / Trust Bot chat auth ----------
+// Authenticated Supabase session strictly required (§2).
+// Static shared keys (FINBOT_SHARED_KEY) have been eliminated.
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-// .trim() guards against a trailing newline/space sneaking in when the value
-// is pasted into the Vercel dashboard — an invisible difference that would
-// otherwise make every extension request fail auth with no visible cause.
-const FINBOT_SHARED_KEY = (process.env.FINBOT_SHARED_KEY || "86e5e128ce7d49af2ef684232c1251e5df36d17a192362f0").trim();
+
+const { chatRateLimit } = require("./auth-rate-limit");
 
 async function requireStaffAuth(req, res, next) {
-  const sharedKey = (req.get("x-finbot-key") || "").trim();
-  if (FINBOT_SHARED_KEY && sharedKey && sharedKey === FINBOT_SHARED_KEY) return next();
-  if (req.authUser?.role === 'ADMIN' || req.authUser?.role === 'EMPLOYEE') return next();
+  if (req.authUser?.role === 'ADMIN' || req.authUser?.role === 'SUPERADMIN' || req.authUser?.role === 'EMPLOYEE') return next();
 
   const authHeader = req.get("authorization") || "";
   if (authHeader.startsWith("Bearer ") || req.cookies?.vfinfit_access_token) {
     return requireClientAuth(req, res, () => {
-      if (req.authUser?.role === 'ADMIN' || req.authUser?.role === 'EMPLOYEE') return next();
-      return res.status(403).json({ error: 'Administrator access required.' });
+      const role = String(req.authUser?.role || '').toUpperCase();
+      if (role === 'ADMIN' || role === 'SUPERADMIN' || role === 'EMPLOYEE') return next();
+      return res.status(403).json({ error: 'Staff access required.' });
     });
   }
-  return res.status(403).json({ error: 'Administrator access required.' });
+  return res.status(401).json({ error: 'Authentication required.' });
 }
 
-// ---------- FinBot chat ----------
-// body: { messages: [{role:'user'|'assistant', content:'...'}, ...] }
-app.post("/api/chat", requireStaffAuth, async (req, res) => {
+async function requireTrustBotAdminAuth(req, res, next) {
+  const proceed = () => {
+    const role = String(req.authUser?.role || "").toUpperCase();
+    if (role === "ADMIN" || role === "SUPERADMIN") {
+      return next();
+    }
+    return res.status(403).json({ error: "Administrator role required for Trust Bot operations." });
+  };
+
+  if (req.authUser) return proceed();
+
+  const authHeader = req.get("authorization") || "";
+  if (authHeader.startsWith("Bearer ") || req.cookies?.vfinfit_access_token) {
+    return requireClientAuth(req, res, () => proceed());
+  }
+  return res.status(401).json({ error: "Authentication required for Trust Bot operations." });
+}
+
+// ---------- FinBot / Trust Bot chat (§4, §13, §14, §15) ----------
+// POST /api/chat — 10 req/min/admin rate limiting, authenticated identity flow
+app.post("/api/chat", requireTrustBotAdminAuth, chatRateLimit({ limit: 10, windowMs: 60000 }), async (req, res) => {
   const { messages } = req.body || {};
   if (!Array.isArray(messages) || messages.length === 0) {
     return res.status(400).json({ error: "Body must be { messages: [...] }" });
   }
   const clean = messages
     .filter(m => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
-    .slice(-20); // keep context small for local models
+    .slice(-20); // Bounded context size
+
   try {
-    const out = await agent.chat(clean);
+    const requestId = req.headers?.['x-request-id'] || randomUUID();
+    const out = await agent.chat(clean, req.authUser, { requestId, ip: req.ip });
     res.json(out);
   } catch (err) {
-    console.error("[FinBot chat error]", String(err.message || err));
-    // Honest failure — no fabricated client/file data. A wrong-but-confident
-    // answer is worse than "something broke."
-    res.status(502).json({ error: `FinBot couldn't complete that request: ${String(err.message || err)}` });
+    console.error("[Trust Bot chat error]", String(err.message || err));
+    res.status(502).json({ error: `Trust Bot couldn't complete that request: ${String(err.message || err)}` });
   }
 });
 
-// ---------- Send invoice PDF to client ----------
-// body: { to, customerName, invoiceNo, pdfBase64 } — pdfBase64 is a client-side
-// html2canvas+jsPDF snapshot of invoice-generator.html (no server-side PDF gen).
+// ---------- Send invoice PDF to client (Harden REST endpoint §10) ----------
+// Resolves authoritative recipient email server-side from invoice -> client DB records.
 app.post("/api/send-invoice-email", requireStaffAuth, wrap(async (req, res) => {
-  const { to, customerName, invoiceNo, pdfBase64 } = req.body || {};
-  if (!to || !invoiceNo) {
-    return res.status(400).json({ error: "Body must include to and invoiceNo." });
+  const { customerName, invoiceNo, pdfBase64 } = req.body || {};
+  if (!invoiceNo) {
+    return res.status(400).json({ error: "Body must include invoiceNo." });
   }
 
-  const { subject, html } = invoiceEmailTemplate({ customerName, invoiceNo });
+  // 1. Resolve invoice from authoritative DB
+  const invoices = await db.sb("invoice", `invoice_number=eq.${encodeURIComponent(invoiceNo)}&select=id,client_id,invoice_number,amount,status`);
+  let inv = invoices?.[0];
+  if (!inv) {
+    const invById = await db.sb("invoice", `id=eq.${encodeURIComponent(invoiceNo)}&select=id,client_id,invoice_number,amount,status`);
+    inv = invById?.[0];
+  }
+  if (!inv || !inv.client_id) {
+    return res.status(404).json({ error: `Invoice '${invoiceNo}' not found in authoritative records.` });
+  }
+
+  // 2. Authoritative client email lookup
+  const clients = await db.sb("client", `id=eq.${encodeURIComponent(inv.client_id)}&select=id,full_name,email`);
+  const authoritativeEmail = clients?.[0]?.email?.trim();
+  if (!authoritativeEmail) {
+    return res.status(400).json({ error: `No verified email registered for client associated with invoice '${invoiceNo}'.` });
+  }
+
+  const recipientName = clients[0]?.full_name || customerName || "Valued Client";
+  const { subject, html } = invoiceEmailTemplate({ customerName: recipientName, invoiceNo: inv.invoice_number || invoiceNo });
   const attachments = (pdfBase64 && String(pdfBase64).length > 20)
-    ? [{ filename: `${invoiceNo}.pdf`, content: pdfBase64 }]
+    ? [{ filename: `${inv.invoice_number || invoiceNo}.pdf`, content: pdfBase64 }]
     : [];
-  const sent = await sendEmail(to, subject, html, attachments);
-  res.json({ ok: true, emailSent: !!sent.ok, messageId: sent.id, error: sent.error });
+
+  const sent = await sendEmail(authoritativeEmail, subject, html, attachments);
+
+  // Persistent audit log (§6)
+  try {
+    await audit.logSecurityEvent({
+      actorId: req.authUser?.id || "admin",
+      actorRole: req.authUser?.role || "ADMIN",
+      action: audit.ACTIONS.INVOICE_RESENT,
+      resourceType: "invoice",
+      resourceId: inv.id,
+      requestId: req.headers?.['x-request-id'] || null,
+      success: !!sent.ok,
+      metadata: { invoiceNo: inv.invoice_number, recipientEmail: audit.maskEmail(authoritativeEmail) }
+    });
+  } catch (_) {}
+
+  res.json({ ok: true, emailSent: !!sent.ok, messageId: sent.id, recipientEmail: audit.maskEmail(authoritativeEmail), error: sent.error });
 }));
+
 
 
 // ---------- Service request status update (Browser Extension & Dashboard) ----------

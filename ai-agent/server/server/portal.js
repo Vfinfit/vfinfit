@@ -7,6 +7,35 @@ const states = ['DRAFT','SUBMITTED','PENDING','IN_REVIEW','DOCUMENTS_REQUIRED','
 const uuid = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value || '');
 const esc = value => String(value || '').replace(/[&<>"']/g, x => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 
+function computeWorkflowStage(status) {
+  const norm = String(status || 'PENDING').toUpperCase();
+  switch (norm) {
+    case 'COMPLETED':
+    case 'DELIVERED':
+      return { stageNumber: 4, totalStages: 4, stageName: 'Complete & Delivered', progressPercent: 100, isTerminal: true };
+    case 'PROCESSING':
+    case 'IN_PROGRESS':
+      return { stageNumber: 3, totalStages: 4, stageName: 'Statutory Processing & Filing', progressPercent: 75, isTerminal: false };
+    case 'PAYMENT_PENDING':
+    case 'APPROVED':
+      return { stageNumber: 2, totalStages: 4, stageName: 'Approved — Payment Required', progressPercent: 50, isTerminal: false };
+    case 'DOCUMENTS_REQUIRED':
+      return { stageNumber: 1, totalStages: 4, stageName: 'Additional Documents Required', progressPercent: 25, isActionRequired: true, isTerminal: false };
+    case 'IN_REVIEW':
+      return { stageNumber: 1, totalStages: 4, stageName: 'Formal CA Review In Progress', progressPercent: 35, isTerminal: false };
+    case 'REJECTED':
+      return { stageNumber: 1, totalStages: 4, stageName: 'Application Denied', progressPercent: 25, isTerminal: true };
+    case 'CANCELLED':
+      return { stageNumber: 1, totalStages: 4, stageName: 'Cancelled', progressPercent: 0, isTerminal: true };
+    case 'DRAFT':
+      return { stageNumber: 1, totalStages: 4, stageName: 'Draft Intake', progressPercent: 15, isTerminal: false };
+    case 'SUBMITTED':
+    case 'PENDING':
+    default:
+      return { stageNumber: 1, totalStages: 4, stageName: 'Intake Queue & CA Review', progressPercent: 25, isTerminal: false };
+  }
+}
+
 function installPortal(app, { wrap, store = createStore() }) {
   async function flushNotifications() {
     if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return;
@@ -51,7 +80,8 @@ function installPortal(app, { wrap, store = createStore() }) {
       const kiosks = await store.rows(`kiosk?agentId=eq.${req.authUser.id}&select=id`);
       scope = kiosks.length ? `&submittedByKioskId=in.(${kiosks.map(k=>k.id).join(',')})` : '&id=eq.00000000-0000-0000-0000-000000000000';
     } else return res.status(403).json({error:'No account is linked to this portal.'});
-    const requests = await store.rows('service_request?select=*,service:serviceId(id,name),customer:customerId(id,name,email,phone)&order=createdAt.desc,id.asc' + scope);
+    let requests = await store.rows('service_request?select=*,service:serviceId(id,name),customer:customerId(id,name,email,phone)&order=createdAt.desc,id.asc' + scope);
+    requests = requests.map(r => ({ ...r, ...computeWorkflowStage(r.status), workflow: computeWorkflowStage(r.status) }));
     if(req.isExtension)return res.json({requests});
     let paymentScope = admin(req) ? '' : req.authUser.role === 'CUSTOMER' ? `&customerId=eq.${req.clientId}` : null;
     let payments = [];
@@ -264,6 +294,10 @@ function installPortal(app, { wrap, store = createStore() }) {
     if(!uuid(req.params.id))return res.status(400).json({error:'Invalid notification.'});
     const rows=await store.call(`/rest/v1/portal_notifications?id=eq.${req.params.id}&recipient_user_id=eq.${encodeURIComponent(req.authUser.id)}`,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({read_at:new Date().toISOString()})});
     if(!rows?.length)return res.status(404).json({error:'Notification not found.'});
+    res.json({success:true});
+  }));
+  app.post('/api/portal/notifications/mark-all-read',wrap(async(req,res)=>{
+    await store.call(`/rest/v1/portal_notifications?recipient_user_id=eq.${encodeURIComponent(req.authUser.id)}&read_at=is.null`,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({read_at:new Date().toISOString()})}).catch(()=>null);
     res.json({success:true});
   }));
   require('./billing').installBilling(app,{wrap,store,ownRequest});

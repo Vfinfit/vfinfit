@@ -55,4 +55,34 @@ async function checkLoginRateLimit(req, { limit = 5, windowMs = 60000 } = {}) {
   return true;
 }
 
-module.exports = { authRateLimit, distributedAllowed, checkLoginRateLimit };
+function chatRateLimit({ now = Date.now, limit = 10, windowMs = 60000 } = {}) {
+  const buckets = new Map();
+  return async (req, res, next) => {
+    if (req.method !== 'POST') return next();
+    const adminId = req.authUser?.id || req.ip || req.socket?.remoteAddress || 'unknown';
+    try {
+      if (!await distributedAllowed(req, { limit, windowMs, scope: 'chat:' + adminId })) {
+        res.set('Retry-After', '60');
+        return res.status(429).json({ error: `Rate limit exceeded: maximum ${limit} requests per minute. Please try again shortly.` });
+      }
+    } catch (_error) {
+      // transient distributed limiter failure; fallback to local bucket
+    }
+    const timestamp = now();
+    for (const [key, value] of buckets) if (value.reset <= timestamp) buckets.delete(key);
+    const bucket = buckets.get(adminId) || { count: 0, reset: timestamp + windowMs };
+    if (buckets.size >= 10000 && !buckets.has(adminId)) {
+      res.set('Retry-After', '60');
+      return res.status(429).json({ error: 'System busy. Please try again shortly.' });
+    }
+    buckets.set(adminId, bucket);
+    if (++bucket.count > limit) {
+      const retryAfterSec = Math.max(1, Math.ceil((bucket.reset - timestamp) / 1000));
+      res.set('Retry-After', String(retryAfterSec));
+      return res.status(429).json({ error: `Rate limit exceeded: maximum ${limit} requests per minute. Please try again shortly.` });
+    }
+    next();
+  };
+}
+
+module.exports = { authRateLimit, distributedAllowed, checkLoginRateLimit, chatRateLimit };
