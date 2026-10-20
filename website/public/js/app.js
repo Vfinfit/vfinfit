@@ -3412,17 +3412,33 @@ const FinfitApp = {
       if (res && res.success !== false) {
         restSuccess = true;
         portalApproval = res.portalApproval === true;
+      } else if (newStatus === "APPROVED") {
+        this.showToast(res?.error || "Approval could not be completed with an invoice. Please retry.", "danger");
+        return;
       }
     } catch (err) {
+      if (newStatus === "APPROVED") {
+        this.showToast(err.message || "Approval could not be completed with an invoice. Please retry.", "danger");
+        return;
+      }
       console.warn("REST updateRequestStatus failed; continuing with Supabase:", err);
     }
 
-    // Approval is a server transaction because it must also issue the invoice.
-    // Do not fall back to a bare PAYMENT_PENDING update, which would make the
-    // application look approved while leaving the client with no invoice.
-    if (newStatus === "APPROVED" && !portalApproval) {
-      this.showToast("Approval could not be completed with an invoice. Please retry.", "danger");
-      return;
+    // Approval is an authoritative server transaction that creates the invoice and updates status.
+    if (newStatus === "APPROVED") {
+      if (portalApproval) {
+        this.showToast("Application approved. Invoice generated and sent to client.", "success");
+        this._allRequestsCache = null;
+        if (this.selectedRequestId === requestId) {
+          await this.renderRequestDetail();
+        } else if (this.activeTab === "admin-requests") {
+          await this.renderAdminRequests();
+        }
+        return;
+      } else {
+        this.showToast("Approval could not be completed with an invoice. Please retry.", "danger");
+        return;
+      }
     }
 
     let clientEmail = null;
@@ -3666,7 +3682,8 @@ const FinfitApp = {
               const clientName = this.esc(r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client");
               const serviceName = this.esc(r.serviceName || r.service?.name || "Service Application");
               const rawAmount = r.totalAmount ?? r.amount ?? r.payments?.[0]?.totalAmount;
-              const amountLabel = (rawAmount === null || rawAmount === undefined || rawAmount === '') ? 'Not billed yet' : `₹${Number(rawAmount).toLocaleString()}`;
+              const amountNum = Number(rawAmount || 0);
+              const amountLabel = (!rawAmount || amountNum <= 0) ? 'Not billed yet' : `₹${amountNum.toLocaleString('en-IN')}`;
               const norm = normalize(r.status || "PENDING");
               const statusLabel = norm === 'COMPLETED' ? 'Completed & Delivered'
                 : norm === 'APPROVED' ? 'Approved by CA'

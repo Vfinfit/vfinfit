@@ -39,6 +39,7 @@ async function clientPortal(force = false) {
 }
 
 function portalRequestRow(row) {
+  const amount = Number(row.totalAmount ?? row.amount ?? (row.invoice?.total_minor ? row.invoice.total_minor / 100 : 0));
   return {
     ...row,
     serviceId: row.serviceId || row.service?.id,
@@ -46,8 +47,8 @@ function portalRequestRow(row) {
     customerId: row.customerId || row.customer?.id,
     customerName: row.customer?.name || '',
     customerEmail: row.customer?.email || '',
-    amount: Number(row.totalAmount || 0),
-    totalAmount: Number(row.totalAmount || 0)
+    amount,
+    totalAmount: amount
   };
 }
 
@@ -2599,9 +2600,10 @@ window.FinfitAPI = {
         try {
           const { data, error } = await sb.from("service_request")
             .select(`
-              id, status, createdAt, notes, customerId,
+              id, status, createdAt, notes, customerId, serviceId,
               customer:customerId(id, name, email, phone, user:userId(name, email, phone)),
-              service:serviceId(id, name, description),
+              service:serviceId(id, name, description, service_pricing(basePrice, isActive)),
+              invoices:billing_invoices(id, number, total_minor, created_at),
               payments:payment(id, totalAmount, status)
             `)
             .order("createdAt", { ascending: false });
@@ -2630,19 +2632,26 @@ window.FinfitAPI = {
               clientPhone = clientPhone || "N/A";
 
               const serviceName = r.serviceName || r.service?.name || "Service Application";
-              const amount = Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 0);
+              const activePricing = (r.service?.service_pricing || []).find(p => p.isActive) || r.service?.service_pricing?.[0];
+              const catalogPrice = Number(activePricing?.basePrice || 0);
+              const latestInvoice = (r.invoices || []).sort((a,b) => new Date(b.created_at) - new Date(a.created_at))[0];
+              const invoiceAmount = latestInvoice ? Number(latestInvoice.total_minor) / 100 : 0;
+              const amount = invoiceAmount || Number(r.totalAmount || r.amount || r.payments?.[0]?.totalAmount || 0) || catalogPrice;
               const status = r.status || "PENDING";
               return {
                 id: r.id,
                 status,
                 createdAt: r.createdAt,
                 customerId: r.customerId,
+                serviceId: r.serviceId,
                 customerName: clientName,
                 customerEmail: clientEmail,
                 customerPhone: clientPhone,
                 serviceName,
                 totalAmount: amount,
-                amount,
+                amount: amount,
+                invoice: latestInvoice || null,
+                hasInvoice: !!latestInvoice
               };
             });
             if (list.length > 0) fetched = true;
@@ -2940,7 +2949,8 @@ window.FinfitAPI = {
         clientPortalCache = null;
         return { success: true, data: approval.request, invoice: approval.invoice, portalApproval: true };
       } catch (error) {
-        console.warn('Dedicated approval endpoint unavailable; continuing with status fallback:', error.message);
+        console.error('Dedicated approval endpoint failed:', error.message);
+        return { success: false, error: error.message, portalApproval: false };
       }
     }
 

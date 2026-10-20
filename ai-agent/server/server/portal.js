@@ -122,6 +122,31 @@ function installPortal(app, { wrap, store = createStore() }) {
     const totalInvoiced = invoices.reduce((sum, inv) => sum + Number(inv.total_minor), 0);
     const totalPaid = receipts.reduce((sum, r) => sum + Number(r.amount_minor), 0);
     const billingSummary = { totalInvoiced: totalInvoiced / 100, totalPaid: totalPaid / 100, totalOutstanding: Math.max(0, totalInvoiced - totalPaid) / 100, currency: 'INR' };
+    
+    // Enrich requests with invoice amounts or catalog base prices so amounts are never ₹0
+    const invoiceByRequest = invoices.reduce((acc, inv) => {
+      if (!acc[inv.request_id]) acc[inv.request_id] = inv;
+      return acc;
+    }, {});
+    const servicePriceMap = services.reduce((acc, s) => {
+      acc[s.id] = s.price;
+      return acc;
+    }, {});
+    requests = requests.map(r => {
+      const inv = invoiceByRequest[r.id];
+      const catalogPrice = Number(servicePriceMap[r.serviceId] || 0);
+      const invoiceAmount = inv ? Number(inv.total_minor) / 100 : 0;
+      const totalAmount = invoiceAmount || catalogPrice;
+      return {
+        ...r,
+        invoice: inv || null,
+        hasInvoice: !!inv,
+        invoiceNumber: inv?.number || null,
+        totalAmount,
+        amount: totalAmount
+      };
+    });
+
     if(req.authUser.role==='CUSTOMER'){
       const completed=new Set(requests.filter(row=>row.status==='COMPLETED').map(row=>row.id));
       deliverables=deliverables.filter(file=>completed.has(file.serviceRequestId));
@@ -153,33 +178,106 @@ function installPortal(app, { wrap, store = createStore() }) {
     if(!admin(req))return res.status(403).json({error:'Administrator access required.'});
     const row=await ownRequest(req,req.params.id);
     if(!row)return res.status(404).json({error:'Application not found.'});
+    
     let result;
     try {
       result=await store.call('/rest/v1/rpc/portal_approve_request',{method:'POST',body:JSON.stringify({p_request_id:row.id,p_actor_id:req.authUser.id})});
     } catch (approvalError) {
-      // Older production databases may have the approval RPC, but without
-      // the invoice-generating version or with legacy IN_REVIEW rows. Repair
-      // that row server-side, then let the canonical invoice RPC finish the
-      // transition. Never report approval as successful without an invoice.
-      const now=new Date().toISOString();
-      await store.patch(`service_request?id=eq.${encodeURIComponent(row.id)}`,{approved_at:row.approved_at||now,status:'PENDING',status_reason:'Application approved; invoice generated automatically'});
-      result={request:{...row,approved_at:row.approved_at||now,status:'PENDING'}};
+      result = null;
     }
-    // Older production databases approved the request but did not yet create
-    // the invoice in the same RPC. Keep the endpoint self-healing while the
-    // database migration rolls out; the idempotent RPC prevents duplicates.
-    let invoice=(await store.rows(`billing_invoices?request_id=eq.${encodeURIComponent(row.id)}&select=*&order=created_at.desc`))[0];
-    if(!invoice){
-      const service=(await store.rows(`service?id=eq.${encodeURIComponent(row.serviceId)}&select=id,name`))[0];
-      const pricing=(await store.rows(`service_pricing?serviceId=eq.${encodeURIComponent(row.serviceId)}&isActive=eq.true&select=basePrice,createdAt&order=createdAt.desc`))[0];
-      const amount=Math.round(Number(pricing?.basePrice||0)*100);
-      if(!service||!Number.isSafeInteger(amount)||amount<=0)return res.status(409).json({error:'This service has no active price configured. Configure pricing before approval.'});
-      invoice=await store.call('/rest/v1/rpc/portal_issue_invoice',{method:'POST',body:JSON.stringify({invoice_id:randomUUID(),request_id:row.id,actor_id:req.authUser.id,details:{items:[{description:service.name,quantity:1,unit_minor:amount}],subtotal_minor:amount,discount_minor:0,tax_minor:0,total_minor:amount,tax_bps:0,coupon_code:null}})});
+
+    let invoice = result?.invoice || (await store.rows(`billing_invoices?request_id=eq.${encodeURIComponent(row.id)}&select=*&order=created_at.desc`))[0];
+    const service = (await store.rows(`service?id=eq.${encodeURIComponent(row.serviceId)}&select=id,name`))[0];
+    const pricing = (await store.rows(`service_pricing?serviceId=eq.${encodeURIComponent(row.serviceId)}&isActive=eq.true&select=basePrice,createdAt&order=createdAt.desc`))[0];
+    const amount = Math.round(Number(pricing?.basePrice||0)*100);
+
+    if (!invoice) {
+      if (!service || !Number.isSafeInteger(amount) || amount <= 0) {
+        return res.status(409).json({error:'This service has no active price configured. Configure pricing before approval.'});
+      }
+      invoice = await store.call('/rest/v1/rpc/portal_issue_invoice', {
+        method: 'POST',
+        body: JSON.stringify({
+          invoice_id: randomUUID(),
+          request_id: row.id,
+          actor_id: req.authUser.id,
+          details: {
+            items: [{ description: service.name, quantity: 1, unit_minor: amount }],
+            subtotal_minor: amount,
+            discount_minor: 0,
+            tax_minor: 0,
+            total_minor: amount,
+            tax_bps: 0,
+            coupon_code: null
+          }
+        })
+      });
     }
-    const current=(await store.rows(`service_request?id=eq.${encodeURIComponent(row.id)}&select=*`))[0];
-    const approvedRequest={...(result.request||result),...(current||{})};
+
+    // Authoritative transition to PAYMENT_PENDING with audit trail
+    try {
+      await store.call('/rest/v1/rpc/portal_update_request', {
+        method: 'POST',
+        body: JSON.stringify({
+          p_request_id: row.id,
+          p_new_status: 'PAYMENT_PENDING',
+          p_actor_id: req.authUser.id,
+          p_reason: 'Application approved by administrator; invoice generated automatically'
+        })
+      });
+    } catch (updErr) {
+      await store.patch(`service_request?id=eq.${encodeURIComponent(row.id)}`, {
+        status: 'PAYMENT_PENDING',
+        status_reason: 'Application approved by administrator; invoice generated automatically',
+        updatedAt: new Date().toISOString()
+      });
+      await store.call('/rest/v1/application_history', {
+        method: 'POST',
+        headers: { 'Prefer': 'return=representation' },
+        body: JSON.stringify({
+          request_id: row.id,
+          actor_id: req.authUser.id,
+          previous_status: row.status,
+          new_status: 'PAYMENT_PENDING',
+          reason: 'Application approved by administrator; invoice generated automatically'
+        })
+      }).catch(() => null);
+    }
+
+    // Ensure client notification is recorded in portal_notifications if customer has linked user
+    const clientCustomer = (await store.rows(`customer?id=eq.${encodeURIComponent(row.customerId)}&select=id,userId,email,name`))[0];
+    if (clientCustomer?.userId) {
+      await store.call('/rest/v1/portal_notifications', {
+        method: 'POST',
+        headers: { 'Prefer': 'resolution=ignore-duplicates' },
+        body: JSON.stringify({
+          event_key: `APPLICATION_APPROVED:${row.id}:${invoice?.id || 'inv'}`,
+          recipient_user_id: clientCustomer.userId,
+          event_type: 'APPLICATION_APPROVED',
+          title: 'Application approved',
+          body: `Your application is approved. Invoice ${invoice?.number || ''} is ready for payment.`,
+          request_id: row.id
+        })
+      }).catch(() => null);
+    }
+
+    const current = (await store.rows(`service_request?id=eq.${encodeURIComponent(row.id)}&select=*,service:serviceId(id,name),customer:customerId(id,name,email,phone)`))[0];
+    const invoiceAmount = invoice ? Number(invoice.total_minor) / 100 : (amount / 100);
+    const baseRequest = (result && result.request) ? result.request : (result && result.id) ? result : {};
+    const approvedRequest = {
+      ...baseRequest,
+      ...(current || row),
+      status: 'PAYMENT_PENDING',
+      ...computeWorkflowStage('PAYMENT_PENDING'),
+      workflow: computeWorkflowStage('PAYMENT_PENDING'),
+      totalAmount: invoiceAmount,
+      amount: invoiceAmount,
+      invoice: invoice || null,
+      hasInvoice: true
+    };
+    if (baseRequest.approved_at) approvedRequest.approved_at = baseRequest.approved_at;
     await flushNotifications();
-    res.json({success:true,request:approvedRequest,invoice});
+    res.json({success:true,portalApproval:true,request:approvedRequest,invoice});
   }));
   app.patch('/api/portal/requests/:id',wrap(async(req,res)=>{
     if(!permitted(req,'updateStatus')&&!['CUSTOMER','AGENT'].includes(req.authUser.role))return res.status(403).json({error:'You do not have permission to change application status.'});
