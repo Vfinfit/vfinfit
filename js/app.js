@@ -295,6 +295,14 @@ const FinfitApp = {
   // Source of truth is the real Supabase session — never a localStorage flag,
   // which anyone can forge from devtools without ever touching Supabase.
   async checkAuthGuard() {
+    const isRecovery = window.location.pathname.toLowerCase().includes('/reset-password') ||
+                       new URLSearchParams(window.location.search).has('reset') ||
+                       window.location.hash.includes('type=recovery');
+    if (isRecovery) {
+      window.location.replace('/reset-password' + window.location.search + window.location.hash);
+      return;
+    }
+
     if (!window.FinFitAuth) return this.renderAuthFailure("Authentication service did not load. Refresh this page.");
     const verified = await withTimeout(window.FinFitAuth.getVerifiedIdentity(), 15000, "account verification").catch(error => ({ success: false, error: error.message }));
     if (!verified?.success || !verified.user?.id || !verified.role) {

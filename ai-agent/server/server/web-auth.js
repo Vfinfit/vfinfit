@@ -1,18 +1,22 @@
 const { ACCESS, REFRESH, cookies, writeSession, clearSession, browserOrigin } = require('./session-cookies');
 const { distributedAllowed, checkLoginRateLimit } = require('./auth-rate-limit');
 
-function installWebAuth(app, { identityService, env = process.env, clientFactory }) {
+function installWebAuth(app, { identityService, env = process.env, clientFactory, adminClientFactory }) {
   const { createClient } = require('@supabase/supabase-js');
   const { sendEmail } = require('./email');
   const publicConfig = require('../../../config/public-auth.json');
   const client = clientFactory || (() => createClient(env.SUPABASE_URL || publicConfig.url, env.SUPABASE_ANON_KEY || publicConfig.anonKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
   }));
-  const adminClient = () => createClient(env.SUPABASE_URL || publicConfig.url, env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_KEY, {
+  const adminClient = adminClientFactory || (() => createClient(env.SUPABASE_URL || publicConfig.url, env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
-  });
+  }));
   const email = value => String(value || '').trim().toLowerCase();
-  const redirectOrigin = req => String(env.PUBLIC_SITE_URL || req.get('origin') || '').split(',')[0].replace(/\/$/, '');
+  const redirectOrigin = req => {
+    const origin = req.get('origin');
+    if (origin && browserOrigin(req, env)) return origin.replace(/\/$/, '');
+    return String(env.PUBLIC_SITE_URL || 'https://www.vfinfit.com').split(',')[0].replace(/\/$/, '');
+  };
   const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 254;
   async function flushNotifications() {
     if (!env.RESEND_API_KEY || !env.EMAIL_FROM) return;
@@ -139,12 +143,22 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
     await complete(res, data.session);
   }));
   app.post('/api/auth/password', route(async (req, res) => {
-    const token = cookies(req)[ACCESS];
+    const token = cookies(req)[ACCESS] || (/^Bearer\s+(\S+)$/i.exec(req.get('authorization') || '')?.[1]);
     const password = req.body?.password;
     if (!token) return res.status(401).json({ error: 'Open a valid recovery link or sign in first.' });
     if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
       return res.status(400).json({ error: 'Password must be between 8 and 128 characters.' });
     }
+
+    try {
+      const { data, error } = await client().auth.getUser(token);
+      if (!error && data?.user?.id) {
+        await adminClient().auth.admin.updateUserById(data.user.id, { password });
+        clearSession(res, env);
+        return res.json({ success: true, requiresLogin: true });
+      }
+    } catch {}
+
     const identity = await identityService.identity(token);
     if (identity.error) return res.status(identity.status || 401).json({ error: identity.error });
     await identityService.request('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password }) }, token);

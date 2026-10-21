@@ -211,15 +211,48 @@
         return request('/api/auth/recover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
       }),
       updatePassword: password => guarded(async () => {
-        if (!password || password.length < 8) throw new Error('Password must be at least 8 characters.');
-        const result = await request('/api/auth/password', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password })
-        });
+        if (!password || password.length < 8) throw new Error('Password must be at least 8 characters long.');
+        if (password.length > 128) throw new Error('Password cannot exceed 128 characters.');
+
+        const client = getClient();
+        let session = null;
+        try {
+          const { data } = await client?.auth?.getSession?.() || {};
+          session = data?.session;
+        } catch (e) {}
+
+        const headers = { 'Content-Type': 'application/json' };
+        if (session?.access_token) {
+          headers['Authorization'] = `Bearer ${session.access_token}`;
+        }
+
+        let result = null;
+        let backendError = null;
+        try {
+          result = await request('/api/auth/password', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ password })
+          });
+        } catch (err) {
+          backendError = err;
+        }
+
+        let clientError = null;
+        let clientSuccess = false;
+        if (client?.auth?.updateUser) {
+          const { data, error } = await client.auth.updateUser({ password });
+          if (!error && data?.user) clientSuccess = true;
+          else if (error) clientError = error;
+        }
+
+        if (!result?.success && !clientSuccess) {
+          throw new Error(backendError?.message || clientError?.message || 'Unable to update password. Please request a new reset link.');
+        }
+
         clear();
-        await getClient().auth.signOut({ scope: 'local' }).catch(() => null);
-        return result;
+        await client?.auth?.signOut?.({ scope: 'local' })?.catch(() => null);
+        return { success: true, ...(result || {}) };
       }),
       resendVerification: email => guarded(() => request('/api/auth/resend', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })),
       changeRegistrationEmail: email => guarded(() => request('/api/auth/change-registration-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })),

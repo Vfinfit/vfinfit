@@ -58,7 +58,7 @@ function TaxNewsCutout() {
 export default function NewWebsite() {
   const params = new URLSearchParams(window.location.search);
   const requestedLogin = params.get('login');
-  const googleReturn = params.get('auth') === 'google' || window.location.hash.includes('access_token=') || params.has('error_description');
+  const googleReturn = (params.get('auth') === 'google' || (window.location.hash.includes('access_token=') && !window.location.hash.includes('type=recovery')) || params.has('error_description')) && !window.location.pathname.startsWith('/reset-password') && !params.has('reset');
   const requestedRole = requestedLogin === 'staff' ? 'employee' : ['client', 'admin', 'employee', 'kiosk'].includes(requestedLogin) ? requestedLogin : 'client';
   const [menuOpen, setMenuOpen] = useState(false);
   const isPasswordRecovery = window.location.pathname.startsWith('/reset-password') || params.has('reset') || window.location.hash.includes('type=recovery');
