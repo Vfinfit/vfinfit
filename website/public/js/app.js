@@ -3982,6 +3982,11 @@ const FinfitApp = {
     };
 
     if (this.requestDetailSubtab === 'overview') {
+      const stageName = req.stageName || req.workflow?.stageName || 'Under Review';
+      const progressPercent = req.progressPercent != null ? req.progressPercent : (req.workflow?.progressPercent != null ? req.workflow.progressPercent : 25);
+      const stageNumber = req.stageNumber || req.workflow?.stageNumber || 1;
+      const totalStages = req.totalStages || req.workflow?.totalStages || 4;
+
       return `
         <div style="padding:4px 0" class="space-y-4">
           <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:16px">
@@ -4009,11 +4014,66 @@ const FinfitApp = {
               <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;letter-spacing:0.5px;margin-bottom:4px">Date Submitted</div>
               <div style="font-size:14px;font-weight:600;color:#0f172a">${this.esc(norm.dateLabel)}</div>
             </div>
+            <div style="padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">
+              <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;letter-spacing:0.5px;margin-bottom:4px">Lifecycle Stage</div>
+              <div style="font-size:13.5px;font-weight:700;color:var(--op-navy, #1D24AB)">Stage ${stageNumber}/${totalStages}: ${this.esc(stageName)}</div>
+            </div>
+            <div style="padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">
+              <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;letter-spacing:0.5px;margin-bottom:4px">Progress</div>
+              <div style="font-size:14px;font-weight:800;color:var(--op-navy, #1D24AB)">${progressPercent}%</div>
+            </div>
           </div>
+
+          ${req.status_reason ? `
+            <div style="padding:14px 16px;background:#fef2f2;border:1px solid #fee2e2;border-radius:8px;margin-top:12px">
+              <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#991b1b;letter-spacing:0.5px;margin-bottom:4px">
+                <i class="fa-solid fa-triangle-exclamation" style="margin-right:4px"></i>Blocking / Status Reason
+              </div>
+              <div style="font-size:13px;color:#7f1d1d">${this.esc(req.status_reason)}</div>
+            </div>
+          ` : ''}
+
           ${req.notes ? `
             <div style="padding:14px 16px;background:#fffbeb;border:1px solid #fef3c7;border-radius:8px;margin-top:12px">
               <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#b45309;letter-spacing:0.5px;margin-bottom:4px"><i class="fa-solid fa-note-sticky" style="margin-right:4px"></i>Internal Notes & Submission Context</div>
               <div style="font-size:13px;color:#92400e">${this.esc(req.notes)}</div>
+            </div>
+          ` : ''}
+
+          ${Array.isArray(req.history) && req.history.length > 0 ? `
+            <div style="padding:16px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;margin-top:14px">
+              <div style="font-size:12px;font-weight:700;text-transform:uppercase;color:#0f172a;letter-spacing:0.5px;margin-bottom:12px">
+                <i class="fa-solid fa-clock-rotate-left" style="color:var(--op-navy, #1D24AB);margin-right:6px"></i>Application Audit Trail & History
+              </div>
+              <div style="display:flex;flex-direction:column;gap:12px;padding-left:12px;border-left:2px solid #e2e8f0;margin-left:6px">
+                ${req.history.map(h => `
+                  <div style="position:relative">
+                    <div style="position:absolute;left:-18px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--op-navy, #1D24AB);border:2px solid #fff"></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px">
+                      <span style="font-weight:700;color:#0f172a">${this.esc(h.previous_status ? h.previous_status + ' → ' : '')}${this.esc(h.new_status || h.status)}</span>
+                      <span style="font-size:10.5px;color:#64748b">${h.created_at ? new Date(h.created_at).toLocaleString('en-IN') : ''}</span>
+                    </div>
+                    ${h.reason ? `<div style="font-size:11.5px;color:#475569;margin-top:2px">${this.esc(h.reason)}</div>` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          ${Array.isArray(req.invoices) && req.invoices.length > 0 ? `
+            <div style="padding:16px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;margin-top:14px">
+              <div style="font-size:12px;font-weight:700;text-transform:uppercase;color:#0f172a;letter-spacing:0.5px;margin-bottom:10px">
+                <i class="fa-solid fa-file-invoice" style="color:#10b981;margin-right:6px"></i>Invoicing & Receipts
+              </div>
+              ${req.invoices.map(inv => `
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;font-size:12px;margin-bottom:6px">
+                  <div>
+                    <strong>Invoice #${this.esc(inv.number)}</strong>
+                    <div style="font-size:11px;color:#64748b">Total: ₹${(Number(inv.total_minor) / 100).toLocaleString('en-IN')}</div>
+                  </div>
+                  <button class="op-btn op-sec" style="font-size:11px;padding:4px 8px" onclick="FinfitApp.downloadInvoicePDF('${this.jsArg(inv.id)}')">Download PDF</button>
+                </div>
+              `).join('')}
             </div>
           ` : ''}
         </div>
@@ -8568,21 +8628,42 @@ const FinfitApp = {
     if (backdrop) backdrop.classList.remove("opacity-0", "pointer-events-none");
 
     try {
-      const [reqRes, detailsRes, historyRes] = await Promise.all([
-        FinfitAPI.fetchRequests().catch(() => ({ data: [] })),
-        FinfitAPI.fetchRequestDetails(requestId).catch(() => ({ documents: [], deliverables: [], requirements: [] })),
-        FinfitAPI.fetchRequestHistory(requestId).catch(() => [])
-      ]);
+      let req = null;
+      let docs = [];
+      let reqs = [];
+      let deliverables = [];
+      let history = [];
 
-      const allReqs = (reqRes && (reqRes.data?.items || reqRes.data)) || [];
-      const req = allReqs.find(r => r.id === requestId) || { id: requestId, serviceName: 'Service Application', status: 'PENDING' };
-      const shortId = req.id.startsWith('req_') ? req.id : ('#REQ-' + req.id.slice(0, 8));
+      try {
+        const detailRes = await FinfitAPI.getRequestById(requestId);
+        if (detailRes && detailRes.success && detailRes.data) {
+          req = detailRes.data;
+          docs = req.documents || [];
+          reqs = req.requirements || [];
+          deliverables = req.deliverables || [];
+          history = req.history || [];
+        }
+      } catch (err) {
+        console.warn("FinfitAPI.getRequestById in openCustomerRequestDetailModal:", err);
+      }
+
+      if (!req) {
+        const [reqRes, detailsRes, historyRes] = await Promise.all([
+          FinfitAPI.fetchRequests().catch(() => ({ data: [] })),
+          FinfitAPI.fetchRequestDetails(requestId).catch(() => ({ documents: [], deliverables: [], requirements: [] })),
+          FinfitAPI.fetchRequestHistory(requestId).catch(() => [])
+        ]);
+
+        const allReqs = (reqRes && (reqRes.data?.items || reqRes.data)) || [];
+        req = allReqs.find(r => r.id === requestId) || { id: requestId, serviceName: 'Service Application', status: 'PENDING' };
+        docs = detailsRes.documents || [];
+        reqs = detailsRes.requirements || [];
+        deliverables = detailsRes.deliverables || [];
+        history = Array.isArray(historyRes) ? historyRes : [];
+      }
+
+      const shortId = (req.id || requestId).startsWith('req_') ? (req.id || requestId) : ('#REQ-' + (req.id || requestId).slice(0, 8));
       const norm = String(req.status || 'PENDING').toUpperCase();
-
-      const docs = detailsRes.documents || [];
-      const reqs = detailsRes.requirements || [];
-      const deliverables = detailsRes.deliverables || [];
-      const history = Array.isArray(historyRes) ? historyRes : [];
 
       // Authoritative stage and progress calculation
       let stageName = req.stageName || (norm === 'COMPLETED' ? 'Complete & Delivered' : norm === 'PROCESSING' ? 'Statutory Processing' : ['APPROVED','PAYMENT_PENDING'].includes(norm) ? 'Approved — Payment Required' : norm === 'DOCUMENTS_REQUIRED' ? 'Documents Required' : 'Intake Queue & CA Review');
@@ -8643,6 +8724,23 @@ const FinfitApp = {
               <div>
                 <b>Action Required:</b> Additional or corrected documentation is required before statutory review can proceed. Please use the secure upload form below.
               </div>
+            </div>
+          ` : ''}
+
+          ${norm === 'REJECTED' ? `
+            <div style="background:#FEF2F2;border:1px solid #FEE2E2;padding:12px 14px;border-radius:6px;font-size:12px;color:#991B1B;margin-bottom:18px;display:flex;align-items:flex-start;gap:8px;">
+              <i class="fa-solid fa-circle-exclamation" style="font-size:16px;color:#DC2626;margin-top:2px;"></i>
+              <div>
+                <b>Action Required:</b> Application was not accepted during review.
+                ${req.status_reason ? `<div style="margin-top:4px;font-weight:600;color:#7F1D1D;">Reason: ${this.esc(req.status_reason)}</div>` : ''}
+                <div style="margin-top:4px;font-size:11px;color:#991B1B;">Please contact support on WhatsApp or review the timeline below for more details.</div>
+              </div>
+            </div>
+          ` : ''}
+
+          ${req.status_reason && norm !== 'REJECTED' ? `
+            <div style="background:#EFF6FF;border:1px solid #DBEAFE;padding:10px 14px;border-radius:6px;font-size:11.5px;color:#1E40AF;margin-bottom:18px;">
+              <b><i class="fa-solid fa-circle-info" style="margin-right:5px;"></i>Status Reason:</b> ${this.esc(req.status_reason)}
             </div>
           ` : ''}
 

@@ -2728,6 +2728,19 @@ window.FinfitAPI = {
     return { success: true, data: list };
   },
   getRequestById: async (id) => {
+    if (!id) return { success: false, error: "Request ID is required." };
+    const cleanId = String(id).trim();
+
+    // The display reference (e.g. #REQ-e14612a1 or REQ-e14612a1) must not be confused with database UUID.
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanId)) {
+      if (/^(#?REQ-|[0-9a-f]{8}$)/i.test(cleanId)) {
+        return { success: false, status: 400, error: `Invalid request identifier "${cleanId}". Full authoritative UUID is required.` };
+      }
+      if (!ALLOW_LOCAL_DEMO) {
+        return { success: false, status: 400, error: "Invalid request UUID. Full authoritative UUID is required." };
+      }
+    }
+
     const getCachedDocs = (reqId) => {
       try {
         const cached = JSON.parse(localStorage.getItem("finfit_req_docs_" + reqId) || "[]");
@@ -2740,7 +2753,6 @@ window.FinfitAPI = {
     const getMergedDocs = (reqId, existingDocs = []) => {
       const merged = [...(Array.isArray(existingDocs) ? existingDocs : []), ...getCachedDocs(reqId)];
       if (merged.length > 0) return merged;
-      // Local demo checklist is allowed only in explicit localhost demo mode.
       if (!ALLOW_LOCAL_DEMO) return [];
       return [
         { id: "doc_pan_" + reqId, name: "PAN Card", displayName: "PAN_Client_02.pdf", documentTypeName: "PAN Card", status: "VERIFIED", fileUrl: "#" },
@@ -2749,13 +2761,47 @@ window.FinfitAPI = {
       ];
     };
 
-    // 1. Try Supabase direct query if available
+    // 1. Authoritative portal backend call using session credentials
+    try {
+      const res = await portalRequest('/requests/' + encodeURIComponent(cleanId));
+      if (res && (res.request || res.data)) {
+        const r = res.request || res.data;
+        const clientName = r.customerName || r.customer?.name || r.customer?.user?.name || "Direct Client";
+        const clientEmail = r.customerEmail || r.customer?.email || r.customer?.user?.email || "";
+        const clientPhone = r.customerPhone || r.customer?.phone || r.customer?.user?.phone || "N/A";
+        const serviceName = r.serviceName || r.service?.name || "Service Application";
+        const amount = Number(r.totalAmount ?? r.amount ?? r.catalogPrice ?? 0);
+        const docs = getMergedDocs(cleanId, r.documents);
+        const normalized = {
+          ...r,
+          customerName: clientName,
+          customerEmail: clientEmail,
+          customerPhone: clientPhone,
+          serviceName,
+          amount,
+          totalAmount: amount,
+          documents: docs
+        };
+        return {
+          success: true,
+          data: normalized,
+          request: normalized
+        };
+      }
+    } catch (e) {
+      console.warn("getRequestById portalRequest error:", e);
+      if (e.status === 400 || e.status === 404 || e.status === 403) {
+        return { success: false, status: e.status, error: e.message || "Request not found." };
+      }
+    }
+
+    // 2. Direct Supabase query fallback if available
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    if (sb && !String(id).startsWith("sr_")) {
+    if (sb && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanId)) {
       try {
         const { data: sr, error } = await sb.from("service_request")
           .select("*, service:serviceId(*), customer:customerId(*, user:userId(*)), documents:service_request_document(*)")
-          .eq("id", id)
+          .eq("id", cleanId)
           .maybeSingle();
 
         if (sr && !error) {
@@ -2776,12 +2822,6 @@ window.FinfitAPI = {
             if (match) clientPhone = match[1].trim();
           }
 
-          if (ALLOW_LOCAL_DEMO && (!clientName || clientName === "Direct Client" || clientName === "Client")) {
-            clientName = "Demo Client 2";
-            clientEmail = clientEmail || "client.demo2@finfit.in";
-            clientPhone = clientPhone || "+91 9800000002";
-          }
-
           const serviceName = sr.serviceName || sr.service?.name || sr.service?.title || "Service Application";
           const amount = Number(sr.totalAmount || sr.amount || sr.service?.price || 0);
 
@@ -2789,13 +2829,13 @@ window.FinfitAPI = {
             success: true,
             data: {
               ...sr,
-              customerName: clientName,
-              customerEmail: clientEmail,
-              customerPhone: clientPhone,
+              customerName: clientName || "Direct Client",
+              customerEmail: clientEmail || "",
+              customerPhone: clientPhone || "N/A",
               serviceName,
               amount,
               totalAmount: amount,
-              documents: getMergedDocs(id, sr.documents)
+              documents: getMergedDocs(cleanId, sr.documents)
             }
           };
         }
@@ -2804,61 +2844,12 @@ window.FinfitAPI = {
       }
     }
 
-    // 2. Try REST backend call
-    try {
-      const res = await apiCall(`/service-requests/${id}`);
-      if (res?.success && res?.data) {
-        const r = res.data;
-        let clientName = r.customerName || r.customer?.user?.name || r.customer?.name;
-        let clientEmail = r.customerEmail || r.customer?.user?.email || r.customer?.email;
-        let clientPhone = r.customerPhone || r.customer?.phone || r.customer?.user?.phone;
-
-        if (!clientName && r.notes) {
-          const match = r.notes.match(/Submitted for ([^.\n]+)/);
-          if (match) clientName = match[1].trim();
-        }
-        if (!clientEmail && r.notes) {
-          const match = r.notes.match(/Email:\s*([^\s\n]+)/i);
-          if (match) clientEmail = match[1].trim();
-        }
-        if (!clientPhone && r.notes) {
-          const match = r.notes.match(/Phone:\s*([^\s\n]+)/i);
-          if (match) clientPhone = match[1].trim();
-        }
-
-        if (ALLOW_LOCAL_DEMO && (!clientName || clientName === "Direct Client" || clientName === "Client")) {
-          clientName = "Demo Client 2";
-          clientEmail = clientEmail || "client.demo2@finfit.in";
-          clientPhone = clientPhone || "+91 9800000002";
-        }
-
-        const serviceName = r.serviceName || r.service?.name || r.service?.title || "Salary / Freelance Tax Filing";
-        const amount = Number(r.totalAmount || r.amount || r.service?.price || 0);
-
-        return {
-          success: true,
-          data: {
-            ...r,
-            customerName: clientName,
-            customerEmail: clientEmail,
-            customerPhone: clientPhone,
-            serviceName,
-            amount,
-            totalAmount: amount,
-            documents: getMergedDocs(id, r.documents)
-          }
-        };
-      }
-    } catch (e) {
-      console.warn("getRequestById REST error:", e);
-    }
-
     if (!ALLOW_LOCAL_DEMO) return { success: false, error: "Request data is unavailable. Please retry." };
     // 3. Local-only demo record
     return {
       success: true,
       data: {
-        id,
+        id: cleanId,
         status: "PENDING",
         customerName: "Demo Client 2",
         customerEmail: "client.demo2@finfit.in",
@@ -2867,10 +2858,11 @@ window.FinfitAPI = {
         amount: 1768.82,
         totalAmount: 1768.82,
         createdAt: new Date().toISOString(),
-        documents: getMergedDocs(id, [])
+        documents: getMergedDocs(cleanId, [])
       }
     };
   },
+  getRequest: (id) => FinfitAPI.getRequestById(id),
   deleteServiceRequest: async (requestId) => {
     const isSynthetic = String(requestId).startsWith("sr_");
 

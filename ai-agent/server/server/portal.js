@@ -139,6 +139,8 @@ function installPortal(app, { wrap, store = createStore() }) {
       const totalAmount = invoiceAmount || catalogPrice;
       return {
         ...r,
+        serviceName: r.service?.name || r.serviceName || null,
+        customerName: r.customer?.name || r.customerName || null,
         invoice: inv || null,
         hasInvoice: !!inv,
         invoiceNumber: inv?.number || null,
@@ -278,6 +280,86 @@ function installPortal(app, { wrap, store = createStore() }) {
     if (baseRequest.approved_at) approvedRequest.approved_at = baseRequest.approved_at;
     await flushNotifications();
     res.json({success:true,portalApproval:true,request:approvedRequest,invoice});
+  }));
+  app.get('/api/portal/requests/:id', wrap(async (req, res) => {
+    if (!uuid(req.params.id)) {
+      return res.status(400).json({ error: 'Invalid request UUID. Authoritative database UUID required.' });
+    }
+    const row = await ownRequest(req, req.params.id);
+    if (!row) {
+      return res.status(404).json({ error: 'Service request not found.' });
+    }
+
+    const [services, pricingRows, customerRows, invoices, documents, deliverables, requirements, history] = await Promise.all([
+      store.rows(`service?id=eq.${encodeURIComponent(row.serviceId)}&select=id,name,description,category,displayOrder`),
+      store.rows(`service_pricing?serviceId=eq.${encodeURIComponent(row.serviceId)}&isActive=eq.true&select=basePrice,currency,label&order=createdAt.desc`),
+      store.rows(`customer?id=eq.${encodeURIComponent(row.customerId)}&select=id,userId,name,email,phone,referralSource`),
+      store.rows(`billing_invoices?request_id=eq.${encodeURIComponent(row.id)}&select=id,number,request_id,customer_id,items,subtotal_minor,discount_minor,tax_minor,total_minor,coupon_code,customer_snapshot,created_at&order=created_at.desc`),
+      store.rows(`service_request_document?serviceRequestId=eq.${encodeURIComponent(row.id)}&select=*,type:documentTypeId(id,name,fields:document_field(*)),values:document_field_value(*)`),
+      store.rows(`service_deliverable?serviceRequestId=eq.${encodeURIComponent(row.id)}&select=id,label,fileName,fileSize,createdAt,mimeType&order=createdAt.desc`),
+      row.document_schema || store.rows(`service_document?serviceId=eq.${encodeURIComponent(row.serviceId)}&select=*,type:documentTypeId(id,name,fields:document_field(*))`),
+      store.rows(`application_history?request_id=eq.${encodeURIComponent(row.id)}&select=*&order=created_at.desc`)
+    ]);
+
+    let receipts = [];
+    if (invoices.length) {
+      try {
+        receipts = await store.rows(`billing_receipts?invoice_id=in.(${invoices.map(i => i.id).join(',')})&select=id,number,invoice_id,amount_minor,method,reference,created_at&order=created_at.desc`);
+      } catch (_) {}
+    }
+
+    const service = services[0] || null;
+    const pricing = pricingRows[0] || null;
+    const customer = customerRows[0] || null;
+    const catalogPrice = Number(pricing?.basePrice || 0);
+    const latestInvoice = invoices[0] || null;
+    const invoiceAmount = latestInvoice ? Number(latestInvoice.total_minor) / 100 : 0;
+    const totalAmount = invoiceAmount || catalogPrice;
+    const workflow = computeWorkflowStage(row.status);
+
+    let safeDocs = documents;
+    let safeDeliverables = deliverables;
+    if (req.authUser.role === 'CUSTOMER') {
+      safeDocs = documents.map(d => ({ ...d, values: (d.values || []).map(({ fileUrl, ...v }) => v) }));
+      if (!['COMPLETED', 'DELIVERED'].includes(row.status)) {
+        safeDeliverables = [];
+      }
+    }
+
+    const detailedRequest = {
+      ...row,
+      reference: `REQ-${row.id.slice(0, 8)}`,
+      displayReference: `#REQ-${row.id.slice(0, 8)}`,
+      serviceId: row.serviceId,
+      serviceName: service?.name || 'Service Application',
+      service: service ? { ...service, price: catalogPrice } : null,
+      customerId: row.customerId,
+      customerName: customer?.name || '',
+      customerEmail: customer?.email || '',
+      customerPhone: customer?.phone || '',
+      customer: customer || null,
+      amount: totalAmount,
+      totalAmount,
+      catalogPrice,
+      invoiceAmount,
+      hasInvoice: !!latestInvoice,
+      invoice: latestInvoice || null,
+      invoices,
+      receipts,
+      documents: safeDocs,
+      deliverables: safeDeliverables,
+      requirements,
+      history,
+      workflow,
+      stageNumber: workflow.stageNumber,
+      totalStages: workflow.totalStages,
+      stageName: workflow.stageName,
+      progressPercent: workflow.progressPercent,
+      isActionRequired: workflow.isActionRequired || false,
+      isTerminal: workflow.isTerminal || false
+    };
+
+    res.json({ success: true, request: detailedRequest, data: detailedRequest });
   }));
   app.patch('/api/portal/requests/:id',wrap(async(req,res)=>{
     if(!permitted(req,'updateStatus')&&!['CUSTOMER','AGENT'].includes(req.authUser.role))return res.status(403).json({error:'You do not have permission to change application status.'});
