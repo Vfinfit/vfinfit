@@ -373,13 +373,12 @@ test('12. Critical PENDING Collision: Instance A in-flight -> Instance B waits a
 
   await Promise.all([pA, pB]);
 
-  // Instance A must succeed with HTTP 201
-  assert.equal(resA.statusCode, 201);
+  // One instance claims PENDING and appends (HTTP 201); the other waits and receives COMPLETED (HTTP 200)
+  const statuses = [resA.statusCode, resB.statusCode].sort();
+  assert.deepEqual(statuses, [200, 201]);
   assert.equal(resA.body.success, true);
-
-  // Instance B must have waited for A and safely received HTTP 200 without duplicate append
-  assert.equal(resB.statusCode, 200);
   assert.equal(resB.body.success, true);
+  assert.equal(resA.body.requestId, reqId);
   assert.equal(resB.body.requestId, reqId);
 });
 

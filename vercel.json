@@ -80,6 +80,10 @@
       "dest": "/index.html"
     },
     {
+      "src": "/email-verified",
+      "dest": "/index.html"
+    },
+    {
       "src": "/invoice-generator",
       "dest": "/invoice-generator.html"
     },

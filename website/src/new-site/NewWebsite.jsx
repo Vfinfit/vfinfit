@@ -8,6 +8,7 @@ import './tax-news.css';
 
 const ClientAccess = lazy(() => import('./ClientAccess.jsx'));
 const Consultation = lazy(() => import('./Consultation.jsx'));
+const EmailVerified = lazy(() => import('../pages/EmailVerified.jsx'));
 const icons = { file: FileText, receipt: ReceiptText, book: BookOpen, building: Building2, shield: ShieldCheck, users: Users };
 
 const newsFallback = [{ id: 'latest-tax-news', source: 'Income Tax Department', source_url: 'https://www.incometax.gov.in', headline: 'Latest income-tax news, circulars and taxpayer campaigns', link: 'https://www.incometax.gov.in/iec/foportal/latest-news', published_at: null, tag: 'OFFICIAL UPDATE' }];
@@ -56,9 +57,18 @@ function TaxNewsCutout() {
 }
 
 export default function NewWebsite() {
+  const isEmailVerified = window.location.pathname.startsWith('/email-verified');
+  if (isEmailVerified) {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#F7F8FC] flex items-center justify-center"><div className="w-8 h-8 rounded-full border-2 border-[#1739B8] border-t-transparent animate-spin" /></div>}>
+        <EmailVerified />
+      </Suspense>
+    );
+  }
+
   const params = new URLSearchParams(window.location.search);
   const requestedLogin = params.get('login');
-  const googleReturn = (params.get('auth') === 'google' || (window.location.hash.includes('access_token=') && !window.location.hash.includes('type=recovery')) || params.has('error_description')) && !window.location.pathname.startsWith('/reset-password') && !params.has('reset');
+  const googleReturn = (params.get('auth') === 'google' || (window.location.hash.includes('access_token=') && !window.location.hash.includes('type=recovery')) || params.has('error_description')) && !window.location.hash.includes('type=signup') && !window.location.pathname.startsWith('/reset-password') && !window.location.pathname.startsWith('/email-verified') && !params.has('reset');
   const requestedRole = requestedLogin === 'staff' ? 'employee' : ['client', 'admin', 'employee', 'kiosk'].includes(requestedLogin) ? requestedLogin : 'client';
   const [menuOpen, setMenuOpen] = useState(false);
   const isPasswordRecovery = window.location.pathname.startsWith('/reset-password') || params.has('reset') || window.location.hash.includes('type=recovery') || window.location.hash.includes('otp_expired');

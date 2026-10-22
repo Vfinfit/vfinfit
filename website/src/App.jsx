@@ -9,6 +9,7 @@ import SocialDock from './components/SocialDock';
 const StaffLoginModal = lazy(() => import('./components/StaffLoginModal'));
 const CallbackModal = lazy(() => import('./components/CallbackModal'));
 const VaultAccessSelectorModal = lazy(() => import('./components/VaultAccessSelectorModal'));
+const EmailVerified = lazy(() => import('./pages/EmailVerified'));
 
 const PageLoader = () => (
   <div className="min-h-[60vh] flex items-center justify-center">
@@ -54,6 +55,13 @@ export default function App() {
   // dashboard.html is the single authenticated portal. Backend identity and
   // js/app.js decide which role workspace is authorised and rendered.
   const path = window.location.pathname;
+  if (path.startsWith('/email-verified')) {
+    return (
+      <Suspense fallback={<PageLoader />}>
+        <EmailVerified />
+      </Suspense>
+    );
+  }
   if (['/client', '/kiosk', '/admin', '/employee', '/portal', '/portal.html', '/dashboard'].some(p => path === p || path.startsWith(p + '/'))) {
     window.location.replace('/dashboard.html' + (window.location.search || ''));
     return <PageLoader />;

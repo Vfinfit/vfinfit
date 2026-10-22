@@ -12,7 +12,7 @@ export default defineConfig({
       configureServer(server) {
         server.middlewares.use((req, res, next) => {
           const url = (req.url || '').split('?')[0];
-          if (url === '/reset-password') {
+          if (url === '/reset-password' || url === '/email-verified') {
             req.url = '/index.html' + (req.url.includes('?') ? '?' + req.url.split('?')[1] : '');
           } else if (['/client', '/dashboard', '/portal', '/portal.html', '/kiosk', '/employee', '/admin'].includes(url)) {
             // dashboard.html owns every authenticated role workspace. Keeping

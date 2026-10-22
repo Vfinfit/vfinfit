@@ -300,7 +300,7 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
         body: JSON.stringify({
           type: 'signup',
           email,
-          options: redirectOrigin ? { email_redirect_to: redirectOrigin + '/client' } : undefined
+          options: redirectOrigin ? { email_redirect_to: redirectOrigin + '/email-verified' } : undefined
         }),
         signal: AbortSignal.timeout(15000)
       });
@@ -315,7 +315,7 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
               email,
               password: body.password,
               options: {
-                redirectTo: redirectOrigin ? redirectOrigin + '/client' : undefined
+                redirectTo: redirectOrigin ? redirectOrigin + '/email-verified' : undefined
               }
             }),
             signal: AbortSignal.timeout(15000)
@@ -390,7 +390,7 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
     const { url } = config();
     const anon = env.SUPABASE_ANON_KEY || publicConfig.anonKey;
     const origin = String(env.PUBLIC_SITE_URL || req.get?.('origin') || '').split(',')[0].replace(/\/$/, '');
-    const resend = await fetchImpl(`${url}/auth/v1/resend`, { method: 'POST', headers: { apikey: anon, Authorization: `Bearer ${anon}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'signup', email: newEmail, options: { email_redirect_to: origin + '/client' } }), signal: AbortSignal.timeout(15000) });
+    const resend = await fetchImpl(`${url}/auth/v1/resend`, { method: 'POST', headers: { apikey: anon, Authorization: `Bearer ${anon}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'signup', email: newEmail, options: { email_redirect_to: origin + '/email-verified' } }), signal: AbortSignal.timeout(15000) });
     let verificationSent = resend.ok;
     if (!verificationSent && (env.RESEND_API_KEY || (typeof process !== 'undefined' && process.env?.RESEND_API_KEY))) {
       try {
@@ -400,7 +400,7 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
           body: JSON.stringify({
             type: 'signup',
             email: newEmail,
-            options: { redirectTo: origin ? origin + '/client' : undefined }
+            options: { redirectTo: origin ? origin + '/email-verified' : undefined }
           }),
           signal: AbortSignal.timeout(15000)
         });

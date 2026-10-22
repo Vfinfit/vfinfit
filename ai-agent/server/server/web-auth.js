@@ -92,13 +92,13 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
   app.post('/api/auth/resend', route(async (req, res) => {
     const address = email(req.body?.email);
     if (!validEmail(address)) return res.status(400).json({ error: 'Enter a valid email.' });
-    const { error } = await client().auth.resend({ type: 'signup', email: address, options: { emailRedirectTo: redirectOrigin(req) + '/dashboard.html' } });
+    const { error } = await client().auth.resend({ type: 'signup', email: address, options: { emailRedirectTo: redirectOrigin(req) + '/email-verified' } });
     if (error && (error.status === 429 || error.status >= 500)) {
       try {
         const { data: linkData, error: linkErr } = await adminClient().auth.admin.generateLink({
           type: 'signup',
           email: address,
-          options: { redirectTo: redirectOrigin(req) + '/client' }
+          options: { redirectTo: redirectOrigin(req) + '/email-verified' }
         });
         const link = linkData?.properties?.action_link;
         if (!linkErr && link) {

@@ -303,6 +303,13 @@ const FinfitApp = {
       return;
     }
 
+    const isEmailVerification = window.location.pathname.toLowerCase().includes('/email-verified') ||
+                                window.location.hash.includes('type=signup');
+    if (isEmailVerification) {
+      window.location.replace('/email-verified' + window.location.search + window.location.hash);
+      return;
+    }
+
     if (!window.FinFitAuth) return this.renderAuthFailure("Authentication service did not load. Refresh this page.");
     const verified = await withTimeout(window.FinFitAuth.getVerifiedIdentity(), 15000, "account verification").catch(error => ({ success: false, error: error.message }));
     if (!verified?.success || !verified.user?.id || !verified.role) {

@@ -920,11 +920,17 @@ function PortalApp() {
   const requestedPortal = pathname.startsWith('/admin') ? 'admin' : pathname.startsWith('/kiosk') ? 'kiosk' : pathname.startsWith('/employee') ? 'employee' : 'client';
   const signInUrl = `/?login=${requestedPortal}`;
 
-  // Check if current flow is password reset/recovery
+  // Check if current flow is password reset/recovery or email verification
   const isResetMode = pathname.includes('reset-password') || search.includes('type=recovery') || hash.includes('type=recovery');
+  const isEmailVerified = pathname.includes('email-verified') || hash.includes('type=signup');
 
   useEffect(() => {
-    if (isResetMode) {
+    if (isEmailVerified && !pathname.startsWith('/email-verified')) {
+      window.location.replace('/email-verified' + window.location.search + window.location.hash);
+      return;
+    }
+
+    if (isResetMode || isEmailVerified) {
       setLoading(false);
       return;
     }
