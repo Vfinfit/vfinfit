@@ -62,9 +62,9 @@ function cleanupIdempotencyCache() {
 async function checkDurableClaim(store, canonicalId, record) {
   if (!store) return { claimed: true, existing: false };
   try {
-    const rows = await store.rows(`callback_requests?id=eq.${encodeURIComponent(canonicalId)}&select=id,status,name,phone`);
+    const rows = await store.rows(`callback_requests?id=eq.${encodeURIComponent(canonicalId)}&select=id,status,name,phone,created_at`);
     if (rows && rows.length > 0) {
-      return { claimed: false, existing: true, status: rows[0].status };
+      return { claimed: false, existing: true, status: rows[0].status, createdAt: rows[0].created_at };
     }
 
     await store.call('/rest/v1/callback_requests', {
@@ -84,7 +84,13 @@ async function checkDurableClaim(store, canonicalId, record) {
     return { claimed: true, existing: false };
   } catch (err) {
     if (err.status === 409 || String(err.message).includes('23505') || String(err.message).includes('duplicate key')) {
-      return { claimed: false, existing: true };
+      try {
+        const rows = await store.rows(`callback_requests?id=eq.${encodeURIComponent(canonicalId)}&select=id,status,created_at`);
+        if (rows && rows.length > 0) {
+          return { claimed: false, existing: true, status: rows[0].status, createdAt: rows[0].created_at };
+        }
+      } catch {}
+      return { claimed: false, existing: true, status: 'PENDING' };
     }
     return { claimed: true, existing: false, dbDegraded: true };
   }
@@ -111,6 +117,28 @@ async function rollbackDurableClaim(store, canonicalId) {
   } catch (err) {
     console.warn('[api/callback] Failed to rollback durable claim:', err.message);
   }
+}
+
+// Waits for a concurrent instance to complete a PENDING claim
+async function waitForDurableCompletion(store, canonicalId, maxWaitMs = 10000, pollIntervalMs = 250) {
+  if (!store) return { completed: false, status: 'UNKNOWN' };
+  const startTime = Date.now();
+  while (Date.now() - startTime < maxWaitMs) {
+    await new Promise((r) => setTimeout(r, pollIntervalMs));
+    try {
+      const rows = await store.rows(`callback_requests?id=eq.${encodeURIComponent(canonicalId)}&select=id,status`);
+      if (!rows || rows.length === 0) {
+        // Owner failed and rolled back the PENDING claim
+        return { completed: false, rolledBack: true, status: 'ROLLED_BACK' };
+      }
+      if (rows[0].status === 'COMPLETED') {
+        return { completed: true, status: 'COMPLETED' };
+      }
+    } catch {
+      // Continue polling through transient network errors
+    }
+  }
+  return { completed: false, timedOut: true, status: 'TIMEOUT' };
 }
 
 // Local burst rate limiter
@@ -301,20 +329,74 @@ async function handler(req, res) {
   });
 
   if (durableClaim.existing) {
-    // Record already processed or in-progress across serverless instances / server restarts
-    const duplicateResponse = {
-      status: 200,
-      body: {
-        success: true,
-        requestId,
-        message: 'Your callback request has been received.',
-      },
-    };
-    idempotencyCache.set(requestId, {
-      timestamp: Date.now(),
-      result: duplicateResponse,
-    });
-    return res.status(200).json(duplicateResponse.body);
+    // 1. If existing record is already COMPLETED: return confirmed result safely
+    if (durableClaim.status === 'COMPLETED') {
+      const duplicateResponse = {
+        status: 200,
+        body: {
+          success: true,
+          requestId,
+          message: 'Your callback request has been received.',
+        },
+      };
+      idempotencyCache.set(requestId, {
+        timestamp: Date.now(),
+        result: duplicateResponse,
+      });
+      return res.status(200).json(duplicateResponse.body);
+    }
+
+    // 2. If existing record is PENDING:
+    // DO NOT convert unresolved PENDING claim into a false HTTP success!
+    // Check if it is a stale claim from a crashed/dead prior container (> 25 seconds old)
+    const isStalePending = durableClaim.createdAt && (Date.now() - new Date(durableClaim.createdAt).getTime() > 25000);
+
+    if (!isStalePending) {
+      // Active concurrent instance is processing: wait/poll for owner to transition PENDING -> COMPLETED
+      const completion = await waitForDurableCompletion(store, canonicalId, 10000, 250);
+      if (completion.completed) {
+        const successResponse = {
+          status: 200,
+          body: {
+            success: true,
+            requestId,
+            message: 'Your callback request has been received.',
+          },
+        };
+        idempotencyCache.set(requestId, {
+          timestamp: Date.now(),
+          result: successResponse,
+        });
+        return res.status(200).json(successResponse.body);
+      }
+
+      // If owner failed and rolled back (completion.rolledBack) or timed out:
+      // Instance B MUST NOT report false success!
+      return res.status(503).json({
+        success: false,
+        error: 'Something went wrong while submitting your enquiry. Please try again.',
+      });
+    }
+
+    // 3. Stale PENDING (orphaned claim from a crashed/timed out prior process):
+    // In this edge case, the prior process died. Purge the stale claim and allow retry.
+    await rollbackDurableClaim(store, canonicalId);
+    try {
+      await store.call('/rest/v1/callback_requests', {
+        method: 'POST',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({
+          id: canonicalId,
+          name,
+          email: email || null,
+          phone: '+' + (phone.length === 10 ? '91' + phone : phone),
+          topic,
+          preferred_time: preferredTime,
+          source: 'Website',
+          status: 'PENDING',
+        }),
+      });
+    } catch {}
   }
 
   // Lock for in-flight requests on THIS instance
@@ -423,3 +505,8 @@ module.exports = handler;
 module.exports._toCanonicalUuid = toCanonicalUuid;
 module.exports._idempotencyCache = idempotencyCache;
 module.exports._localRateLimitMap = localRateLimitMap;
+module.exports._checkDurableClaim = checkDurableClaim;
+module.exports._markDurableComplete = markDurableComplete;
+module.exports._rollbackDurableClaim = rollbackDurableClaim;
+module.exports._waitForDurableCompletion = waitForDurableCompletion;
+module.exports._appendToGoogleSheet = appendToGoogleSheet;

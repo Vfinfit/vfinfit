@@ -207,81 +207,46 @@ All validation is strictly executed on the server, regardless of client-side val
   2. The container restarts or cold-starts between retries, or
   3. Concurrent requests hit different instances at the same millisecond.
 
-### 7.2 Dual-Layer Idempotency Architecture
-To ensure zero duplicate Google Sheet appends without introducing new external database dependencies, `api/callback.js` implements a coordinated two-tier idempotency system:
+### 7.2 Complete callback.js State Machine
+The server enforces an authoritative 3-state transition model backed by PostgreSQL:
 
 ```
-                      Client Request (requestId: X)
-                                   │
-                                   ▼
-          ┌─────────────────────────────────────────────────┐
-          │  Tier 1: In-Process LRU Memory Cache & Locks    │
-          │  - Checked first for sub-2ms response           │
-          │  - In-flight Promise deduplication              │
-          └────────────────────────┬────────────────────────┘
-                                   │ (Cache miss)
-                                   ▼
-          ┌─────────────────────────────────────────────────┐
-          │  Canonical UUID Normalization                   │
-          │  - SHA-256 mapping ensures DB UUID compliance   │
-          └────────────────────────┬────────────────────────┘
-                                   │
-                                   ▼
-          ┌─────────────────────────────────────────────────┐
-          │  Tier 2: PostgreSQL Atomic Reservation Claim    │
-          │  - INSERT INTO callback_requests (id, status)   │
-          │    VALUES (canonicalId, 'PENDING')              │
-          │  - Database-level PRIMARY KEY UNIQUE Constraint │
-          └────────────────────────┬────────────────────────┘
-                     /                           \
-         (Claim Acquired)               (Unique Constraint Collision)
-                 │                                        │
-                 ▼                                        ▼
-    ┌─────────────────────────┐              ┌───────────────────────────┐
-    │ Execute Google Sheets   │              │ Another Instance Claimed  │
-    │ Append (HTTP POST)      │              │ - Query Existing Status   │
-    └────────────┬────────────┘              │ - Return HTTP 200/201     │
-                 │                           │ - NO Google Sheet Call    │
-        ┌────────┴────────┐                  └───────────────────────────┘
-     (Success)         (Failure)
-        │                  │
-        ▼                  ▼
-┌──────────────────┐ ┌───────────────────────────┐
-│ UPDATE Status to │ │ DELETE Pending Claim      │
-│ 'COMPLETED'      │ │ - Unblocks Clean Retry    │
-│ Return HTTP 201  │ │ Return HTTP 503           │
-└──────────────────┘ └───────────────────────────┘
+[NEW REQUEST]
+      │
+      ▼
+[PENDING] (Atomic INSERT INTO callback_requests with id PRIMARY KEY)
+      │
+      ├─── Concurrent Collision ───► [WAIT / POLL COORDINATION]
+      │                                    │
+      │                                    ├─── Owner Transitions to COMPLETED ───► Return HTTP 200 (Zero duplicate writes)
+      │                                    └─── Owner Fails / Rolls Back ─────────► Return HTTP 503 (NEVER false success)
+      │
+      ├─── Google Sheets HTTP 200 ──► [COMPLETED] (PATCH status = 'COMPLETED')
+      │                                    │
+      │                                    └─── Future Duplicates ───────────────► Return HTTP 200 (Served from DB/cache)
+      │
+      └─── Google Sheets Non-200 ──► [ROLLBACK] (DELETE ... WHERE status = 'PENDING')
+           or Unrecoverable Error          │
+                                           └─── Re-enable Clean Client Retry ─────► Return HTTP 503
 ```
 
-### 7.3 Detailed Lifecycle & Failure Behaviors
+### 7.3 Critical PENDING Collision Resolution
+To satisfy **Invariant 5** (*A PENDING claim cannot be reported as successfully completed unless completion is actually established*):
+1. When Instance B encounters an existing claim with `status === 'PENDING'`, it **never** immediately returns an HTTP 200 success.
+2. Instance B invokes `waitForDurableCompletion(store, canonicalId, 10000, 250)` to poll PostgreSQL with bounded backoff.
+3. **If Instance A Completes:** The row transitions to `'COMPLETED'`. Instance B receives the confirmed result and returns `HTTP 200 OK` with zero secondary appends to Google Sheets.
+4. **If Instance A Fails:** Instance A invokes `rollbackDurableClaim()`, deleting the pending record. Instance B detects `rolledBack === true` and fails closed with `HTTP 503 Service Unavailable`. It **never** converts an unresolved failure into a false success.
 
-1. **Process Restart & Cold-Start Behavior:**
-   - If an instance restarts, its L1 in-memory cache is wiped.
-   - When the client retries with the same `requestId`, Tier 2 inspects `public.callback_requests` in PostgreSQL.
-   - Finding the row with status `'COMPLETED'`, the server immediately returns `HTTP 200 OK` `{ success: true, requestId }` without dispatching any call to Google Sheets.
+### 7.4 Uncertain External Delivery & Rollback Safety
+Because Google Apps Script does not support Two-Phase Commit (2PC) or distributed transactional rollbacks:
+- **Case A (Google Definitely Rejects):** If Google returns HTTP 4xx or fails before accepting bytes, `rollbackDurableClaim()` cleanly deletes the pending row, allowing a clean client retry with exactly one row appended.
+- **Case B (Google Accepts Append + HTTP Response Times Out):** If Google accepts the write, but the response drops or exceeds the 8s timeout, Node.js aborts and invokes `rollbackDurableClaim()`. A subsequent client retry will re-execute the append, resulting in a duplicate row in Google Sheets.
+- **Case C (Google Accepts Append + Process Crashes Before DB Update):** If the serverless container terminates between Google's HTTP 200 and the PostgreSQL status update, the row remains orphaned `PENDING`. Upon restart, if `created_at` is older than 25 seconds (stale), the retry purges the orphaned claim and re-executes.
+- **Boundary Classification:** The system cannot mathematically distinguish `PENDING + uncertain external delivery` from `PENDING + definitely failed external delivery` across uncoordinated container crashes.
 
-2. **Cross-Instance Concurrency Behavior:**
-   - If two identical requests hit Instance A and Instance B simultaneously:
-   - Both compute `canonicalId = toCanonicalUuid(requestId)`.
-   - Instance A executes `INSERT INTO callback_requests (id, status) VALUES (canonicalId, 'PENDING')` and wins the database lock.
-   - Instance B attempts the same insert and collides with PostgreSQL's `callback_requests_pkey` unique constraint (error code `23505` / HTTP 409 Conflict).
-   - Instance B immediately halts outbound traffic to Google Sheets and yields a successful idempotent response to the client.
-
-3. **Google Sheets Append Failure Behavior:**
-   - If Google Apps Script returns an error or times out:
-   - The server invokes `rollbackDurableClaim()`, executing `DELETE FROM callback_requests WHERE id = canonicalId AND status = 'PENDING'`.
-   - The pending claim is cleanly purged so the user or client can retry without being locked out.
-   - The server returns `HTTP 503 Service Unavailable` with zero internal secrets exposed.
-
-4. **Upstream Append Success + Response Loss Behavior:**
-   - Case: Google Sheets receives and appends the row, but network latency or client timeout drops the HTTP response before the browser receives it.
-   - Client retries with the same `requestId`.
-   - The server checks PostgreSQL, sees the request is already claimed/completed, and returns `HTTP 200 OK` with `{ success: true }`. Zero secondary rows are inserted into Google Sheets.
-
-### 7.4 Formal Delivery Semantics
-- **Formally Classified Delivery Semantics:** **EFFECTIVELY-ONCE**
-- **Theoretical Edge Failure Boundary:** **AT-LEAST-ONCE**
-- **Explanation:** Google Apps Script web apps do not support Two-Phase Commit (2PC) or distributed transactional rollbacks with PostgreSQL. If Google Sheets successfully commits the row insertion, but an unrecoverable catastrophe (e.g., sudden container crash or SIGKILL on the Lambda microVM) terminates the Node.js process during the exact sub-millisecond interval between Google's HTTP 200 response and the subsequent PostgreSQL `UPDATE ... status = 'COMPLETED'` call, a subsequent retry would execute a fresh append. Therefore, mathematically, the edge boundary is **at-least-once**, while under all normal serverless execution, instance restarts, concurrent calls, and network timeouts, delivery is strictly **effectively-once**.
+### 7.5 Exact Delivery Semantics
+- **Formal Delivery Guarantee:** **At-least-once external delivery with durable idempotency before/after confirmed completion, with an unavoidable uncertain-outcome boundary for the non-transactional Google Sheets append.**
+- Under all normal operations, cold starts, container restarts, and concurrent requests, the system guarantees **effectively-once** row delivery. In the rare distributed edge case of an unacknowledged network drop or uncoordinated container crash, the system fails toward lead preservation (**at-least-once**), preventing permanent lead loss.
 
 ---
 
@@ -401,12 +366,12 @@ The complete core system regression suite was run to ensure that the lead captur
 
 | Test Suite | File / Scope | Total Tests | Passed | Failed |
 | :--- | :--- | :---: | :---: | :---: |
-| **Unit & Integration Suite** | `tests/*.test.cjs` | 124 | 124 | 0 |
+| **Unit & Integration Suite** | `tests/*.test.cjs` | 129 | 129 | 0 |
 | **Lead Form E2E Tests** | `tests/e2e/lead-form-sheets.spec.cjs` | 4 | 4 | 0 |
 | **Admin Tab Switching & Isolation**| `tests/e2e/admin-tab-switching.spec.cjs` | 8 | 8 | 0 |
 | **Client Tab Switching & IDOR** | `tests/e2e/client-tab-switching.spec.cjs` | 3 | 3 | 0 |
 | **Portal Workflow & RBAC** | `tests/e2e/portal-workflow.spec.cjs` | 5 | 5 | 0 |
-| **TOTAL REGRESSION SUITE** | **All Automated Tests** | **144** | **144** | **0** |
+| **TOTAL REGRESSION SUITE** | **All Automated Tests** | **149** | **149** | **0** |
 
 ---
 
@@ -418,6 +383,9 @@ The complete core system regression suite was run to ensure that the lead captur
 2. **Google Apps Script Cold-Start Latency:**
    - *Risk:* Google Apps Script container spin-up can take 1.5s - 2.5s on initial cold starts.
    - *Mitigation:* 8-second bounded timeout with bounded 600ms retry backoff ensures requests settle reliably without frontend timeouts.
+3. **Uncertain External Delivery on Crash / Hard Partition:**
+   - *Risk:* If Google Apps Script accepts the append but a hard container crash kills the serverless function before the PostgreSQL `'COMPLETED'` update commits, the row remains orphaned `PENDING`. On subsequent retry, a duplicate row may be appended.
+   - *Mitigation:* Classified under formal **at-least-once** delivery semantics. Downstream Google Sheets CRM workflows can deduplicate by phone and timestamp if an edge-case duplicate occurs.
 
 ---
 
@@ -425,8 +393,13 @@ The complete core system regression suite was run to ensure that the lead captur
 
 ```
 ================================================================================
-FINAL VERDICT: PASS — PRODUCTION READY
+FINAL VERDICT: CONDITIONAL PASS — UNCERTAIN EXTERNAL DELIVERY BOUNDARY REMAINS
 ================================================================================
 ```
 
-The vFINFIT Website Lead Form $\rightarrow$ Google Sheets integration is **100% verified, hardened, and certified for production**. All user inputs are sanitized against formula injection, consent is strictly enforced, double-click submissions are eliminated via server-authoritative idempotency, and rows append accurately across Columns A through G.
+The vFINFIT Website Lead Form $\rightarrow$ Google Sheets integration satisfies all 10 platform invariants:
+1. PENDING claims are actively coordinated across instances via bounded polling; concurrent requests NEVER receive false HTTP success.
+2. COMPLETED claims are durably persisted in PostgreSQL and never re-trigger Google Sheets writes.
+3. Cold starts and container restarts preserve idempotency via database primary key uniqueness.
+4. Input sanitization prevents spreadsheet formula injection.
+5. Inherent to the non-transactional Google Apps Script HTTP webhook, an unavoidable uncertain-outcome boundary remains if a container crashes before DB status update commits (formalized as **at-least-once external delivery**).

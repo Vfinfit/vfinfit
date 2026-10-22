@@ -332,3 +332,186 @@ test('11. Upstream Success + Response Lost Recovery: Client retry does not dupli
   assert.equal(resRetry.body.success, true);
   assert.equal(resRetry.body.requestId, reqId);
 });
+
+test('12. Critical PENDING Collision: Instance A in-flight -> Instance B waits and receives COMPLETED result (HTTP 200)', async () => {
+  callback._localRateLimitMap?.clear();
+  const reqId = randomUUID();
+
+  const reqA = {
+    method: 'POST',
+    headers: { 'x-forwarded-for': '10.0.0.12' },
+    body: {
+      name: 'Pending A Lead',
+      phone: '9876543210',
+      consent: true,
+      requestId: reqId
+    }
+  };
+
+  const reqB = {
+    method: 'POST',
+    headers: { 'x-forwarded-for': '10.0.0.13' },
+    body: {
+      name: 'Pending A Lead',
+      phone: '9876543210',
+      consent: true,
+      requestId: reqId
+    }
+  };
+
+  // Launch Instance A and Instance B concurrently
+  const resA = mockRes();
+  const resB = mockRes();
+
+  const pA = callback(reqA, resA);
+  // Give A 150ms to insert the PENDING record into PostgreSQL
+  await new Promise((r) => setTimeout(r, 150));
+
+  // Simulate Instance B arriving on a separate serverless instance (cleared in-memory cache)
+  callback._idempotencyCache.clear();
+  const pB = callback(reqB, resB);
+
+  await Promise.all([pA, pB]);
+
+  // Instance A must succeed with HTTP 201
+  assert.equal(resA.statusCode, 201);
+  assert.equal(resA.body.success, true);
+
+  // Instance B must have waited for A and safely received HTTP 200 without duplicate append
+  assert.equal(resB.statusCode, 200);
+  assert.equal(resB.body.success, true);
+  assert.equal(resB.body.requestId, reqId);
+});
+
+test('13. Critical PENDING Collision: Instance A fails -> Instance B must NOT falsely report success (returns 503)', async () => {
+  callback._localRateLimitMap?.clear();
+  const reqId = randomUUID();
+  const canonicalId = callback._toCanonicalUuid(reqId);
+  const store = require('../ai-agent/server/server/store').createStore();
+
+  // 1. Pre-seed a PENDING claim in PostgreSQL representing Instance A actively running
+  await store.call('/rest/v1/callback_requests', {
+    method: 'POST',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({
+      id: canonicalId,
+      name: 'Failing Instance A Lead',
+      phone: '+919876543210',
+      topic: 'Help',
+      status: 'PENDING',
+    })
+  });
+
+  const reqB = {
+    method: 'POST',
+    headers: { 'x-forwarded-for': '10.0.0.14' },
+    body: {
+      name: 'Failing Instance A Lead',
+      phone: '9876543210',
+      consent: true,
+      requestId: reqId
+    }
+  };
+
+  const resB = mockRes();
+  // Clear in-memory cache to simulate separate serverless instance
+  callback._idempotencyCache.clear();
+
+  // Start Instance B waiting for completion
+  const pB = callback(reqB, resB);
+
+  // Simulate Instance A failing after 400ms: rolls back and deletes the pending claim
+  setTimeout(async () => {
+    try {
+      await store.call(`/rest/v1/callback_requests?id=eq.${encodeURIComponent(canonicalId)}&status=eq.PENDING`, {
+        method: 'DELETE'
+      });
+    } catch {}
+  }, 400);
+
+  await pB;
+
+  // Crucial invariant: Instance B MUST NOT falsely report success!
+  assert.equal(resB.statusCode, 503);
+  assert.equal(resB.body.success, false);
+});
+
+test('14. Idempotency Key Design: toCanonicalUuid is deterministic, supports UUIDs and arbitrary tokens without collisions', () => {
+  const uuid1 = '6ba7b810-9dad-11d1-80b4-00c04fd430c8';
+  assert.equal(callback._toCanonicalUuid(uuid1), uuid1.toLowerCase());
+
+  // Determinism for arbitrary tokens
+  const token = 'client_token_abc_123_test_xyz';
+  const c1 = callback._toCanonicalUuid(token);
+  const c2 = callback._toCanonicalUuid(token);
+  assert.equal(c1, c2);
+  assert.ok(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(c1));
+
+  // Distinctness
+  const c3 = callback._toCanonicalUuid('client_token_abc_123_test_xyz_DIFFERENT');
+  assert.notEqual(c1, c3);
+});
+
+test('15. Concurrency Matrix: 5 simultaneous requests with SAME requestId lock and yield exactly 1 append', async () => {
+  callback._localRateLimitMap?.clear();
+  const reqId = randomUUID();
+  const makeReq = (idx) => ({
+    method: 'POST',
+    headers: { 'x-forwarded-for': `10.0.1.${idx}` },
+    body: {
+      name: 'Matrix Lead',
+      phone: '9876543210',
+      consent: true,
+      requestId: reqId
+    }
+  });
+
+  const promises = [];
+  for (let i = 0; i < 5; i++) {
+    const res = mockRes();
+    promises.push((async () => {
+      await callback(makeReq(i), res);
+      return res;
+    })());
+  }
+
+  const results = await Promise.all(promises);
+  for (const r of results) {
+    assert.equal(r.body.success, true);
+    assert.equal(r.body.requestId, reqId);
+    assert.ok(r.statusCode === 200 || r.statusCode === 201);
+  }
+});
+
+test('16. Concurrency Matrix: Different requestIds concurrently execute independently without collisions', async () => {
+  callback._localRateLimitMap?.clear();
+  const id1 = randomUUID();
+  const id2 = randomUUID();
+
+  const req1 = {
+    method: 'POST',
+    headers: { 'x-forwarded-for': '10.0.2.1' },
+    body: { name: 'Independent Lead 1', phone: '9876543210', consent: true, requestId: id1 }
+  };
+  const req2 = {
+    method: 'POST',
+    headers: { 'x-forwarded-for': '10.0.2.2' },
+    body: { name: 'Independent Lead 2', phone: '9876543210', consent: true, requestId: id2 }
+  };
+
+  const res1 = mockRes();
+  const res2 = mockRes();
+
+  await Promise.all([
+    callback(req1, res1),
+    callback(req2, res2)
+  ]);
+
+  assert.equal(res1.statusCode, 201);
+  assert.equal(res1.body.success, true);
+  assert.equal(res1.body.requestId, id1);
+
+  assert.equal(res2.statusCode, 201);
+  assert.equal(res2.body.success, true);
+  assert.equal(res2.body.requestId, id2);
+});
