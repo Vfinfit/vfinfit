@@ -1138,46 +1138,6 @@ window.FinfitAPI = {
       },
     };
   },
-  fetchTimeframeData: async (timeframe) => {
-    try {
-      const res = await apiCall(`/analytics/timeframe?period=${timeframe || 'monthly'}`);
-      if (res && res.success && res.data) return res;
-    } catch (e) {}
-
-    const tf = timeframe || 'monthly';
-    let periodLabel = "Current Period";
-    let revenue = 284500;
-    let bars = [
-      { label: "W1", height: "35%", isActive: false },
-      { label: "W2", height: "55%", isActive: false },
-      { label: "W3", height: "75%", isActive: false },
-      { label: "W4", height: "45%", isActive: false },
-      { label: "W5", height: "90%", isActive: true }
-    ];
-
-    if (tf === 'weekly') {
-      periodLabel = "This Week";
-      revenue = 68400;
-      bars = [
-        { label: "Mon", height: "40%", isActive: false },
-        { label: "Tue", height: "60%", isActive: false },
-        { label: "Wed", height: "80%", isActive: false },
-        { label: "Thu", height: "50%", isActive: false },
-        { label: "Fri", height: "95%", isActive: true }
-      ];
-    } else if (tf === 'yearly') {
-      periodLabel = "This Year";
-      revenue = 3412000;
-      bars = [
-        { label: "Q1", height: "60%", isActive: false },
-        { label: "Q2", height: "75%", isActive: false },
-        { label: "Q3", height: "85%", isActive: false },
-        { label: "Q4", height: "95%", isActive: true }
-      ];
-    }
-
-    return { success: true, data: { periodLabel, revenue, bars } };
-  },
   fetchAgentDashboard: async () => {
     try {
       const res = await apiCall("/dashboard/agent");
@@ -1904,33 +1864,6 @@ window.FinfitAPI = {
       localStorage.setItem("finfit_deleted_requests", JSON.stringify(Array.from(deletedSet)));
     } catch (e) {}
     return { success: true };
-  },
-  fetchRequests: async () => {
-    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    let requestsList = [];
-    if (sb) {
-      const { data, error } = await sb.from("service_request")
-        .select(`id, status, "totalAmount", "createdAt", customer:customerId(name, email, phone), service:serviceId(name)`)
-        .order("createdAt", { ascending: false });
-      if (!error && Array.isArray(data)) requestsList = data;
-    }
-    if (requestsList.length === 0 && typeof mockDB !== "undefined" && Array.isArray(mockDB.serviceRequests)) {
-      requestsList = [...mockDB.serviceRequests];
-    }
-
-    try {
-      const statusMap = JSON.parse(localStorage.getItem("finfit_request_statuses") || "{}");
-      const deletedReqs = new Set(JSON.parse(localStorage.getItem("finfit_deleted_requests") || "[]"));
-
-      requestsList = requestsList.filter(r => !deletedReqs.has(r.id));
-      requestsList.forEach(r => {
-        if (statusMap[r.id]) {
-          r.status = statusMap[r.id];
-        }
-      });
-    } catch (e) {}
-
-    return { success: true, data: requestsList };
   },
 
   /**

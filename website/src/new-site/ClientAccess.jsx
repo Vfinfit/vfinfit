@@ -208,6 +208,7 @@ export default function ClientAccess({ initialMode, initialRole = 'client', oaut
         result = await authService.updatePassword(pw);
         if (!result?.success) throw new Error(result?.error || 'Unable to update password. Please retry.');
 
+        try { sessionStorage.removeItem('finfit_recovery_tokens'); } catch (e) {}
         setRecoveryStatus('completed');
         setStatus({ success: true, text: 'Password updated successfully! You can now sign in with your new password.' });
         setPassword('');

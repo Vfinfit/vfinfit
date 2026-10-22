@@ -181,4 +181,50 @@ test.describe('Password Reset / Forgot Password Full E2E Lifecycle', () => {
     await page.waitForURL(/\/client|\/dashboard/, { timeout: 15000 });
     expect(page.url()).toMatch(/\/client|\/dashboard/);
   });
+
+  test('5. Post-cleanup page reload without tokens safely displays missing session notice and interactive request link', async ({ page }) => {
+    const admin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+    });
+    const testEmail = 'singh.variz31@gmail.com';
+
+    const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
+      type: 'recovery',
+      email: testEmail,
+      options: { redirectTo: 'http://127.0.0.1:3000/reset-password' }
+    });
+    expect(linkErr).toBeNull();
+    const actionLink = linkData.properties.action_link;
+
+    const verifyRes = await fetch(actionLink, { redirect: 'manual' });
+    expect(verifyRes.status).toBe(303);
+    const redirectUrl = verifyRes.headers.get('location');
+    const hash = redirectUrl.split('#')[1];
+
+    // Navigate to reset password with hash
+    await page.goto('/reset-password#' + hash);
+    await expect(page.locator('section.dialog')).toBeVisible();
+    await expect(page.locator('.dialog-head h2')).toContainText('Choose a new password');
+
+    // Wait until URL hash has been cleaned to '/reset-password' to protect token from browser history
+    await page.waitForFunction(() => window.location.hash === '');
+
+    // Reload the page: because hash was cleaned and tokens were not persisted in persistent storage,
+    // reloading safely detects missing recovery tokens and displays the recovery prompt
+    await page.reload();
+
+    await expect(page.locator('section.dialog')).toBeVisible();
+    await expect(page.locator('.dialog-head h2')).toContainText('Choose a new password');
+    const missingAlert = page.locator('p.form-alert, [role="alert"]');
+    await expect(missingAlert).toBeVisible();
+    await expect(missingAlert).toContainText('No active password recovery session found');
+
+    // Clicking request new link cleanly takes user to the request form
+    const requestBtn = page.locator('#request-new-reset-btn');
+    await expect(requestBtn).toBeVisible();
+    await requestBtn.click();
+    await expect(page.locator('.dialog-head h2')).toContainText('Reset your password');
+    await expect(page.locator('input[type="email"]')).toBeVisible();
+  });
 });
+

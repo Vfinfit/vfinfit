@@ -61,7 +61,7 @@ export default function NewWebsite() {
   const googleReturn = (params.get('auth') === 'google' || (window.location.hash.includes('access_token=') && !window.location.hash.includes('type=recovery')) || params.has('error_description')) && !window.location.pathname.startsWith('/reset-password') && !params.has('reset');
   const requestedRole = requestedLogin === 'staff' ? 'employee' : ['client', 'admin', 'employee', 'kiosk'].includes(requestedLogin) ? requestedLogin : 'client';
   const [menuOpen, setMenuOpen] = useState(false);
-  const isPasswordRecovery = window.location.pathname.startsWith('/reset-password') || params.has('reset') || window.location.hash.includes('type=recovery');
+  const isPasswordRecovery = window.location.pathname.startsWith('/reset-password') || params.has('reset') || window.location.hash.includes('type=recovery') || window.location.hash.includes('otp_expired');
   const [authMode, setAuthMode] = useState(isPasswordRecovery ? 'reset' : (requestedLogin || googleReturn) ? 'login' : params.has('signup') ? 'signup' : null);
   const [authRole, setAuthRole] = useState(requestedRole);
   const [consultation, setConsultation] = useState(null);

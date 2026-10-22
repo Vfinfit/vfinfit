@@ -525,6 +525,14 @@ const FinfitApp = {
 
   async handleLogout() {
     const loginEntry = this.getLoginEntryForPath();
+    if (this._customerRequestRefreshTimer) {
+      clearInterval(this._customerRequestRefreshTimer);
+      this._customerRequestRefreshTimer = null;
+    }
+    if (this._serviceRequestRealtimeChannel) {
+      try { this._serviceRequestRealtimeChannel.unsubscribe(); } catch (e) {}
+      this._serviceRequestRealtimeChannel = null;
+    }
     if (window.FinFitAuth) {
       await window.FinFitAuth.signOut();
     }
@@ -542,6 +550,13 @@ const FinfitApp = {
   },
 
   bindGlobalEvents() {
+    window.addEventListener("popstate", () => {
+      const urlTab = new URLSearchParams(window.location.search).get("tab");
+      if (urlTab && urlTab !== this.activeTab) {
+        this.loadTab(urlTab, false);
+      }
+    });
+
     const roleSelector = document.getElementById("role-selector");
     if (roleSelector) {
       roleSelector.addEventListener("change", (e) => {
@@ -563,10 +578,11 @@ const FinfitApp = {
     // Cross-tab and cross-portal real-time synchronization for service requests
     const syncRequests = () => {
       this._allRequestsCache = null;
-      if (this.activeTab === "admin-requests") this.renderAdminRequests();
-      else if (this.activeTab === "customer-requests") this.renderCustomerRequests();
-      else if (this.activeTab === "agent-workstation") this.renderAgentWorkstation();
-      else if (this.activeTab === "admin-overview") this.renderAdminOverview();
+      const currentSeq = this._tabRenderSeq;
+      if (this.activeTab === "admin-requests") this.renderAdminRequests(currentSeq);
+      else if (this.activeTab === "customer-requests") this.renderCustomerRequests(currentSeq);
+      else if (this.activeTab === "agent-workstation") this.renderAgentWorkstation(currentSeq);
+      else if (this.activeTab === "admin-overview") this.renderAdminOverview(currentSeq);
     };
     window.addEventListener("storage", (e) => {
       if (e.key === "finfit_synced_requests" || e.key === "finfit_mockDB" || e.key === "finfit_updated_request_statuses") {
@@ -598,10 +614,11 @@ const FinfitApp = {
       this._serviceRequestRealtimeDebounce = window.setTimeout(() => {
         if (document.visibilityState !== "visible") return;
         this._allRequestsCache = null;
-        if (this.activeTab === "admin-requests") this.renderAdminRequests();
-        else if (this.activeTab === "customer-requests") this.renderCustomerRequests();
-        else if (this.activeTab === "agent-workstation") this.renderAgentWorkstation();
-        else if (this.activeTab === "admin-overview") this.renderAdminOverview();
+        const currentSeq = this._tabRenderSeq;
+        if (this.activeTab === "admin-requests") this.renderAdminRequests(currentSeq);
+        else if (this.activeTab === "customer-requests") this.renderCustomerRequests(currentSeq);
+        else if (this.activeTab === "agent-workstation") this.renderAgentWorkstation(currentSeq);
+        else if (this.activeTab === "admin-overview") this.renderAdminOverview(currentSeq);
       }, 150);
     };
 
@@ -691,9 +708,22 @@ const FinfitApp = {
     this.renderSidebar();
     this.initContentScrollbar();
 
-    if (normRole === "ADMIN") this.loadTab("admin-overview");
-    else if (normRole === "AGENT") this.loadTab("agent-workstation");
-    else this.loadTab("customer-portal");
+    const urlTab = new URLSearchParams(window.location.search).get("tab");
+    const allowedTabsForRole = {
+      ADMIN: ['admin-overview', 'admin-requests', 'admin-request-detail', 'admin-customers', 'admin-invoices', 'admin-users', 'admin-kiosks', 'admin-services', 'admin-documents', 'admin-offers', 'admin-wallet'],
+      AGENT: ['agent-workstation', 'agent-leads', 'agent-new-request', 'agent-wallet'],
+      CUSTOMER: ['customer-portal', 'customer-requests', 'customer-invoices', 'customer-vault']
+    }[normRole] || [];
+
+    const initialTab = (urlTab && allowedTabsForRole.includes(urlTab)) ? urlTab : null;
+
+    if (initialTab) {
+      this.loadTab(initialTab, false);
+    } else {
+      if (normRole === "ADMIN") this.loadTab("admin-overview", false);
+      else if (normRole === "AGENT") this.loadTab("agent-workstation", false);
+      else this.loadTab("customer-portal", false);
+    }
 
     if (normRole === "ADMIN" || normRole === "CUSTOMER") this.refreshAdminNotifications();
 
@@ -1186,7 +1216,33 @@ const FinfitApp = {
     `;
   },
 
-  async loadTab(tabId) {
+  isTabActive(tabId, seq) {
+    if (this.activeTab !== tabId) return false;
+    if (seq !== undefined && seq !== null && this._tabRenderSeq !== seq) return false;
+    return true;
+  },
+
+  assertTabRenderAuthorized(tabId, seq) {
+    const authorized = this.isTabActive(tabId, seq);
+    if (!authorized && typeof window !== "undefined" && (window.__FINFIT_DEV_DEBUG__ || (window.location && window.location.hostname === "localhost"))) {
+      console.warn(`[Finfit TabGuard] Unauthorized render attempt blocked for tab '${tabId}' (seq: ${seq}, active: '${this.activeTab}'#${this._tabRenderSeq})`);
+    }
+    return authorized;
+  },
+
+  commitTabRender(tabId, seq, renderAction) {
+    if (!this.assertTabRenderAuthorized(tabId, seq)) return false;
+    const viewContainer = document.getElementById("view-container");
+    if (!viewContainer) return false;
+    if (typeof renderAction === "function") {
+      renderAction(viewContainer);
+    } else if (typeof renderAction === "string") {
+      viewContainer.innerHTML = renderAction;
+    }
+    return true;
+  },
+
+  async loadTab(tabId, updateUrl = true) {
     // Route guard — enforce authRole against required tab permission
     if (!this.authRole) {
       console.warn("loadTab deferred: authRole not yet resolved");
@@ -1221,8 +1277,23 @@ const FinfitApp = {
       return;
     }
 
+    // Monotonic generation sequence token to isolate async renders and prevent cross-tab contamination
+    this._tabRenderSeq = (this._tabRenderSeq || 0) + 1;
+    const currentSeq = this._tabRenderSeq;
+
     this.activeTab = tabId;
     this.renderSidebar();
+
+    // Synchronize browser history / URL query parameter for direct linking, refresh and back/forward navigation
+    if (updateUrl && window.history && typeof window.history.pushState === 'function') {
+      try {
+        const currentUrl = new URL(window.location.href);
+        if (currentUrl.searchParams.get('tab') !== tabId) {
+          currentUrl.searchParams.set('tab', tabId);
+          window.history.pushState({ tab: tabId }, '', currentUrl.toString());
+        }
+      } catch (e) {}
+    }
 
     const titles = {
       'admin-overview': 'Administration Dashboard',
@@ -1273,42 +1344,49 @@ const FinfitApp = {
     }
 
     try {
-      if (tabId === "admin-overview") await this.renderAdminOverview();
-      else if (tabId === "admin-requests") await this.renderAdminRequests();
-      else if (tabId === "admin-request-detail") await this.renderRequestDetail();
-      else if (tabId === "admin-customers") await this.renderAdminCustomers();
-      else if (tabId === "admin-invoices") await this.renderAdminInvoices();
-      else if (tabId === "admin-users") await this.renderAdminUsers();
-      else if (tabId === "admin-kiosks") await this.renderAdminKiosks();
-      else if (tabId === "admin-services") await this.renderAdminServices();
-      else if (tabId === "admin-documents") await this.renderAdminDocuments();
-      else if (tabId === "admin-offers") await this.renderAdminOffers();
-      else if (tabId === "admin-wallet") await this.renderAdminWallet();
-      else if (tabId === "agent-workstation") await this.renderAgentWorkstation();
-      else if (tabId === "agent-leads") await this.renderAgentLeads();
-      else if (tabId === "agent-new-request") await this.renderNewRequestForm();
-      else if (tabId === "agent-wallet") await this.renderAgentWallet();
-      else if (tabId === "customer-portal") await this.renderCustomerMarketplace();
-      else if (tabId === "customer-requests") await this.renderCustomerRequests();
-      else if (tabId === "customer-invoices") await this.renderCustomerInvoices();
-      else if (tabId === "customer-vault") await this.renderCustomerVault();
+      if (tabId === "admin-overview") await this.renderAdminOverview(currentSeq);
+      else if (tabId === "admin-requests") await this.renderAdminRequests(currentSeq);
+      else if (tabId === "admin-request-detail") await this.renderRequestDetail(currentSeq);
+      else if (tabId === "admin-customers") await this.renderAdminCustomers(currentSeq);
+      else if (tabId === "admin-invoices") await this.renderAdminInvoices(currentSeq);
+      else if (tabId === "admin-users") await this.renderAdminUsers(currentSeq);
+      else if (tabId === "admin-kiosks") await this.renderAdminKiosks(currentSeq);
+      else if (tabId === "admin-services") await this.renderAdminServices(currentSeq);
+      else if (tabId === "admin-documents") await this.renderAdminDocuments(currentSeq);
+      else if (tabId === "admin-offers") await this.renderAdminOffers(currentSeq);
+      else if (tabId === "admin-wallet") await this.renderAdminWallet(currentSeq);
+      else if (tabId === "agent-workstation") await this.renderAgentWorkstation(currentSeq);
+      else if (tabId === "agent-leads") await this.renderAgentLeads(currentSeq);
+      else if (tabId === "agent-new-request") await this.renderNewRequestForm(currentSeq);
+      else if (tabId === "agent-wallet") await this.renderAgentWallet(currentSeq);
+      else if (tabId === "customer-portal") await this.renderCustomerMarketplace(currentSeq);
+      else if (tabId === "customer-requests") await this.renderCustomerRequests(currentSeq);
+      else if (tabId === "customer-invoices") await this.renderCustomerInvoices(currentSeq);
+      else if (tabId === "customer-vault") await this.renderCustomerVault(currentSeq);
+
+      if (this.activeTab !== tabId || this._tabRenderSeq !== currentSeq) return;
 
       FinfitAnimations.animateStagger();
     } catch (err) {
+      if (this.activeTab !== tabId || this._tabRenderSeq !== currentSeq) return;
       console.error(`Error loading tab ${tabId}:`, err);
-      viewContainer.innerHTML = `
-        <div class="op-panel" style="flex:1;padding:48px;text-align:center">
-          <i class="fa-solid fa-triangle-exclamation" style="font-size:32px;color:var(--op-danger);margin-bottom:14px;display:block"></i>
-          <h3 style="font-family:var(--font-display);font-size:18px;font-weight:700;color:var(--op-navy);margin-bottom:8px">Unable to Load Tab Data</h3>
-          <p style="color:var(--op-text-muted);font-size:12.5px;max-width:420px;margin:0 auto 20px">${this.esc(err.message || "An unexpected error occurred while fetching information from the server.")}</p>
-          <button onclick="FinfitApp.loadTab('${tabId}')" class="op-btn">
-            <i class="fa-solid fa-rotate-right" style="margin-right:6px"></i>Retry
-          </button>
-        </div>
-      `;
+      if (viewContainer) {
+        viewContainer.innerHTML = `
+          <div class="op-panel" style="flex:1;padding:48px;text-align:center">
+            <i class="fa-solid fa-triangle-exclamation" style="font-size:32px;color:var(--op-danger);margin-bottom:14px;display:block"></i>
+            <h3 style="font-family:var(--font-display);font-size:18px;font-weight:700;color:var(--op-navy);margin-bottom:8px">Unable to Load Tab Data</h3>
+            <p style="color:var(--op-text-muted);font-size:12.5px;max-width:420px;margin:0 auto 20px">${this.esc(err.message || "An unexpected error occurred while fetching information from the server.")}</p>
+            <button onclick="FinfitApp.loadTab('${tabId}')" class="op-btn">
+              <i class="fa-solid fa-rotate-right" style="margin-right:6px"></i>Retry
+            </button>
+          </div>
+        `;
+      }
       this.showToast(`Error loading tab: ${err.message || "Request failed"}`, "danger");
     }
-    this.refreshContentScrollbar();
+    if (this.activeTab === tabId && this._tabRenderSeq === currentSeq) {
+      this.refreshContentScrollbar();
+    }
   },
 
   /* ==================== CUSTOM CONTENT SCROLLBAR ====================
@@ -1398,25 +1476,27 @@ const FinfitApp = {
 
   /* ==================== ADMIN OVERVIEW ==================== */
 
-  async renderAdminOverview() {
+  async renderAdminOverview(seq) {
     const viewContainer = document.getElementById("view-container");
     if (!viewContainer) return;
 
     const res = await FinfitAPI.fetchAdminDashboard();
+    if (this.activeTab !== "admin-overview" || (seq && this._tabRenderSeq !== seq)) return;
     if (res && res.success === false) {
       throw new Error(res.error || "Failed to load dashboard overview data");
     }
 
     const tfRes = await FinfitAPI.fetchTimeframeData(this.activeTimeframe);
+    if (this.activeTab !== "admin-overview" || (seq && this._tabRenderSeq !== seq)) return;
     if (tfRes && tfRes.success === false) {
       throw new Error(tfRes.error || "Failed to load revenue timeframe data");
     }
 
     let data = {
-      totalCustomers: res?.data?.totalCustomers ?? 142,
-      totalRevenue: res?.data?.totalRevenue ?? 284500,
-      pendingCommissionPayout: res?.data?.pendingCommissionPayout ?? 18200,
-      serviceRequests: res?.data?.serviceRequests || { total: 48, completed: 34, pending: 11, processing: 3, rejected: 0 }
+      totalCustomers: res?.data?.totalCustomers ?? 0,
+      totalRevenue: res?.data?.totalRevenue ?? 0,
+      pendingCommissionPayout: res?.data?.pendingCommissionPayout ?? 0,
+      serviceRequests: res?.data?.serviceRequests || { total: 0, completed: 0, pending: 0, processing: 0, rejected: 0 }
     };
 
     let tfData = {
@@ -1434,10 +1514,13 @@ const FinfitApp = {
     let activeKiosks = 0, totalKiosks = 0;
     try {
       const kRes = await FinfitAPI.fetchKiosks();
+      if (this.activeTab !== "admin-overview" || (seq && this._tabRenderSeq !== seq)) return;
       const kiosks = Array.isArray(kRes?.data) ? kRes.data : (kRes?.data?.items || []);
       totalKiosks = kiosks.length;
       activeKiosks = kiosks.filter(k => k.status !== 'OFFLINE').length;
     } catch (e) { /* stat card just shows 0 — non-fatal */ }
+
+    if (this.activeTab !== "admin-overview" || (seq && this._tabRenderSeq !== seq)) return;
 
     const subEl = document.getElementById("op-pagehead-sub");
     if (subEl) subEl.innerText = `Reporting period ${tfData.periodLabel || 'This Month'} · ${(data.serviceRequests?.total || 0)} total requests · Last updated ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}, ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
@@ -1615,10 +1698,11 @@ const FinfitApp = {
 
   /* ==================== ADMIN INVOICE GENERATOR ==================== */
 
-  async renderAdminCustomers() {
+  async renderAdminCustomers(seq) {
     const res = await FinfitAPI.fetchCustomers();
-    this._allCustomersCache = res.data.items || res.data;
-    this.renderAdminCustomersGrid();
+    if (this.activeTab !== "admin-customers" || (seq && this._tabRenderSeq !== seq)) return;
+    this._allCustomersCache = (res && (res.data?.items || res.data)) || [];
+    this.renderAdminCustomersGrid(seq);
   },
 
   filterAdminCustomers(term) {
@@ -1626,8 +1710,10 @@ const FinfitApp = {
     this.renderAdminCustomersGrid();
   },
 
-  renderAdminCustomersGrid() {
+  renderAdminCustomersGrid(seq) {
+    if (this.activeTab !== "admin-customers" || (seq && this._tabRenderSeq !== seq)) return;
     const viewContainer = document.getElementById("view-container");
+    if (!viewContainer) return;
     const term = (this._customersSearch || "").trim().toLowerCase();
     const all = this._allCustomersCache || [];
     const customers = term
@@ -3204,7 +3290,8 @@ const FinfitApp = {
 
   /* ==================== ADMIN INVOICE GENERATOR & REGISTER VIEW ==================== */
 
-  async renderAdminInvoices() {
+  async renderAdminInvoices(seq) {
+    if (!this.isTabActive("admin-invoices", seq)) return;
     const viewContainer = document.getElementById("view-container");
     let invoices = [];
     let stats = { totalBilled: 0, totalPaid: 0, totalDues: 0, totalInvoices: 0 };
@@ -3212,17 +3299,21 @@ const FinfitApp = {
     try {
       if (window.FinfitAPI && window.FinfitAPI.fetchInvoices) {
         const invRes = await window.FinfitAPI.fetchInvoices();
+        if (!this.isTabActive("admin-invoices", seq)) return;
         invoices = Array.isArray(invRes.data) ? invRes.data : (invRes.data?.items || []);
       }
     } catch (e) {
+      if (!this.isTabActive("admin-invoices", seq)) return;
       console.warn("Could not load invoices data:", e);
     }
 
+    if (!this.isTabActive("admin-invoices", seq)) return;
     stats.totalInvoices = invoices.length;
     stats.totalBilled = invoices.reduce((sum, i) => sum + Number(i.totalAmount || 0), 0);
     stats.totalPaid = invoices.reduce((sum, i) => sum + Number(i.amountPaid || 0), 0);
     stats.totalDues = Math.max(0, stats.totalBilled - stats.totalPaid);
 
+    if (!viewContainer) return;
     viewContainer.innerHTML = `
       <div style="display:flex; flex-direction:column; gap:20px; width:100%">
         
@@ -3266,7 +3357,7 @@ const FinfitApp = {
               <button onclick="FinfitApp.openFullInvoiceGeneratorModal('', 'Direct Client', '', '')" class="op-btn">
                 <i class="fa-solid fa-file-circle-plus" style="margin-right:6px"></i>Create Bill
               </button>
-              <button onclick="FinfitApp.renderAdminInvoices()" class="op-btn op-sec" title="Refresh Invoices">
+              <button onclick="FinfitApp.loadTab('admin-invoices')" class="op-btn op-sec" title="Refresh Invoices">
                 <i class="fa-solid fa-rotate-right"></i>
               </button>
             </div>
@@ -3614,26 +3705,31 @@ const FinfitApp = {
     }
   },
 
-  async renderAdminRequests() {
+  async renderAdminRequests(seq) {
+    if (!this.isTabActive("admin-requests", seq)) return;
     const viewContainer = document.getElementById("view-container");
     try {
       const res = await FinfitAPI.fetchRequests();
+      if (!this.isTabActive("admin-requests", seq)) return;
       this._allRequestsCache = Array.isArray(res.data) ? res.data : (res.data?.items || []);
-      this.renderAdminRequestsTable();
+      this.renderAdminRequestsTable(seq);
     } catch (err) {
+      if (!this.isTabActive("admin-requests", seq)) return;
       console.error("renderAdminRequests failed:", err);
-      viewContainer.innerHTML = `
-        <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger);font-size:12.5px">
-          <i class="fa-solid fa-triangle-exclamation" style="font-size:28px;margin-bottom:10px;display:block"></i>
-          Could not load service requests.
-        </div>
-      `;
+      if (viewContainer) {
+        viewContainer.innerHTML = `
+          <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger);font-size:12.5px">
+            <i class="fa-solid fa-triangle-exclamation" style="font-size:28px;margin-bottom:10px;display:block"></i>
+            Could not load service requests.
+          </div>
+        `;
+      }
     }
   },
 
   setRequestsFilter(filter) {
     this._requestsFilter = filter;
-    this.renderAdminRequestsTable();
+    this.renderAdminRequestsTable(this._tabRenderSeq);
   },
 
   requestStatusPillStyle(norm) {
@@ -3644,8 +3740,10 @@ const FinfitApp = {
       : 'background:#F8FAFC;color:#334155;border:1px solid #E2E8F0;font-weight:600';
   },
 
-  renderAdminRequestsTable() {
+  renderAdminRequestsTable(seq) {
+    if (!this.isTabActive("admin-requests", seq)) return;
     const viewContainer = document.getElementById("view-container");
+    if (!viewContainer) return;
     const requests = this._allRequestsCache || [];
     const filter = this._requestsFilter || "ALL";
 
@@ -3753,28 +3851,35 @@ const FinfitApp = {
     this.loadTab("admin-request-detail");
   },
 
-  async renderRequestDetail() {
+  async renderRequestDetail(seq) {
+    if (!this.isTabActive("admin-request-detail", seq)) return;
     const viewContainer = document.getElementById("view-container");
     if (!this.selectedRequestId) {
-      viewContainer.innerHTML = `
-        <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-text-muted)">
-          <i class="fa-solid fa-folder-open" style="font-size:32px;margin-bottom:12px;display:block"></i>
-          No service request selected.
-          <div style="margin-top:16px"><button onclick="FinfitApp.loadTab('admin-requests')" class="op-btn">Return to Requests</button></div>
-        </div>
-      `;
+      if (!this.isTabActive("admin-request-detail", seq)) return;
+      if (viewContainer) {
+        viewContainer.innerHTML = `
+          <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-text-muted)">
+            <i class="fa-solid fa-folder-open" style="font-size:32px;margin-bottom:12px;display:block"></i>
+            No service request selected.
+            <div style="margin-top:16px"><button onclick="FinfitApp.loadTab('admin-requests')" class="op-btn">Return to Requests</button></div>
+          </div>
+        `;
+      }
       return;
     }
 
     const res = await FinfitAPI.getRequestById(this.selectedRequestId);
+    if (!this.isTabActive("admin-request-detail", seq)) return;
     if (!res || !res.success || !res.data) {
-      viewContainer.innerHTML = `
-        <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger)">
-          <i class="fa-solid fa-triangle-exclamation" style="font-size:32px;margin-bottom:12px;display:block"></i>
-          Could not load details for request #${this.esc(this.selectedRequestId)}.
-          <div style="margin-top:16px"><button onclick="FinfitApp.loadTab('admin-requests')" class="op-btn op-sec">Return to Requests</button></div>
-        </div>
-      `;
+      if (viewContainer) {
+        viewContainer.innerHTML = `
+          <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger)">
+            <i class="fa-solid fa-triangle-exclamation" style="font-size:32px;margin-bottom:12px;display:block"></i>
+            Could not load details for request #${this.esc(this.selectedRequestId)}.
+            <div style="margin-top:16px"><button onclick="FinfitApp.loadTab('admin-requests')" class="op-btn op-sec">Return to Requests</button></div>
+          </div>
+        `;
+      }
       return;
     }
 
@@ -4066,30 +4171,37 @@ const FinfitApp = {
 
   /* ==================== ADMIN MANAGEMENT SECTIONS & MODALS ==================== */
 
-  async renderAdminUsers() {
+  async renderAdminUsers(seq) {
+    if (!this.isTabActive("admin-users", seq)) return;
     const viewContainer = document.getElementById("view-container");
     try {
       const res = await FinfitAPI.fetchUsers();
+      if (!this.isTabActive("admin-users", seq)) return;
       this._allUsersCache = Array.isArray(res.data) ? res.data : (res.data?.items || []);
-      this.renderAdminUsersTable();
+      this.renderAdminUsersTable(seq);
     } catch (err) {
+      if (!this.isTabActive("admin-users", seq)) return;
       console.error("renderAdminUsers failed:", err);
-      viewContainer.innerHTML = `
-        <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger);font-size:12.5px">
-          <i class="fa-solid fa-triangle-exclamation" style="font-size:28px;margin-bottom:10px;display:block"></i>
-          Could not load user accounts.
-        </div>
-      `;
+      if (viewContainer) {
+        viewContainer.innerHTML = `
+          <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger);font-size:12.5px">
+            <i class="fa-solid fa-triangle-exclamation" style="font-size:28px;margin-bottom:10px;display:block"></i>
+            Could not load user accounts.
+          </div>
+        `;
+      }
     }
   },
 
   setUsersFilter(filter) {
     this._usersFilter = filter;
-    this.renderAdminUsersTable();
+    this.renderAdminUsersTable(this._tabRenderSeq);
   },
 
-  renderAdminUsersTable() {
+  renderAdminUsersTable(seq) {
+    if (!this.isTabActive("admin-users", seq)) return;
     const viewContainer = document.getElementById("view-container");
+    if (!viewContainer) return;
     const users = this._allUsersCache || [];
     const filter = this._usersFilter || "ALL";
     const filtered = filter === "ALL" ? users : users.filter(u => (u.role || 'CUSTOMER') === filter);
@@ -4244,30 +4356,37 @@ const FinfitApp = {
     this.renderAdminUsers();
   },
 
-  async renderAdminKiosks() {
+  async renderAdminKiosks(seq) {
+    if (!this.isTabActive("admin-kiosks", seq)) return;
     const viewContainer = document.getElementById("view-container");
     try {
       const res = await FinfitAPI.fetchKiosks();
+      if (!this.isTabActive("admin-kiosks", seq)) return;
       this._allKiosksCache = Array.isArray(res.data) ? res.data : (res.data?.items || []);
-      this.renderAdminKiosksGrid();
+      this.renderAdminKiosksGrid(seq);
     } catch (err) {
+      if (!this.isTabActive("admin-kiosks", seq)) return;
       console.error("renderAdminKiosks failed:", err);
-      viewContainer.innerHTML = `
-        <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger);font-size:12.5px">
-          <i class="fa-solid fa-shop-slash" style="font-size:28px;margin-bottom:10px;display:block"></i>
-          Could not load kiosks data.
-        </div>
-      `;
+      if (viewContainer) {
+        viewContainer.innerHTML = `
+          <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger);font-size:12.5px">
+            <i class="fa-solid fa-shop-slash" style="font-size:28px;margin-bottom:10px;display:block"></i>
+            Could not load kiosks data.
+          </div>
+        `;
+      }
     }
   },
 
   setKiosksFilter(filter) {
     this._kiosksFilter = filter;
-    this.renderAdminKiosksGrid();
+    this.renderAdminKiosksGrid(this._tabRenderSeq);
   },
 
-  renderAdminKiosksGrid() {
+  renderAdminKiosksGrid(seq) {
+    if (!this.isTabActive("admin-kiosks", seq)) return;
     const viewContainer = document.getElementById("view-container");
+    if (!viewContainer) return;
     const kiosks = this._allKiosksCache || [];
     const filter = this._kiosksFilter || "ALL";
     const filtered = filter === "ALL" ? kiosks : kiosks.filter(k => (filter === "ONLINE" ? k.status !== 'OFFLINE' : k.status === 'OFFLINE'));
@@ -4527,40 +4646,48 @@ const FinfitApp = {
     }
   },
 
-  async renderAdminServices() {
+  async renderAdminServices(seq) {
+    if (!this.isTabActive("admin-services", seq)) return;
     const viewContainer = document.getElementById("view-container");
     try {
       const res = await FinfitAPI.fetchServices();
+      if (!this.isTabActive("admin-services", seq)) return;
       this._allServicesCache = Array.isArray(res.data) ? res.data : (res.data?.items || []);
-      this.renderAdminServicesGrid();
+      await this.renderAdminServicesGrid(seq);
     } catch (err) {
+      if (!this.isTabActive("admin-services", seq)) return;
       console.error("renderAdminServices failed:", err);
-      viewContainer.innerHTML = `
-        <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger);font-size:12.5px">
-          <i class="fa-solid fa-triangle-exclamation" style="font-size:28px;margin-bottom:10px;display:block"></i>
-          Could not load services catalogue.
-        </div>
-      `;
+      if (viewContainer) {
+        viewContainer.innerHTML = `
+          <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger);font-size:12.5px">
+            <i class="fa-solid fa-triangle-exclamation" style="font-size:28px;margin-bottom:10px;display:block"></i>
+            Could not load services catalogue.
+          </div>
+        `;
+      }
     }
   },
 
   setServicesFilter(filter) {
     this._servicesFilter = filter;
-    this.renderAdminServicesGrid();
+    this.renderAdminServicesGrid(this._tabRenderSeq);
   },
 
   setAdminServiceViewMode(mode) {
     this._adminServiceViewMode = mode;
-    this.renderAdminServicesGrid();
+    this.renderAdminServicesGrid(this._tabRenderSeq);
   },
 
-  async renderAdminServicesGrid() {
+  async renderAdminServicesGrid(seq) {
+    if (!this.isTabActive("admin-services", seq)) return;
     const viewContainer = document.getElementById("view-container");
+    if (!viewContainer) return;
     const services = this._allServicesCache || [];
     const viewMode = this._adminServiceViewMode || "single"; // "single" | "bundles"
 
     if (viewMode === "bundles") {
       const bundleRes = await FinfitAPI.fetchSubscriptionBundles();
+      if (!this.isTabActive("admin-services", seq)) return;
       const bundles = bundleRes.data || [];
 
       const subEl = document.getElementById("op-pagehead-sub");
@@ -4831,10 +4958,12 @@ const FinfitApp = {
     this.renderAdminServicesGrid();
   },
 
-  async renderAdminDocuments() {
+  async renderAdminDocuments(seq) {
+    if (!this.isTabActive("admin-documents", seq)) return;
     const viewContainer = document.getElementById("view-container");
     try {
       const res = await FinfitAPI.fetchDocumentTypes();
+      if (!this.isTabActive("admin-documents", seq)) return;
       const docTypes = Array.isArray(res.data) ? res.data : (res.data?.items || []);
 
       const subEl = document.getElementById("op-pagehead-sub");
@@ -4925,10 +5054,12 @@ const FinfitApp = {
     this.renderAdminDocuments();
   },
 
-  async renderAdminOffers() {
+  async renderAdminOffers(seq) {
+    if (!this.isTabActive("admin-offers", seq)) return;
     const viewContainer = document.getElementById("view-container");
     try {
       const res = await FinfitAPI.fetchOffers();
+      if (!this.isTabActive("admin-offers", seq)) return;
       const offers = Array.isArray(res.data) ? res.data : (res.data?.items || []);
       const subEl = document.getElementById("op-pagehead-sub");
       if (subEl) subEl.innerText = "GST rates, promotional coupon codes & discount rules";
@@ -5030,10 +5161,12 @@ const FinfitApp = {
     this.renderAdminOffers();
   },
 
-  async renderAdminWallet() {
+  async renderAdminWallet(seq) {
+    if (!this.isTabActive("admin-wallet", seq)) return;
     const viewContainer = document.getElementById("view-container");
     try {
       const res = await FinfitAPI.fetchCommissions();
+      if (!this.isTabActive("admin-wallet", seq)) return;
       const commissions = Array.isArray(res.data) ? res.data : (res.data?.items || []);
       const totalCommissions = commissions.reduce((sum, c) => sum + (c.amount || 0), 0);
       const subEl = document.getElementById("op-pagehead-sub");
@@ -5227,12 +5360,15 @@ const FinfitApp = {
     else mb.classList.add("opacity-0", "pointer-events-none");
   },
 
-  async renderAgentWorkstation() {
+  async renderAgentWorkstation(seq) {
+    if (!this.isTabActive("agent-workstation", seq)) return;
     this.captureAgentLocation();
     let res = null;
     try {
       res = await FinfitAPI.fetchAgentDashboard();
+      if (!this.isTabActive("agent-workstation", seq)) return;
     } catch (e) {
+      if (!this.isTabActive("agent-workstation", seq)) return;
       console.warn("fetchAgentDashboard fallback used:", e);
     }
     const d = res?.data || {};
@@ -5240,12 +5376,15 @@ const FinfitApp = {
     let requests = [];
     try {
       const reqRes = await FinfitAPI.fetchRequests();
+      if (!this.isTabActive("agent-workstation", seq)) return;
       if (reqRes?.data) {
         requests = reqRes.data.items || reqRes.data || [];
       }
     } catch (e) {
+      if (!this.isTabActive("agent-workstation", seq)) return;
       console.warn("fetchRequests fallback used:", e);
     }
+    if (!this.isTabActive("agent-workstation", seq)) return;
     requests.sort((a, b) => new Date(b.createdAt || Date.now()).getTime() - new Date(a.createdAt || Date.now()).getTime());
 
     const totalServiceRequests = requests.length || d.totalServiceRequests || 11;
@@ -5341,10 +5480,13 @@ const FinfitApp = {
     `;
   },
 
-  async renderAgentLeads() {
+  async renderAgentLeads(seq) {
+    if (!this.isTabActive("agent-leads", seq)) return;
     const res = await FinfitAPI.fetchLeads();
+    if (!this.isTabActive("agent-leads", seq)) return;
     const leads = res.data || [];
     const custRes = await FinfitAPI.fetchCustomers();
+    if (!this.isTabActive("agent-leads", seq)) return;
     const customers = (custRes.data.items || custRes.data || []);
 
     const subEl = document.getElementById("op-pagehead-sub");
@@ -5530,11 +5672,14 @@ const FinfitApp = {
     return true;
   },
 
-  async renderNewRequestForm() {
+  async renderNewRequestForm(seq) {
+    if (!this.isTabActive("agent-new-request", seq)) return;
     const srvRes = await FinfitAPI.fetchServices().catch(() => ({ data: [] }));
+    if (!this.isTabActive("agent-new-request", seq)) return;
     const services = srvRes.data || [];
     const user = FinfitAPI.getCurrentUser();
     const cust = await this.resolveMyCustomer().catch(() => null);
+    if (!this.isTabActive("agent-new-request", seq)) return;
 
     const preselectedServiceId = this.selectedApplyServiceId || "";
     this.selectedApplyServiceId = null;
@@ -5673,10 +5818,13 @@ const FinfitApp = {
   },
 
 
-  async renderAgentWallet() {
+  async renderAgentWallet(seq) {
+    if (!this.isTabActive("agent-wallet", seq)) return;
     const walletRes = await FinfitAPI.fetchAgentWallet();
+    if (!this.isTabActive("agent-wallet", seq)) return;
     const wallet = walletRes?.data || {};
     const comRes = await FinfitAPI.fetchCommissions();
+    if (!this.isTabActive("agent-wallet", seq)) return;
     const commissions = Array.isArray(comRes?.data) ? comRes.data : (comRes?.data?.items || []);
 
     const completedComms = commissions.filter(c => {
@@ -5741,11 +5889,13 @@ const FinfitApp = {
 
   /* ==================== CUSTOMER VIEWS ==================== */
 
-  async renderCustomerMarketplace() {
+  async renderCustomerMarketplace(seq) {
+    if (!this.isTabActive("customer-portal", seq)) return;
     const [srvRes, bundleRes] = await Promise.all([
       FinfitAPI.fetchServices(),
       FinfitAPI.fetchSubscriptionBundles()
     ]);
+    if (!this.isTabActive("customer-portal", seq)) return;
     const allServices = srvRes.data || [];
     const bundles = bundleRes.data || [];
 
@@ -5986,13 +6136,16 @@ const FinfitApp = {
     if (backdrop) backdrop.classList.remove('opacity-0', 'pointer-events-none');
   },
 
-  async renderCustomerRequests() {
+  async renderCustomerRequests(seq) {
+    if (!this.isTabActive("customer-requests", seq)) return;
     let myReqs = [];
     try {
       const reqRes = await FinfitAPI.fetchRequests().catch(() => ({ data: [] }));
+      if (!this.isTabActive("customer-requests", seq)) return;
       const allReqs = (reqRes && (reqRes.data?.items || reqRes.data)) || [];
       const user = FinfitAPI.getCurrentUser();
       const cust = await this.resolveMyCustomer();
+      if (!this.isTabActive("customer-requests", seq)) return;
       if (Array.isArray(allReqs)) {
         // SECURITY: Only show records belonging to this customer. Never fall
         // through to showing all requests regardless of match count.
@@ -6139,23 +6292,28 @@ const FinfitApp = {
     `;
   },
 
-  async renderCustomerInvoices() {
+  async renderCustomerInvoices(seq) {
+    if (!this.isTabActive("customer-invoices", seq)) return;
     let invoices = [];
     const cust = await this.resolveMyCustomer().catch(() => null);
+    if (!this.isTabActive("customer-invoices", seq)) return;
     const currentUser = (typeof FinfitAPI !== 'undefined' && FinfitAPI.getCurrentUser && FinfitAPI.getCurrentUser()) || {};
     const userEmail = (cust && cust.email) || currentUser.email || "";
 
     try {
       if (cust && cust.id) {
         const invRes = await FinfitAPI.fetchInvoices(cust.id).catch(() => ({ data: [] }));
+        if (!this.isTabActive("customer-invoices", seq)) return;
         invoices = (invRes && (invRes.data?.items || invRes.data)) || [];
         if (!Array.isArray(invoices)) invoices = [];
       }
     } catch (err) {
+      if (!this.isTabActive("customer-invoices", seq)) return;
       console.warn("renderCustomerInvoices error:", err);
       invoices = [];
     }
 
+    if (!this.isTabActive("customer-invoices", seq)) return;
     // Database is source of truth: mockDB.invoices fallback eliminated.
     this._customerInvoices = invoices;
 
@@ -6428,16 +6586,19 @@ const FinfitApp = {
     }
   },
 
-  async renderCustomerVault() {
+  async renderCustomerVault(seq) {
+    if (!this.isTabActive("customer-vault", seq)) return;
     let deliverables = [];
     let cust = null;
     try {
       const user = FinfitAPI.getCurrentUser();
       cust = await this.resolveMyCustomer().catch(() => null);
+      if (!this.isTabActive("customer-vault", seq)) return;
       const [reqRes, vaultRes] = await Promise.all([
         FinfitAPI.fetchRequests().catch(() => ({ data: [] })),
         FinfitAPI.fetchClientDeliveryVault(cust ? cust.id : null).catch(() => ({ data: [] }))
       ]);
+      if (!this.isTabActive("customer-vault", seq)) return;
 
       const allReqs = (reqRes && (reqRes.data?.items || reqRes.data)) || [];
       if (Array.isArray(allReqs)) {

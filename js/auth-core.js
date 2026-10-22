@@ -226,33 +226,48 @@
           headers['Authorization'] = `Bearer ${session.access_token}`;
         }
 
+        // Primary: Authoritative server-side update via /api/auth/password
         let result = null;
-        let backendError = null;
+        let serverAttempted = false;
         try {
           result = await request('/api/auth/password', {
             method: 'POST',
             headers,
             body: JSON.stringify({ password })
           });
+          serverAttempted = true;
         } catch (err) {
-          backendError = err;
+          // If server returned a client/policy error (4xx: invalid length, unauthorized, rate limit),
+          // treat as definitive authoritative rejection. Never bypass with client SDK fallback.
+          if (err.status && err.status >= 400 && err.status < 500) {
+            throw err;
+          }
+          // Server was unreachable (network error or 5xx)
+          serverAttempted = false;
         }
 
-        let clientError = null;
-        let clientSuccess = false;
-        if (client?.auth?.updateUser) {
+        // Authoritative server outcome succeeded: clean local state and return immediately.
+        // DO NOT invoke client.auth.updateUser — prevents duplicate calls and race conditions.
+        if (result?.success) {
+          clear();
+          await client?.auth?.signOut?.({ scope: 'local' })?.catch(() => null);
+          return { success: true, ...(result || {}) };
+        }
+
+        // Fallback: only if server was unreachable and client has an active recovery session
+        if (!serverAttempted && client?.auth?.updateUser) {
           const { data, error } = await client.auth.updateUser({ password });
-          if (!error && data?.user) clientSuccess = true;
-          else if (error) clientError = error;
+          if (error) {
+            throw new Error(error.message || 'Unable to update password. Please request a new reset link.');
+          }
+          if (data?.user) {
+            clear();
+            await client.auth.signOut({ scope: 'local' }).catch(() => null);
+            return { success: true, requiresLogin: true };
+          }
         }
 
-        if (!result?.success && !clientSuccess) {
-          throw new Error(backendError?.message || clientError?.message || 'Unable to update password. Please request a new reset link.');
-        }
-
-        clear();
-        await client?.auth?.signOut?.({ scope: 'local' })?.catch(() => null);
-        return { success: true, ...(result || {}) };
+        throw new Error('Unable to update password. Please request a new reset link.');
       }),
       resendVerification: email => guarded(() => request('/api/auth/resend', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })),
       changeRegistrationEmail: email => guarded(() => request('/api/auth/change-registration-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })),

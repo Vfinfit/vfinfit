@@ -228,3 +228,77 @@ test('8. Replay & Expiration: Already-used recovery link is rejected with otp_ex
   const loc2 = res2.headers.get('location');
   assert.ok(loc2.includes('error=access_denied') || loc2.includes('otp_expired'), 'Second use must return access_denied / otp_expired');
 });
+
+test('9. Password Policy Boundaries: Strict 8-128 chars enforcement on server', async t => {
+  const { post } = await createServerHarness(t);
+  const authHeader = { Authorization: 'Bearer valid-test-access-token' };
+
+  // 7 chars: must be rejected
+  const res7 = await post('password', { password: 'Pass12!' }, authHeader);
+  assert.equal(res7.status, 400);
+
+  // Exactly 8 chars: accepted
+  const res8 = await post('password', { password: 'Pass123!' }, authHeader);
+  assert.equal(res8.status, 200);
+
+  // Exactly 128 chars: accepted
+  const pass128 = 'A'.repeat(127) + '!';
+  const res128 = await post('password', { password: pass128 }, authHeader);
+  assert.equal(res128.status, 200);
+
+  // 129 chars: must be rejected
+  const pass129 = 'A'.repeat(128) + '!';
+  const res129 = await post('password', { password: pass129 }, authHeader);
+  assert.equal(res129.status, 400);
+
+  // Unicode and special symbols: accepted
+  const resUnicode = await post('password', { password: 'P@$$wørd_Secure_123!✓' }, authHeader);
+  assert.equal(resUnicode.status, 200);
+});
+
+test('10. Server-Authoritative Identity: Server ignores forged client user IDs and derives identity strictly from token', async t => {
+  const { post, calls } = await createServerHarness(t, { user: { id: 'legit-user-id', role: 'CUSTOMER' }, customer: { id: 'c1', userId: 'legit-user-id' } });
+  
+  // Attacker attempts to forge target userId in request body
+  const res = await post('password', {
+    password: 'AttackerNewPassword123!',
+    userId: 'victim-user-id',
+    id: 'victim-user-id'
+  }, {
+    Authorization: 'Bearer valid-test-access-token'
+  });
+
+  assert.equal(res.status, 200);
+  const userPut = calls.find(([path, opts]) => path === '/auth/v1/user' && opts.method === 'PUT');
+  assert.ok(userPut, 'Server must process update for token identity');
+  // Verified that the server did not call any victim user id endpoint
+  const victimCall = calls.find(([path]) => String(path).includes('victim-user-id'));
+  assert.equal(victimCall, undefined, 'Server must never target a client-supplied user ID');
+});
+
+test('11. Secret Exposure Protection: Frontend files and public anon client do NOT contain service-role secret keys', async t => {
+  const fs = require('fs');
+  const path = require('path');
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) return;
+
+  const filesToCheck = [
+    'website/src/services/supabaseAuth.js',
+    'website/src/new-site/ClientAccess.jsx',
+    'website/src/new-site/NewWebsite.jsx',
+    'js/auth-core.js',
+    'dashboard/js/auth-core.js',
+    'website/public/js/auth-core.js'
+  ];
+
+  for (const relPath of filesToCheck) {
+    const fullPath = path.resolve(__dirname, '..', relPath);
+    if (fs.existsSync(fullPath)) {
+      const content = fs.readFileSync(fullPath, 'utf8');
+      assert.ok(!content.includes(serviceKey), `${relPath} must not contain service-role key`);
+      assert.ok(!content.includes('service_role'), `${relPath} must not contain service_role token`);
+      assert.ok(!content.includes('sb_secret_'), `${relPath} must not contain sb_secret_ prefix`);
+    }
+  }
+});
+
