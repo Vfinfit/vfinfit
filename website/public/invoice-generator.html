@@ -191,6 +191,7 @@
 
     <div class="actions">
       <button class="btn" onclick="window.print()">Print / Save PDF</button>
+      <button class="btn secondary" onclick="downloadServerPdf()">Download Canonical PDF</button>
     </div>
   </div>
 
@@ -609,26 +610,71 @@ async function loadCanonicalInvoice() {
       const res = await fetch(`${apiHost}/api/invoices/${encodeURIComponent(refId)}`);
       if (res.ok) {
         const inv = await res.json();
-        if (inv && inv.invoice_id) {
+        if (inv && (inv.invoice_id || inv.number || inv.id)) {
           authoritativeFinancials = inv;
-          document.getElementById("invNo").value = inv.invoice_id;
+          document.getElementById("invNo").value = inv.number || inv.invoice_id || inv.id;
           if (inv.issued_date) document.getElementById("invDate").value = inv.issued_date;
 
           const client = inv.customer || inv.client || {};
           if (client.name) document.getElementById("buyerName").value = client.name;
           if (client.address) document.getElementById("buyerAddr").value = client.address;
+          if (client.city && document.getElementById("buyerCity")) document.getElementById("buyerCity").value = client.city;
+          if ((client.pincode || client.pin) && document.getElementById("buyerPin")) document.getElementById("buyerPin").value = client.pincode || client.pin;
           if (client.phone) document.getElementById("buyerMobile").value = client.phone;
           if (client.state) document.getElementById("buyerState").value = client.state;
 
           const b = inv.billed || {};
-          if (b.discount) document.getElementById("discount").value = b.discount;
-          const desc = inv.service?.name || inv.service_name || "Tax & Compliance Filing";
-          items = [{ desc, hsn: "998311", qty: 1, unit: "NOS", rate: b.base_fee || b.subtotal || 0 }];
+          if (b.discount != null) document.getElementById("discount").value = b.discount;
+          if (b.round_off != null && document.getElementById("roundOff")) document.getElementById("roundOff").value = b.round_off;
+
+          if (inv.financials && inv.financials.total_paid != null) {
+            document.getElementById("paid").value = inv.financials.total_paid;
+          } else if (inv.paid != null) {
+            document.getElementById("paid").value = inv.paid;
+          }
+
+          if (Array.isArray(inv.items) && inv.items.length > 0) {
+            items = inv.items.map(it => ({
+              desc: it.description || it.desc || "Service / Product",
+              hsn: it.hsn || it.hsn_sac || "998311",
+              qty: Number(it.quantity || it.qty) || 1,
+              unit: it.unit || "NOS",
+              rate: Number(it.rate != null ? it.rate : (it.unit_minor ? it.unit_minor / 100 : 0))
+            }));
+          } else {
+            const desc = inv.service?.name || inv.service_name || "Tax & Compliance Filing";
+            items = [{ desc, hsn: "998311", qty: 1, unit: "NOS", rate: b.base_fee || b.subtotal || 0 }];
+          }
         }
       }
     } catch (e) {
       console.warn("Could not fetch canonical invoice:", e);
     }
+  }
+}
+
+async function downloadServerPdf() {
+  const params = new URLSearchParams(window.location.search);
+  const refId = params.get("invoice_id") || params.get("invoiceId") || params.get("id") || document.getElementById("invNo").value;
+  if (!refId) return window.print();
+  try {
+    const apiHost = window.location.origin.includes("localhost") || window.location.origin.includes("127.0.0.1")
+      ? (window.location.port === "3000" ? "" : "http://localhost:3000")
+      : (window.location.hostname.includes("vercel.app") ? "" : "https://finfit-agent.vercel.app");
+    const res = await fetch(`${apiHost}/api/portal/invoices/${encodeURIComponent(refId)}/pdf`, { credentials: "include" });
+    if (!res.ok) throw new Error("Could not download canonical PDF.");
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Invoice_${refId}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (err) {
+    console.warn("Server PDF fallback to window.print:", err);
+    window.print();
   }
 }
 </script>

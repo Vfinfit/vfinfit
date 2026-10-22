@@ -1752,6 +1752,69 @@ async function canonicalGetInvoiceById(idOrNumber) {
   if (!rawId) throw new Error("Invoice identifier is required.");
 
   if (LIVE) {
+    // 0. Primary check: authoritative billing_invoices table
+    try {
+      let bInvoices = [];
+      if (/^[0-9a-f-]{36}$/i.test(rawId)) {
+        bInvoices = await sb(`billing_invoices?select=*&id=eq.${rawId}`);
+      }
+      if (!bInvoices.length) {
+        bInvoices = await sb(`billing_invoices?select=*&number=eq.${encodeURIComponent(rawId)}`);
+      }
+      if (bInvoices.length > 0) {
+        const inv = bInvoices[0];
+        const receipts = await sb(`billing_receipts?select=*&invoice_id=eq.${inv.id}&order=created_at.asc`).catch(() => []);
+        const paidMinor = receipts.reduce((sum, r) => sum + Number(r.amount_minor || 0), 0);
+        const subtotal = Number(inv.subtotal_minor || 0) / 100;
+        const discount = Number(inv.discount_minor || 0) / 100;
+        const tax = Number(inv.tax_minor || 0) / 100;
+        const total = Number(inv.total_minor || 0) / 100;
+        const paid = paidMinor / 100;
+        const balance = Math.max(0, total - paid);
+
+        const snap = {
+          invoice_id: inv.number || inv.id,
+          id: inv.id,
+          number: inv.number,
+          issued_date: String(inv.created_at || '').slice(0, 10),
+          customer: {
+            name: inv.customer_snapshot?.name || 'Valued Client',
+            email: inv.customer_snapshot?.email || '',
+            phone: inv.customer_snapshot?.phone || '',
+            address: inv.customer_snapshot?.address || '',
+            city: inv.customer_snapshot?.city || '',
+            pincode: inv.customer_snapshot?.pincode || inv.customer_snapshot?.pin || '',
+            state: inv.customer_snapshot?.state || 'Bihar'
+          },
+          items: (inv.items || []).map(it => ({
+            desc: it.description,
+            description: it.description,
+            hsn: it.hsn_sac || it.hsn || '998311',
+            qty: it.quantity || 1,
+            unit: it.unit || 'NOS',
+            rate: it.unit_minor ? it.unit_minor / 100 : (it.rate || 0),
+            amount: it.amount || (it.quantity * ((it.unit_minor ? it.unit_minor / 100 : it.rate) || 0))
+          })),
+          billed: {
+            subtotal,
+            discount,
+            tax,
+            total,
+            base_fee: subtotal
+          },
+          financials: {
+            total_amount: total,
+            total_paid: paid,
+            balance_due: balance,
+            payment_status: balance <= 0 ? 'PAID' : (paid > 0 ? 'PARTIAL' : 'UNPAID')
+          },
+          receipts
+        };
+        snap.client = snap.customer;
+        return snap;
+      }
+    } catch (e) { /* ignore and fallback */ }
+
     let shortMatch = null;
     const invMatch = rawId.match(/^INV-[0-9]{4}-([A-Z0-9]{4,8})$/i);
     if (invMatch) {

@@ -756,9 +756,21 @@ app.post("/api/send-invoice-email", requireStaffAuth, wrap(async (req, res) => {
 
   const recipientName = clients[0]?.full_name || customerName || "Valued Client";
   const { subject, html } = invoiceEmailTemplate({ customerName: recipientName, invoiceNo: inv.invoice_number || invoiceNo });
-  const attachments = (pdfBase64 && String(pdfBase64).length > 20)
-    ? [{ filename: `${inv.invoice_number || invoiceNo}.pdf`, content: pdfBase64 }]
-    : [];
+  
+  let pdfBuffer = null;
+  try {
+    const { buildCanonicalInvoiceData, generateCanonicalInvoicePdf } = require('./canonical-invoice');
+    const canonicalData = await buildCanonicalInvoiceData(inv.id || invoiceNo).catch(() => null);
+    if (canonicalData) {
+      pdfBuffer = await generateCanonicalInvoicePdf(canonicalData).catch(() => null);
+    }
+  } catch (_) {}
+
+  const attachments = pdfBuffer
+    ? [{ filename: `${inv.invoice_number || invoiceNo}.pdf`, content: pdfBuffer.toString('base64') }]
+    : (pdfBase64 && String(pdfBase64).length > 20)
+      ? [{ filename: `${inv.invoice_number || invoiceNo}.pdf`, content: pdfBase64 }]
+      : [];
 
   const sent = await sendEmail(authoritativeEmail, subject, html, attachments);
 

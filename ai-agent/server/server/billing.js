@@ -25,8 +25,8 @@ function installBilling(app,{wrap,store,ownRequest}) {
     await store.call('/rest/v1/portal_notifications?on_conflict=event_key',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify({event_key:eventKey,recipient_user_id:customer[0].userId,event_type:eventType,title,body,request_id:request.id})});
   }
   const base='/api/portal/requests/:id/billing';
-  app.get('/api/portal/invoices/:invoiceId/pdf', wrap(async (req, res) => {
-    const invoiceId = String(req.params.invoiceId || '');
+  const handleInvoicePdfDownload = wrap(async (req, res) => {
+    const invoiceId = String(req.params.invoiceId || req.params.id || '');
     let invoices = await store.rows(`billing_invoices?id=eq.${encodeURIComponent(invoiceId)}&select=*`);
     if (!invoices[0]) {
       invoices = await store.rows(`billing_invoices?number=eq.${encodeURIComponent(invoiceId)}&select=*`);
@@ -41,16 +41,24 @@ function installBilling(app,{wrap,store,ownRequest}) {
         if (!request) return res.status(403).json({ error: 'Access denied.' });
       }
     }
+    const receipts = await store.rows(`billing_receipts?invoice_id=eq.${encodeURIComponent(invoice.id)}&select=*&order=created_at.asc`).catch(() => []);
+    invoice.receipts = receipts;
     const pdf = await require('./billing-pdf').billingPdf(invoice);
     res.set('Content-Type', 'application/pdf');
     res.set('Content-Disposition', 'attachment; filename="' + invoice.number.replace(/[^A-Za-z0-9-]/g, '') + '.pdf"');
     res.send(pdf);
-  }));
+  });
+
+  app.get('/api/portal/invoices/:invoiceId/pdf', handleInvoicePdfDownload);
+  app.get('/api/invoices/:invoiceId/pdf', handleInvoicePdfDownload);
+
   app.get(base+'/:invoiceId/pdf',wrap(async(req,res)=>{
     const request=await ownRequest(req,req.params.id);
     if(!request)return res.status(404).json({error:'Application not found.'});
     const invoices=await store.rows(`billing_invoices?id=eq.${encodeURIComponent(req.params.invoiceId)}&request_id=eq.${request.id}&select=*`);
     if(!invoices[0])return res.status(404).json({error:'Invoice not found.'});
+    const receipts=await store.rows(`billing_receipts?invoice_id=eq.${encodeURIComponent(invoices[0].id)}&select=*&order=created_at.asc`).catch(() => []);
+    invoices[0].receipts = receipts;
     const pdf=await require('./billing-pdf').billingPdf(invoices[0]);
     res.set('Content-Type','application/pdf');res.set('Content-Disposition','attachment; filename="'+invoices[0].number.replace(/[^A-Za-z0-9-]/g,'')+'.pdf"');res.send(pdf);
   }));

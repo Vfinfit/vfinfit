@@ -3463,13 +3463,14 @@ const FinfitApp = {
     const modalContent = document.getElementById("modal-content");
     modalContent.parentElement.className = "op-modal-dialog w-full max-w-4xl overflow-hidden my-2";
 
-    const iframeUrl = `/invoice-generator.html?name=${encodeURIComponent(inv.customerName || 'Direct Client')}&email=${encodeURIComponent(inv.customerEmail || '')}&mobile=${encodeURIComponent(inv.customerPhone || '')}&invNo=${encodeURIComponent(inv.id || 'INV-2026-001')}&invDate=${encodeURIComponent(inv.issuedDate || '30/08/2026')}&amount=${encodeURIComponent(inv.totalAmount || '1768.82')}&desc=${encodeURIComponent(inv.serviceName || 'Tax & Compliance Filing')}`;
+    const iframeUrl = `/invoice-generator.html?invoice_id=${encodeURIComponent(inv.id || '')}&name=${encodeURIComponent(inv.customerName || 'Direct Client')}&email=${encodeURIComponent(inv.customerEmail || '')}&mobile=${encodeURIComponent(inv.customerPhone || '')}&invNo=${encodeURIComponent(inv.invoiceNumber || inv.id || 'INV-2026-001')}&invDate=${encodeURIComponent(inv.issuedDate || '')}&amount=${encodeURIComponent(inv.totalAmount || '')}&desc=${encodeURIComponent(inv.serviceName || 'Tax & Compliance Filing')}`;
 
     const iframeId = "client-invoice-viewer-" + Date.now();
 
     modalContent.innerHTML = `
       <div class="relative w-full h-[90vh] bg-white">
         <div class="absolute top-3 right-4 z-50 flex items-center gap-2">
+          <button onclick="FinfitApp.downloadInvoicePDF('${this.jsArg(inv.id)}')" class="op-btn" style="background:#0f6b5c;color:#fff"><i class="fa-solid fa-file-pdf" style="margin-right:6px"></i>Download Official PDF</button>
           <button onclick="document.getElementById('${iframeId}').contentWindow.print()" class="op-btn"><i class="fa-solid fa-print" style="margin-right:6px"></i>Print / Save PDF</button>
           <button onclick="FinfitApp.closeModal()" class="op-modal-close" style="background:#fff;border:1px solid var(--op-panel-border);width:32px;height:32px">×</button>
         </div>
