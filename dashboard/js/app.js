@@ -639,8 +639,6 @@ const FinfitApp = {
       .subscribe(status => {
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
           console.warn("Service request realtime unavailable; polling fallback remains active.");
-        } else if (status === "SUBSCRIBED") {
-          refresh();
         }
       });
   },
@@ -3506,35 +3504,41 @@ const FinfitApp = {
   /* ==================== OTHER SECTIONS & UTILITY ==================== */
 
   async handleUpdateRequestStatus(requestId, newStatus) {
-    // apiCall() throws on any non-2xx, and this was the first statement in the
-    // function with nothing around it — so whenever the REST backend refused
-    // (401/404/500 from finfit-gamma), the whole handler aborted right here.
-    // No Supabase write, no email, no re-render: pressing Approve or Reject
-    // did visibly nothing. Supabase is the authoritative store for this status,
-    // so a REST failure is advisory only.
-    let restSuccess = false;
-    let portalApproval = false;
-    try {
-      const res = await FinfitAPI.updateRequestStatus(requestId, newStatus);
-      if (res && res.success !== false) {
-        restSuccess = true;
-        portalApproval = res.portalApproval === true;
-      } else if (newStatus === "APPROVED") {
-        this.showToast(res?.error || "Approval could not be completed with an invoice. Please retry.", "danger");
-        return;
+    const triggerEl = (typeof event !== "undefined" && event?.currentTarget) ? event.currentTarget : (document.activeElement?.tagName === "BUTTON" || document.activeElement?.classList?.contains("op-act-link") ? document.activeElement : null);
+    let originalHtml = "";
+    if (triggerEl) {
+      originalHtml = triggerEl.innerHTML;
+      triggerEl.style.pointerEvents = "none";
+      triggerEl.style.opacity = "0.7";
+      if (triggerEl.tagName === "BUTTON") {
+        triggerEl.disabled = true;
+        triggerEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin" style="margin-right:6px"></i>Processing...`;
       }
-    } catch (err) {
-      if (newStatus === "APPROVED") {
-        this.showToast(err.message || "Approval could not be completed with an invoice. Please retry.", "danger");
-        return;
-      }
-      console.warn("REST updateRequestStatus failed; continuing with Supabase:", err);
     }
+    try {
+      let restSuccess = false;
+      let portalApproval = false;
+      try {
+        const res = await FinfitAPI.updateRequestStatus(requestId, newStatus);
+        if (res && res.success !== false) {
+          restSuccess = true;
+          portalApproval = res.portalApproval === true;
+        } else if (newStatus === "APPROVED") {
+          this.showToast(res?.error || "Approval could not be completed with an invoice. Please retry.", "danger");
+          return;
+        }
+      } catch (err) {
+        if (newStatus === "APPROVED") {
+          this.showToast(err.message || "Approval could not be completed with an invoice. Please retry.", "danger");
+          return;
+        }
+        console.warn("REST updateRequestStatus failed; continuing with Supabase:", err);
+      }
 
-    // Approval is an authoritative server transaction that creates the invoice and updates status.
-    if (newStatus === "APPROVED") {
-      if (portalApproval) {
-        this.showToast("Application approved. Invoice generated and sent to client.", "success");
+      // Approval is an authoritative server transaction that creates the invoice and updates status.
+      if (newStatus === "APPROVED") {
+        if (portalApproval) {
+          this.showToast("Application approved. Invoice generated and sent to client.", "success");
         this._allRequestsCache = null;
         if (this.selectedRequestId === requestId) {
           await this.renderRequestDetail();
@@ -3711,7 +3715,17 @@ const FinfitApp = {
     if (this.activeRole === "AGENT" || this.activeTab === "agent-workstation" || this.activeTab === "kiosk-workstation") {
       await this.renderAgentWorkstation();
     }
-  },
+  } finally {
+    if (triggerEl) {
+      triggerEl.style.pointerEvents = "";
+      triggerEl.style.opacity = "";
+      if (triggerEl.tagName === "BUTTON" && originalHtml) {
+        triggerEl.disabled = false;
+        triggerEl.innerHTML = originalHtml;
+      }
+    }
+  }
+},
 
   async renderAdminRequests(seq) {
     if (!this.isTabActive("admin-requests", seq)) return;
@@ -4226,14 +4240,27 @@ const FinfitApp = {
 
   async handleServiceApplicationSubmit(e, serviceId, price) {
     e.preventDefault();
-    const res = await FinfitAPI.createRequest({ serviceId, amount: price });
-    if (!res.success) {
-      this.showToast(`Submission failed: ${res.error || "unknown error"}`, "danger");
-      return;
+    const submitBtn = e.target?.querySelector('button[type="submit"]') || e.submitter;
+    const originalText = submitBtn ? submitBtn.innerHTML : "";
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="margin-right:6px"></i>Submitting...';
     }
-    this.closeModal();
-    this.showToast("Application submitted successfully!", "success");
-    this.loadTab("customer-requests");
+    try {
+      const res = await FinfitAPI.createRequest({ serviceId, amount: price });
+      if (!res.success) {
+        this.showToast(`Submission failed: ${res.error || "unknown error"}`, "danger");
+        return;
+      }
+      this.closeModal();
+      this.showToast("Application submitted successfully!", "success");
+      this.loadTab("customer-requests");
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+      }
+    }
   },
 
 
@@ -4855,7 +4882,12 @@ const FinfitApp = {
             ${filtered.length === 0 ? `<tr><td colspan="4" style="text-align:center;padding:32px;color:var(--op-text-faint)">No services in this category yet.</td></tr>` : filtered.map(s => `
               <tr>
                 <td class="op-strong">${this.esc(s.name)}</td>
-                <td class="op-amt">${s.price == null ? '—' : '₹' + Number(s.price).toLocaleString()}</td>
+                <td class="op-amt" style="text-align:right;white-space:nowrap">
+                  <div style="display:inline-flex;align-items:center;justify-content:flex-end;gap:8px">
+                    <span id="service-fee-val-${this.esc(s.id)}">${s.price == null ? '—' : '₹' + Number(s.price).toLocaleString('en-IN')}</span>
+                    <button class="op-btn-text" style="font-size:11px;padding:2px 6px;text-decoration:underline;cursor:pointer;color:var(--op-navy);font-weight:600" onclick="FinfitApp.openEditFeeModal('${this.jsArg(s.id)}', '${this.jsArg(s.name)}', ${s.price == null ? 0 : Number(s.price)})">Edit Fee</button>
+                  </div>
+                </td>
                 <td>${this.esc(s.description || 'Professional consultancy service.')}</td>
                 <td><span class="op-status-pill" style="${s.isActive !== false ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-neutral-bg);color:var(--op-neutral);border-color:var(--op-neutral-border)'}">${s.isActive !== false ? 'ACTIVE' : 'INACTIVE'}</span></td>
               </tr>
@@ -4897,18 +4929,179 @@ const FinfitApp = {
 
   async handleCreateServiceSubmit(e) {
     e.preventDefault();
+    const submitBtn = e.target?.querySelector('button[type="submit"]') || e.submitter;
+    const originalText = submitBtn ? submitBtn.innerHTML : "";
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="margin-right:6px"></i>Publishing...';
+    }
     const name = document.getElementById("srv-name").value;
     const price = Number(document.getElementById("srv-price").value);
     const description = document.getElementById("srv-desc").value;
 
-    const res = await FinfitAPI.createService({ name, price, description });
-    if (!res.success) {
-      this.showToast(`Couldn't add service: ${res.error || "unknown error"}`, "danger");
+    try {
+      const res = await FinfitAPI.createService({ name, price, description });
+      if (!res.success) {
+        this.showToast(`Couldn't add service: ${res.error || "unknown error"}`, "danger");
+        return;
+      }
+      this.closeModal();
+      this.showToast(`Service "${name}" added to catalogue!`, "success");
+      this.renderAdminServices();
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+      }
+    }
+  },
+
+  openEditFeeModal(serviceId, serviceName, currentPrice) {
+    const modalContent = document.getElementById("modal-content");
+    if (!modalContent) return;
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden";
+
+    const formattedCurrent = (currentPrice != null && !isNaN(currentPrice) && Number(currentPrice) > 0)
+      ? '₹' + Number(currentPrice).toLocaleString('en-IN')
+      : 'Not set';
+
+    modalContent.innerHTML = `
+      <div class="op-modal-head" style="background:#071747;color:#ffffff;padding:16px 20px;display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <span class="op-modal-title" style="color:#ffffff;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px">
+            <i class="fa-solid fa-indian-rupee-sign" style="color:#38bdf8"></i>Edit Service Fee
+          </span>
+          <div style="font-size:11.5px;color:#94a3b8;margin-top:2px" id="edit-fee-service-name">${this.esc(serviceName)}</div>
+        </div>
+        <button onclick="FinfitApp.closeModal()" class="op-modal-close" style="color:#94a3b8;cursor:pointer"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="edit-fee-form" onsubmit="FinfitApp.handleUpdateServiceFeeSubmit(event, '${this.jsArg(serviceId)}', ${Number(currentPrice) || 0})" class="op-modal-body" style="padding:20px">
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:0.04em">Current Authoritative Fee</div>
+            <div style="font-size:16px;font-weight:800;color:#071747;margin-top:2px" id="edit-fee-current-display">${formattedCurrent}</div>
+          </div>
+          <span class="op-status-pill" style="background:#e0f2fe;color:#0369a1;border-color:#bae6fd;font-size:10px">INR / Standard</span>
+        </div>
+
+        <div class="op-field" style="margin-bottom:14px">
+          <label style="display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:6px">New Fee (₹ INR) *</label>
+          <input type="number" id="edit-fee-price" min="1" max="10000000" step="0.01" placeholder="e.g. 1799" required style="width:100%;padding:9px 12px;border:1.5px solid #cbd5e1;border-radius:6px;font-size:14px;box-sizing:border-box" />
+          <small style="color:#64748b;font-size:11px;margin-top:4px;display:block">Enter positive INR amount. Applies only to future service requests and invoices.</small>
+        </div>
+
+        <div class="op-field" style="margin-bottom:14px">
+          <label style="display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:6px">Reason for Change *</label>
+          <textarea id="edit-fee-reason" rows="3" minlength="2" maxlength="500" placeholder="e.g. Annual pricing revision / Government fee adjustment" required style="width:100%;padding:9px 12px;border:1.5px solid #cbd5e1;border-radius:6px;font-size:13px;resize:vertical;box-sizing:border-box"></textarea>
+          <small style="color:#64748b;font-size:11px;margin-top:4px;display:block">Recorded in administrative audit trail.</small>
+        </div>
+
+        <div id="edit-fee-warning" style="display:none;margin-bottom:14px;padding:10px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;color:#92400e;font-size:11.5px;line-height:1.4">
+          <i class="fa-solid fa-triangle-exclamation" style="margin-right:6px"></i>
+          <span id="edit-fee-warning-text"></span>
+        </div>
+
+        <div style="display:flex;gap:10px;margin-top:18px">
+          <button type="button" onclick="FinfitApp.closeModal()" class="op-btn op-sec" style="flex:1;padding:10px">Cancel</button>
+          <button type="submit" id="edit-fee-submit-btn" class="op-btn" style="flex:1;padding:10px;background:#071747;color:#ffffff">Update Fee</button>
+        </div>
+      </form>
+    `;
+    const backdrop = document.getElementById("modal-backdrop");
+    if (backdrop) backdrop.classList.remove("opacity-0", "pointer-events-none");
+
+    const priceInput = document.getElementById("edit-fee-price");
+    if (priceInput) {
+      priceInput.focus();
+      priceInput.addEventListener("input", () => {
+        const val = Number(priceInput.value);
+        const warnBox = document.getElementById("edit-fee-warning");
+        const warnText = document.getElementById("edit-fee-warning-text");
+        if (!warnBox || !warnText) return;
+        const cur = Number(currentPrice) || 0;
+        if (cur > 0 && val > 0) {
+          if (val >= cur * 2 || (val <= cur * 0.5 && val > 0)) {
+            warnText.textContent = `Notice: New fee (₹${val.toLocaleString('en-IN')}) differs significantly from current fee (${formattedCurrent}). Please confirm before saving.`;
+            warnBox.style.display = "block";
+            return;
+          }
+        }
+        warnBox.style.display = "none";
+      });
+    }
+  },
+
+  async handleUpdateServiceFeeSubmit(e, serviceId, currentPrice) {
+    e.preventDefault();
+    const priceInput = document.getElementById("edit-fee-price");
+    const reasonInput = document.getElementById("edit-fee-reason");
+    const submitBtn = document.getElementById("edit-fee-submit-btn");
+
+    if (!priceInput || !reasonInput) return;
+
+    const rawPrice = priceInput.value.trim();
+    const reason = reasonInput.value.trim();
+
+    if (!/^\d+(\.\d{1,2})?$/.test(rawPrice)) {
+      this.showToast("Fee must be a valid positive number in INR with up to 2 decimal places.", "danger");
       return;
     }
-    this.closeModal();
-    this.showToast(`Service "${name}" added to catalogue!`, "success");
-    this.renderAdminServices();
+
+    const price = Number(rawPrice);
+    if (isNaN(price) || !isFinite(price) || price <= 0 || price > 10000000) {
+      this.showToast("Fee must be a positive amount up to ₹1,00,00,000.", "danger");
+      return;
+    }
+
+    if (reason.length < 2 || reason.length > 500) {
+      this.showToast("Please provide a reason for the fee change (2–500 characters).", "danger");
+      return;
+    }
+
+    // Large price change confirmation check (Section 20)
+    const cur = Number(currentPrice) || 0;
+    if (cur > 0 && (price >= cur * 2 || price <= cur * 0.5)) {
+      const confirmed = window.confirm(`Confirm fee change from ₹${cur.toLocaleString('en-IN')} to ₹${price.toLocaleString('en-IN')}?`);
+      if (!confirmed) return;
+    }
+
+    // Double-click protection: Disable button and show spinner
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="margin-right:6px"></i>Updating...';
+    }
+
+    try {
+      const res = await FinfitAPI.updateServiceFee({ serviceId, price, reason });
+      if (!res || !res.success) {
+        const errorMsg = res?.status === 403
+          ? "You do not have permission to change service fees."
+          : "Unable to update service fee. No changes were saved.";
+        this.showToast(errorMsg, "danger");
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerText = "Update Fee";
+        }
+        return;
+      }
+
+      // Success
+      this.showToast("Service fee updated successfully.", "success");
+      this.closeModal();
+
+      // Refresh authoritative service data via existing tab-rendering pipeline
+      await this.renderAdminServices(this._tabRenderSeq);
+    } catch (err) {
+      console.error("handleUpdateServiceFeeSubmit failed:", err);
+      const msg = err?.status === 403
+        ? "You do not have permission to change service fees."
+        : "Unable to update service fee. No changes were saved.";
+      this.showToast(msg, "danger");
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerText = "Update Fee";
+      }
+    }
   },
 
   openCreateBundleModal() {
@@ -5844,44 +6037,57 @@ const FinfitApp = {
     if (aadhaarInput && !this.validateFileSize(aadhaarInput, 2048)) return;
     if (panInput && !this.validateFileSize(panInput, 2048)) return;
 
-    const selectedOption = serviceSel.options[serviceSel.selectedIndex];
-    const serviceName = selectedOption?.dataset?.name || (selectedOption?.text || '').split("—")[0]?.trim() || "Service Request";
-    const amount = Number(selectedOption?.dataset?.price || 1999);
-
-    const customerPhone = document.getElementById("req-customer-phone") ? document.getElementById("req-customer-phone").value.trim() : null;
-    const customerEmail = document.getElementById("req-customer-email") ? document.getElementById("req-customer-email").value.trim() : null;
-    const aadhaarFileName = aadhaarInput?.files?.[0] ? aadhaarInput.files[0].name : null;
-    const panFileName = panInput?.files?.[0] ? panInput.files[0].name : null;
-
-    const res = await FinfitAPI.createRequest({
-      serviceId: serviceSel.value,
-      serviceName,
-      customerName,
-      customerEmail,
-      customerPhone,
-      amount,
-      dob: document.getElementById("req-dob")?.value || "1995-01-01",
-      aadhaarFileName,
-      panFileName
-      ,notes: document.getElementById("req-notes")?.value.trim() || ''
-    });
-
-    if (!res || (!res.success && !res.data)) {
-      this.showToast(`Request failed: ${res?.error || "unknown error"}`, "danger");
-      return;
+    const submitBtn = e.target?.querySelector('button[type="submit"]') || e.submitter;
+    const originalText = submitBtn ? submitBtn.innerHTML : "";
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="margin-right:6px"></i>Submitting...';
     }
+    try {
+      const selectedOption = serviceSel.options[serviceSel.selectedIndex];
+      const serviceName = selectedOption?.dataset?.name || (selectedOption?.text || '').split("—")[0]?.trim() || "Service Request";
+      const amount = Number(selectedOption?.dataset?.price || 1999);
 
-    this.showToast(`Application for "${serviceName}" submitted! Status: PENDING awaiting Admin approval.`, "success");
+      const customerPhone = document.getElementById("req-customer-phone") ? document.getElementById("req-customer-phone").value.trim() : null;
+      const customerEmail = document.getElementById("req-customer-email") ? document.getElementById("req-customer-email").value.trim() : null;
+      const aadhaarFileName = aadhaarInput?.files?.[0] ? aadhaarInput.files[0].name : null;
+      const panFileName = panInput?.files?.[0] ? panInput.files[0].name : null;
 
-    this._allRequestsCache = null;
+      const res = await FinfitAPI.createRequest({
+        serviceId: serviceSel.value,
+        serviceName,
+        customerName,
+        customerEmail,
+        customerPhone,
+        amount,
+        dob: document.getElementById("req-dob")?.value || "1995-01-01",
+        aadhaarFileName,
+        panFileName,
+        notes: document.getElementById("req-notes")?.value.trim() || ''
+      });
 
-    const currentRole = this.activeRole;
-    if (currentRole === "CUSTOMER") {
-      await this.loadTab("customer-requests");
-    } else if (currentRole === "AGENT") {
-      await this.loadTab("agent-workstation");
-    } else {
-      await this.loadTab("admin-requests");
+      if (!res || (!res.success && !res.data)) {
+        this.showToast(`Request failed: ${res?.error || "unknown error"}`, "danger");
+        return;
+      }
+
+      this.showToast(`Application for "${serviceName}" submitted! Status: PENDING awaiting Admin approval.`, "success");
+
+      this._allRequestsCache = null;
+
+      const currentRole = this.activeRole;
+      if (currentRole === "CUSTOMER") {
+        await this.loadTab("customer-requests");
+      } else if (currentRole === "AGENT") {
+        await this.loadTab("agent-workstation");
+      } else {
+        await this.loadTab("admin-requests");
+      }
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+      }
     }
   },
 

@@ -173,9 +173,17 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
     await complete(res, data.session);
   }));
   app.post('/api/auth/logout', route(async (req, res) => {
-    const token = cookies(req)[ACCESS];
+    const token = cookies(req)[ACCESS] || (/^Bearer\s+(\S+)$/i.exec(req.get('authorization') || '')?.[1]);
     clearSession(res, env);
-    if (token) await identityService.request('/auth/v1/logout?scope=local', { method: 'POST' }, token);
+    if (token) {
+      try {
+        const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
+        if (payload.sub && identityService.invalidateIdentityCache) {
+          identityService.invalidateIdentityCache(payload.sub);
+        }
+      } catch {}
+      await identityService.request('/auth/v1/logout?scope=local', { method: 'POST' }, token).catch(() => null);
+    }
     res.json({ success: true });
   }));
   app.post('/api/auth/mfa/setup', route(async (req, res) => {

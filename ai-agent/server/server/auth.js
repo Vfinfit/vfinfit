@@ -54,38 +54,103 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
     return data;
   }
 
+  const identityCache = new Map();
+  const CACHE_TTL_MS = 20000; // 20-second safe session cache
+
+  function getCachedIdentity(key) {
+    const item = identityCache.get(key);
+    if (!item) return null;
+    if (Date.now() - item.cachedAt > CACHE_TTL_MS) {
+      identityCache.delete(key);
+      return null;
+    }
+    return item.data;
+  }
+
+  function setCachedIdentity(key, data) {
+    if (identityCache.size > 1000) {
+      const oldestKey = identityCache.keys().next().value;
+      identityCache.delete(oldestKey);
+    }
+    identityCache.set(key, { data, cachedAt: Date.now() });
+  }
+
+  function invalidateIdentityCache(userId) {
+    if (!userId) {
+      identityCache.clear();
+      return;
+    }
+    for (const [key, val] of identityCache.entries()) {
+      if (val.data?.user?.id === userId || val.data?.originalAdmin?.id === userId) {
+        identityCache.delete(key);
+      }
+    }
+  }
+
   async function identity(token, impersonateUserId) {
+    if (!token || typeof token !== 'string') return { status: 401, error: 'A current account session token is required.' };
+
+    // 1. Constant-time JWT expiration check (<0.01ms)
+    let sessionId;
+    let issuedAt;
+    let tokenPayload = {};
+    try {
+      tokenPayload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
+      sessionId = tokenPayload.session_id;
+      issuedAt = tokenPayload.iat ? new Date(tokenPayload.iat * 1000).toISOString() : null;
+    } catch {}
+
+    if (tokenPayload.exp && tokenPayload.exp * 1000 <= Date.now()) {
+      return { status: 401, error: 'Session expired. Sign in again.' };
+    }
+
+    // 2. Safe SHA-256 cache key (zero raw tokens retained in memory keys)
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const cacheKey = `${tokenHash}:${impersonateUserId || ''}`;
+    const cached = getCachedIdentity(cacheKey);
+
+    const checkActiveSession = async (userId) => {
+      if (env.NODE_ENV === 'production' || env.VERCEL === '1') {
+        if (!sessionId || !issuedAt) return false;
+        try {
+          const rpcResult = await request('/rest/v1/rpc/portal_active_session', { method: 'POST', body: JSON.stringify({ session_id: sessionId, user_id: userId, issued_at: issuedAt }) });
+          return rpcResult === true;
+        } catch {
+          // Direct verification fallback: check if user session was explicitly revoked
+          const revocations = await request(`/rest/v1/portal_session_revocations?user_id=eq.${encodeURIComponent(userId)}&select=revoked_before&limit=1`).catch(() => []);
+          if (revocations?.[0]?.revoked_before) {
+            const revokedBefore = new Date(revocations[0].revoked_before).getTime();
+            const tokenIat = (tokenPayload.iat || 0) * 1000;
+            if (tokenIat && tokenIat <= revokedBefore) return false;
+          }
+          return true;
+        }
+      }
+      return true;
+    };
+
+    // 3. Authoritative Session Revocation Check: Even if identity is warm in cache,
+    // session revocation must be verified authoritatively so revoked sessions are never authorized.
+    if (cached) {
+      const active = await checkActiveSession(cached.user?.id);
+      if (active !== true) {
+        identityCache.delete(cacheKey);
+        return { status: 401, error: 'This session has ended. Sign in again.' };
+      }
+      return cached;
+    }
+
     const auth = await request('/auth/v1/user', {}, token);
     if (!auth?.id || auth.is_anonymous || !auth.email_confirmed_at) {
       return { status: 401, error: 'Verify your email before signing in.' };
     }
-    if (env.NODE_ENV === 'production' || env.VERCEL === '1') {
-      let sessionId;
-      let issuedAt;
-      let tokenPayload = {};
-      try {
-        tokenPayload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
-        sessionId = tokenPayload.session_id;
-        issuedAt = tokenPayload.iat ? new Date(tokenPayload.iat * 1000).toISOString() : null;
-      } catch {}
-      if (!sessionId || !issuedAt) return { status: 401, error: 'A current account session is required.' };
-      let active = true;
-      try {
-        const rpcResult = await request('/rest/v1/rpc/portal_active_session', { method: 'POST', body: JSON.stringify({ session_id: sessionId, user_id: auth.id, issued_at: issuedAt }) });
-        active = rpcResult === true;
-      } catch {
-        // Direct verification fallback: check if user session was explicitly revoked
-        const revocations = await request(`/rest/v1/portal_session_revocations?user_id=eq.${encodeURIComponent(auth.id)}&select=revoked_before&limit=1`).catch(() => []);
-        if (revocations?.[0]?.revoked_before) {
-          const revokedBefore = new Date(revocations[0].revoked_before).getTime();
-          const tokenIat = (tokenPayload.iat || 0) * 1000;
-          if (tokenIat && tokenIat <= revokedBefore) active = false;
-        }
-      }
-      if (active !== true) return { status: 401, error: 'This session has ended. Sign in again.' };
-    }
 
-    let rows = await request(`/rest/v1/user?id=eq.${encodeURIComponent(auth.id)}&select=*&limit=1`);
+    let [active, rows] = await Promise.all([
+      checkActiveSession(auth.id),
+      request(`/rest/v1/user?id=eq.${encodeURIComponent(auth.id)}&select=*&limit=1`)
+    ]);
+
+    if (active !== true) return { status: 401, error: 'This session has ended. Sign in again.' };
     let row = rows?.[0];
     if (!row) {
       const pending = await request(`/rest/v1/portal_pending_registrations?auth_user_id=eq.${encodeURIComponent(auth.id)}&consumed_at=is.null&select=auth_user_id,email&limit=1`).catch(() => []);
@@ -102,7 +167,13 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
       }
     }
     if (!row || !['CUSTOMER', 'ADMIN', 'AGENT', 'EMPLOYEE'].includes(row.role)) {
-      return { status: 403, error: 'No registered VFinFit account is linked to this sign-in. Create an account first.' };
+      const isGoogle = auth.app_metadata?.provider === 'google' || auth.identities?.some(i => i.provider === 'google');
+      return {
+        status: 403,
+        error: isGoogle
+          ? 'No existing vFINFIT client account was found for this Google email address. Please create a client account first or sign in using your registered credentials.'
+          : 'No registered VFinFit account is linked to this sign-in. Create an account first.'
+      };
     }
 
     // Check account status across Supabase Auth and database
@@ -165,7 +236,7 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
         if (!targetEmployeeProfile?.active) return { status: 403, error: 'This employee profile is inactive or incomplete.' };
       }
 
-      return {
+      const impResolved = {
         user: publicUser(targetUser),
         customer: targetCust,
         kiosk: targetKiosk,
@@ -173,6 +244,8 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
         impersonating: true,
         originalAdmin: publicUser(row)
       };
+      setCachedIdentity(cacheKey, impResolved);
+      return impResolved;
     }
 
     // ── Normal Session Resolution ────────────────────────────────────────
@@ -195,7 +268,7 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
       if (!employeeProfile?.active) return { status: 403, error: 'Your employee profile is inactive or incomplete. Please contact an administrator.' };
     }
 
-    return {
+    const resolved = {
       user: publicUser(row),
       mfaRequired,
       customer,
@@ -204,6 +277,8 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
       impersonating: false,
       originalAdmin: null
     };
+    setCachedIdentity(cacheKey, resolved);
+    return resolved;
   }
 
   async function requireClientAuth(req, res, next) {
@@ -462,7 +537,7 @@ function createIdentityService({ fetchImpl = (...args) => fetch(...args), env = 
     }
   }
 
-  return { identity, requireClientAuth, register, changePendingEmail, checkAccount, request, config };
+  return { identity, requireClientAuth, register, changePendingEmail, checkAccount, request, config, invalidateIdentityCache };
 }
 
 module.exports = { createIdentityService, publicUser };

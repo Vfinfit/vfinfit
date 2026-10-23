@@ -7,6 +7,8 @@ const API_BASE = "/api/v1";
 let currentAuthUser = {};
 let clientPortalCache = null;
 let clientPortalFetchedAt = 0;
+let inFlightPortalPromise = null;
+const CLIENT_PORTAL_CACHE_TTL_MS = 15000;
 // Demo data is opt-in for local UI work only. Hosted builds must fail closed
 // when the backend is unavailable instead of rendering fictional customers,
 // invoices or documents.
@@ -32,10 +34,23 @@ async function portalRequest(path, options = {}) {
 }
 
 async function clientPortal(force = false) {
-  if (!force && clientPortalCache && Date.now() - clientPortalFetchedAt < 5000) return clientPortalCache;
-  clientPortalCache = await portalRequest('/data');
-  clientPortalFetchedAt = Date.now();
-  return clientPortalCache;
+  if (!force && clientPortalCache && (Date.now() - clientPortalFetchedAt < CLIENT_PORTAL_CACHE_TTL_MS)) {
+    return clientPortalCache;
+  }
+  if (!force && inFlightPortalPromise) {
+    return inFlightPortalPromise;
+  }
+  inFlightPortalPromise = (async () => {
+    try {
+      const data = await portalRequest('/data');
+      clientPortalCache = data;
+      clientPortalFetchedAt = Date.now();
+      return data;
+    } finally {
+      inFlightPortalPromise = null;
+    }
+  })();
+  return inFlightPortalPromise;
 }
 
 function portalRequestRow(row) {
@@ -967,6 +982,12 @@ function resolveMock(endpoint, options) {
 window.FinfitAPI = {
   isDemoMode: () => ALLOW_LOCAL_DEMO,
   getCurrentUser: () => currentAuthUser,
+  clearCache: () => {
+    clientPortalCache = null;
+    clientPortalFetchedAt = 0;
+    inFlightPortalPromise = null;
+    currentAuthUser = {};
+  },
   fetchClientPortal: async (force = false) => {
     try { return { success: true, data: await clientPortal(force) }; }
     catch (error) { return { success: false, error: error.message, data: null }; }
@@ -1214,22 +1235,24 @@ window.FinfitAPI = {
     }
 
     try {
-      const custRes = await FinfitAPI.fetchCustomers();
-      const customers = Array.isArray(custRes.data) ? custRes.data : (custRes.data?.items || []);
-      const existingEmails = new Set(usersList.map(u => (u.email || '').toLowerCase().trim()).filter(Boolean));
+      if (usersList.length === 0) {
+        const custRes = await FinfitAPI.fetchCustomers();
+        const customers = Array.isArray(custRes.data) ? custRes.data : (custRes.data?.items || []);
+        const existingEmails = new Set(usersList.map(u => (u.email || '').toLowerCase().trim()).filter(Boolean));
 
-      for (const c of customers) {
-        const cEmail = (c.email || '').toLowerCase().trim();
-        if (cEmail && !existingEmails.has(cEmail)) {
-          existingEmails.add(cEmail);
-          usersList.push({
-            id: c.id || `usr_${Date.now()}`,
-            name: c.name || 'User',
-            email: c.email,
-            phone: c.phone || 'N/A',
-            role: c.role || 'CUSTOMER',
-            createdAt: c.createdAt || new Date().toISOString()
-          });
+        for (const c of customers) {
+          const cEmail = (c.email || '').toLowerCase().trim();
+          if (cEmail && !existingEmails.has(cEmail)) {
+            existingEmails.add(cEmail);
+            usersList.push({
+              id: c.id || `usr_${Date.now()}`,
+              name: c.name || 'User',
+              email: c.email,
+              phone: c.phone || 'N/A',
+              role: c.role || 'CUSTOMER',
+              createdAt: c.createdAt || new Date().toISOString()
+            });
+          }
         }
       }
     } catch (e) {}
@@ -2128,7 +2151,7 @@ window.FinfitAPI = {
 
   fetchInvoices: async (customerId) => {
     try {
-        const portal = await clientPortal(true);
+        const portal = await clientPortal(false);
         const reqMap = new Map((portal.requests || []).map(r => [r.id, r]));
         const rawInvoices = (portal.invoices || []).filter(inv => {
           if (!customerId) return true;
@@ -2536,6 +2559,33 @@ window.FinfitAPI = {
     if (error) return { success: false, error: error.message };
     return { success: true, data: { ...created, price: Number(data.price || 1999) } };
   },
+
+  updateServiceFee: async ({ serviceId, price, reason }) => {
+    const url = `/api/admin/services/${encodeURIComponent(serviceId)}/price`;
+    const token = window.FinFitAuth ? window.FinFitAuth.getToken() : null;
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    try {
+      const response = await fetch(url, {
+        method: 'PATCH',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({ price, reason })
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        return {
+          success: false,
+          status: response.status,
+          error: data?.error || 'Unable to update service fee.'
+        };
+      }
+      return { success: true, data: data.service, message: data.message };
+    } catch (err) {
+      return { success: false, status: 500, error: 'Network error or server unavailable.' };
+    }
+  },
   
   fetchDocumentTypes: async () => {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
@@ -2566,7 +2616,7 @@ window.FinfitAPI = {
     let list = [];
     let fetched = false;
     try {
-      const portalData = await clientPortal(true);
+      const portalData = await clientPortal(false);
       if (portalData && Array.isArray(portalData.requests)) {
         list = portalData.requests.map(portalRequestRow);
         fetched = true;
@@ -3570,7 +3620,7 @@ window.FinfitAPI = {
   uploadClientDocument: (id, payload) => portalRequest('/requests/' + encodeURIComponent(id) + '/documents', { method: 'POST', body: JSON.stringify(payload) }),
   fetchPortalNotifications: async () => {
     try {
-      const p = await clientPortal(true);
+      const p = await clientPortal(false);
       return Array.isArray(p?.notifications) ? p.notifications : [];
     } catch (e) {
       return [];

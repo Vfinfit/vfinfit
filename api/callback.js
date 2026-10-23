@@ -191,11 +191,12 @@ async function appendToGoogleSheet(url, payload, requestId) {
         parsed = JSON.parse(responseText);
       } catch {}
 
-      if (parsed && parsed.status === 'ERROR') {
-        throw new Error(`Google Sheets script error: ${parsed.message || 'unknown error'}`);
+      if (!parsed || parsed.status !== 'SUCCESS') {
+        const errMsg = parsed?.message || (parsed ? `unexpected status: ${parsed.status}` : 'non-JSON response received');
+        throw new Error(`Google Sheets upstream append not confirmed: ${errMsg}`);
       }
 
-      return { success: true, attempt };
+      return { success: true, attempt, metadata: parsed };
     } catch (err) {
       lastError = err;
       if (attempt < maxAttempts) {
@@ -299,6 +300,7 @@ async function handler(req, res) {
 
   // Request ID (UUID or alphanumeric idempotency key)
   const requestId = /^[0-9a-zA-Z_-]{16,64}$/.test(lead.requestId || '') ? lead.requestId : randomUUID();
+  console.log(`[LEAD_SYNC]\nrequestId=${requestId}\nstage=api_received`);
   const canonicalId = toCanonicalUuid(requestId);
   const store = getStore();
 
@@ -327,6 +329,7 @@ async function handler(req, res) {
     preferredTime,
     source: 'Website',
   });
+  console.log(`[LEAD_SYNC]\nrequestId=${requestId}\nstage=db_claimed`);
 
   if (durableClaim.existing) {
     // 1. If existing record is already COMPLETED: return confirmed result safely
@@ -462,10 +465,13 @@ async function handler(req, res) {
 
   try {
     // 3. Atomic Google Sheets Append
-    await appendToGoogleSheet(webhookUrl, sheetPayload, requestId);
+    console.log(`[LEAD_SYNC]\nrequestId=${requestId}\nstage=google_append_started`);
+    const appendResult = await appendToGoogleSheet(webhookUrl, sheetPayload, requestId);
+    console.log(`[LEAD_SYNC]\nrequestId=${requestId}\nstage=google_append_success`);
 
     // 4. Mark Durable Record as COMPLETED
     await markDurableComplete(store, canonicalId);
+    console.log(`[LEAD_SYNC]\nrequestId=${requestId}\nstage=db_completed`);
 
     const successResponse = {
       status: 201,

@@ -68,7 +68,7 @@ export default function NewWebsite() {
 
   const params = new URLSearchParams(window.location.search);
   const requestedLogin = params.get('login');
-  const googleReturn = (params.get('auth') === 'google' || (window.location.hash.includes('access_token=') && !window.location.hash.includes('type=recovery')) || params.has('error_description')) && !window.location.hash.includes('type=signup') && !window.location.pathname.startsWith('/reset-password') && !window.location.pathname.startsWith('/email-verified') && !params.has('reset');
+  const googleReturn = !window.location.pathname.startsWith('/reset-password') && !window.location.pathname.startsWith('/email-verified') && !window.location.hash.includes('type=recovery') && !window.location.hash.includes('type=signup') && !params.has('reset') && (params.get('auth') === 'google' || (window.location.hash.includes('access_token=') && !window.location.hash.includes('type=')) || params.has('error_description') || (params.has('error') && params.get('auth') === 'google'));
   const requestedRole = requestedLogin === 'staff' ? 'employee' : ['client', 'admin', 'employee', 'kiosk'].includes(requestedLogin) ? requestedLogin : 'client';
   const [menuOpen, setMenuOpen] = useState(false);
   const isPasswordRecovery = window.location.pathname.startsWith('/reset-password') || params.has('reset') || window.location.hash.includes('type=recovery') || window.location.hash.includes('otp_expired');

@@ -130,26 +130,34 @@ export default function ClientAccess({ initialMode, initialRole = 'client', oaut
     };
   }, [mode]);
 
+  const oauthProcessedRef = React.useRef(false);
+
   useEffect(() => {
-    if (!oauthReturn || mode === 'reset') return;
-    let active = true;
+    if (!oauthReturn || mode === 'reset' || oauthProcessedRef.current) return;
+    oauthProcessedRef.current = true;
     setBusy(true);
-    const providerError = new URLSearchParams(window.location.search).get('error_description');
     (async () => {
-      const result = providerError
-        ? { success: false, error: providerError }
-        : await authService.validateGoogleSession();
-      if (!active) return;
-      if (result?.success && result?.role === 'CUSTOMER') {
-        window.history.replaceState({}, '', '/');
-        window.location.assign(result.targetWorkspace || '/client');
-        return;
+      try {
+        const result = await authService.validateGoogleSession();
+        if (result?.cancelled) {
+          window.history.replaceState({}, '', '/?login=client');
+          setStatus(null);
+          return;
+        }
+        if (result?.success && result?.role === 'CUSTOMER') {
+          window.history.replaceState({}, '', '/');
+          window.location.assign(result.targetWorkspace || '/client');
+          return;
+        }
+        window.history.replaceState({}, '', '/?login=client');
+        setStatus({
+          text: result?.error || 'Google sign-in could not be completed. Use the Google account linked to your client profile.',
+          notFound: !!result?.notFound
+        });
+      } finally {
+        setBusy(false);
       }
-      window.history.replaceState({}, '', '/?login=client');
-      setStatus({ text: result?.error || 'Google sign-in could not be completed. Use the Google account linked to your client profile.' });
-      setBusy(false);
     })();
-    return () => { active = false; };
   }, [oauthReturn]);
 
   function change(next) {
@@ -371,6 +379,12 @@ export default function ClientAccess({ initialMode, initialRole = 'client', oaut
               <button type="button" className="text-button" disabled={busy} onClick={() => setChangingEmail(!changingEmail)}>Change email</button>
             </div>
           )}
+          {status.notFound && (
+            <div className="dialog-foot" style={{ marginTop: '8px' }}>
+              <button type="button" className="text-button" id="oauth-create-client-btn" onClick={() => change('signup')}>Create client account</button>
+              <button type="button" className="text-button" id="oauth-sign-in-email-btn" onClick={() => change('login')}>Sign in with password</button>
+            </div>
+          )}
         </>
       )}
 
@@ -551,7 +565,7 @@ export default function ClientAccess({ initialMode, initialRole = 'client', oaut
               <path fill="#FBBC05" d="M6.39 13.93A6 6 0 0 1 6.08 12c0-.67.11-1.32.31-1.93V7.45H3.04A10 10 0 0 0 2 12c0 1.61.38 3.14 1.04 4.55l3.35-2.62Z" />
               <path fill="#EA4335" d="M12 5.94c1.47 0 2.79.51 3.83 1.5l2.87-2.88A9.64 9.64 0 0 0 12 2a10 10 0 0 0-8.96 5.45l3.35 2.62C7.18 7.7 9.39 5.94 12 5.94Z" />
             </svg>
-            <span>{oauthReturn && busy ? 'Completing Google sign-in…' : 'Continue with Google'}</span>
+            <span>{oauthReturn && busy ? 'Completing Google sign-in…' : busy ? 'Connecting to Google…' : 'Continue with Google'}</span>
           </button>
           <p className="google-auth-note">Available only for an existing client account with the same verified email address.</p>
         </>

@@ -232,6 +232,7 @@ app.patch('/api/admin/users/:id', requireClientAuth, wrap(async (req, res) => {
 
   await identityService.request('/rest/v1/rpc/portal_change_account',{method:'POST',body:JSON.stringify({actor_id:req.authUser.id,target_id:id,changes:update})});
   if(status==='ACTIVE')await identityService.request('/auth/v1/admin/users/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify({ban_duration:'none'})});
+  identityService.invalidateIdentityCache(id);
   res.json({success:true,updated:update});
 }));
 
@@ -246,6 +247,7 @@ for (const [action,status] of [['disable','DISABLED'],['enable','ACTIVE']]) {
     if (!other?.length) return res.status(409).json({ error: 'Cannot disable the last active administrator.' });
   }
   await identityService.request('/rest/v1/rpc/portal_change_account',{method:'POST',body:JSON.stringify({actor_id:req.authUser.id,target_id:req.params.id,changes:{status}})});
+  identityService.invalidateIdentityCache(req.params.id);
   res.json({success:true,status});
  }));
 }
@@ -257,12 +259,14 @@ app.post('/api/admin/users/:id/reset-password',requireClientAuth,wrap(async(req,
  if(!origin)return res.status(503).json({error:'Recovery redirect is not configured.'});
  await identityService.request('/auth/v1/recover?redirect_to='+encodeURIComponent(origin+'/reset-password'),{method:'POST',body:JSON.stringify({email:rows[0].email})});
  await recordAudit({actorId:req.authUser.id,action:'USER_PASSWORD_RESET_INITIATED',entityId:req.params.id});
+ identityService.invalidateIdentityCache(req.params.id);
  res.json({success:true,message:'Password recovery email requested.'});
 }));
 app.post('/api/admin/users/:id/revoke-sessions',requireClientAuth,wrap(async(req,res)=>{
  if(req.authUser.role!=='ADMIN'||req.isImpersonating)return res.status(403).json({error:'Administrator access required.'});
  await identityService.request('/rest/v1/portal_session_revocations?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({user_id:req.params.id,revoked_before:new Date().toISOString()})});
  await recordAudit({actorId:req.authUser.id,action:'USER_SESSIONS_REVOKED',entityId:req.params.id});
+ identityService.invalidateIdentityCache(req.params.id);
  res.json({success:true});
 }));
 app.post('/api/admin/users/:id/reset-mfa',requireClientAuth,wrap(async(req,res)=>{
@@ -275,6 +279,7 @@ app.post('/api/admin/users/:id/reset-mfa',requireClientAuth,wrap(async(req,res)=
  for(const factor of listed.data?.factors||[]){const removed=await client.auth.admin.mfa.deleteFactor({userId:req.params.id,id:factor.id});if(removed.error)throw removed.error;}
  await identityService.request('/rest/v1/portal_session_revocations?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({user_id:req.params.id,revoked_before:new Date().toISOString()})});
  await recordAudit({actorId:req.authUser.id,action:'USER_MFA_RESET',entityId:req.params.id,details:{factorCount:listed.data?.factors?.length||0}});
+ identityService.invalidateIdentityCache(req.params.id);
  res.json({success:true,message:'MFA factors removed. The administrator must enroll again after signing in.'});
 }));
 app.delete('/api/admin/users/:id',requireClientAuth,wrap(async(req,res)=>{
@@ -290,6 +295,7 @@ app.delete('/api/admin/users/:id',requireClientAuth,wrap(async(req,res)=>{
  await identityService.request('/auth/v1/admin/users/'+encodeURIComponent(req.params.id),{method:'PUT',body:JSON.stringify({ban_duration:'876000h'})});
  await identityService.request('/rest/v1/portal_session_revocations?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({user_id:req.params.id,revoked_before:new Date().toISOString()})});
  await recordAudit({actorId:req.authUser.id,action:'USER_ARCHIVED',entityId:req.params.id});
+ identityService.invalidateIdentityCache(req.params.id);
  res.json({success:true,status:'ARCHIVED'});
 }));
 

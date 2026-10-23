@@ -46,9 +46,18 @@
 
     async function signOut() {
       clear();
+      try {
+        if (root.FinfitAPI?.clearCache) root.FinfitAPI.clearCache();
+        else if (typeof window !== 'undefined' && window.FinfitAPI?.clearCache) window.FinfitAPI.clearCache();
+      } catch (e) {}
       try { sessionStorage.removeItem('finfit_impersonate_user_id'); } catch (e) {}
       try {
-        await request('/api/auth/logout', { method: 'POST' });
+        await Promise.race([
+          request('/api/auth/logout', { method: 'POST' }),
+          new Promise(r => setTimeout(r, 1500))
+        ]);
+      } catch (e) {}
+      try {
         await getClient().auth.signOut({ scope: 'local' });
         return { success: true };
       } catch (error) { return fail(error); }
@@ -273,10 +282,12 @@
       changeRegistrationEmail: email => guarded(() => request('/api/auth/change-registration-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })),
       signInWithGoogle: () => guarded(async () => {
         clear();
-        const { error } = await getClient().auth.signInWithOAuth({
+        const client = getClient();
+        const origin = (typeof location !== 'undefined' && location.origin) ? location.origin : 'https://www.vfinfit.com';
+        const { error } = await client.auth.signInWithOAuth({
           provider: 'google',
           options: {
-            redirectTo: location.origin + '/?auth=google',
+            redirectTo: origin + '/?auth=google',
             scopes: 'openid email profile',
             queryParams: { prompt: 'select_account' }
           }
@@ -285,16 +296,101 @@
         return { success: true };
       }),
       validateGoogleSession: async () => {
-        const r = await api.getVerifiedIdentity();
-        if (!r.success || r.role !== 'CUSTOMER') {
+        const client = getClient();
+        let searchParams = null;
+        let hashParams = null;
+        try {
+          if (typeof window !== 'undefined') {
+            searchParams = new URLSearchParams(window.location.search || '');
+            const rawHash = (window.location.hash || '').replace(/^#/, '');
+            hashParams = new URLSearchParams(rawHash);
+          }
+        } catch (e) {}
+
+        const errCode = searchParams?.get('error') || hashParams?.get('error');
+        const errDesc = searchParams?.get('error_description') || hashParams?.get('error_description');
+
+        if (errCode === 'access_denied' || /denied|cancel/i.test(errDesc || '')) {
+          try {
+            if (typeof window !== 'undefined') {
+              window.history.replaceState({}, '', '/?login=client');
+            }
+          } catch (e) {}
+          return { success: false, cancelled: true };
+        }
+
+        if (errCode || errDesc) {
+          try {
+            if (typeof window !== 'undefined') {
+              window.history.replaceState({}, '', '/?login=client');
+            }
+          } catch (e) {}
+          return {
+            success: false,
+            error: 'Google sign-in could not be completed. Please try again or use your registered email and password.'
+          };
+        }
+
+        // Exchange PKCE code if present
+        const code = searchParams?.get('code');
+        if (code && typeof client?.auth?.exchangeCodeForSession === 'function') {
+          try {
+            await client.auth.exchangeCodeForSession(code);
+          } catch (e) {
+            console.warn('[validateGoogleSession] code exchange notice:', e.message);
+          }
+        }
+
+        // Set session from hash tokens if present
+        const accessToken = hashParams?.get('access_token') || searchParams?.get('access_token');
+        const refreshToken = hashParams?.get('refresh_token') || searchParams?.get('refresh_token');
+        if (accessToken && refreshToken && typeof client?.auth?.setSession === 'function') {
+          try {
+            await client.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+          } catch (e) {}
+        }
+
+        // Sanitize URL immediately to prevent token exposure in history or logs
+        try {
+          if (typeof window !== 'undefined' && (window.location.hash || window.location.search.includes('code=') || window.location.search.includes('access_token='))) {
+            window.history.replaceState({}, '', '/?login=client');
+          }
+        } catch (e) {}
+
+        let activeSession = null;
+        try {
+          const s = await client?.auth?.getSession?.();
+          if (s?.data?.session) activeSession = s.data.session;
+        } catch (e) {}
+
+        if (!activeSession && accessToken && refreshToken) {
+          activeSession = { access_token: accessToken, refresh_token: refreshToken };
+        }
+
+        const r = await guarded(() => resolve(activeSession));
+        if (!r.success) {
+          try { await signOut(); } catch (e) {}
+          const isNotFound = /no existing|not linked|no registered|create an account|incomplete/i.test(r.error || '');
+          return {
+            success: false,
+            eligible: false,
+            notFound: isNotFound,
+            error: isNotFound
+              ? 'No existing vFINFIT client account was found for this Google email address. Please create a client account first or sign in using your registered credentials.'
+              : (r.error || 'Google sign-in could not be completed. Please try again or use your registered email and password.')
+          };
+        }
+
+        if (r.role !== 'CUSTOMER') {
           await signOut();
           return {
             success: false,
             eligible: false,
-            error: r.success ? 'Google sign-in is available only for client accounts.' : r.error,
-            message: r.success ? 'Google sign-in is available only for client accounts.' : r.error
+            notCustomer: true,
+            error: 'Google sign-in is available only for client accounts. Please use your registered staff credentials.'
           };
         }
+
         return { ...r, eligible: true };
       },
 

@@ -71,7 +71,13 @@ function installPortal(app, { wrap, store = createStore() }) {
     res.json({emails,deliveries});
   }));
   app.get('/api/portal/data', wrap(async (req, res) => {
-    await store.call('/rest/v1/rpc/portal_advance_due_reviews',{method:'POST',body:'{}'}).catch(()=>null);
+    // Non-blocking background advancement of due reviews with 10-minute cooldown
+    const now = Date.now();
+    if (!global._lastAdvanceDueReview || now - global._lastAdvanceDueReview > 600000) {
+      global._lastAdvanceDueReview = now;
+      store.call('/rest/v1/rpc/portal_advance_due_reviews', { method: 'POST', body: '{}' }).catch(() => null);
+    }
+
     let scope;
     if (admin(req)) scope = '';
     else if (req.authUser.role === 'CUSTOMER' && req.clientId) scope = `&customerId=eq.${req.clientId}`;
@@ -80,36 +86,102 @@ function installPortal(app, { wrap, store = createStore() }) {
       const kiosks = await store.rows(`kiosk?agentId=eq.${req.authUser.id}&select=id`);
       scope = kiosks.length ? `&submittedByKioskId=in.(${kiosks.map(k=>k.id).join(',')})` : '&id=eq.00000000-0000-0000-0000-000000000000';
     } else return res.status(403).json({error:'No account is linked to this portal.'});
-    let requests = await store.rows('service_request?select=*,service:serviceId(id,name),customer:customerId(id,name,email,phone)&order=createdAt.desc,id.asc' + scope);
-    requests = requests.map(r => ({ ...r, ...computeWorkflowStage(r.status), workflow: computeWorkflowStage(r.status) }));
+
+    const paymentScope = admin(req) ? '' : req.authUser.role === 'CUSTOMER' ? `&customerId=eq.${req.clientId}` : null;
+
+    const isAdmin = admin(req);
+    // Parallel Batch 1: Execute primary independent queries concurrently
+    const [
+      rawRequests,
+      servicesRaw,
+      customersRaw,
+      notifications,
+      paymentsDirect,
+      adminInvoicesRaw,
+      adminDeliverablesRaw,
+      adminReceiptsRaw
+    ] = await Promise.all([
+      store.rows('service_request?select=*,service:serviceId(id,name),customer:customerId(id,name,email,phone)&order=createdAt.desc,id.asc' + scope),
+      store.rows('service?select=id,name,description,isActive,category,displayOrder,service_pricing(basePrice,isActive)&isActive=eq.true&order=displayOrder,id'),
+      isAdmin ? store.rows('customer?select=id,name,email,phone&order=name,id') : req.authUser.role === 'AGENT' && req.kioskId ? store.rows(`customer?referredByKioskId=eq.${req.kioskId}&select=id,name,email,phone&order=name,id`) : Promise.resolve([]),
+      store.rows(`portal_notifications?recipient_user_id=eq.${encodeURIComponent(req.authUser.id)}&select=id,event_type,title,body,request_id,read_at,created_at&order=created_at.desc`),
+      paymentScope !== null ? store.rows('payment?select=*&order=createdAt.desc,id.asc' + paymentScope) : Promise.resolve(null),
+      isAdmin ? store.rows('billing_invoices?select=id,number,request_id,customer_id,items,subtotal_minor,discount_minor,tax_minor,total_minor,coupon_code,customer_snapshot,created_at&order=created_at.desc') : Promise.resolve(null),
+      isAdmin ? store.rows('service_deliverable?select=id,serviceRequestId,label,fileName,fileSize,createdAt&order=createdAt.desc') : Promise.resolve(null),
+      isAdmin ? store.rows('billing_receipts?select=id,number,invoice_id,amount_minor,method,reference,created_at&order=created_at.desc') : Promise.resolve(null)
+    ]);
+
+    let requests = rawRequests.map(r => ({ ...r, ...computeWorkflowStage(r.status), workflow: computeWorkflowStage(r.status) }));
     if(req.isExtension)return res.json({requests});
-    let paymentScope = admin(req) ? '' : req.authUser.role === 'CUSTOMER' ? `&customerId=eq.${req.clientId}` : null;
-    let payments = [];
-    if (paymentScope !== null) payments = await store.rows('payment?select=*&order=createdAt.desc,id.asc'+paymentScope);
-    else for (let i=0;i<requests.length;i+=50) payments.push(...await store.rows(`payment?select=*&serviceRequestId=in.(${requests.slice(i,i+50).map(r=>r.id).join(',')})&order=createdAt.desc,id.asc`));
-    // Do not expose gateway payloads, signatures or third-party metadata.
-    payments = payments.map(({id,serviceRequestId,customerId,baseAmount,taxAmount,discountAmount,totalAmount,currency,method,status,taxBreakdown,paidAt,refundAmount,createdAt})=>({id,serviceRequestId,customerId,baseAmount,taxAmount,discountAmount,totalAmount,currency,method,status,taxBreakdown,paidAt,refundAmount,createdAt}));
-    const services = (await store.rows('service?select=id,name,description,isActive,category,displayOrder,service_pricing(basePrice,isActive)&isActive=eq.true&order=displayOrder,id')).filter(service => service.category !== 'INTERNAL' && !String(service.description || '').startsWith('DUMMY_SEED')).map(service => {
+
+    const services = servicesRaw.filter(service => service.category !== 'INTERNAL' && !String(service.description || '').startsWith('DUMMY_SEED')).map(service => {
       const pricing = (service.service_pricing || []).find(row => row.isActive) || service.service_pricing?.[0];
       const { service_pricing, ...clean } = service;
       return { ...clean, price: pricing?.basePrice == null ? null : Number(pricing.basePrice) };
     });
-    const customers = admin(req) ? await store.rows('customer?select=id,name,email,phone&order=name,id') : req.authUser.role === 'AGENT' && req.kioskId ? await store.rows(`customer?referredByKioskId=eq.${req.kioskId}&select=id,name,email,phone&order=name,id`) : [];
-    let deliverables = [];
-    if (requests.length) {
-      for (let i=0;i<requests.length;i+=50) deliverables.push(...await store.rows(`service_deliverable?serviceRequestId=in.(${requests.slice(i,i+50).map(r=>r.id).join(',')})&select=id,serviceRequestId,label,fileName,fileSize,createdAt&order=createdAt.desc`));
-    }
-    const notifications=await store.rows(`portal_notifications?recipient_user_id=eq.${encodeURIComponent(req.authUser.id)}&select=id,event_type,title,body,request_id,read_at,created_at&order=created_at.desc`);
-    // Load billing invoices and receipts across all of the user's requests.
-    let invoices = [], receipts = [];
-    if (admin(req)) {
-      invoices = await store.rows('billing_invoices?select=id,number,request_id,customer_id,items,subtotal_minor,discount_minor,tax_minor,total_minor,coupon_code,customer_snapshot,created_at&order=created_at.desc');
+    const customers = customersRaw || [];
+
+    // Parallel Batch 2: Dependent queries (payments if scoped by request, deliverables, invoices if non-admin)
+    let paymentsPromise;
+    if (paymentsDirect !== null) {
+      paymentsPromise = Promise.resolve(paymentsDirect);
     } else if (requests.length) {
-      for (let i=0;i<requests.length;i+=50) invoices.push(...await store.rows(`billing_invoices?request_id=in.(${requests.slice(i,i+50).map(r=>r.id).join(',')})&select=id,number,request_id,customer_id,items,subtotal_minor,discount_minor,tax_minor,total_minor,coupon_code,customer_snapshot,created_at&order=created_at.desc`));
+      const pBatches = [];
+      for (let i = 0; i < requests.length; i += 50) {
+        pBatches.push(store.rows(`payment?select=*&serviceRequestId=in.(${requests.slice(i, i + 50).map(r => r.id).join(',')})&order=createdAt.desc,id.asc`));
+      }
+      paymentsPromise = Promise.all(pBatches).then(batches => batches.flat());
+    } else {
+      paymentsPromise = Promise.resolve([]);
     }
-    if (invoices.length) {
-      for (let i=0;i<invoices.length;i+=50) receipts.push(...await store.rows(`billing_receipts?invoice_id=in.(${invoices.slice(i,i+50).map(inv=>inv.id).join(',')})&select=id,number,invoice_id,amount_minor,method,reference,created_at&order=created_at.desc`));
+
+    let deliverablesPromise;
+    if (adminDeliverablesRaw !== null) {
+      deliverablesPromise = Promise.resolve(adminDeliverablesRaw);
+    } else if (requests.length) {
+      const dBatches = [];
+      for (let i = 0; i < requests.length; i += 50) {
+        dBatches.push(store.rows(`service_deliverable?serviceRequestId=in.(${requests.slice(i, i + 50).map(r => r.id).join(',')})&select=id,serviceRequestId,label,fileName,fileSize,createdAt&order=createdAt.desc`));
+      }
+      deliverablesPromise = Promise.all(dBatches).then(batches => batches.flat());
+    } else {
+      deliverablesPromise = Promise.resolve([]);
     }
+
+    let invoicesPromise;
+    if (adminInvoicesRaw !== null) {
+      invoicesPromise = Promise.resolve(adminInvoicesRaw);
+    } else if (requests.length) {
+      const iBatches = [];
+      for (let i = 0; i < requests.length; i += 50) {
+        iBatches.push(store.rows(`billing_invoices?request_id=in.(${requests.slice(i, i + 50).map(r => r.id).join(',')})&select=id,number,request_id,customer_id,items,subtotal_minor,discount_minor,tax_minor,total_minor,coupon_code,customer_snapshot,created_at&order=created_at.desc`));
+      }
+      invoicesPromise = Promise.all(iBatches).then(batches => batches.flat());
+    } else {
+      invoicesPromise = Promise.resolve([]);
+    }
+
+    let [payments, deliverables, invoices] = await Promise.all([
+      paymentsPromise,
+      deliverablesPromise,
+      invoicesPromise
+    ]);
+
+    payments = payments.map(({id,serviceRequestId,customerId,baseAmount,taxAmount,discountAmount,totalAmount,currency,method,status,taxBreakdown,paidAt,refundAmount,createdAt})=>({id,serviceRequestId,customerId,baseAmount,taxAmount,discountAmount,totalAmount,currency,method,status,taxBreakdown,paidAt,refundAmount,createdAt}));
+
+    // Parallel Batch 3: Receipts across invoices
+    let receipts = [];
+    if (adminReceiptsRaw !== null) {
+      receipts = adminReceiptsRaw;
+    } else if (invoices.length) {
+      const rBatches = [];
+      for (let i = 0; i < invoices.length; i += 50) {
+        rBatches.push(store.rows(`billing_receipts?invoice_id=in.(${invoices.slice(i, i + 50).map(inv => inv.id).join(',')})&select=id,number,invoice_id,amount_minor,method,reference,created_at&order=created_at.desc`));
+      }
+      const resolvedBatches = await Promise.all(rBatches);
+      receipts = resolvedBatches.flat();
+    }
+
     const receiptsByInvoice = receipts.reduce((acc, r) => {
       acc[r.invoice_id] = (acc[r.invoice_id] || 0) + Number(r.amount_minor);
       return acc;
@@ -153,7 +225,7 @@ function installPortal(app, { wrap, store = createStore() }) {
       const completed=new Set(requests.filter(row=>row.status==='COMPLETED').map(row=>row.id));
       deliverables=deliverables.filter(file=>completed.has(file.serviceRequestId));
     }
-    res.json({ user:req.authUser, employeeProfile:req.employeeProfile, customer:req.client, requests,payments,services,customers,deliverables,notifications,invoices,receipts,summary:paymentSummary(payments),billingSummary,updatedAt:new Date().toISOString() });
+    res.json({ user:req.authUser, employeeProfile:req.employeeProfile, customer:(req.client && req.client.id) ? req.client : null, requests,payments,services,customers,deliverables,notifications,invoices,receipts,summary:paymentSummary(payments),billingSummary,updatedAt:new Date().toISOString() });
   }));
   app.patch('/api/portal/profile', wrap(async(req,res)=>{
     if(req.authUser.role!=='CUSTOMER'||!req.clientId)return res.status(403).json({error:'Client portal access required.'});
@@ -173,7 +245,7 @@ function installPortal(app, { wrap, store = createStore() }) {
       if (!owned.length) return res.status(404).json({error:'Assigned customer not found.'});
     }
     const result=await store.call('/rest/v1/rpc/portal_create_request',{method:'POST',body:JSON.stringify({p_request_id:requestId,p_service_id:serviceId,p_customer_id:target,p_actor_id:req.authUser.id,p_notes:notes.trim(),p_submit:submit===true})});
-    await flushNotifications();
+    flushNotifications().catch(e => console.warn('[portal] async flush error:', e.message));
     res.status(result.created===false?200:201).json({success:true,...result});
   }));
   app.post('/api/portal/requests/:id/approve',wrap(async(req,res)=>{
