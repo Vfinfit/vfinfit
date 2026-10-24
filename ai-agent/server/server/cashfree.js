@@ -61,10 +61,94 @@ async function provider(path, options = {}, env = process.env, fetchImpl = fetch
   return result;
 }
 
+async function advanceApplicationIfPaid(store, requestId, actorId) {
+  if (!requestId) return null;
+  const requests = await store.rows(`service_request?id=eq.${encodeURIComponent(requestId)}&select=id,status,customerId`);
+  const appRow = requests[0];
+  if (!appRow) return null;
+  if (appRow.status !== 'PAYMENT_PENDING') {
+    return { applicationStatus: appRow.status, alreadyAdvanced: true };
+  }
+
+  // Authoritative Rule: Verify that ALL invoices for this application are fully paid
+  const invoices = await store.rows(`billing_invoices?request_id=eq.${encodeURIComponent(requestId)}&select=id,total_minor`);
+  if (!invoices.length) return null;
+
+  const invIds = invoices.map(i => i.id);
+  const rBatches = [];
+  for (let i = 0; i < invIds.length; i += 50) {
+    rBatches.push(store.rows(`billing_receipts?invoice_id=in.(${invIds.slice(i, i + 50).map(encodeURIComponent).join(',')})&select=invoice_id,amount_minor`));
+  }
+  const receipts = (await Promise.all(rBatches)).flat();
+
+  let totalInvoicedMinor = 0n;
+  for (const inv of invoices) {
+    totalInvoicedMinor += BigInt(inv.total_minor || 0);
+  }
+  let totalPaidMinor = 0n;
+  for (const rc of receipts) {
+    totalPaidMinor += BigInt(rc.amount_minor || 0);
+  }
+
+  // Integer minor units / paise exact comparison: verifiedPaidAmount >= totalInvoiceAmount
+  if (totalInvoicedMinor > 0n && totalPaidMinor >= totalInvoicedMinor) {
+    // 1. Update application status (only valid columns on service_request: status, status_reason, updatedAt)
+    await store.patch(`service_request?id=eq.${encodeURIComponent(requestId)}&status=eq.PAYMENT_PENDING`, {
+      status: 'PROCESSING',
+      status_reason: 'Invoice paid in full; processing started'
+    });
+
+    // 2. Insert audit trail into application_history
+    await store.call('/rest/v1/application_history', {
+      method: 'POST',
+      headers: { 'Prefer': 'return=representation' },
+      body: JSON.stringify({
+        request_id: requestId,
+        actor_id: actorId || null,
+        previous_status: 'PAYMENT_PENDING',
+        new_status: 'PROCESSING',
+        reason: 'Invoice paid in full; processing started'
+      })
+    }).catch(e => console.warn('[settle] application_history write error:', e.message));
+
+    // 3. Insert customer notification (idempotent with event_key)
+    if (actorId) {
+      await store.call('/rest/v1/portal_notifications', {
+        method: 'POST',
+        headers: { 'Prefer': 'resolution=ignore-duplicates' },
+        body: JSON.stringify({
+          event_key: `PAYMENT_PROCESSING:${requestId}`,
+          recipient_user_id: actorId,
+          event_type: 'PAYMENT_COMPLETED',
+          title: 'Payment received — application processing started',
+          body: 'Your payment has been verified and your application is now being processed.',
+          request_id: requestId
+        })
+      }).catch(e => console.warn('[settle] notification write error:', e.message));
+    }
+
+    return { applicationStatus: 'PROCESSING', transitioned: true };
+  }
+
+  return { applicationStatus: 'PAYMENT_PENDING', transitioned: false, remainingBalanceMinor: (totalInvoicedMinor - totalPaidMinor).toString() };
+}
+
 async function settle(store, attempt, payment) {
-  if (!attempt || attempt.status === 'PAID') return attempt;
-  const amount = Math.round(Number(payment.payment_amount || payment.order_amount) * 100);
+  if (!attempt) return null;
   if (payment.payment_status !== 'SUCCESS' && payment.order_status !== 'PAID') return attempt;
+  if (attempt.status === 'PAID') {
+    let advResult = null;
+    if (attempt.request_id && typeof store?.rows === 'function') {
+      advResult = await advanceApplicationIfPaid(store, attempt.request_id, attempt.customer_user_id);
+    }
+    return {
+      ...attempt,
+      status: 'PAID',
+      applicationStatus: advResult?.applicationStatus
+    };
+  }
+
+  const amount = Math.round(Number(payment.payment_amount || payment.order_amount) * 100);
   if (amount !== Number(attempt.amount_minor) || String(payment.payment_currency || payment.order_currency) !== 'INR') {
     throw new Error('Payment amount or currency does not match the invoice.');
   }
@@ -79,14 +163,8 @@ async function settle(store, attempt, payment) {
     })
   });
 
-  const requests = await store.rows(`service_request?id=eq.${encodeURIComponent(attempt.request_id)}&status=eq.PAYMENT_PENDING&select=id,status`);
-  if (requests[0]) {
-    await store.patch(`service_request?id=eq.${encodeURIComponent(attempt.request_id)}&status=eq.PAYMENT_PENDING`, {
-      status: 'PROCESSING',
-      review_started_at: new Date().toISOString(),
-      status_reason: 'Invoice paid; processing started'
-    });
-  }
+  // Authoritatively advance application to PROCESSING if all invoices are paid
+  const advResult = await advanceApplicationIfPaid(store, attempt.request_id, attempt.customer_user_id);
 
   try {
     const notificationJobs = require('../../../api/notification-jobs');
@@ -96,7 +174,12 @@ async function settle(store, attempt, payment) {
   } catch (e) {
     console.warn('[settle] notification dispatch error:', e);
   }
-  return reconcileResult;
+
+  return {
+    ...(reconcileResult || { attempt }),
+    status: reconcileResult?.attempt?.status || 'PAID',
+    applicationStatus: advResult?.applicationStatus
+  };
 }
 
 function installWebhook(app, { wrap, store = createStore() }) {
@@ -237,7 +320,12 @@ function installRoutes(app, { wrap, store, ownRequest }) {
       }
     }
     const current = (await store.rows(`billing_payment_attempts?id=eq.${attempts[0].id}&select=status`))[0];
-    res.json({ orderId, status: current ? current.status : attempts[0].status });
+    const currentReq = (await store.rows(`service_request?id=eq.${encodeURIComponent(request.id)}&select=status`))[0];
+    res.json({
+      orderId,
+      status: current ? current.status : attempts[0].status,
+      applicationStatus: currentReq ? currentReq.status : undefined
+    });
   }));
 
   // Authoritative payment verification endpoint (POST /api/portal/cashfree/verify & POST /payments/cashfree/verify)
@@ -269,9 +357,11 @@ function installRoutes(app, { wrap, store, ownRequest }) {
     }
 
     const current = (await store.rows(`billing_payment_attempts?id=eq.${attempt.id}&select=status`))[0];
+    const currentReq = (await store.rows(`service_request?id=eq.${encodeURIComponent(attempt.request_id)}&select=status`))[0];
     res.json({
       orderId,
       status: current ? current.status : attempt.status,
+      applicationStatus: currentReq ? currentReq.status : undefined,
       invoiceId: attempt.invoice_id,
       requestId: attempt.request_id
     });
@@ -289,6 +379,7 @@ module.exports = {
   validSignature,
   provider,
   settle,
+  advanceApplicationIfPaid,
   installWebhook,
   installRoutes
 };

@@ -621,6 +621,9 @@ const FinfitApp = {
       this._serviceRequestRealtimeDebounce = window.setTimeout(() => {
         if (document.visibilityState !== "visible") return;
         this._allRequestsCache = null;
+        if (window.FinfitAPI && typeof window.FinfitAPI.clearCache === "function") {
+          window.FinfitAPI.clearCache();
+        }
         const currentSeq = this._tabRenderSeq;
         if (this.activeTab === "admin-requests") this.renderAdminRequests(currentSeq);
         else if (this.activeTab === "customer-requests") this.renderCustomerRequests(currentSeq);
@@ -6664,6 +6667,9 @@ const FinfitApp = {
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.status === "PAID") {
         this.showToast("Payment verified! Receipt generated and invoice marked Settled.", "success");
+        if (window.FinfitAPI && typeof window.FinfitAPI.clearCache === "function") {
+          window.FinfitAPI.clearCache();
+        }
         sessionStorage.removeItem("vfinfit_cashfree_pending");
         if (this.activeTab === "customer-requests") {
           if (typeof this.renderCustomerRequests === "function") await this.renderCustomerRequests();
@@ -6779,6 +6785,10 @@ const FinfitApp = {
       let data = await checkStatus();
       if (data.status === "PAID") {
         this.showToast("Payment verified! Receipt generated and invoice marked Settled.", "success");
+        if (window.FinfitAPI && typeof window.FinfitAPI.clearCache === "function") {
+          window.FinfitAPI.clearCache();
+        }
+        sessionStorage.removeItem("vfinfit_cashfree_pending");
         if (this.activeTab === "customer-requests") {
           if (typeof this.renderCustomerRequests === "function") await this.renderCustomerRequests();
         } else {
@@ -6794,9 +6804,12 @@ const FinfitApp = {
         data = await checkStatus();
         if (data.status === "PAID") {
           this.showToast("Payment verified! Receipt generated.", "success");
+          if (window.FinfitAPI && typeof window.FinfitAPI.clearCache === "function") {
+            window.FinfitAPI.clearCache();
+          }
           sessionStorage.removeItem("vfinfit_cashfree_pending");
           await this.renderCustomerInvoices();
-          if (typeof this.renderCustomerRequests === "function") this.renderCustomerRequests();
+          if (typeof this.renderCustomerRequests === "function") await this.renderCustomerRequests();
           return;
         }
       }

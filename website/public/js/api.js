@@ -2377,6 +2377,11 @@ window.FinfitAPI = {
         credentials: "include"
       });
       const data = await res.json().catch(() => ({}));
+      if (res.ok && data.status === "PAID") {
+        clientPortalCache = null;
+        clientPortalFetchedAt = 0;
+        inFlightPortalPromise = null;
+      }
       return { success: res.ok && data.status === "PAID", ...data };
     } catch (e) {
       return { success: false, error: e.message };
@@ -2612,11 +2617,11 @@ window.FinfitAPI = {
     return { success: true, data: { ...created, isRequired: data.isRequired ?? true, fields: [] } };
   },
 
-  fetchRequests: async () => {
+  fetchRequests: async (force = false) => {
     let list = [];
     let fetched = false;
     try {
-      const portalData = await clientPortal(false);
+      const portalData = await clientPortal(force);
       if (portalData && Array.isArray(portalData.requests)) {
         list = portalData.requests.map(portalRequestRow);
         fetched = true;
