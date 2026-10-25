@@ -514,3 +514,152 @@ test('16. Concurrency Matrix: Different requestIds concurrently execute independ
   assert.equal(res2.body.success, true);
   assert.equal(res2.body.requestId, id2);
 });
+
+test('17. Response Parsing: Handles Apps Script ERROR, malformed JSON, and HTML error responses', async () => {
+  const http = require('node:http');
+
+  // Test 17A: Upstream returns HTTP 200 with JSON status: ERROR
+  {
+    const server = http.createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ status: 'ERROR', message: 'Target worksheet unavailable' }));
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = server.address().port;
+    const testUrl = `http://127.0.0.1:${port}/exec`;
+
+    await assert.rejects(
+      async () => {
+        await callback._appendToGoogleSheet(testUrl, { test: true }, 'req-error-test');
+      },
+      /Google Sheets upstream append not confirmed: Target worksheet unavailable/
+    );
+    server.close();
+  }
+
+  // Test 17B: Upstream returns HTML (e.g. Google login redirect or maestro error page)
+  {
+    const server = http.createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end('<!DOCTYPE html><html><body>Sign in with Google</body></html>');
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = server.address().port;
+    const testUrl = `http://127.0.0.1:${port}/exec`;
+
+    await assert.rejects(
+      async () => {
+        await callback._appendToGoogleSheet(testUrl, { test: true }, 'req-html-test');
+      },
+      /Google Sheets upstream append not confirmed: non-JSON response received/
+    );
+    server.close();
+  }
+
+  // Test 17C: Upstream returns empty body
+  {
+    const server = http.createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end('');
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = server.address().port;
+    const testUrl = `http://127.0.0.1:${port}/exec`;
+
+    await assert.rejects(
+      async () => {
+        await callback._appendToGoogleSheet(testUrl, { test: true }, 'req-empty-test');
+      },
+      /Google Sheets upstream append not confirmed: non-JSON response received/
+    );
+    server.close();
+  }
+});
+
+test('18. Exact 7-Column Canonical Contract & Forced Source Attribution', async () => {
+  callback._localRateLimitMap?.clear();
+  const http = require('node:http');
+
+  let receivedPayload = null;
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', chunk => body += chunk);
+    req.on('end', () => {
+      receivedPayload = JSON.parse(body);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        status: 'SUCCESS',
+        requestId: receivedPayload.requestId,
+        spreadsheetId: '15DUxJ6vo5tAnyMmCBsYwcU301MOGcmRH4TvAjWj6ums',
+        sheetName: 'leads by website',
+        rowNumber: 42,
+        timestamp: receivedPayload.Timestamp
+      }));
+    });
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  const originalUrl = process.env.GOOGLE_SHEET_WEBHOOK_URL;
+  process.env.GOOGLE_SHEET_WEBHOOK_URL = `http://127.0.0.1:${port}/exec`;
+
+  try {
+    const reqId = randomUUID();
+    const res = mockRes();
+    await callback({
+      method: 'POST',
+      headers: { 'x-forwarded-for': '10.0.3.1' },
+      body: {
+        name: 'Seven Column Lead',
+        phone: '9876543210',
+        email: 'sevencols@example.com',
+        topic: 'GST Compliance & Filing',
+        preferredTime: 'Morning (9:00 AM - 12:00 PM)',
+        source: 'Spoofed User Source', // Attempt to override source
+        consent: true,
+        requestId: reqId
+      }
+    }, res);
+
+    assert.equal(res.statusCode, 201);
+    assert.equal(res.body.success, true);
+    assert.ok(receivedPayload !== null, 'Server should have received payload');
+
+    // 1. Column A = Timestamp (valid ISO-8601 UTC)
+    assert.ok(receivedPayload.Timestamp);
+    assert.ok(!isNaN(Date.parse(receivedPayload.Timestamp)));
+
+    // 2. Column B = Name
+    assert.equal(receivedPayload.Name, 'Seven Column Lead');
+
+    // 3. Column C = Phone (apostrophe prefixed)
+    assert.equal(receivedPayload.Phone, "'9876543210");
+
+    // 4. Column D = Email
+    assert.equal(receivedPayload.Email, 'sevencols@example.com');
+
+    // 5. Column E = Topic
+    assert.equal(receivedPayload.Topic, 'GST Compliance & Filing');
+
+    // 6. Column F = Preferred Time
+    assert.equal(receivedPayload.PreferredTime, 'Morning (9:00 AM - 12:00 PM)');
+
+    // 7. Column G = Source (Strictly forced to 'Vfinfit Website')
+    assert.equal(receivedPayload.Source, 'Vfinfit Website');
+
+    // Exact 7-element row array check
+    assert.equal(receivedPayload.row.length, 7);
+    assert.equal(receivedPayload.row[0], receivedPayload.Timestamp);
+    assert.equal(receivedPayload.row[1], 'Seven Column Lead');
+    assert.equal(receivedPayload.row[2], "'9876543210");
+    assert.equal(receivedPayload.row[3], 'sevencols@example.com');
+    assert.equal(receivedPayload.row[4], 'GST Compliance & Filing');
+    assert.equal(receivedPayload.row[5], 'Morning (9:00 AM - 12:00 PM)');
+    assert.equal(receivedPayload.row[6], 'Vfinfit Website');
+  } finally {
+    server.close();
+    if (originalUrl) process.env.GOOGLE_SHEET_WEBHOOK_URL = originalUrl;
+    else delete process.env.GOOGLE_SHEET_WEBHOOK_URL;
+  }
+});
+

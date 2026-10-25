@@ -161,9 +161,10 @@ async function appendToGoogleSheet(url, payload, requestId) {
   let lastError = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const startTime = Date.now();
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 8000); // 8s bounded timeout
+      const timer = setTimeout(() => controller.abort(), 12000); // 12s bounded timeout
 
       const response = await fetch(url, {
         method: 'POST',
@@ -172,12 +173,28 @@ async function appendToGoogleSheet(url, payload, requestId) {
           'X-Request-Id': requestId,
         },
         body: JSON.stringify(payload),
+        redirect: 'manual',
         signal: controller.signal,
       });
+
+      let finalResponse = response;
+      if (response.status === 301 || response.status === 302 || response.status === 303 || response.status === 307 || response.status === 308) {
+        const redirectUrl = response.headers.get('location');
+        if (!redirectUrl) {
+          throw new Error(`Google Sheets redirect missing location header (HTTP ${response.status})`);
+        }
+        finalResponse = await fetch(redirectUrl, {
+          method: 'GET',
+          signal: controller.signal,
+        });
+      }
       clearTimeout(timer);
 
-      if (!response.ok) {
-        const status = response.status;
+      const durationMs = Date.now() - startTime;
+
+      if (!finalResponse.ok) {
+        const status = finalResponse.status;
+        console.warn(`[LEAD_SYNC]\nrequestId=${requestId}\nprovider=google_apps_script\ndurationMs=${durationMs}\nresult=FAILURE\nreason=HTTP_${status}`);
         if (status !== 429 && (status < 500 || status > 504)) {
           // Permanent failure (400, 401, 403, 404, etc.)
           throw new Error(`Google Sheets rejected request with HTTP ${status}`);
@@ -185,7 +202,7 @@ async function appendToGoogleSheet(url, payload, requestId) {
         throw new Error(`Google Sheets transient HTTP ${status}`);
       }
 
-      const responseText = await response.text();
+      const responseText = await finalResponse.text();
       let parsed = null;
       try {
         parsed = JSON.parse(responseText);
@@ -193,12 +210,17 @@ async function appendToGoogleSheet(url, payload, requestId) {
 
       if (!parsed || parsed.status !== 'SUCCESS') {
         const errMsg = parsed?.message || (parsed ? `unexpected status: ${parsed.status}` : 'non-JSON response received');
+        console.warn(`[LEAD_SYNC]\nrequestId=${requestId}\nprovider=google_apps_script\ndurationMs=${durationMs}\nresult=FAILURE\nreason=UPSTREAM_ERROR`);
         throw new Error(`Google Sheets upstream append not confirmed: ${errMsg}`);
       }
 
-      return { success: true, attempt, metadata: parsed };
+      console.log(`[LEAD_SYNC]\nrequestId=${requestId}\nprovider=google_apps_script\ndurationMs=${durationMs}\nresult=SUCCESS\nrowNumber=${parsed.rowNumber || 'confirmed'}`);
+      return { success: true, attempt, durationMs, metadata: parsed };
     } catch (err) {
+      const durationMs = Date.now() - startTime;
       lastError = err;
+      const safeReason = (err.message || 'unknown').replace(/https?:\/\/[^\s]+/g, '[REDACTED_URL]');
+      console.warn(`[LEAD_SYNC]\nrequestId=${requestId}\nprovider=google_apps_script\ndurationMs=${durationMs}\nattempt=${attempt}\nresult=FAILURE\nreason=${safeReason}`);
       if (attempt < maxAttempts) {
         await new Promise((r) => setTimeout(r, 600)); // 600ms exponential backoff
       }
@@ -320,6 +342,16 @@ async function handler(req, res) {
     }
   }
 
+  // Lock for in-flight requests on THIS instance
+  let resolveLock;
+  const inFlightPromise = new Promise((resolve) => {
+    resolveLock = resolve;
+  });
+  idempotencyCache.set(requestId, {
+    timestamp: Date.now(),
+    inFlight: inFlightPromise,
+  });
+
   // 2. DURABLE DATABASE IDEMPOTENCY CHECK & CLAIM (PostgreSQL UNIQUE constraint)
   const durableClaim = await checkDurableClaim(store, canonicalId, {
     name,
@@ -327,7 +359,7 @@ async function handler(req, res) {
     phone: '+' + (phone.length === 10 ? '91' + phone : phone),
     topic,
     preferredTime,
-    source: 'Website',
+    source: 'Vfinfit Website',
   });
   console.log(`[LEAD_SYNC]\nrequestId=${requestId}\nstage=db_claimed`);
 
@@ -346,6 +378,7 @@ async function handler(req, res) {
         timestamp: Date.now(),
         result: duplicateResponse,
       });
+      if (resolveLock) resolveLock(duplicateResponse);
       return res.status(200).json(duplicateResponse.body);
     }
 
@@ -356,7 +389,7 @@ async function handler(req, res) {
 
     if (!isStalePending) {
       // Active concurrent instance is processing: wait/poll for owner to transition PENDING -> COMPLETED
-      const completion = await waitForDurableCompletion(store, canonicalId, 10000, 250);
+      const completion = await waitForDurableCompletion(store, canonicalId, 15000, 250);
       if (completion.completed) {
         const successResponse = {
           status: 200,
@@ -370,15 +403,21 @@ async function handler(req, res) {
           timestamp: Date.now(),
           result: successResponse,
         });
+        if (resolveLock) resolveLock(successResponse);
         return res.status(200).json(successResponse.body);
       }
 
       // If owner failed and rolled back (completion.rolledBack) or timed out:
       // Instance B MUST NOT report false success!
-      return res.status(503).json({
-        success: false,
-        error: 'Something went wrong while submitting your enquiry. Please try again.',
-      });
+      const failureResponse = {
+        status: 503,
+        body: {
+          success: false,
+          error: 'Something went wrong while submitting your enquiry. Please try again.',
+        },
+      };
+      if (resolveLock) resolveLock(failureResponse);
+      return res.status(503).json(failureResponse.body);
     }
 
     // 3. Stale PENDING (orphaned claim from a crashed/timed out prior process):
@@ -395,26 +434,16 @@ async function handler(req, res) {
           phone: '+' + (phone.length === 10 ? '91' + phone : phone),
           topic,
           preferred_time: preferredTime,
-          source: 'Website',
+          source: 'Vfinfit Website',
           status: 'PENDING',
         }),
       });
     } catch {}
   }
 
-  // Lock for in-flight requests on THIS instance
-  let resolveLock;
-  const inFlightPromise = new Promise((resolve) => {
-    resolveLock = resolve;
-  });
-  idempotencyCache.set(requestId, {
-    timestamp: Date.now(),
-    inFlight: inFlightPromise,
-  });
-
   // Server-generated Timestamp (ISO-8601 UTC) & Literal Source
   const timestamp = new Date().toISOString();
-  const source = 'Website';
+  const source = 'Vfinfit Website';
 
   // Formula-sanitized values
   const safeName = sanitizeForSheet(name);
@@ -425,6 +454,7 @@ async function handler(req, res) {
 
   // Exact 7 Column Mapping (Columns A through G)
   const sheetPayload = {
+    requestId,
     Timestamp: timestamp,
     Name: safeName,
     Phone: safePhone,
@@ -461,7 +491,7 @@ async function handler(req, res) {
 
   const webhookUrl = (process.env.GOOGLE_SHEET_WEBHOOK_URL && process.env.GOOGLE_SHEET_WEBHOOK_URL !== 'undefined') ?
     process.env.GOOGLE_SHEET_WEBHOOK_URL :
-    'https://script.google.com/macros/s/AKfycbyewFIA8xrOXqQQmxcBnscpZzqaW6TaW6NQggJDAnO28x8NnohEaKKjM8h02v5WZRBE/exec';
+    'https://script.google.com/macros/s/AKfycbwc_zI_xzNA8u9RusgsIpKWtmfJQpmid42AO7ubRJte15Pphmj19OhBjXM8SDmlYj_FwQ/exec';
 
   try {
     // 3. Atomic Google Sheets Append

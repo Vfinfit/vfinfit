@@ -10,13 +10,14 @@ export async function submitCallbackLead({ name, email, phone, topic, preferredT
       preferredTime,
       consent: consent === true || consent === 'on' || consent === 'true',
       hp_field,
+      source: 'Vfinfit Website',
       requestId: requestId || crypto.randomUUID()
     }),
     signal: AbortSignal.timeout(15000),
   });
   const result = await response.json().catch(() => null);
   if (!response.ok || result?.success !== true) {
-    throw new Error(result?.error || 'We could not save your callback request. Please try again.');
+    throw new Error(result?.error || 'Unable to submit your request right now. Please try again.');
   }
   return result;
 }

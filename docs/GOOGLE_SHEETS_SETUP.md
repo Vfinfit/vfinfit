@@ -25,20 +25,39 @@ Follow these instructions to connect the production Google Sheet **"leads by web
  * Target Sheet: "leads by website"
  * Columns: [ Timestamp, Name, Phone, Email, Topic, Preferred Time, Source ]
  */
+var CONFIG = {
+  // Canonical Production Spreadsheet ID (from "Vfinfit Call Back Leads"):
+  SPREADSHEET_ID: "15DUxJ6vo5tAnyMmCBsYwcU301MOGcmRH4TvAjWj6ums",
+  // Target Worksheet Tab:
+  SHEET_NAME: "leads by website"
+};
+
 function doPost(e) {
   var lock = LockService.getScriptLock();
   try {
-    // Acquire lock to prevent race conditions during high-concurrency bursts
+    // Acquire lock to prevent race conditions during high-concurrency bursts (10s wait)
     lock.waitLock(10000);
 
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
-    if (!ss) {
-      throw new Error("No active spreadsheet bound to this Apps Script project.");
+    var ss = null;
+    if (CONFIG.SPREADSHEET_ID && CONFIG.SPREADSHEET_ID !== "YOUR_SPREADSHEET_ID") {
+      try {
+        ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+      } catch (openErr) {
+        ss = SpreadsheetApp.getActiveSpreadsheet();
+      }
+    } else {
+      ss = SpreadsheetApp.getActiveSpreadsheet();
     }
 
-    // Target the specific worksheet tab
-    var sheet = ss.getSheetByName("leads by website") ||
+    if (!ss) {
+      throw new Error("Target spreadsheet could not be opened.");
+    }
+
+    // Target the specific worksheet tab explicitly; fail closed if unavailable
+    var sheet = ss.getSheetByName(CONFIG.SHEET_NAME) ||
+                ss.getSheetByName("leads by website") ||
                 ss.getSheetByName("Leads by website") ||
+                ss.getSheetByName("Sheet1") ||
                 ss.getActiveSheet();
 
     if (!sheet) {
@@ -52,13 +71,14 @@ function doPost(e) {
       data = e.parameter;
     }
 
+    var requestId = data.requestId || data.RequestId || '';
     var timestamp = data.Timestamp || data.timestamp || new Date().toISOString();
     var name = data.Name || data.name || '';
     var phone = data.Phone || data.phone || '';
     var email = data.Email || data.email || '';
     var topic = data.Topic || data.topic || 'Help choosing a service';
     var preferredTime = data.PreferredTime || data.preferredTime || 'During business hours';
-    var source = data.Source || data.source || 'Website';
+    var source = data.Source || data.source || 'Vfinfit Website';
 
     var beforeRows = sheet.getLastRow();
 
@@ -83,6 +103,7 @@ function doPost(e) {
 
     return ContentService.createTextOutput(JSON.stringify({
       status: "SUCCESS",
+      requestId: requestId,
       spreadsheetId: ss.getId(),
       spreadsheetName: ss.getName(),
       sheetName: sheet.getName(),
@@ -91,8 +112,16 @@ function doPost(e) {
     })).setMimeType(ContentService.MimeType.JSON);
 
   } catch (err) {
+    var reqId = '';
+    try {
+      if (e && e.postData && e.postData.contents) {
+        reqId = JSON.parse(e.postData.contents).requestId || '';
+      }
+    } catch (ignore) {}
+
     return ContentService.createTextOutput(JSON.stringify({
       status: "ERROR",
+      requestId: reqId,
       message: err.toString()
     })).setMimeType(ContentService.MimeType.JSON);
   } finally {

@@ -8,6 +8,7 @@ export default function CallbackModal({ isOpen, onClose }) {
   const [phone, setPhone] = useState('');
   const [topic, setTopic] = useState('GST Compliance & Filing');
   const [preferredTime, setPreferredTime] = useState('Immediate (Within 15 mins)');
+  const [consent, setConsent] = useState(true);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
@@ -20,7 +21,7 @@ export default function CallbackModal({ isOpen, onClose }) {
     setError('');
 
     try {
-      await submitCallbackLead({ name, email, phone, topic, preferredTime });
+      await submitCallbackLead({ name, email, phone, topic, preferredTime, consent });
     } catch (err) {
       setError(err.message || 'We could not save your request. Please try again.');
       setLoading(false);
@@ -181,6 +182,20 @@ export default function CallbackModal({ isOpen, onClose }) {
                     <option value="Evening (4:00 PM - 8:00 PM)">Evening (4:00 PM - 8:00 PM)</option>
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-700">
+                  <input
+                    type="checkbox"
+                    name="consent"
+                    checked={consent}
+                    onChange={(e) => setConsent(e.target.checked)}
+                    required
+                    className="rounded border-slate-300 text-[#1D24AB] focus:ring-[#1D24AB]"
+                  />
+                  <span>I agree to be contacted about this enquiry.</span>
+                </label>
               </div>
 
               <div className="pt-2">

@@ -12,7 +12,7 @@ export default function Consultation({ topic, policyOnly, onClose }) {
   async function submit(event) {
     event.preventDefault(); setBusy(true); setError('');
     try { await submitCallbackLead({ ...Object.fromEntries(new FormData(event.currentTarget)), requestId: requestId.current }); setSent(true); }
-    catch (err) { setError(err.message || 'Your request could not be saved. Please retry.'); }
+    catch (err) { setError(err.message || 'Unable to submit your request right now. Please try again.'); }
     finally { setBusy(false); }
   }
   if (policyOnly) return <Dialog title="Your information" onClose={onClose}><div className="policy-copy"><p>When you request a consultation, we use your name, contact details and service preferences to respond to your enquiry. Do not include identity documents or financial account details in this form.</p><p>Your client account uses your email and password to sign you in. Your portal links your account to your service requests, documents and invoices. Never share your password or one-time codes.</p><p>For questions about your information, correction or deletion requests, contact <a href={`mailto:${contact.email}`}>{contact.email}</a>. Any service scope, charges and filing requirements are agreed separately with our team.</p></div></Dialog>;
