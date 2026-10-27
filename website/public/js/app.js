@@ -621,6 +621,7 @@ const FinfitApp = {
       this._serviceRequestRealtimeDebounce = window.setTimeout(() => {
         if (document.visibilityState !== "visible") return;
         this._allRequestsCache = null;
+        this._allCustomersCache = null;
         if (window.FinfitAPI && typeof window.FinfitAPI.clearCache === "function") {
           window.FinfitAPI.clearCache();
         }
@@ -629,6 +630,7 @@ const FinfitApp = {
         else if (this.activeTab === "customer-requests") this.renderCustomerRequests(currentSeq);
         else if (this.activeTab === "agent-workstation") this.renderAgentWorkstation(currentSeq);
         else if (this.activeTab === "admin-overview") this.renderAdminOverview(currentSeq);
+        else if (this.activeTab === "admin-customers") this.renderAdminCustomers(currentSeq);
       }, 150);
     };
 
@@ -638,6 +640,16 @@ const FinfitApp = {
         event: "*",
         schema: "public",
         table: "service_request"
+      }, refresh)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "customer"
+      }, refresh)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "billing_invoices"
       }, refresh)
       .subscribe(status => {
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
@@ -1707,7 +1719,7 @@ const FinfitApp = {
   /* ==================== ADMIN INVOICE GENERATOR ==================== */
 
   async renderAdminCustomers(seq) {
-    const res = await FinfitAPI.fetchCustomers();
+    const res = await FinfitAPI.fetchCustomers(true);
     if (this.activeTab !== "admin-customers" || (seq && this._tabRenderSeq !== seq)) return;
     this._allCustomersCache = (res && (res.data?.items || res.data)) || [];
     this.renderAdminCustomersGrid(seq);
@@ -3541,19 +3553,25 @@ const FinfitApp = {
       // Approval is an authoritative server transaction that creates the invoice and updates status.
       if (newStatus === "APPROVED") {
         if (portalApproval) {
-          this.showToast("Application approved. Invoice generated and sent to client.", "success");
-        this._allRequestsCache = null;
-        if (this.selectedRequestId === requestId) {
-          await this.renderRequestDetail();
-        } else if (this.activeTab === "admin-requests") {
-          await this.renderAdminRequests();
+          this.showToast("Application approved. Invoice generated and sent to client. Customer information synchronized.", "success");
+          this._allRequestsCache = null;
+          this._allCustomersCache = null;
+          if (window.FinfitAPI && typeof window.FinfitAPI.clearCache === "function") {
+            window.FinfitAPI.clearCache();
+          }
+          if (this.selectedRequestId === requestId) {
+            await this.renderRequestDetail();
+          } else if (this.activeTab === "admin-requests") {
+            await this.renderAdminRequests();
+          } else if (this.activeTab === "admin-customers") {
+            await this.renderAdminCustomers();
+          }
+          return;
+        } else {
+          this.showToast("Approval could not be completed with an invoice. Please retry.", "danger");
+          return;
         }
-        return;
-      } else {
-        this.showToast("Approval could not be completed with an invoice. Please retry.", "danger");
-        return;
       }
-    }
 
     let clientEmail = null;
     let clientName = null;

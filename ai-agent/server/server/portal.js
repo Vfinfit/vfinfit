@@ -103,7 +103,7 @@ function installPortal(app, { wrap, store = createStore() }) {
     ] = await Promise.all([
       store.rows('service_request?select=*,service:serviceId(id,name),customer:customerId(id,name,email,phone)&order=createdAt.desc,id.asc' + scope),
       store.rows('service?select=id,name,description,isActive,category,displayOrder,service_pricing(basePrice,isActive)&isActive=eq.true&order=displayOrder,id'),
-      isAdmin ? store.rows('customer?select=id,name,email,phone&order=name,id') : req.authUser.role === 'AGENT' && req.kioskId ? store.rows(`customer?referredByKioskId=eq.${req.kioskId}&select=id,name,email,phone&order=name,id`) : Promise.resolve([]),
+      isAdmin ? store.rows('customer?select=id,userId,name,email,phone,referralSource,createdAt,user:userId(id,name,email,phone)&order=name,id') : req.authUser.role === 'AGENT' && req.kioskId ? store.rows(`customer?referredByKioskId=eq.${req.kioskId}&select=id,userId,name,email,phone,referralSource,createdAt,user:userId(id,name,email,phone)&order=name,id`) : Promise.resolve([]),
       store.rows(`portal_notifications?recipient_user_id=eq.${encodeURIComponent(req.authUser.id)}&select=id,event_type,title,body,request_id,read_at,created_at&order=created_at.desc`),
       paymentScope !== null ? store.rows('payment?select=*&order=createdAt.desc,id.asc' + paymentScope) : Promise.resolve(null),
       isAdmin ? store.rows('billing_invoices?select=id,number,request_id,customer_id,items,subtotal_minor,discount_minor,tax_minor,total_minor,coupon_code,customer_snapshot,created_at&order=created_at.desc') : Promise.resolve(null),
@@ -119,7 +119,7 @@ function installPortal(app, { wrap, store = createStore() }) {
       const { service_pricing, ...clean } = service;
       return { ...clean, price: pricing?.basePrice == null ? null : Number(pricing.basePrice) };
     });
-    const customers = customersRaw || [];
+    let customers = customersRaw || [];
 
     // Parallel Batch 2: Dependent queries (payments if scoped by request, deliverables, invoices if non-admin)
     let paymentsPromise;
@@ -221,6 +221,40 @@ function installPortal(app, { wrap, store = createStore() }) {
       };
     });
 
+    const requestsByCustomer = requests.reduce((acc, r) => {
+      if (r.customerId) acc[r.customerId] = (acc[r.customerId] || 0) + 1;
+      return acc;
+    }, {});
+    const invoicesByCustomer = invoices.reduce((acc, inv) => {
+      const custId = inv.customer_id;
+      if (custId) {
+        acc[custId] = (acc[custId] || 0) + Number(inv.total_minor || 0);
+      } else if (inv.request_id) {
+        const req = requests.find(r => r.id === inv.request_id);
+        if (req && req.customerId) {
+          acc[req.customerId] = (acc[req.customerId] || 0) + Number(inv.total_minor || 0);
+        }
+      }
+      return acc;
+    }, {});
+    customers = (customersRaw || []).map(c => {
+      const name = c.name || c.user?.name || 'Unnamed customer';
+      const email = c.email || c.user?.email || null;
+      const phone = c.phone || c.user?.phone || null;
+      const requestCount = requestsByCustomer[c.id] || 0;
+      const totalBilledMinor = invoicesByCustomer[c.id] || 0;
+      const totalBilled = totalBilledMinor / 100;
+      return {
+        ...c,
+        name,
+        email,
+        phone,
+        requestCount,
+        totalBilled,
+        totalSpent: totalBilled
+      };
+    });
+
     if(req.authUser.role==='CUSTOMER'){
       const completed=new Set(requests.filter(row=>row.status==='COMPLETED').map(row=>row.id));
       deliverables=deliverables.filter(file=>completed.has(file.serviceRequestId));
@@ -252,7 +286,79 @@ function installPortal(app, { wrap, store = createStore() }) {
     if(!admin(req))return res.status(403).json({error:'Administrator access required.'});
     const row=await ownRequest(req,req.params.id);
     if(!row)return res.status(404).json({error:'Application not found.'});
-    
+    // Authoritative Customer Identity Resolution
+    // Verify client customer exists and is properly linked
+    let clientCustomer = null;
+    if (row.customerId) {
+      const existing = await store.rows(`customer?id=eq.${encodeURIComponent(row.customerId)}&select=id,userId,name,email,phone,referralSource`);
+      if (existing.length > 0) {
+        clientCustomer = existing[0];
+      }
+    }
+
+    const safePatch = async (query, value) => {
+      if (typeof store.patch === 'function') return store.patch(query, value);
+      if (typeof store.call === 'function') return store.call('/rest/v1/' + query, { method: 'PATCH', body: JSON.stringify(value) });
+    };
+
+    // If customer record was not found by row.customerId, check if client already has a customer record
+    if (!clientCustomer) {
+      const clientEmail = (row.customerEmail || row.customer?.email || '').trim().toLowerCase();
+      if (clientEmail) {
+        const byEmail = await store.rows(`customer?email=ilike.${encodeURIComponent(clientEmail)}&select=id,userId,name,email,phone,referralSource&order=createdAt.desc&limit=1`);
+        if (byEmail.length > 0) {
+          clientCustomer = byEmail[0];
+          await safePatch(`service_request?id=eq.${encodeURIComponent(row.id)}`, { customerId: clientCustomer.id, updatedAt: new Date().toISOString() });
+          row.customerId = clientCustomer.id;
+        }
+      }
+    }
+
+    // If client customer still doesn't exist, provision one atomically
+    if (!clientCustomer) {
+      const newCustId = randomUUID();
+      const clientName = (row.customerName || row.customer?.name || 'Client').trim();
+      const clientEmail = (row.customerEmail || row.customer?.email || null);
+      const clientPhone = (row.customerPhone || row.customer?.phone || null);
+      
+      let linkedUserId = null;
+      if (clientEmail) {
+        const users = await store.rows(`user?email=ilike.${encodeURIComponent(clientEmail)}&select=id,name,phone`);
+        if (users.length > 0) {
+          linkedUserId = users[0].id;
+        }
+      }
+
+      const created = await store.call('/rest/v1/customer', {
+        method: 'POST',
+        headers: { 'Prefer': 'return=representation' },
+        body: JSON.stringify({
+          id: newCustId,
+          userId: linkedUserId,
+          name: clientName,
+          email: clientEmail,
+          phone: clientPhone,
+          referralSource: 'SELF',
+          updatedAt: new Date().toISOString()
+        })
+      });
+      clientCustomer = Array.isArray(created) ? created[0] : (created || { id: newCustId, userId: linkedUserId, name: clientName, email: clientEmail, phone: clientPhone });
+      await safePatch(`service_request?id=eq.${encodeURIComponent(row.id)}`, { customerId: clientCustomer.id, updatedAt: new Date().toISOString() });
+      row.customerId = clientCustomer.id;
+    } else if (!clientCustomer.userId && clientCustomer.email) {
+      // Customer exists but userId is not linked — link to public.user if one exists
+      const users = await store.rows(`user?email=ilike.${encodeURIComponent(clientCustomer.email)}&select=id,name,phone`);
+      if (users.length > 0) {
+        await safePatch(`customer?id=eq.${encodeURIComponent(clientCustomer.id)}`, {
+          userId: users[0].id,
+          name: clientCustomer.name || users[0].name,
+          phone: clientCustomer.phone || users[0].phone,
+          updatedAt: new Date().toISOString()
+        });
+        clientCustomer.userId = users[0].id;
+      }
+    }
+
     let result;
     try {
       result=await store.call('/rest/v1/rpc/portal_approve_request',{method:'POST',body:JSON.stringify({p_request_id:row.id,p_actor_id:req.authUser.id})});
@@ -319,7 +425,6 @@ function installPortal(app, { wrap, store = createStore() }) {
     }
 
     // Ensure client notification is recorded in portal_notifications if customer has linked user
-    const clientCustomer = (await store.rows(`customer?id=eq.${encodeURIComponent(row.customerId)}&select=id,userId,email,name`))[0];
     if (clientCustomer?.userId) {
       await store.call('/rest/v1/portal_notifications', {
         method: 'POST',

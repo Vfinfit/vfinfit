@@ -1424,142 +1424,35 @@ window.FinfitAPI = {
     return res;
   },
 
-  // Real Supabase data (populated by the public "Apply Now" form + admin's
-  // "Add New Customer"), not the mock backend — that endpoint isn't deployed.
-  fetchCustomers: async () => {
-    const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-    let customersList = [];
-    if (sb) {
-      const { data, error } = await sb.from("customer")
-        .select("id,name,email,phone,referralSource,createdAt")
-        .order("createdAt", { ascending: false });
-      if (!error && Array.isArray(data)) {
-        customersList = data;
+  // Real Supabase / backend data fetched authoritatively via clientPortal (/api/portal/data)
+  fetchCustomers: async (force = false) => {
+    try {
+      const portal = await clientPortal(force);
+      if (portal && Array.isArray(portal.customers)) {
+        let customersList = portal.customers;
+        // Filter out permanently deleted customers
+        try {
+          const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_customers") || "[]");
+          if (deletedArr.length > 0) {
+            const deletedSet = new Set(deletedArr.map(s => String(s).toLowerCase().trim()));
+            customersList = customersList.filter(c => 
+              !deletedSet.has(String(c.id || '').toLowerCase().trim()) &&
+              !deletedSet.has(String(c.name || '').toLowerCase().trim()) &&
+              !deletedSet.has(String(c.phone || '').toLowerCase().trim()) &&
+              !deletedSet.has(String(c.email || '').toLowerCase().trim())
+            );
+          }
+        } catch(e) {}
+        return { success: true, data: customersList };
       }
-    } else {
-      try {
-        const res = await apiCall("/customers");
-        customersList = Array.isArray(res.data) ? res.data : (res.data?.items || []);
-      } catch (e) {
-        console.warn("fetchCustomers apiCall fallback:", e);
-      }
+    } catch (e) {
+      console.warn("fetchCustomers clientPortal error:", e);
     }
 
-    // Merge created customers from localStorage
-    try {
-      const createdArr = JSON.parse(localStorage.getItem("finfit_created_customers") || "[]");
-      if (Array.isArray(createdArr) && createdArr.length > 0) {
-        const existingEmails = new Set(customersList.map(c => (c.email || '').toLowerCase().trim()).filter(Boolean));
-        const existingIds = new Set(customersList.map(c => String(c.id)));
-        for (const cc of createdArr) {
-          const emailKey = (cc.email || '').toLowerCase().trim();
-          const idKey = String(cc.id);
-          if (!existingIds.has(idKey) && (!emailKey || !existingEmails.has(emailKey))) {
-            if (emailKey) existingEmails.add(emailKey);
-            existingIds.add(idKey);
-            customersList.unshift(cc);
-          }
-        }
-      }
-    } catch (e) {}
-
-    if (typeof mockDB !== "undefined" && Array.isArray(mockDB.customers)) {
-      const existingEmails = new Set(customersList.map(c => (c.email || '').toLowerCase().trim()).filter(Boolean));
-      for (const mc of mockDB.customers) {
-        const emailKey = (mc.email || '').toLowerCase().trim();
-        if (emailKey && !existingEmails.has(emailKey)) {
-          existingEmails.add(emailKey);
-          customersList.push(mc);
-        }
-      }
+    if (ALLOW_LOCAL_DEMO) {
+      return { success: true, data: (typeof mockDB !== "undefined" && Array.isArray(mockDB.customers)) ? mockDB.customers : [] };
     }
-
-    try {
-      const reqRes = await FinfitAPI.fetchRequests();
-      const requests = Array.isArray(reqRes.data) ? reqRes.data : (reqRes.data?.items || []);
-
-      let paymentsList = [];
-      if (sb) {
-        const { data: payData } = await sb.from("payment").select("customerId, totalAmount, baseAmount, status");
-        if (payData) paymentsList = payData;
-      }
-      if (typeof mockDB !== "undefined" && Array.isArray(mockDB.invoices)) {
-        paymentsList = [...paymentsList, ...mockDB.invoices];
-      }
-      
-      const existingNames = new Set(customersList.map(c => (c.name || '').toLowerCase().trim()));
-      const existingPhones = new Set(customersList.map(c => (c.phone || '').trim()).filter(Boolean));
-
-      for (const r of requests) {
-        const cName = r.customerName || r.customer?.name || r.customer?.user?.name;
-        const cPhone = r.customerPhone || r.customer?.phone || r.customer?.user?.phone;
-        const cEmail = r.customerEmail || r.customer?.email || r.customer?.user?.email || (cPhone ? `client_${cPhone.replace(/\D/g, '')}@finfit.in` : `client_${(r.id || '').slice(0, 6)}@finfit.in`);
-
-        if (cName && cName !== 'Direct Client' && cName !== 'Client') {
-          const normName = cName.toLowerCase().trim();
-          const normPhone = cPhone ? cPhone.trim() : '';
-
-          if (!existingNames.has(normName) && (!normPhone || !existingPhones.has(normPhone))) {
-            existingNames.add(normName);
-            if (normPhone) existingPhones.add(normPhone);
-            customersList.push({
-              id: r.customerId || `cust_${r.id}`,
-              name: cName,
-              email: cEmail,
-              phone: cPhone || 'N/A',
-              referralSource: 'AGENT_KIOSK',
-              createdAt: r.createdAt || new Date().toISOString()
-            });
-          }
-        }
-      }
-
-      // Compute requestCount and totalBilled / totalSpent for every customer
-      for (const c of customersList) {
-        const cName = (c.name || '').toLowerCase().trim();
-        const cEmail = (c.email || '').toLowerCase().trim();
-
-        const custReqs = requests.filter(r => 
-          r.customerId === c.id ||
-          (cName && (r.customerName || '').toLowerCase().trim() === cName) ||
-          (cEmail && (r.customerEmail || '').toLowerCase().trim() === cEmail)
-        );
-        c.requestCount = custReqs.length;
-
-        let totalBilled = 0;
-        for (const p of paymentsList) {
-          if (p.customerId === c.id || (p.customerEmail && (p.customerEmail || '').toLowerCase().trim() === cEmail)) {
-            totalBilled += Number(p.totalAmount || p.baseAmount || p.subtotal || p.amount || 0);
-          }
-        }
-        if (totalBilled === 0 && custReqs.length > 0) {
-          for (const r of custReqs) {
-            totalBilled += Number(r.totalAmount || r.amount || 0);
-          }
-        }
-        c.totalSpent = totalBilled;
-        c.totalBilled = totalBilled;
-      }
-    } catch (err) {
-      console.warn("Customer directory merge error:", err);
-    }
-
-    // Filter out permanently deleted customers
-    try {
-      const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_customers") || "[]");
-      if (deletedArr.length > 0) {
-        const deletedSet = new Set(deletedArr.map(s => String(s).toLowerCase().trim()));
-        customersList = customersList.filter(c => 
-          !deletedSet.has(String(c.id || '').toLowerCase().trim()) &&
-          !deletedSet.has(String(c.id || '').replace(/^cust_/, '').toLowerCase().trim()) &&
-          !deletedSet.has(String(c.name || '').toLowerCase().trim()) &&
-          !deletedSet.has(String(c.phone || '').toLowerCase().trim()) &&
-          !deletedSet.has(String(c.email || '').toLowerCase().trim())
-        );
-      }
-    } catch(e) {}
-
-    return { success: true, data: customersList };
+    return { success: false, error: "Unable to load customer directory from authoritative database.", data: [] };
   },
   createCustomer: async (data) => {
     const cleanEmail = (data.email || "").toLowerCase().trim();
@@ -1936,6 +1829,13 @@ window.FinfitAPI = {
 
 
   fetchCustomerServiceRequests: async (customerId) => {
+    try {
+      const portal = await clientPortal(false);
+      const requests = (portal.requests || []).filter(r => r.customerId === customerId);
+      if (requests.length > 0) return { success: true, data: requests };
+    } catch (e) {
+      console.warn("fetchCustomerServiceRequests clientPortal fallback:", e);
+    }
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
       const { data, error } = await sb.from("service_request")
