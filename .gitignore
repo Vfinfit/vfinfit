@@ -43,3 +43,6 @@ invoice_extracted.png
 vfinfit-loader-logo.png
 scripts/repair-*.cjs
 scripts/append-detail-modal.cjs
+
+.vercel
+.env*
