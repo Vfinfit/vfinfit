@@ -1,5 +1,6 @@
 {
   "version": 2,
+  "installCommand": "npm ci && npm --prefix website ci",
   "buildCommand": "node build.js",
   "outputDirectory": "website/dist",
   "crons": [
