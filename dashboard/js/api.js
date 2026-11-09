@@ -1353,21 +1353,6 @@ window.FinfitAPI = {
           }
           updated = true;
         }
-
-        if (newRole === "AGENT") {
-          const agentName = cust?.name || "Agent Kiosk Workstation";
-          const { data: existingKiosk } = await sb.from("kiosk").select("id").or(`agentId.eq.${userId},name.ilike.%${agentName}%`).maybeSingle();
-          if (!existingKiosk) {
-            await sb.from("kiosk").insert({
-              id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `ksk_${Date.now()}`,
-              agentId: userId,
-              name: `${agentName} Kiosk`,
-              code: `KSK-${Math.floor(100 + Math.random() * 900)}`,
-              status: "ACTIVE",
-              updatedAt: new Date().toISOString()
-            });
-          }
-        }
       } catch (e) {
         console.warn("Supabase updateUserRole warning:", e);
       }
@@ -1390,6 +1375,11 @@ window.FinfitAPI = {
         updated = true;
       }
     }
+
+    // Complementary sync with backend API if available
+    try {
+      await apiCall(`/users/${userId}`, { method: "PUT", body: JSON.stringify({ role: newRole }) });
+    } catch (e) {}
 
     return { success: true, data: { id: userId, role: newRole } };
   },
@@ -3016,8 +3006,56 @@ window.FinfitAPI = {
   reviewDocument: (docId, status, reviewNote) => apiCall(`/service-request-documents/${docId}/review`, { method: "PUT", body: JSON.stringify({ status, reviewNote }) }),
   uploadDeliverable: (requestId, fileData) => apiCall(`/service-requests/${requestId}/deliverables`, { method: "POST", body: JSON.stringify(fileData) }),
 
+  fetchAgents: async () => {
+    try {
+      const usersRes = await FinfitAPI.fetchUsers();
+      const users = Array.isArray(usersRes.data) ? usersRes.data : (usersRes.data?.items || []);
+      const agentUsers = users.filter(u => String(u.role || '').toUpperCase() === "AGENT");
+
+      // Fetch physical kiosks to determine assignments
+      let kiosks = [];
+      try {
+        const kRes = await FinfitAPI.fetchKiosks();
+        kiosks = Array.isArray(kRes.data) ? kRes.data : (kRes.data?.items || []);
+      } catch (e) {}
+
+      const kioskByAgentId = new Map();
+      for (const k of kiosks) {
+        if (k.agentId) {
+          kioskByAgentId.set(String(k.agentId), k);
+        }
+      }
+
+      const agents = agentUsers.map(u => {
+        const assignedKiosk = kioskByAgentId.get(String(u.id)) || null;
+        return {
+          id: u.id,
+          name: u.name || "Agent",
+          email: u.email || "",
+          phone: u.phone || "N/A",
+          role: "AGENT",
+          status: "ACTIVE",
+          createdAt: u.createdAt || new Date().toISOString(),
+          assignedKiosk: assignedKiosk ? {
+            id: assignedKiosk.id,
+            city: assignedKiosk.city || "Branch Location",
+            address: assignedKiosk.address || "",
+            latitude: assignedKiosk.latitude || "0.000",
+            longitude: assignedKiosk.longitude || "0.000",
+            status: assignedKiosk.status || "ONLINE"
+          } : null
+        };
+      });
+
+      return { success: true, data: agents };
+    } catch (err) {
+      console.error("fetchAgents error:", err);
+      return { success: false, error: err.message || "Failed to load agent directory", data: [] };
+    }
+  },
+
   fetchKiosks: async () => {
-    let kiosks = [];
+    let rawKiosks = [];
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
 
     if (sb) {
@@ -3026,8 +3064,6 @@ window.FinfitAPI = {
         let kioskError = null;
 
         try {
-          // Agent details are joined below from the authorised user query. Avoid
-          // relying on a PostgREST relationship name that is absent in production.
           const res = await sb.from("kiosk").select("*").order("createdAt", { ascending: false });
           kioskData = res.data;
           kioskError = res.error;
@@ -3042,57 +3078,18 @@ window.FinfitAPI = {
           } catch (e) {}
         }
 
-        const { data: agentUsers } = await sb.from("user")
-          .select("id, name, email, phone, role, createdAt")
-          .in("role", ["AGENT", "ADMIN"]);
-
-        if (kioskData && Array.isArray(kioskData)) {
-          kiosks = kioskData.map(k => ({
-            id: k.id,
-            agentId: k.agentId,
-            agentName: k.agent?.name || k.agentName || "Kiosk Center",
-            email: k.agent?.email || k.email || "",
-            phone: k.agent?.phone || k.phone || "",
-            city: k.city || "Branch",
-            address: k.address || "Main Location",
-            latitude: k.latitude || "0.000",
-            longitude: k.longitude || "0.000",
-            lastLoginLat: k.lastLoginLat || null,
-            lastLoginLng: k.lastLoginLng || null,
-            lastLoginAt: k.lastLoginAt || null,
-            customerCount: 0,
-            createdAt: k.createdAt
-          }));
+        // Try backend API /kiosks if Supabase returned nothing or error
+        if (!kioskData || kioskData.length === 0) {
+          try {
+            const bRes = await apiCall("/kiosks");
+            if (bRes?.success && Array.isArray(bRes?.data?.items || bRes?.data)) {
+              kioskData = bRes.data.items || bRes.data;
+            }
+          } catch (e) {}
         }
 
-        const existingAgentIds = new Set(kiosks.map(k => k.agentId).filter(Boolean));
-        if (agentUsers && Array.isArray(agentUsers)) {
-          for (const agent of agentUsers) {
-            if (!existingAgentIds.has(agent.id)) {
-              let cachedLoc = null;
-              try {
-                const raw = localStorage.getItem(`agent_loc_${agent.id}`);
-                if (raw) cachedLoc = JSON.parse(raw);
-              } catch (e) {}
-
-              kiosks.push({
-                id: `kiosk_user_${agent.id}`,
-                agentId: agent.id,
-                agentName: agent.name || "Agent Center",
-                email: agent.email || "",
-                phone: agent.phone || "",
-                city: "Agent Center",
-                address: "Registered Agent Location",
-                latitude: cachedLoc?.lat || "0.000",
-                longitude: cachedLoc?.lng || "0.000",
-                lastLoginLat: cachedLoc?.lat || null,
-                lastLoginLng: cachedLoc?.lng || null,
-                lastLoginAt: cachedLoc?.time || null,
-                customerCount: 0,
-                createdAt: agent.createdAt || new Date().toISOString()
-              });
-            }
-          }
+        if (Array.isArray(kioskData)) {
+          rawKiosks = [...kioskData];
         }
       } catch (e) {
         console.warn("Supabase fetchKiosks error:", e);
@@ -3103,38 +3100,63 @@ window.FinfitAPI = {
     try {
       const createdArr = JSON.parse(localStorage.getItem("finfit_created_kiosks") || "[]");
       if (Array.isArray(createdArr) && createdArr.length > 0) {
-        const existingIds = new Set(kiosks.map(k => String(k.id)));
+        const existingIds = new Set(rawKiosks.map(k => String(k.id)));
         for (const ck of createdArr) {
           if (!existingIds.has(String(ck.id))) {
-            kiosks.unshift(ck);
+            rawKiosks.unshift(ck);
           }
         }
       }
     } catch (e) {}
 
-    // Fall back to mockDB.kiosks if empty
-    if (kiosks.length === 0 && typeof mockDB !== "undefined" && Array.isArray(mockDB.kiosks) && mockDB.kiosks.length > 0) {
-      kiosks = [...mockDB.kiosks];
+    // Fall back to mockDB.kiosks only if demo mode is permitted and kiosks is empty
+    if (rawKiosks.length === 0 && typeof ALLOW_LOCAL_DEMO !== "undefined" && ALLOW_LOCAL_DEMO && typeof mockDB !== "undefined" && Array.isArray(mockDB.kiosks) && mockDB.kiosks.length > 0) {
+      rawKiosks = [...mockDB.kiosks];
     }
 
+    // Filter out deleted kiosks
     try {
       const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_kiosks") || "[]");
       if (deletedArr.length > 0) {
         const deletedSet = new Set(deletedArr.map(x => String(x).toLowerCase().trim()));
-        kiosks = kiosks.filter(k => {
+        rawKiosks = rawKiosks.filter(k => {
           const id = String(k.id || "").toLowerCase().trim();
-          const agentId = String(k.agentId || "").toLowerCase().trim();
-          const name = String(k.agentName || "").toLowerCase().trim();
-          const email = String(k.email || "").toLowerCase().trim();
-
-          return !deletedSet.has(id) &&
-                 !deletedSet.has(agentId) &&
-                 !deletedSet.has(`kiosk_user_${agentId}`) &&
-                 !deletedSet.has(name) &&
-                 !deletedSet.has(email);
+          return !deletedSet.has(id);
         });
       }
     } catch (e) {}
+
+    // Authoritative enrichment with User records
+    let usersList = [];
+    try {
+      const uRes = await FinfitAPI.fetchUsers();
+      usersList = Array.isArray(uRes.data) ? uRes.data : [];
+    } catch (e) {}
+    const userMap = new Map(usersList.map(u => [String(u.id), u]));
+
+    const kiosks = rawKiosks.map(k => {
+      const agent = (k.agentId && userMap.get(String(k.agentId))) || (k.agent ? k.agent : null);
+      const isAgentActive = agent ? (String(agent.role || '').toUpperCase() === "AGENT") : false;
+      return {
+        id: k.id,
+        agentId: k.agentId || null,
+        agentName: agent ? (agent.name || "Agent Workstation") : (k.agentName || "Unassigned"),
+        email: agent ? (agent.email || "") : (k.email || ""),
+        phone: agent ? (agent.phone || "") : (k.phone || ""),
+        agentRole: agent ? agent.role : null,
+        isAgentActive: isAgentActive,
+        city: k.city || "Branch Location",
+        address: k.address || "Main Location",
+        latitude: k.latitude || "0.000",
+        longitude: k.longitude || "0.000",
+        lastLoginLat: k.lastLoginLat || null,
+        lastLoginLng: k.lastLoginLng || null,
+        lastLoginAt: k.lastLoginAt || null,
+        status: (k.lastLoginAt && (Date.now() - new Date(k.lastLoginAt).getTime() < 86400000)) ? "ONLINE" : (k.status || "ONLINE"),
+        customerCount: k.customerCount || 0,
+        createdAt: k.createdAt || new Date().toISOString()
+      };
+    });
 
     return {
       success: true,
@@ -3142,9 +3164,6 @@ window.FinfitAPI = {
     };
   },
   deleteKiosk: async (kioskId) => {
-    const isSynthetic = String(kioskId).startsWith("kiosk_user_");
-    const rawAgentId = isSynthetic ? String(kioskId).replace(/^kiosk_user_/, "") : null;
-
     let targetKiosk = null;
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
 
@@ -3152,28 +3171,17 @@ window.FinfitAPI = {
       try {
         const { data: dbKiosk } = await sb.from("kiosk")
           .select("id, agentId, city, address")
-          .or(`id.eq.${kioskId},agentId.eq.${kioskId}`)
+          .eq("id", kioskId)
           .maybeSingle();
         if (dbKiosk) targetKiosk = dbKiosk;
       } catch (e) {}
     }
 
-    const agentIdToBlock = targetKiosk?.agentId || rawAgentId || kioskId;
-
     const blockLocally = () => {
       try {
         const deletedArr = JSON.parse(localStorage.getItem("finfit_deleted_kiosks") || "[]");
         const deletedSet = new Set(deletedArr.map(x => String(x).toLowerCase().trim()));
-
         deletedSet.add(String(kioskId).toLowerCase().trim());
-        if (agentIdToBlock) {
-          deletedSet.add(String(agentIdToBlock).toLowerCase().trim());
-          deletedSet.add(`kiosk_user_${String(agentIdToBlock).toLowerCase().trim()}`);
-        }
-        if (targetKiosk?.id) {
-          deletedSet.add(String(targetKiosk.id).toLowerCase().trim());
-        }
-
         localStorage.setItem("finfit_deleted_kiosks", JSON.stringify(Array.from(deletedSet)));
       } catch (e) {
         console.warn("Could not persist deleted-kiosk filter:", e);
@@ -3184,23 +3192,21 @@ window.FinfitAPI = {
 
     if (sb) {
       try {
-        if (!isSynthetic) {
-          await sb.from("kiosk").delete().eq("id", kioskId);
-        }
-        if (agentIdToBlock) {
-          await sb.from("kiosk").delete().eq("agentId", agentIdToBlock);
-        }
+        await sb.from("kiosk").delete().eq("id", kioskId);
       } catch (e) {
         console.warn("deleteKiosk Supabase exception:", e);
       }
     }
 
+    try {
+      const createdArr = JSON.parse(localStorage.getItem("finfit_created_kiosks") || "[]");
+      const filtered = createdArr.filter(k => String(k.id).toLowerCase().trim() !== String(kioskId).toLowerCase().trim());
+      localStorage.setItem("finfit_created_kiosks", JSON.stringify(filtered));
+    } catch (e) {}
+
     if (typeof mockDB !== "undefined" && Array.isArray(mockDB.kiosks)) {
       mockDB.kiosks = mockDB.kiosks.filter(k => 
-        String(k.id).toLowerCase().trim() !== String(kioskId).toLowerCase().trim() && 
-        String(k.agentId || "").toLowerCase().trim() !== String(kioskId).toLowerCase().trim() && 
-        String(k.agentId || "").toLowerCase().trim() !== String(agentIdToBlock).toLowerCase().trim() &&
-        String(k.id || "").toLowerCase().trim() !== `kiosk_user_${String(agentIdToBlock).toLowerCase().trim()}`
+        String(k.id).toLowerCase().trim() !== String(kioskId).toLowerCase().trim()
       );
     }
 
@@ -3208,77 +3214,89 @@ window.FinfitAPI = {
       await apiCall(`/kiosks/${kioskId}`, { method: "DELETE" });
     } catch (e) {}
 
-    return { success: true, data: { id: kioskId, agentId: agentIdToBlock } };
+    return { success: true, data: { id: kioskId } };
   },
   createKiosk: async (data) => {
-    if (!data.password && !data.email) {
-      return { success: false, error: "An email and password are required to create the agent account" };
-    }
-
     try {
-      let agentId = null;
+      let agentId = data.agentId || null;
+      let agentName = data.agentName || "";
+      let email = data.email || "";
+      let phone = data.phone || "";
 
-      // 1. Try backend POST /users
-      try {
-        const userRes = await apiCall("/users", {
-          method: "POST",
-          body: JSON.stringify({
-            name: data.agentName,
-            email: data.email,
-            phone: data.phone || null,
-            password: data.password || "FinFitAgent#123",
-            role: "AGENT",
-          }),
-        });
-        if (userRes?.success && userRes?.data?.id) {
-          agentId = userRes.data.id;
-        }
-      } catch (e) {
-        console.warn("Backend /users call failed, using Supabase fallback:", e);
-      }
-
-      // 2. Fallback Supabase user lookup or creation
       const sb = window.FinFitAuth && window.FinFitAuth.getClient();
-      if (!agentId && sb) {
-        try {
-          const { data: existingUser } = await sb.from("user")
-            .select("id, role")
-            .eq("email", data.email)
-            .maybeSingle();
 
-          if (existingUser) {
-            agentId = existingUser.id;
-            if (existingUser.role !== "AGENT") {
-              await sb.from("user").update({ role: "AGENT", updatedAt: new Date().toISOString() }).eq("id", agentId);
+      // If existing agentId was supplied, look up details if missing
+      if (agentId) {
+        if (!agentName || !email) {
+          try {
+            const usersRes = await FinfitAPI.fetchUsers();
+            const u = (usersRes.data || []).find(x => x.id === agentId);
+            if (u) {
+              agentName = agentName || u.name;
+              email = email || u.email;
+              phone = phone || u.phone;
             }
-          } else {
-            const newUserId = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : `usr_${Date.now()}`;
-            const { data: newUser, error: userErr } = await sb.from("user").insert({
-              id: newUserId,
-              name: data.agentName,
+          } catch (e) {}
+        }
+      } else {
+        // Create new user with role AGENT
+        if (!data.email) {
+          return { success: false, error: "An agent email is required to register a kiosk" };
+        }
+        try {
+          const userRes = await apiCall("/users", {
+            method: "POST",
+            body: JSON.stringify({
+              name: data.agentName || "Agent",
               email: data.email,
               phone: data.phone || null,
+              password: data.password || "FinFitAgent#123",
               role: "AGENT",
-              emailVerified: true,
-              updatedAt: new Date().toISOString()
-            }).select().maybeSingle();
-
-            if (!userErr && newUser) {
-              agentId = newUser.id;
-            } else if (userErr) {
-              console.warn("Supabase user insert warning:", userErr);
-            }
+            }),
+          });
+          if (userRes?.success && userRes?.data?.id) {
+            agentId = userRes.data.id;
           }
-        } catch (e) {
-          console.warn("Supabase user resolution exception:", e);
+        } catch (e) {}
+
+        if (!agentId && sb) {
+          try {
+            const { data: existingUser } = await sb.from("user")
+              .select("id, role")
+              .eq("email", data.email)
+              .maybeSingle();
+
+            if (existingUser) {
+              agentId = existingUser.id;
+              if (existingUser.role !== "AGENT") {
+                await sb.from("user").update({ role: "AGENT", updatedAt: new Date().toISOString() }).eq("id", agentId);
+              }
+            } else {
+              const newUserId = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : `usr_${Date.now()}`;
+              const { data: newUser, error: userErr } = await sb.from("user").insert({
+                id: newUserId,
+                name: data.agentName || "Agent",
+                email: data.email,
+                phone: data.phone || null,
+                role: "AGENT",
+                emailVerified: true,
+                updatedAt: new Date().toISOString()
+              }).select().maybeSingle();
+
+              if (!userErr && newUser) {
+                agentId = newUser.id;
+              }
+            }
+          } catch (e) {
+            console.warn("Supabase user resolution exception:", e);
+          }
         }
       }
 
       if (!agentId) {
-        agentId = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : `usr_kiosk_${Date.now()}`;
+        agentId = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : `usr_agent_${Date.now()}`;
       }
 
-      // 3. Try backend POST /kiosks
       let kioskObj = null;
       try {
         const kioskRes = await apiCall("/kiosks", {
@@ -3287,48 +3305,51 @@ window.FinfitAPI = {
             agentId,
             city: data.city || null,
             address: data.address || null,
-            latitude: data.latitude || "0.000",
-            longitude: data.longitude || "0.000",
+            latitude: String(data.latitude || "0.000"),
+            longitude: String(data.longitude || "0.000"),
           }),
         });
         if (kioskRes?.success && kioskRes?.data) {
           kioskObj = kioskRes.data;
         }
-      } catch (e) {
-        console.warn("Backend /kiosks call failed, using Supabase fallback:", e);
-      }
+      } catch (e) {}
 
-      // 4. Fallback Supabase kiosk insert/upsert
       if (!kioskObj && sb) {
         try {
+          const kioskId = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : `ksk_${Date.now()}`;
           const { data: insKiosk, error: insErr } = await sb.from("kiosk").upsert({
+            id: kioskId,
             agentId: agentId,
-            city: data.city || "Agent Center",
-            address: data.address || "Registered Agent Location",
-            latitude: data.latitude || "0.000",
-            longitude: data.longitude || "0.000",
-            status: "ONLINE",
+            city: data.city || "Branch Location",
+            address: data.address || "Main Location",
+            latitude: String(data.latitude || "0.000"),
+            longitude: String(data.longitude || "0.000"),
             updatedAt: new Date().toISOString()
           }, { onConflict: "agentId" }).select().maybeSingle();
 
           if (!insErr && insKiosk) {
             kioskObj = insKiosk;
+          } else if (insErr) {
+            console.warn("Supabase kiosk upsert warning:", insErr);
           }
         } catch (e) {
           console.warn("Supabase kiosk insert exception:", e);
         }
       }
 
-      const finalKiosk = kioskObj || {
-        id: `kiosk_user_${agentId}`,
+      const finalKiosk = {
+        id: kioskObj?.id || `ksk_${Date.now()}`,
         agentId: agentId,
-        agentName: data.agentName,
-        email: data.email,
-        phone: data.phone,
-        city: data.city || "Agent Center",
-        address: data.address || "Registered Agent Location",
+        agentName: agentName || data.agentName || "Agent Workstation",
+        email: email || data.email || "",
+        phone: phone || data.phone || "",
+        city: data.city || "Branch Location",
+        address: data.address || "Main Location",
+        latitude: String(data.latitude || "0.000"),
+        longitude: String(data.longitude || "0.000"),
         status: "ONLINE",
-        customerCount: 0
+        customerCount: 0,
+        createdAt: new Date().toISOString()
       };
 
       if (typeof mockDB !== "undefined" && Array.isArray(mockDB.kiosks)) {
@@ -3351,38 +3372,40 @@ window.FinfitAPI = {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (sb) {
       try {
+        const updatePayload = {
+          updatedAt: new Date().toISOString()
+        };
+        if (data.city !== undefined) updatePayload.city = data.city;
+        if (data.address !== undefined) updatePayload.address = data.address;
+        if (data.latitude || data.lat) updatePayload.latitude = String(data.latitude || data.lat);
+        if (data.longitude || data.lng) updatePayload.longitude = String(data.longitude || data.lng);
+        if (data.lat || data.latitude) updatePayload.lastLoginLat = String(data.lat || data.latitude);
+        if (data.lng || data.longitude) updatePayload.lastLoginLng = String(data.lng || data.longitude);
+        updatePayload.lastLoginAt = data.now || new Date().toISOString();
+
         const { data: existing } = await sb.from("kiosk").select("id").eq("agentId", agentId).maybeSingle();
         if (existing) {
-          await sb.from("kiosk").update({
-            city: data.city !== undefined ? data.city : undefined,
-            address: data.address !== undefined ? data.address : undefined,
-            latitude: data.latitude || data.lat || undefined,
-            longitude: data.longitude || data.lng || undefined,
-            lastLoginLat: data.lat || data.latitude || undefined,
-            lastLoginLng: data.lng || data.longitude || undefined,
-            lastLoginAt: data.now || new Date().toISOString()
-          }).eq("agentId", agentId);
-          return { success: true };
+          await sb.from("kiosk").update(updatePayload).eq("agentId", agentId);
         } else {
           await sb.from("kiosk").insert({
             agentId,
-            city: data.city || "Kiosk Center",
-            address: data.address || "Kiosk Location",
-            latitude: data.latitude || data.lat || "0.000",
-            longitude: data.longitude || data.lng || "0.000",
-            lastLoginLat: data.lat || data.latitude || "0.000",
-            lastLoginLng: data.lng || data.longitude || "0.000",
-            lastLoginAt: data.now || new Date().toISOString()
+            city: data.city || "Branch Location",
+            address: data.address || "Main Location",
+            latitude: String(data.latitude || data.lat || "0.000"),
+            longitude: String(data.longitude || data.lng || "0.000"),
+            lastLoginLat: String(data.lat || data.latitude || "0.000"),
+            lastLoginLng: String(data.lng || data.longitude || "0.000"),
+            lastLoginAt: data.now || new Date().toISOString(),
+            updatedAt: new Date().toISOString()
           });
-          return { success: true };
         }
+        return { success: true };
       } catch (e) {
         console.warn("updateKioskLocation error:", e);
       }
     }
-    return { success: false };
+    return { success: true };
   },
-  
   fetchLeads: async () => {
     const sb = window.FinFitAuth && window.FinFitAuth.getClient();
     if (!sb) return { success: false, error: "Auth client unavailable" };

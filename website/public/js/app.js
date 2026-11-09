@@ -4390,6 +4390,9 @@ const FinfitApp = {
       this.renderAdminUsers();
       return;
     }
+    this._allUsersCache = null;
+    this._allAgentsCache = null;
+    this._allKiosksCache = null;
     this.showToast(`Updated user role to ${newRole}`, "success");
     this.renderAdminUsers();
   },
@@ -4402,6 +4405,9 @@ const FinfitApp = {
     const res = await FinfitAPI.deleteUser(userId);
     this._deleteInFlight.delete(userId);
     if (res.success) {
+      this._allUsersCache = null;
+      this._allAgentsCache = null;
+      this._allKiosksCache = null;
       this.showToast(`${name} and all associated records deleted.`, "success");
       this.renderAdminUsers();
     } else {
@@ -4476,9 +4482,13 @@ const FinfitApp = {
     if (!this.isTabActive("admin-kiosks", seq)) return;
     const viewContainer = document.getElementById("view-container");
     try {
-      const res = await FinfitAPI.fetchKiosks();
+      const [agentsRes, kiosksRes] = await Promise.all([
+        FinfitAPI.fetchAgents(),
+        FinfitAPI.fetchKiosks()
+      ]);
       if (!this.isTabActive("admin-kiosks", seq)) return;
-      this._allKiosksCache = Array.isArray(res.data) ? res.data : (res.data?.items || []);
+      this._allAgentsCache = Array.isArray(agentsRes.data) ? agentsRes.data : [];
+      this._allKiosksCache = Array.isArray(kiosksRes.data) ? kiosksRes.data : (kiosksRes.data?.items || []);
       this.renderAdminKiosksGrid(seq);
     } catch (err) {
       if (!this.isTabActive("admin-kiosks", seq)) return;
@@ -4487,7 +4497,7 @@ const FinfitApp = {
         viewContainer.innerHTML = `
           <div class="op-panel" style="flex:1;padding:48px;text-align:center;color:var(--op-danger);font-size:12.5px">
             <i class="fa-solid fa-shop-slash" style="font-size:28px;margin-bottom:10px;display:block"></i>
-            Could not load kiosks data.
+            Could not load kiosks and agent directory: ${this.esc(err.message || "Network error")}
           </div>
         `;
       }
@@ -4499,55 +4509,223 @@ const FinfitApp = {
     this.renderAdminKiosksGrid(this._tabRenderSeq);
   },
 
+  setAgentsFilter(filter) {
+    this._agentsFilter = filter;
+    this.renderAdminKiosksGrid(this._tabRenderSeq);
+  },
+
   renderAdminKiosksGrid(seq) {
     if (!this.isTabActive("admin-kiosks", seq)) return;
     const viewContainer = document.getElementById("view-container");
     if (!viewContainer) return;
+
+    const agents = this._allAgentsCache || [];
     const kiosks = this._allKiosksCache || [];
-    const filter = this._kiosksFilter || "ALL";
-    const filtered = filter === "ALL" ? kiosks : kiosks.filter(k => (filter === "ONLINE" ? k.status !== 'OFFLINE' : k.status === 'OFFLINE'));
-    const chips = [
-      { key: "ALL", label: "All Kiosks" },
-      { key: "ONLINE", label: "Online" },
-      { key: "OFFLINE", label: "Offline" },
+
+    const agentFilter = this._agentsFilter || "ALL";
+    const filteredAgents = agentFilter === "ALL" 
+      ? agents 
+      : agentFilter === "ASSIGNED" 
+        ? agents.filter(a => !!a.assignedKiosk) 
+        : agents.filter(a => !a.assignedKiosk);
+
+    const kioskFilter = this._kiosksFilter || "ALL";
+    const filteredKiosks = kioskFilter === "ALL" 
+      ? kiosks 
+      : kiosks.filter(k => (kioskFilter === "ONLINE" ? k.status !== "OFFLINE" : k.status === "OFFLINE"));
+
+    const assignedCount = agents.filter(a => !!a.assignedKiosk).length;
+    const unassignedCount = agents.filter(a => !a.assignedKiosk).length;
+    const onlineCount = kiosks.filter(k => k.status !== "OFFLINE").length;
+
+    const agentChips = [
+      { key: "ALL", label: `All Agents (${agents.length})` },
+      { key: "ASSIGNED", label: `Assigned (${assignedCount})` },
+      { key: "UNASSIGNED", label: `Unassigned (${unassignedCount})` },
+    ];
+
+    const kioskChips = [
+      { key: "ALL", label: `All Kiosks (${kiosks.length})` },
+      { key: "ONLINE", label: `Online (${onlineCount})` },
+      { key: "OFFLINE", label: `Offline (${kiosks.length - onlineCount})` },
     ];
 
     const subEl = document.getElementById("op-pagehead-sub");
-    if (subEl) subEl.innerText = `${kiosks.length} registered kiosks · ${kiosks.filter(k => k.status !== 'OFFLINE').length} currently online`;
+    if (subEl) {
+      subEl.innerText = `${agents.length} active agent accounts (${assignedCount} assigned, ${unassignedCount} unassigned) · ${kiosks.length} physical kiosks (${onlineCount} online)`;
+    }
 
     viewContainer.innerHTML = `
-      <div class="op-panel" style="flex:1;min-height:340px">
-        <div class="op-panel-head">
-          <span class="op-panel-title">Kiosk Network</span>
-          <div style="display:flex;gap:10px;align-items:center">
-            <div class="op-filterpill">
-              ${chips.map(c => `<span class="op-chip ${filter === c.key ? 'active' : ''}" onclick="FinfitApp.setKiosksFilter('${c.key}')">${c.label}</span>`).join('')}
-            </div>
-            <button class="op-btn" onclick="FinfitApp.openRegisterKioskModal()">+ Register Kiosk</button>
+      <div style="display:flex;flex-direction:column;gap:18px;width:100%">
+        <!-- Top Metrics Cards -->
+        <div class="op-stat-row" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));">
+          <div class="op-stat-card">
+            <div class="op-stat-lbl"><i class="fa-solid fa-user-tie" style="margin-right:6px; color:var(--op-navy)"></i>Total Agents</div>
+            <div class="op-stat-val">${agents.length}</div>
+            <div class="op-stat-note">Authoritative user accounts</div>
+          </div>
+          <div class="op-stat-card" style="border-left-color:var(--op-success)">
+            <div class="op-stat-lbl"><i class="fa-solid fa-circle-check" style="margin-right:6px; color:var(--op-success)"></i>Assigned Agents</div>
+            <div class="op-stat-val" style="color:var(--op-success)">${assignedCount}</div>
+            <div class="op-stat-note">Operating at registered kiosk</div>
+          </div>
+          <div class="op-stat-card" style="border-left-color:${unassignedCount > 0 ? "var(--op-warning)" : "var(--op-panel-border)"}">
+            <div class="op-stat-lbl"><i class="fa-solid fa-clock" style="margin-right:6px; color:${unassignedCount > 0 ? "var(--op-warning)" : "var(--op-text-muted)"}"></i>Unassigned Agents</div>
+            <div class="op-stat-val" style="color:${unassignedCount > 0 ? "var(--op-warning)" : "inherit"}">${unassignedCount}</div>
+            <div class="op-stat-note">Awaiting workstation assignment</div>
+          </div>
+          <div class="op-stat-card">
+            <div class="op-stat-lbl"><i class="fa-solid fa-shop" style="margin-right:6px; color:var(--op-navy)"></i>Physical Kiosks</div>
+            <div class="op-stat-val">${kiosks.length}</div>
+            <div class="op-stat-note">Registered workstations</div>
+          </div>
+          <div class="op-stat-card" style="border-left-color:var(--op-success)">
+            <div class="op-stat-lbl"><i class="fa-solid fa-signal" style="margin-right:6px; color:var(--op-success)"></i>Online Workstations</div>
+            <div class="op-stat-val" style="color:var(--op-success)">${onlineCount}</div>
+            <div class="op-stat-note">Connected &amp; accepting leads</div>
           </div>
         </div>
-        <div class="op-panel-body op-table-wrap"><table>
-          <thead><tr><th>Kiosk</th><th>Assigned Agent</th><th style="text-align:right">Requests Today</th><th>Status</th><th></th></tr></thead>
-          <tbody>
-            ${filtered.length === 0 ? `<tr><td colspan="5" style="text-align:center;padding:32px;color:var(--op-text-faint)">No kiosks or agent centers found.</td></tr>` : filtered.map(k => {
-              const isOnline = k.status !== 'OFFLINE';
-              return `
+
+        <!-- Section 1: Authoritative Agent Directory -->
+        <div class="op-panel">
+          <div class="op-panel-head">
+            <div style="display:flex;align-items:center;gap:10px">
+              <span class="op-panel-title"><i class="fa-solid fa-id-card-clip" style="color:var(--op-navy);margin-right:8px"></i>Agent Directory</span>
+              <span class="op-badge" style="background:#EEF2FF;color:#3730A3;font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px">${agents.length} Accounts</span>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center">
+              <div class="op-filterpill">
+                ${agentChips.map(c => `<span class="op-chip ${agentFilter === c.key ? "active" : ""}" onclick="FinfitApp.setAgentsFilter('${c.key}')">${c.label}</span>`).join("")}
+              </div>
+              <button class="op-btn op-sec" onclick="FinfitApp.switchTab('admin-users')"><i class="fa-solid fa-users-gear" style="margin-right:6px"></i>Manage Roles in Users</button>
+            </div>
+          </div>
+          <div class="op-panel-body op-table-wrap"><table>
+            <thead>
               <tr>
-                <td class="op-strong">${k.city ? 'Kiosk — ' + this.esc(k.city) : this.esc(k.agentName)}</td>
-                <td>${this.esc(k.agentName || 'Unassigned')}</td>
-                <td style="text-align:right">${k.customerCount || 0}</td>
-                <td><span class="op-status-pill" style="${isOnline ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-neutral-bg);color:var(--op-neutral);border-color:var(--op-neutral-border)'}">${isOnline ? 'ONLINE' : 'OFFLINE'}</span></td>
-                <td style="white-space:nowrap">
-                  <a class="op-act-link" onclick="FinfitApp.openKioskInfoModal('${k.id}')" title="View Details"><i class="fa-solid fa-circle-info" style="margin-right:3px"></i>Info</a>
-                  <a class="op-act-link" style="margin-left:10px" onclick="FinfitApp.openEditKioskLocationModal('${k.id}', '${k.agentId}', '${(k.agentName || '').replace(/'/g, "\\'")}', '${(k.city || '').replace(/'/g, "\\'")}', '${(k.address || '').replace(/'/g, "\\'")}', '${k.latitude || ''}', '${k.longitude || ''}')"><i class="fa-solid fa-location-dot" style="margin-right:3px"></i>Set Pin</a>
-                  <a class="op-act-link" style="color:var(--op-danger);margin-left:10px" onclick="FinfitApp.handleDeleteKiosk('${k.id}', '${(k.agentName || k.city || 'Kiosk Workstation').replace(/'/g, "\\'")}')" title="Delete Kiosk Workstation"><i class="fa-solid fa-trash-can" style="margin-right:3px"></i>Delete</a>
-                </td>
+                <th>Agent Name</th>
+                <th>Login Email</th>
+                <th>Phone</th>
+                <th>Role &amp; Status</th>
+                <th>Assigned Workstation</th>
+                <th>Registered On</th>
+                <th style="text-align:right">Actions</th>
               </tr>
-              `;
-            }).join('')}
-          </tbody>
-        </table></div>
-        <div class="op-table-foot"><span>Showing ${filtered.length} of ${kiosks.length} kiosks</span></div>
+            </thead>
+            <tbody>
+              ${filteredAgents.length === 0 ? `
+                <tr>
+                  <td colspan="7" style="text-align:center;padding:36px;color:var(--op-text-muted)">
+                    <i class="fa-solid fa-user-xmark" style="font-size:24px;display:block;margin-bottom:8px;opacity:0.5"></i>
+                    ${agentFilter === "ALL" ? 'No users are currently assigned the AGENT role. Go to <a onclick="FinfitApp.switchTab(\'admin-users\')" class="op-act-link">Users &amp; Roles</a> to promote an existing user to Agent.' : 'No agents match the selected filter.'}
+                  </td>
+                </tr>
+              ` : filteredAgents.map(a => {
+                const isAssigned = !!a.assignedKiosk;
+                const regDate = a.createdAt ? new Date(a.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "Active";
+                return `
+                  <tr>
+                    <td class="op-strong">
+                      <div style="display:flex;align-items:center;gap:8px">
+                        <div style="width:28px;height:28px;border-radius:50%;background:#EEF2FF;color:var(--op-navy);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold">
+                          ${(a.name || "A").charAt(0).toUpperCase()}
+                        </div>
+                        <span>${this.esc(a.name || "Agent")}</span>
+                      </div>
+                    </td>
+                    <td class="font-mono" style="font-size:11.5px">${this.esc(a.email || "")}</td>
+                    <td>${this.esc(a.phone || "N/A")}</td>
+                    <td><span class="op-status-pill" style="background:#ecfdf5;color:#059669;border-color:#a7f3d0">AGENT · ACTIVE</span></td>
+                    <td>
+                      ${isAssigned 
+                        ? `<span class="op-status-pill" style="background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)"><i class="fa-solid fa-shop" style="margin-right:4px"></i>Kiosk — ${this.esc(a.assignedKiosk.city || "Workstation")}</span>`
+                        : `<span class="op-status-pill" style="background:#fff7ed;color:#c2410c;border-color:#ffedd5"><i class="fa-solid fa-clock" style="margin-right:4px"></i>Unassigned</span>`
+                      }
+                    </td>
+                    <td style="color:var(--op-text-muted);font-size:11px">${regDate}</td>
+                    <td style="text-align:right;white-space:nowrap">
+                      ${isAssigned
+                        ? `<a class="op-act-link" onclick="FinfitApp.openKioskInfoModal('${a.assignedKiosk.id}')"><i class="fa-solid fa-circle-info" style="margin-right:3px"></i>View Kiosk</a>`
+                        : `<button class="op-btn" style="padding:4px 9px;font-size:11px" onclick="FinfitApp.openRegisterKioskModal('${a.id}')"><i class="fa-solid fa-plus" style="margin-right:3px"></i>Assign Kiosk</button>`
+                      }
+                    </td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table></div>
+          <div class="op-table-foot"><span>Showing ${filteredAgents.length} of ${agents.length} active agents</span></div>
+        </div>
+
+        <!-- Section 2: Physical Kiosk Network -->
+        <div class="op-panel">
+          <div class="op-panel-head">
+            <div style="display:flex;align-items:center;gap:10px">
+              <span class="op-panel-title"><i class="fa-solid fa-network-wired" style="color:var(--op-navy);margin-right:8px"></i>Kiosk Network (Physical Terminals)</span>
+              <span class="op-badge" style="background:#F1F5F9;color:#475569;font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px">${kiosks.length} Terminals</span>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center">
+              <div class="op-filterpill">
+                ${kioskChips.map(c => `<span class="op-chip ${kioskFilter === c.key ? "active" : ""}" onclick="FinfitApp.setKiosksFilter('${c.key}')">${c.label}</span>`).join("")}
+              </div>
+              <button class="op-btn" onclick="FinfitApp.openRegisterKioskModal()">+ Register Kiosk</button
+            </div>
+          </div>
+          <div class="op-panel-body op-table-wrap"><table>
+            <thead>
+              <tr>
+                <th>Kiosk Terminal</th>
+                <th>Assigned Agent</th>
+                <th>Coordinates</th>
+                <th style="text-align:right">Requests Today</th>
+                <th>Status</th>
+                <th style="text-align:right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filteredKiosks.length === 0 ? `
+                <tr>
+                  <td colspan="6" style="text-align:center;padding:36px;color:var(--op-text-muted)">
+                    <i class="fa-solid fa-shop" style="font-size:24px;display:block;margin-bottom:8px;opacity:0.5"></i>
+                    No physical kiosks found. Click "+ Register Kiosk" to deploy a workstation terminal.
+                  </td>
+                </tr>
+              ` : filteredKiosks.map(k => {
+                const isOnline = k.status !== "OFFLINE";
+                const hasAgent = k.agentId && k.isAgentActive;
+                return `
+                  <tr>
+                    <td class="op-strong">
+                      <div>Kiosk — ${this.esc(k.city || "Main Branch")}</div>
+                      <div style="font-size:11px;color:var(--op-text-muted);font-weight:normal;margin-top:2px">${this.esc(k.address || "Registered Location")}</div>
+                    </td>
+                    <td>
+                      ${hasAgent 
+                        ? `<div>${this.esc(k.agentName || "Agent")}</div><div style="font-size:11px;color:var(--op-text-muted)">${this.esc(k.email || "")}</div>`
+                        : `<span class="op-status-pill" style="background:#fff7ed;color:#c2410c;border-color:#ffedd5">${k.agentName ? this.esc(k.agentName) + " (Demoted)" : "Unassigned"}</span>`
+                      }
+                    </td>
+                    <td class="font-mono" style="font-size:11px;color:var(--op-text-muted)">
+                      ${k.latitude && k.latitude !== "0.000" ? `${Number(k.latitude).toFixed(4)}, ${Number(k.longitude).toFixed(4)}` : "Not calibrated"}
+                    </td>
+                    <td style="text-align:right">${k.customerCount || 0}</td>
+                    <td>
+                      <span class="op-status-pill" style="${isOnline ? "background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)" : "background:var(--op-neutral-bg);color:var(--op-neutral);border-color:var(--op-neutral-border)"}">
+                        ${isOnline ? "ONLINE" : "OFFLINE"}
+                      </span>
+                    </td>
+                    <td style="text-align:right;white-space:nowrap">
+                      <a class="op-act-link" onclick="FinfitApp.openKioskInfoModal('${k.id}')" title="View Details"><i class="fa-solid fa-circle-info" style="margin-right:3px"></i>Info</a>
+                      <a class="op-act-link" style="margin-left:10px" onclick="FinfitApp.openEditKioskLocationModal('${k.id}', '${k.agentId || ""}', '${(k.agentName || "").replace(/'/g, "\\'")}', '${(k.city || "").replace(/'/g, "\\'")}', '${(k.address || "").replace(/'/g, "\\'")}', '${k.latitude || ""}', '${k.longitude || ""}')"><i class="fa-solid fa-location-dot" style="margin-right:3px"></i>Set Pin</a>
+                      <a class="op-act-link" style="color:var(--op-danger);margin-left:10px" onclick="FinfitApp.handleDeleteKiosk('${k.id}', '${(k.city || k.agentName || "Kiosk Workstation").replace(/'/g, "\\'")}')" title="Remove Workstation Terminal"><i class="fa-solid fa-trash-can" style="margin-right:3px"></i>Delete</a>
+                    </td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table></div>
+          <div class="op-table-foot"><span>Showing ${filteredKiosks.length} of ${kiosks.length} physical kiosks</span></div>
+        </div>
       </div>
     `;
   },
@@ -4584,11 +4762,12 @@ const FinfitApp = {
             <div class="op-strong" style="font-size:14px">${agentName}</div>
             <div style="font-size:11px;color:var(--op-text-muted);margin-top:2px">${city}</div>
           </div>
-          <span class="op-status-pill" style="${isOnline ? 'background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)' : 'background:var(--op-neutral-bg);color:var(--op-neutral);border-color:var(--op-neutral-border)'}">${isOnline ? 'ONLINE' : 'OFFLINE'}</span>
+          <span class="op-status-pill" style="${isOnline ? "background:var(--op-success-bg);color:var(--op-success);border-color:var(--op-success-border)" : "background:var(--op-neutral-bg);color:var(--op-neutral);border-color:var(--op-neutral-border)"}">${isOnline ? "ONLINE" : "OFFLINE"}</span>
         </div>
 
         <div style="display:flex;flex-direction:column;gap:10px;font-size:12px">
-          <div class="op-kv"><span class="op-k">Agent Email (Login):</span><span class="op-v font-mono">${email}</span></div>
+          <div class="op-kv"><span class="op-k">Assigned Agent:</span><span class="op-v op-strong">${agentName}</span></div>
+          <div class="op-kv"><span class="op-k">Agent Email:</span><span class="op-v font-mono">${email}</span></div>
           <div class="op-kv"><span class="op-k">Contact Phone:</span><span class="op-v">${phone}</span></div>
           <div class="op-kv"><span class="op-k">Physical Address:</span><span class="op-v" style="text-align:right;max-width:220px">${address}</span></div>
           <div class="op-kv"><span class="op-k">GPS Coordinates:</span><span class="op-v font-mono">${lat}, ${lng}</span></div>
@@ -4597,7 +4776,7 @@ const FinfitApp = {
         </div>
 
         <div style="margin-top:18px;display:flex;gap:10px">
-          <button onclick="FinfitApp.openEditKioskLocationModal('${kiosk.id}', '${kiosk.agentId}', '${(kiosk.agentName || '').replace(/'/g, "\\'")}', '${(kiosk.city || '').replace(/'/g, "\\'")}', '${(kiosk.address || '').replace(/'/g, "\\'")}', '${lat}', '${lng}')" class="op-btn op-sec" style="flex:1"><i class="fa-solid fa-location-dot" style="margin-right:6px"></i>Set Pin</button>
+          <button onclick="FinfitApp.openEditKioskLocationModal('${kiosk.id}', '${kiosk.agentId || ""}', '${(kiosk.agentName || "").replace(/'/g, "\\'")}', '${(kiosk.city || "").replace(/'/g, "\\'")}', '${(kiosk.address || "").replace(/'/g, "\\'")}', '${lat}', '${lng}')" class="op-btn op-sec" style="flex:1"><i class="fa-solid fa-location-dot" style="margin-right:6px"></i>Set Pin</button>
           <button onclick="FinfitApp.closeModal()" class="op-btn" style="flex:1">Close</button>
         </div>
       </div>
@@ -4606,114 +4785,227 @@ const FinfitApp = {
   },
 
   async handleDeleteKiosk(kioskId, kioskName = "Kiosk Workstation") {
-    if (!confirm(`Are you sure you want to delete kiosk workstation "${kioskName}"?\n\nThis will permanently remove the kiosk location assignment. This action cannot be undone.`)) {
+    if (!confirm(`Are you sure you want to remove kiosk workstation "${kioskName}"?\n\nThe assigned agent will remain active in the Agent Directory as Unassigned. This action cannot be undone.`)) {
       return;
     }
 
     const res = await FinfitAPI.deleteKiosk(kioskId);
     if (res.success) {
-      this.showToast(`Kiosk "${kioskName}" deleted successfully.`, "success");
-      const normName = (kioskName || "").toLowerCase().trim();
-      const normId = (kioskId || "").toLowerCase().trim();
-
-      if (this._allKiosksCache) {
-        this._allKiosksCache = this._allKiosksCache.filter(k => {
-          const kId = String(k.id || "").toLowerCase().trim();
-          const kAgentId = String(k.agentId || "").toLowerCase().trim();
-          const kName = String(k.agentName || "").toLowerCase().trim();
-
-          return kId !== normId &&
-                 kAgentId !== normId &&
-                 kName !== normName &&
-                 `kiosk_user_${kAgentId}` !== normId;
-        });
-      }
-      this.renderAdminKiosksGrid();
+      this.showToast(`Kiosk "${kioskName}" removed successfully.`, "success");
+      this._allUsersCache = null;
+      this._allAgentsCache = null;
+      this._allKiosksCache = null;
+      this.renderAdminKiosks();
     } else {
       this.showToast(`Failed to delete kiosk "${kioskName}": ${res.error || "unknown error"}`, "danger");
     }
   },
 
-  openRegisterKioskModal() {
+  openRegisterKioskModal(preselectedAgentId = null) {
     const modalContent = document.getElementById("modal-content");
-    modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden max-h-[90vh] flex flex-col";
+    modalContent.parentElement.className = "op-modal-dialog w-full max-w-lg overflow-hidden max-h-[90vh] flex flex-col";
+
+    const agents = this._allAgentsCache || [];
+    const preselectedAgent = preselectedAgentId ? agents.find(a => a.id === preselectedAgentId) : null;
 
     modalContent.innerHTML = `
       <div class="op-modal-head">
-        <span class="op-modal-title">Register Kiosk / Agent Center</span>
+        <span class="op-modal-title"><i class="fa-solid fa-shop" style="color:var(--op-navy);margin-right:8px"></i>Register Kiosk Workstation</span>
         <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <form onsubmit="FinfitApp.handleCreateKioskSubmit(event)" class="op-modal-body" style="overflow-y:auto">
+      <form onsubmit="FinfitApp.handleCreateKioskSubmit(event)" class="op-modal-body" style="overflow-y:auto;padding:20px;gap:14px;display:flex;flex-direction:column">
         <div class="op-field">
-          <label>Agent / Kiosk Name</label>
-          <input type="text" id="ksk-agent" placeholder="e.g. Patna Maurya Lok Center" required />
+          <label style="font-weight:600;margin-bottom:6px;display:block">Assigned Agent</label>
+          <select id="ksk-agent-id" onchange="FinfitApp.handleKioskAgentSelectChange(this.value)" style="width:100%;padding:9px 12px;border:1px solid var(--op-panel-border);border-radius:6px;font-size:13px;background:var(--op-input-bg,#fff)">
+            <option value="">-- Select an Active Agent --</option>
+            ${agents.map(a => {
+              const isAssigned = !!a.assignedKiosk;
+              const isSelected = preselectedAgent && preselectedAgent.id === a.id;
+              const tag = isAssigned ? `[Assigned: ${a.assignedKiosk.city || "Kiosk"}]` : "[Available]";
+              return `<option value="${a.id}" ${isSelected ? "selected" : ""}>${this.esc(a.name || "Agent")} (${this.esc(a.email)}) — ${tag}</option>`;
+            }).join("")}
+            <option value="__NEW__" ${agents.length === 0 ? "selected" : ""}>+ Create Brand New Agent Account</option>
+          </select>
+          <p style="font-size:11px;color:var(--op-text-muted);margin-top:4px">Select an active agent from the Agent Directory, or create a new agent login.</p>
         </div>
+
+        <div id="ksk-new-agent-fields" style="display:${preselectedAgent ? "none" : (agents.length === 0 ? "block" : "none")};border:1px dashed var(--op-panel-border);padding:12px;border-radius:6px;background:var(--op-th-bg)">
+          <div style="font-size:12px;font-weight:600;margin-bottom:8px;color:var(--op-navy)"><i class="fa-solid fa-user-plus" style="margin-right:6px"></i>New Agent Account Credentials</div>
+          <div class="op-field" style="margin-bottom:8px">
+            <label>Agent Full Name</label>
+            <input type="text" id="ksk-new-name" placeholder="e.g. Ramesh Verma" />
+          </div>
+          <div class="op-field-row" style="margin-bottom:8px">
+            <div class="op-field"><label>Email (Login)</label><input type="email" id="ksk-new-email" placeholder="agent@finfit.in" /></div>
+            <div class="op-field"><label>Phone Number</label><input type="tel" id="ksk-new-phone" placeholder="+91 9876543210" /></div>
+          </div>
+          <div class="op-field">
+            <label>Password</label>
+            <input type="password" id="ksk-new-password" placeholder="Minimum 8 characters" minlength="8" />
+          </div>
+        </div>
+
+        <div style="font-size:12px;font-weight:600;color:var(--op-navy);border-top:1px solid var(--op-panel-border);padding-top:10px">
+          <i class="fa-solid fa-location-dot" style="margin-right:6px"></i>Physical Workstation Details
+        </div>
+
+        <div class="op-field">
+          <label>Kiosk City / Branch Name</label>
+          <input type="text" id="ksk-city" placeholder="e.g. Patna Maurya Lok Center" required />
+        </div>
+
+        <div class="op-field">
+          <label>Full Physical Street Address</label>
+          <input type="text" id="ksk-addr" placeholder="Shop #12, Ground Floor, Maurya Lok Complex" required />
+        </div>
+
         <div class="op-field-row">
-          <div class="op-field"><label>Email Address (Login)</label><input type="email" id="ksk-email" placeholder="agent.patna@finfit.in" required /></div>
-          <div class="op-field"><label>Contact Phone Number</label><input type="tel" id="ksk-phone" placeholder="+91 9876543210" required /></div>
+          <div class="op-field">
+            <label>Latitude</label>
+            <input type="text" id="ksk-lat" style="font-family:var(--font-mono)" placeholder="25.6120" />
+          </div>
+          <div class="op-field">
+            <label>Longitude</label>
+            <input type="text" id="ksk-lng" style="font-family:var(--font-mono)" placeholder="85.1415" />
+          </div>
         </div>
-        <div class="op-field">
-          <label>City</label>
-          <input type="text" id="ksk-city" placeholder="Patna" required />
-        </div>
-        <div class="op-field">
-          <label>Full Physical Address</label>
-          <input type="text" id="ksk-addr" placeholder="Shop #12, Maurya Lok Complex" required />
-        </div>
-        <div class="op-field">
-          <label>Login Password</label>
-          <input type="password" id="ksk-password" placeholder="Minimum 8 characters" minlength="8" required />
-          <p style="font-size:10.5px;color:var(--op-text-muted);margin-top:5px">The agent signs in to the Kiosk portal with the email above and this password.</p>
-        </div>
-        <button type="submit" class="op-btn" style="width:100%;padding:11px;margin-top:4px">Register Kiosk &amp; Login Credentials</button>
+
+        <button type="button" onclick="FinfitApp.detectPreciseGpsForNewKiosk()" class="op-btn op-sec" style="width:100%"><i class="fa-solid fa-location-crosshairs" style="margin-right:6px"></i>Detect Hardware GPS</button>
+        <button type="submit" class="op-btn" style="width:100%;padding:11px;margin-top:6px">Deploy &amp; Assign Kiosk Workstation</button>
       </form>
     `;
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
   },
 
+  handleKioskAgentSelectChange(val) {
+    const newFields = document.getElementById("ksk-new-agent-fields");
+    if (!newFields) return;
+    if (val === "__NEW__") {
+      newFields.style.display = "block";
+      const nameInput = document.getElementById("ksk-new-name");
+      if (nameInput) nameInput.required = true;
+      const emailInput = document.getElementById("ksk-new-email");
+      if (emailInput) emailInput.required = true;
+      const passInput = document.getElementById("ksk-new-password");
+      if (passInput) passInput.required = true;
+    } else {
+      newFields.style.display = "none";
+      const nameInput = document.getElementById("ksk-new-name");
+      if (nameInput) nameInput.required = false;
+      const emailInput = document.getElementById("ksk-new-email");
+      if (emailInput) emailInput.required = false;
+      const passInput = document.getElementById("ksk-new-password");
+      if (passInput) passInput.required = false;
+    }
+  },
+
   async handleCreateKioskSubmit(e) {
     e.preventDefault();
-    const agentName = document.getElementById("ksk-agent").value.trim();
-    const email = document.getElementById("ksk-email").value.trim();
-    const phone = document.getElementById("ksk-phone").value.trim();
+    const selectVal = document.getElementById("ksk-agent-id") ? document.getElementById("ksk-agent-id").value : "";
     const city = document.getElementById("ksk-city").value.trim();
     const address = document.getElementById("ksk-addr").value.trim();
-    const password = document.getElementById("ksk-password").value;
+    const latitude = (document.getElementById("ksk-lat")?.value || "").trim() || "0.000";
+    const longitude = (document.getElementById("ksk-lng")?.value || "").trim() || "0.000";
 
-    const res = await FinfitAPI.createKiosk({ agentName, email, phone, city, address, password });
+    let payload = { city, address, latitude, longitude };
+
+    if (!selectVal) {
+      this.showToast("Please select an agent or create a new agent account.", "danger");
+      return;
+    }
+
+    if (selectVal === "__NEW__") {
+      const agentName = document.getElementById("ksk-new-name").value.trim();
+      const email = document.getElementById("ksk-new-email").value.trim();
+      const phone = document.getElementById("ksk-new-phone").value.trim();
+      const password = document.getElementById("ksk-new-password").value;
+      if (!agentName || !email || !password) {
+        this.showToast("Name, email and password are required for new agent account.", "danger");
+        return;
+      }
+      payload = { ...payload, agentName, email, phone, password };
+    } else {
+      payload.agentId = selectVal;
+      const agent = (this._allAgentsCache || []).find(a => a.id === selectVal);
+      if (agent) {
+        payload.agentName = agent.name;
+        payload.email = agent.email;
+        payload.phone = agent.phone;
+      }
+    }
+
+    const res = await FinfitAPI.createKiosk(payload);
     if (!res.success) {
       this.showToast(`Kiosk registration failed: ${res.error || "unknown error"}`, "danger");
       return;
     }
     this.closeModal();
-    this.showToast(`Kiosk ${agentName} registered successfully!`, "success");
+    this.showToast(`Kiosk "${city}" registered and assigned successfully!`, "success");
+    this._allUsersCache = null;
+    this._allAgentsCache = null;
+    this._allKiosksCache = null;
     this.renderAdminKiosks();
+  },
+
+  detectPreciseGpsForNewKiosk() {
+    if (!navigator.geolocation) {
+      this.showToast("Geolocation not supported by this browser", "danger");
+      return;
+    }
+    this.showToast("Requesting high-accuracy GPS coordinates...", "info");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+        const latInput = document.getElementById("ksk-lat");
+        const lngInput = document.getElementById("ksk-lng");
+        if (latInput) latInput.value = lat;
+        if (lngInput) lngInput.value = lng;
+        this.showToast(`Hardware GPS detected: ${lat}, ${lng}`, "success");
+      },
+      (err) => {
+        this.showToast(`GPS detection error: ${err.message}`, "danger");
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+    );
   },
 
   openEditKioskLocationModal(kioskId, agentId, agentName, currentCity, currentAddr, currentLat, currentLng) {
     const modalContent = document.getElementById("modal-content");
     modalContent.parentElement.className = "op-modal-dialog w-full max-w-md overflow-hidden";
+    const agents = this._allAgentsCache || [];
 
     modalContent.innerHTML = `
       <div class="op-modal-head">
-        <span class="op-modal-title">Set Precise Location Pin <span class="op-modal-sub">${this.esc(agentName || 'Agent Kiosk')}</span></span>
+        <span class="op-modal-title">Configure Kiosk Workstation <span class="op-modal-sub">${this.esc(currentCity || agentName || "Kiosk")}</span></span>
         <button onclick="FinfitApp.closeModal()" class="op-modal-close"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <form onsubmit="FinfitApp.handleSaveKioskLocation(event, '${agentId}')" class="op-modal-body">
+      <form onsubmit="FinfitApp.handleSaveKioskLocation(event, '${kioskId}')" class="op-modal-body" style="padding:20px;gap:12px;display:flex;flex-direction:column">
+        <div class="op-field">
+          <label>Assigned Agent</label>
+          <select id="edit-ksk-agent" style="width:100%;padding:8px 10px;border:1px solid var(--op-panel-border);border-radius:6px;font-size:12.5px;background:var(--op-input-bg,#fff)">
+            <option value="">-- Unassigned --</option>
+            ${agents.map(a => {
+              const isSelected = String(a.id) === String(agentId);
+              const isAssigned = !!a.assignedKiosk && String(a.assignedKiosk.id) !== String(kioskId);
+              return `<option value="${a.id}" ${isSelected ? "selected" : ""}>${this.esc(a.name || "Agent")} (${this.esc(a.email)}) ${isAssigned ? "[Assigned elsewhere]" : ""}</option>`;
+            }).join("")}
+          </select>
+        </div>
         <div class="op-field">
           <label>City / District</label>
-          <input type="text" id="edit-ksk-city" placeholder="e.g. Kharar, Sahibzada Ajit Singh Nagar" value="${currentCity === 'Branch' || currentCity === 'Agent Center' ? 'Kharar, Punjab' : (currentCity || '')}" required />
+          <input type="text" id="edit-ksk-city" placeholder="e.g. Kharar, Sahibzada Ajit Singh Nagar" value="${currentCity === "Branch" || currentCity === "Agent Center" ? "Kharar, Punjab" : this.esc(currentCity || "")}" required />
         </div>
         <div class="op-field">
           <label>Full Street Address / Landmark</label>
-          <input type="text" id="edit-ksk-addr" placeholder="e.g. Landran Road, Kharar, Punjab 140301" value="${currentAddr === 'Main Location' || currentAddr === 'Registered Agent Location' ? 'Kharar, Punjab' : (currentAddr || '')}" required />
+          <input type="text" id="edit-ksk-addr" placeholder="e.g. Landran Road, Kharar, Punjab 140301" value="${currentAddr === "Main Location" || currentAddr === "Registered Agent Location" ? "" : this.esc(currentAddr || "")}" required />
         </div>
         <div class="op-field-row">
-          <div class="op-field"><label>Latitude</label><input type="text" id="edit-ksk-lat" style="font-family:var(--font-mono)" placeholder="30.7460" value="${currentLat || ''}" /></div>
-          <div class="op-field"><label>Longitude</label><input type="text" id="edit-ksk-lng" style="font-family:var(--font-mono)" placeholder="76.6473" value="${currentLng || ''}" /></div>
+          <div class="op-field"><label>Latitude</label><input type="text" id="edit-ksk-lat" style="font-family:var(--font-mono)" placeholder="30.7460" value="${currentLat || ""}" /></div>
+          <div class="op-field"><label>Longitude</label><input type="text" id="edit-ksk-lng" style="font-family:var(--font-mono)" placeholder="76.6473" value="${currentLng || ""}" /></div>
         </div>
-        <button type="button" onclick="FinfitApp.detectPreciseGps('${agentId}')" class="op-btn op-sec" style="width:100%;margin-bottom:10px"><i class="fa-solid fa-location-crosshairs" style="margin-right:6px"></i>Detect Hardware GPS</button>
-        <button type="submit" class="op-btn" style="width:100%;padding:11px">Save Location Pin</button>
+        <button type="button" onclick="FinfitApp.detectPreciseGps('${agentId}')" class="op-btn op-sec" style="width:100%;margin-bottom:6px"><i class="fa-solid fa-location-crosshairs" style="margin-right:6px"></i>Detect Hardware GPS</button>
+        <button type="submit" class="op-btn" style="width:100%;padding:11px">Save Workstation Configuration</button>
       </form>
     `;
     document.getElementById("modal-backdrop").classList.remove("opacity-0", "pointer-events-none");
@@ -4742,26 +5034,42 @@ const FinfitApp = {
     );
   },
 
-  async handleSaveKioskLocation(e, agentId) {
+  async handleSaveKioskLocation(e, kioskId) {
     e.preventDefault();
+    const agentId = document.getElementById("edit-ksk-agent") ? document.getElementById("edit-ksk-agent").value.trim() : null;
     const city = document.getElementById("edit-ksk-city").value.trim();
     const address = document.getElementById("edit-ksk-addr").value.trim();
-    const lat = document.getElementById("edit-ksk-lat").value.trim();
-    const lng = document.getElementById("edit-ksk-lng").value.trim();
+    const lat = document.getElementById("edit-ksk-lat").value.trim() || "0.000";
+    const lng = document.getElementById("edit-ksk-lng").value.trim() || "0.000";
 
-    const res = await FinfitAPI.updateKioskLocation(agentId, { city, address, latitude: lat, longitude: lng, lat, lng, now: new Date().toISOString() });
+    const payload = {
+      city,
+      address,
+      latitude: lat,
+      longitude: lng,
+      lat,
+      lng,
+      now: new Date().toISOString()
+    };
+    if (agentId) payload.agentId = agentId;
+
+    const res = await FinfitAPI.updateKioskLocation(agentId || kioskId, payload);
     if (res.success) {
-      try {
-        localStorage.setItem(`agent_loc_${agentId}`, JSON.stringify({ lat, lng, time: new Date().toISOString() }));
-      } catch (err) {}
+      if (agentId) {
+        try {
+          localStorage.setItem(`agent_loc_${agentId}`, JSON.stringify({ lat, lng, time: new Date().toISOString() }));
+        } catch (err) {}
+      }
       this.closeModal();
-      this.showToast("Precise Kiosk location updated successfully!", "success");
+      this.showToast("Kiosk workstation updated successfully!", "success");
+      this._allUsersCache = null;
+      this._allAgentsCache = null;
+      this._allKiosksCache = null;
       this.renderAdminKiosks();
     } else {
       this.showToast(`Failed to update location: ${res.error || "unknown error"}`, "danger");
     }
   },
-
   async renderAdminServices(seq) {
     if (!this.isTabActive("admin-services", seq)) return;
     const viewContainer = document.getElementById("view-container");
