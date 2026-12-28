@@ -231,6 +231,7 @@ async function appendToGoogleSheet(url, payload, requestId) {
 }
 
 async function handler(req, res) {
+  if (process.env.VERCEL_ENV === 'preview' && (process.env.RECOVERY_PREVIEW_READ_ONLY === 'true' || (process.env.VERCEL_GIT_COMMIT_REF === 'recovery-supabase-preview' && process.env.RECOVERY_PREVIEW_READ_ONLY !== 'false'))) return res.status(503).json({error:'Recovery preview: external service dispatch disabled.'});
   res.setHeader('Cache-Control', 'no-store');
 
   if (req.method !== 'POST') {

@@ -1,5 +1,5 @@
 const { randomUUID } = require('node:crypto');
-const FALLBACK_URL = 'https://soxsxeubcnmkmilgkhus.supabase.co';
+const FALLBACK_URL = 'https://nocxlxybigfmbztpldjd.supabase.co';
 
 function createStore({ env = process.env, fetchImpl = (...args) => fetch(...args) } = {}) {
   async function call(path, options = {}) {

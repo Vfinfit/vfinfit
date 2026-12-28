@@ -10,7 +10,7 @@
 // ============================================================
 
 const LOG_LEVEL = process.env.AUDIT_LOG_LEVEL || "INFO";
-const SUPABASE_URL = (process.env.SUPABASE_URL || "https://soxsxeubcnmkmilgkhus.supabase.co").replace(/\/+$/, "");
+const SUPABASE_URL = (process.env.SUPABASE_URL || "https://nocxlxybigfmbztpldjd.supabase.co").replace(/\/+$/, "");
 const SUPABASE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || "";
 
 /**

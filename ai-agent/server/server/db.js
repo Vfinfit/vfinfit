@@ -25,7 +25,7 @@ const audit = require("./audit");
 const docEngine = require("./doc_engine");
 const financialService = require("./financial_service");
 
-const FALLBACK_URL = 'https://soxsxeubcnmkmilgkhus.supabase.co';
+const FALLBACK_URL = 'https://nocxlxybigfmbztpldjd.supabase.co';
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || FALLBACK_URL).replace(/\/+$/, "");
 const SUPABASE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || '';

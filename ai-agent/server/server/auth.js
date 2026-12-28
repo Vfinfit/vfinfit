@@ -3,7 +3,7 @@ const { randomBytes, createHash } = require('node:crypto');
 const { cookies, ACCESS, PENDING_REGISTRATION, writeSession, writePendingRegistration, clearPendingRegistration } = require('./session-cookies');
 
 // Privileged credentials must be supplied by the server environment.
-const FALLBACK_URL = 'https://soxsxeubcnmkmilgkhus.supabase.co';
+const FALLBACK_URL = 'https://nocxlxybigfmbztpldjd.supabase.co';
 
 const publicUser = (row) => ({
   id: row.id,
