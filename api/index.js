@@ -1,10 +1,10 @@
 // Vercel Serverless Function entry point for Vfinfit Monorepo.
 // Isolated recovery preview: only a read-only, non-secret database health check.
-const recoveryReadOnly = process.env.VERCEL_ENV === 'preview' && (process.env.RECOVERY_PREVIEW_READ_ONLY === 'true' || (process.env.VERCEL_GIT_COMMIT_REF === 'recovery-supabase-preview' && process.env.RECOVERY_PREVIEW_READ_ONLY !== 'false'));
+const recoveryReadOnly = (process.env.RECOVERY_LOGIN_ONLY === 'true' || (process.env.VERCEL_ENV === 'production' && process.env.RECOVERY_LOGIN_ONLY !== 'false') || (process.env.VERCEL_ENV === 'preview' && (process.env.RECOVERY_PREVIEW_READ_ONLY === 'true' || (process.env.VERCEL_GIT_COMMIT_REF === 'recovery-supabase-preview' && process.env.RECOVERY_PREVIEW_READ_ONLY !== 'false'))));
 const expectedUrl = 'https://nocxlxybigfmbztpldjd.supabase.co';
 async function recoveryHandler(req, res) {
   const path = new URL(req.url || '/', 'https://preview.invalid').pathname;
-  if (req.method === 'GET' && path === '/api/recovery/email-health') {
+  if (process.env.VERCEL_ENV === 'preview' && req.method === 'GET' && path === '/api/recovery/email-health') {
     const resendKey = process.env.RESEND_API_KEY || '';
     const from = process.env.EMAIL_FROM || '';
     const domain = (/@([a-z0-9.-]+)/i.exec(from) || [])[1]?.toLowerCase() || null;
@@ -19,8 +19,9 @@ async function recoveryHandler(req, res) {
   }
   const authRead = req.method === 'GET' && path === '/api/auth/me';
   const authWrite = req.method === 'POST' && new Set(['/api/auth/login','/api/auth/session','/api/auth/refresh','/api/auth/logout','/api/auth/mfa/setup','/api/auth/mfa/verify','/api/auth/check-account']).has(path);
-  if (authRead || authWrite) return require("../ai-agent/server/server/index.js")(req,res);
-  if (req.method !== 'GET' || path !== '/api/health') return res.status(503).json({error:'Recovery preview: transactional functions remain disabled while validated.'});
+  const safePortalRead = req.method === 'GET' && new Set(['/api/portal/data','/api/admin/users','/api/admin/audit-logs','/api/portal/notifications']).has(path);
+  if (authRead || authWrite || safePortalRead) return require("../ai-agent/server/server/index.js")(req,res);
+  if (req.method !== 'GET' || path !== '/api/health') return res.status(503).json({error:'Maintenance: transactional functions are temporarily unavailable.'});
   const url = String(process.env.SUPABASE_URL || '').replace(/\/+$/, '');
   const key = process.env.SUPABASE_SECRET_KEY || '';
   if (url !== expectedUrl) return res.status(503).json({status:'unavailable',configuredProjectMatches:false});

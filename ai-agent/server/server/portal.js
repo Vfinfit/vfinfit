@@ -38,7 +38,7 @@ function computeWorkflowStage(status) {
 
 function installPortal(app, { wrap, store = createStore() }) {
   async function flushNotifications() {
-    if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return;
+    if (process.env.NOTIFICATIONS_DRY_RUN === 'true' || (process.env.RECOVERY_LOGIN_ONLY === 'true' || (process.env.VERCEL_ENV === 'production' && process.env.RECOVERY_LOGIN_ONLY !== 'false') || (process.env.VERCEL_ENV === 'preview' && (process.env.RECOVERY_PREVIEW_READ_ONLY === 'true' || (process.env.VERCEL_GIT_COMMIT_REF === 'recovery-supabase-preview' && process.env.RECOVERY_PREVIEW_READ_ONLY !== 'false')))) || !process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return;
     try {
       const worker = require('../../../api/notification-jobs');
       if (worker?.dispatch) await worker.dispatch({ store });
@@ -73,7 +73,7 @@ function installPortal(app, { wrap, store = createStore() }) {
   app.get('/api/portal/data', wrap(async (req, res) => {
     // Non-blocking background advancement of due reviews with 10-minute cooldown
     const now = Date.now();
-    if (!global._lastAdvanceDueReview || now - global._lastAdvanceDueReview > 600000) {
+    if (!(process.env.RECOVERY_LOGIN_ONLY === 'true' || (process.env.VERCEL_ENV === 'production' && process.env.RECOVERY_LOGIN_ONLY !== 'false') || (process.env.VERCEL_ENV === 'preview' && (process.env.RECOVERY_PREVIEW_READ_ONLY === 'true' || (process.env.VERCEL_GIT_COMMIT_REF === 'recovery-supabase-preview' && process.env.RECOVERY_PREVIEW_READ_ONLY !== 'false')))) && (!global._lastAdvanceDueReview || now - global._lastAdvanceDueReview > 600000)) {
       global._lastAdvanceDueReview = now;
       store.call('/rest/v1/rpc/portal_advance_due_reviews', { method: 'POST', body: '{}' }).catch(() => null);
     }
