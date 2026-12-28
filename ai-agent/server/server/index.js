@@ -435,6 +435,7 @@ app.get("/api/client/requests", requireClientAuth, wrap(async (req, res) => {
 }));
 
 // ---------- health ----------
+const checkServices = require('./service-health').serviceHealth();
 app.get(["/api/health", "/health"], wrap(async (req, res) => {
   let llm = "offline";
   if (agent.PROVIDER === "openai") {
@@ -454,7 +455,10 @@ app.get(["/api/health", "/health"], wrap(async (req, res) => {
   const email = process.env.RESEND_API_KEY ? "configured" : "no-api-key";
   const assistant=require('./public-assistant').getAssistantHealth();
   if(assistant.status==='provider-degraded'||assistant.status==='data-degraded')llm='degraded';
-  res.json({ status: "ok", provider: agent.PROVIDER, model: agent.MODEL, db: db.MODE, llm, publicAssistant:assistant, email, emailFrom: process.env.EMAIL_FROM || null });
+  const services = await checkServices();
+  const ready = services.auth && services.portal;
+  res.set('Cache-Control', 'no-store');
+  res.status(ready ? 200 : 503).json({ status: ready ? "ok" : "degraded", services, provider: agent.PROVIDER, model: agent.MODEL, db: db.MODE, llm, publicAssistant:assistant, email, emailFrom: process.env.EMAIL_FROM || null });
 }));
 
 // CANONICAL FINANCIAL SERVICE ENDPOINTS (Single Source of Truth)

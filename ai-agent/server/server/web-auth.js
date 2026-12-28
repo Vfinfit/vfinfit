@@ -18,6 +18,18 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
     return String(env.PUBLIC_SITE_URL || 'https://www.vfinfit.com').split(',')[0].replace(/\/$/, '');
   };
   const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 254;
+  function serviceError(res, error) {
+    if (!error) return false;
+    if (error.status === 429) {
+      res.status(429).json({ error: 'Too many attempts. Please wait before trying again.' });
+      return true;
+    }
+    if (error.status === 0 || error.status >= 500 || error.name === 'AuthRetryableFetchError') {
+      res.status(503).json({ error: 'Sign-in is temporarily unavailable. Please try again shortly.' });
+      return true;
+    }
+    return false;
+  }
   async function flushNotifications() {
     if (!env.RESEND_API_KEY || !env.EMAIL_FROM) return;
     try {
@@ -35,7 +47,7 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
     } catch (err) {
       console.error('[web-auth error]', err);
       const status = err.status && err.status >= 400 && err.status < 500 ? err.status : 503;
-      res.status(status).json({ error: err.message || 'Authentication is temporarily unavailable. Please retry.' });
+      res.status(status).json({ error: (status < 500 && err.message) || 'Authentication is temporarily unavailable. Please retry.' });
     }
   };
   async function complete(res, session) {
@@ -57,6 +69,7 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
     if (!allowed) return res.status(429).json({ error: 'Too many login attempts. Please wait a minute before retrying.' });
     if (!validEmail(email(req.body?.email)) || typeof req.body?.password !== 'string' || req.body.password.length > 128) return res.status(400).json({ error: 'Enter a valid email and password.' });
     const { data, error } = await client().auth.signInWithPassword({ email: email(req.body.email), password: req.body.password });
+    if (serviceError(res, error)) return;
     if (error) return res.status(401).json({ error: 'Email or password is incorrect.' });
     await complete(res, data.session);
   }));
@@ -64,12 +77,13 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
     const address = email(req.body?.email);
     if (!validEmail(address)) return res.status(400).json({ error: 'Enter a valid email.' });
     const { error } = await client().auth.signInWithOtp({ email: address, options: { shouldCreateUser: false } });
-    if (error && (error.status === 429 || error.status >= 500)) return res.status(error.status === 429 ? 429 : 503).json({ error: 'Unable to send a code right now. Please try later.' });
+    if (serviceError(res, error)) return;
     res.json({ success: true, message: 'If this account is eligible, a sign-in code will arrive by email.' });
   }));
   app.post('/api/auth/verify-otp', route(async (req, res) => {
     if (!validEmail(email(req.body?.email)) || !/^\d{6,10}$/.test(String(req.body?.token || ''))) return res.status(400).json({ error: 'Enter your email and the code from your email.' });
     const { data, error } = await client().auth.verifyOtp({ email: email(req.body.email), token: String(req.body.token), type: 'email' });
+    if (serviceError(res, error)) return;
     if (error) return res.status(401).json({ error: 'This code is invalid or expired. Request a new code.' });
     await complete(res, data.session);
   }));
@@ -169,6 +183,7 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
     const refresh_token = cookies(req)[REFRESH];
     if (!refresh_token) return res.status(401).json({ error: 'Please sign in.' });
     const { data, error } = await client().auth.refreshSession({ refresh_token });
+    if (serviceError(res, error)) return;
     if (error) { clearSession(res, env); return res.status(401).json({ error: 'Session expired. Please sign in again.' }); }
     await complete(res, data.session);
   }));
