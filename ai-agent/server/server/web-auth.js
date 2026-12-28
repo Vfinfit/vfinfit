@@ -31,6 +31,7 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
     return false;
   }
   async function flushNotifications() {
+    if (env.NOTIFICATIONS_DRY_RUN === 'true' || process.env.NOTIFICATIONS_DRY_RUN === 'true' || process.env.RECOVERY_PREVIEW_READ_ONLY === 'true') return;
     if (!env.RESEND_API_KEY || !env.EMAIL_FROM) return;
     try {
       const worker = require('../../../api/notification-jobs');
@@ -209,6 +210,9 @@ function installWebAuth(app, { identityService, env = process.env, clientFactory
     const user = await identityService.request('/auth/v1/user', {}, token);
     const reset = req.body?.reset === true;
     if (reset) {
+      let assurance = 'aal1';
+      try { assurance = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')).aal || 'aal1'; } catch {}
+      if ((user.factors || []).some(f => f.status === 'verified') && assurance !== 'aal2') return res.status(403).json({ error: 'Verify an existing authenticator before resetting MFA.' });
       for (const f of user.factors || []) {
         await identityService.request(`/auth/v1/admin/users/${encodeURIComponent(user.id)}/factors/${encodeURIComponent(f.id)}`, { method: 'DELETE' }).catch(async () => {
           await identityService.request(`/auth/v1/factors/${encodeURIComponent(f.id)}`, { method: 'DELETE' }, token).catch(() => null);

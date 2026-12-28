@@ -4,7 +4,10 @@ const recoveryReadOnly = process.env.VERCEL_ENV === 'preview' && (process.env.RE
 const expectedUrl = 'https://nocxlxybigfmbztpldjd.supabase.co';
 async function recoveryHandler(req, res) {
   const path = new URL(req.url || '/', 'https://preview.invalid').pathname;
-  if (req.method !== 'GET' || path !== '/api/health') return res.status(503).json({error:'Recovery preview is catalogue-only while backend credentials and transactional paths are validated.'});
+  const authRead = req.method === 'GET' && path === '/api/auth/me';
+  const authWrite = req.method === 'POST' && new Set(['/api/auth/login','/api/auth/session','/api/auth/refresh','/api/auth/logout','/api/auth/mfa/setup','/api/auth/mfa/verify','/api/auth/check-account']).has(path);
+  if (authRead || authWrite) return require("../ai-agent/server/server/index.js")(req,res);
+  if (req.method !== 'GET' || path !== '/api/health') return res.status(503).json({error:'Recovery preview: transactional functions remain disabled while validated.'});
   const url = String(process.env.SUPABASE_URL || '').replace(/\/+$/, '');
   const key = process.env.SUPABASE_SECRET_KEY || '';
   if (url !== expectedUrl) return res.status(503).json({status:'unavailable',configuredProjectMatches:false});
